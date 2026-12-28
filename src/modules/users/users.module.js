@@ -2,8 +2,8 @@
 
 /*
  * Manage Users and Manage Password (System Administration): staff sign-in accounts, their one-time
- * passwords, deactivation and the administrator's password reset. A password reset is the
- * edit action on Manage Password; the Reset button in an account's dialog needs it too.
+ * passwords, deactivation, Unlock and the administrator's password and 2FA resets. A reset (password or 2FA) is
+ * the edit action on Manage Password; the Reset buttons in an account's dialog need it too.
  */
 module.exports = {
   key: 'users',

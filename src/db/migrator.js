@@ -372,7 +372,11 @@ async function syncPrivilegeCatalogue() {
 
 async function runSeedsOnConn(conn) {
   await syncPrivilegeCatalogue();
-  const seedFiles = readDiskSqlFiles(SEEDS_DIR);
+  // demo data (files named *_demo_*, with its sign-in accounts) goes only into a system that says it is for
+  // development or tests: NODE_ENV=development or test. Production, or no NODE_ENV, gets none.
+  // eslint-disable-next-line global-require
+  const { isDevelopment } = require('../config');
+  const seedFiles = readDiskSqlFiles(SEEDS_DIR).filter((f) => isDevelopment || !f.name.includes('_demo_'));
   const completedFiles = [];
   const results = [];
 

@@ -41,7 +41,7 @@ router.post(
   '/roles',
   requirePrivilege('admin.roles', 'add'),
   asyncHandler(async (req, res) => {
-    res.status(201).json({ data: await accessService.createRole(req.body || {}, req.actor) });
+    res.status(201).json({ data: await accessService.createRole(req.body || {}, req.actor, req.user) });
   })
 );
 
@@ -49,7 +49,7 @@ router.put(
   '/roles/:id',
   requirePrivilege('admin.roles', 'edit'),
   asyncHandler(async (req, res) => {
-    res.json({ data: await accessService.updateRole(req.params.id, req.body || {}, req.actor) });
+    res.json({ data: await accessService.updateRole(req.params.id, req.body || {}, req.actor, req.user) });
   })
 );
 

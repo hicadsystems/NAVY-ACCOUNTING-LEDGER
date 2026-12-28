@@ -6,8 +6,26 @@ const db = require('./db');
 const { privilegeCatalogue } = require('./modules');
 const accessService = require('./modules/access/access.service');
 const mail = require('./shared/mail');
+const keyProvider = require('./shared/crypto/key-provider');
+
+/** Two-step sign-in needs the encryption key: production does not start without one. */
+function checkEncryptionKey() {
+  try {
+    keyProvider.assertReady();
+    const { source, current } = keyProvider.describeSource();
+    console.log(`[navy-ledger] Encryption key version ${current} from ${source}.`);
+  } catch (err) {
+    if (config.isProduction) {
+      console.error(`[navy-ledger] FATAL: ${err.message} Refusing to start.`);
+      process.exit(1);
+    }
+    console.warn(`[navy-ledger] ${err.message} Nobody can set up two-step sign-in until it is set.`);
+  }
+}
 
 async function start() {
+  checkEncryptionKey();
+
   try {
     await db.ping();
   } catch (err) {

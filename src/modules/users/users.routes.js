@@ -2,7 +2,7 @@
 
 const express = require('express');
 const usersService = require('./users.service');
-const { requireAuth } = require('../../middleware/auth');
+const { requireAuth, requireConfirmed } = require('../../middleware/auth');
 const { requirePrivilege } = require('../../middleware/access');
 const { asyncHandler } = require('../../shared/errors');
 
@@ -52,6 +52,15 @@ router.post('/:id/reactivate', requirePrivilege('admin.users', 'edit'), asyncHan
 router.post('/:id/reset-password', requirePrivilege('admin.password', 'edit'), asyncHandler(async (req, res) => {
   noStore(res);
   res.json({ data: await usersService.resetPassword(req.params.id, req.actor) });
+}));
+
+// a lost phone: removes the person's second step, so the administrator confirms who they are first
+router.post('/:id/reset-2fa', requirePrivilege('admin.password', 'edit'), requireConfirmed(), asyncHandler(async (req, res) => {
+  res.json({ data: await usersService.resetTwoFactor(req.params.id, req.actor) });
+}));
+
+router.post('/:id/unlock', requirePrivilege('admin.users', 'edit'), asyncHandler(async (req, res) => {
+  res.json({ data: await usersService.unlock(req.params.id, req.actor) });
 }));
 
 module.exports = router;

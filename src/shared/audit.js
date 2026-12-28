@@ -12,7 +12,7 @@
  *   });
  *
  *   actor     who did it: { userId, username, ip, userAgent } (req.actor, set by requireAuth)
- *   action    INSERT | UPDATE | DELETE | SIGN IN | SIGN OUT | LOCK | UNLOCK
+ *   action    INSERT | UPDATE | DELETE | SIGN IN | SIGN OUT | LOCK | UNLOCK | SIGN IN FAILED | LOCKOUT
  *   table     the table changed (null for session events)
  *   recordId  the record's key: a row id, a name, a user name
  *   before    the row before the change (UPDATE, DELETE)
@@ -24,10 +24,10 @@
  * tokens) and bookkeeping columns are never kept. An UPDATE that changed nothing is not recorded.
  */
 
-const ACTIONS = Object.freeze(['INSERT', 'UPDATE', 'DELETE', 'SIGN IN', 'SIGN OUT', 'LOCK', 'UNLOCK']);
+const ACTIONS = Object.freeze(['INSERT', 'UPDATE', 'DELETE', 'SIGN IN', 'SIGN OUT', 'LOCK', 'UNLOCK', 'SIGN IN FAILED', 'LOCKOUT']);
 
 // never written to the trail
-const SECRET = /(password|passwd|secret|token|hash)/i;
+const SECRET = /(password|passwd|secret|token|hash|ciphertext|totp_(iv|tag|key))/i;
 const SKIP = new Set(['created_at', 'updated_at', 'created_by', 'last_seen_at', 'last_login_at']);
 const MAX_VALUE = 500;
 function plain(value) {

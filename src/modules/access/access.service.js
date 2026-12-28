@@ -3,7 +3,7 @@
 const db = require('../../db');
 const audit = require('../../shared/audit');
 const accessRepo = require('./access.repo');
-const { validationError, notFound, conflict } = require('../../shared/errors');
+const { validationError, notFound, conflict, AppError } = require('../../shared/errors');
 
 const PAGE_SIZE = 25;
 
@@ -160,9 +160,23 @@ function grantChanges(before, after) {
   return out;
 }
 
-async function createRole(body, actor) {
+/**
+ * Nobody gives a role a privilege their own role lacks: `added` are the grants an edit would newly give, `holder`
+ * the signed-in person (req.user). A full-access role holds everything.
+ */
+function assertOwnGrants(holder, added) {
+  if (holder && holder.fullAccess) return;
+  const beyond = added.filter((g) => !holder || !holder.privileges.has(`${g.screen}:${g.action}`));
+  if (beyond.length) {
+    const message = `You can only give privileges your own role has. Not yours: ${grantText(beyond)}.`;
+    throw new AppError(403, 'BEYOND_OWN_ROLE', message, { privileges: message });
+  }
+}
+
+async function createRole(body, actor, holder) {
   const id = await db.transaction(async (tx) => {
     const f = await parseRole(body, {}, tx.connection);
+    assertOwnGrants(holder, f.grants);
     const newId = await accessRepo.insertRole({ name: f.name, description: f.description, createdBy: actor.userId }, tx.connection);
     await accessRepo.setRoleGrants(newId, f.grants, actor.userId, tx.connection);
     const changes = audit.diff(null, { name: f.name, description: f.description });
@@ -179,7 +193,7 @@ function assertEditable(role) {
   }
 }
 
-async function updateRole(idRaw, body, actor) {
+async function updateRole(idRaw, body, actor, holder) {
   const id = Number.parseInt(idRaw, 10) || 0;
   await db.transaction(async (tx) => {
     const role = await accessRepo.findRole(id, tx.connection, { lock: true });
@@ -187,6 +201,8 @@ async function updateRole(idRaw, body, actor) {
     assertEditable(role);
     const f = await parseRole(body, { currentId: id }, tx.connection);
     const beforeGrants = await accessRepo.listRoleGrants(id, tx.connection);
+    const had = new Set(beforeGrants.map((g) => `${g.screen}:${g.action}`));
+    assertOwnGrants(holder, f.grants.filter((g) => !had.has(`${g.screen}:${g.action}`)));
     await accessRepo.updateRole(id, f, tx.connection);
     await accessRepo.setRoleGrants(id, f.grants, actor.userId, tx.connection);
     const changes = audit.diff({ name: role.name, description: role.description }, { name: f.name, description: f.description });

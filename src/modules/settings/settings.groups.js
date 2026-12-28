@@ -3,7 +3,7 @@
 /*
  * The Settings page's group list: which settings each module shows, in what order, with a plain
  * label, a unit and the limits a value must stay within. A module that adds a setting adds its
- * seed row (INSERT IGNORE into `settings`) and one entry here. There are none yet.
+ * seed row (INSERT IGNORE into `settings`) and one entry here.
  *
  *   { key: 'loans', label: 'Loans', items: [
  *       { key: 'loans.max_months', label: 'Longest repayment', unit: 'months', min: 1, max: 120,
@@ -13,7 +13,17 @@
  * Values are whole numbers. An amount of money or a rate is not a whole number: a module that needs one
  * extends the page with that kind (read with shared/money.js, never as a JavaScript number).
  */
-const GROUPS = [];
+const GROUPS = [
+  {
+    key: 'security',
+    label: 'Sign-In Security',
+    items: [
+      { key: 'auth.lockout_attempts', label: 'Attempts before lockout', unit: 'attempts', min: 3, max: 10, help: 'Wrong passwords or codes in a row that lock an account.' },
+      { key: 'auth.lockout_minutes', label: 'Lockout time', unit: 'minutes', min: 1, max: 1440, help: 'A locked account opens again after this. Unlock on Manage Users opens it sooner.' },
+      { key: 'auth.confirm_minutes', label: 'Confirm It Is You lasts', unit: 'minutes', min: 1, max: 60, help: 'A sensitive action asks for the password or a code again after this.' },
+    ],
+  },
+];
 
 /**
  * The values sent for a group's items, checked: { values: { key: 'n' }, errors: { key: message } }.

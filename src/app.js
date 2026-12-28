@@ -8,16 +8,19 @@ const db = require('./db');
 const { mountModules } = require('./modules');
 const { serviceWorkerSource } = require('./pwa');
 const { notFoundHandler, errorHandler } = require('./middleware/error');
+const { trustLoopbackProxy, permissionsPolicy, requestHeaderCheck } = require('./middleware/protect');
 
 const app = express();
 
-app.set('trust proxy', 1);
+// X-Forwarded-For is believed from a proxy on this machine only (never a hop count, which believes any caller)
+trustLoopbackProxy(app);
 app.disable('x-powered-by');
+app.use(permissionsPolicy);
 
 app.use(
   helmet({
-    // Allow embedding in preview iframes while keeping strong script/object CSP
-    frameguard: false,
+    // never shown inside another site's frame (and frame-ancestors 'none' below)
+    frameguard: { action: 'deny' },
     crossOriginEmbedderPolicy: false,
     contentSecurityPolicy: {
       useDefaults: false,
@@ -28,9 +31,11 @@ app.use(
         imgSrc: ["'self'", 'data:', 'blob:'],
         fontSrc: ["'self'", 'data:'],
         connectSrc: ["'self'"],
+        frameAncestors: ["'none'"],
+        // the printout preview shows the app's own PDF in a frame from a blob: address
         frameSrc: ["'self'", 'blob:'],
-        // PDF.js draws the app's own PDF preview in a worker served from our own origin
-        workerSrc: ["'self'", 'blob:'],
+        // PDF.js draws the app's own PDF preview in a worker served from our own origin; no blob: workers
+        workerSrc: ["'self'"],
         // the installable app: the manifest and the service worker
         manifestSrc: ["'self'"],
         objectSrc: ["'self'", 'blob:'],
@@ -40,6 +45,9 @@ app.use(
     },
   })
 );
+
+// a change must come from this app's own screens (the request header check against cross-site requests)
+app.use('/api', requestHeaderCheck);
 
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: false, limit: '1mb' }));

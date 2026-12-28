@@ -7,3 +7,6 @@ node_modules
 npm-debug.log*
 storage/uploads/documents/*
 !storage/uploads/documents/.gitkeep
+storage/keys
+storage/backups
+storage/mail

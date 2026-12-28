@@ -16,11 +16,21 @@ function toPositiveNumber(value, fallback) {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-const env = (process.env.NODE_ENV || 'development').trim();
+const rawEnv = (process.env.NODE_ENV || '').trim().toLowerCase();
+const env = rawEnv || 'development';
 const jwtSecret = process.env.JWT_SECRET || '';
 
-if (env === 'production' && (!jwtSecret || jwtSecret.includes('replace-with') || jwtSecret.includes('change-this'))) {
-  throw new Error('FATAL: Set a strong JWT_SECRET in .env before running in production.');
+// A weak session key is a short one, the example's placeholder, the development fallback, or none at all.
+const MIN_SECRET_LENGTH = 32;
+const weakJwtSecret = jwtSecret.length < MIN_SECRET_LENGTH || /replace-with|change-this|change-me/i.test(jwtSecret);
+// Only an environment that says it is for development or tests may run on one. A server that forgot NODE_ENV must
+// not fall back to a predictable key: with a predictable key a session token can be forged.
+const forDevelopment = rawEnv === 'development' || rawEnv === 'test';
+
+if (!forDevelopment && weakJwtSecret) {
+  throw new Error(rawEnv
+    ? `FATAL: Set a strong JWT_SECRET (${MIN_SECRET_LENGTH} characters or more, not the example) before running with NODE_ENV=${rawEnv}.`
+    : 'FATAL: NODE_ENV is not set. Set NODE_ENV=development for local use, or NODE_ENV=production with a strong JWT_SECRET. Refusing to start on a default or weak session key.');
 }
 
 const uploadRoot = process.env.UPLOAD_DIR
@@ -30,6 +40,8 @@ const uploadRoot = process.env.UPLOAD_DIR
 const config = Object.freeze({
   env,
   isProduction: env === 'production',
+  // said to be a development or test machine: the only place demo data may be seeded
+  isDevelopment: forDevelopment,
   host: process.env.HOST || '0.0.0.0',
   port: toInt(process.env.PORT, 3000),
   rootDir: ROOT_DIR,
@@ -55,6 +67,19 @@ const config = Object.freeze({
   session: Object.freeze({
     idleMinutes: toPositiveNumber(process.env.SESSION_IDLE_MINUTES, 15),
     serverGraceSeconds: toInt(process.env.SESSION_SERVER_GRACE_SECONDS, 120),
+  }),
+
+  // The encryption key (two-step sign-in secrets): only src/shared/crypto/key-provider.js reads it.
+  // ENCRYPTION_KEY_FILE names a key file (npm run key:generate); ENCRYPTION_KEY_<n> and ENCRYPTION_KEY_CURRENT
+  // give keys as variables instead. Production refuses to start without one (src/server.js).
+  encryption: Object.freeze({
+    keyFile: process.env.ENCRYPTION_KEY_FILE ? path.resolve(ROOT_DIR, process.env.ENCRYPTION_KEY_FILE) : '',
+  }),
+
+  // The nightly backup (scripts/cron/backup.js): encrypted with BACKUP_KEY, never the encryption key
+  backup: Object.freeze({
+    dir: process.env.BACKUP_DIR ? path.resolve(ROOT_DIR, process.env.BACKUP_DIR) : path.join(ROOT_DIR, 'storage', 'backups'),
+    keepDays: toInt(process.env.BACKUP_KEEP_DAYS, 14),
   }),
 
   // Mail (Forgot Password): with no SMTP_HOST, development writes each message to MAIL_DIR instead

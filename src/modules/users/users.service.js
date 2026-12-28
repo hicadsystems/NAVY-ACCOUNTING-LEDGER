@@ -3,13 +3,16 @@
 /*
  * Staff accounts. An account is a person on the staff: user name, full name, e-mail, phone, role and
  * whether it is active. The user name is chosen when the account is added and does not change.
+ *
+ * Only a full-access role (an administrator) makes an administrator or changes an administrator's account: edit,
+ * deactivate, reactivate, Reset Password, Reset 2FA and Unlock all answer 403 ADMINISTRATORS_ONLY to anyone else.
  */
 const db = require('../../db');
 const audit = require('../../shared/audit');
 const password = require('../../shared/password');
 const { initials } = require('../../shared/initials');
 const usersRepo = require('./users.repo');
-const { validationError, notFound, conflict } = require('../../shared/errors');
+const { validationError, notFound, conflict, forbidden } = require('../../shared/errors');
 
 const PAGE_SIZE = 25;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -36,6 +39,9 @@ function toDto(r) {
     mustChangePassword: !!r.must_change_password,
     lastLoginAt: r.last_login_at || null,
     passwordChangedAt: r.password_changed_at || null,
+    twoFactorEnabled: !!r.totp_enabled_at,
+    // locked after too many failed sign-ins: the seconds until it opens again (the screen shows the time)
+    lockedSecondsLeft: r.is_locked_out ? Math.max(1, Number.parseInt(r.locked_seconds, 10) || 0) : null,
     createdAt: r.created_at,
   };
 }
@@ -113,6 +119,14 @@ async function parseFields(body, { current = null } = {}, conn = null) {
   return f;
 }
 
+/** Refuses a person who is not an administrator when any of `targets` (accounts or roles) is one. */
+async function assertMayReach(actor, targets, conn) {
+  if (!targets.some((t) => t && t.full_access)) return;
+  const self = await usersRepo.findById(actor.userId, conn);
+  if (self && self.full_access) return;
+  throw forbidden('Only an administrator may add an administrator or change an administrator\'s account.', 'ADMINISTRATORS_ONLY');
+}
+
 const duplicateUsername = () => conflict('That user name is already in use.', 'DUPLICATE_USERNAME', { username: 'That user name is already in use.' });
 
 /** Adds an account with a random one-time password, returned once and kept nowhere in clear. */
@@ -122,6 +136,7 @@ async function create(body, actor) {
   const isActive = !['false', '0'].includes(String(body.isActive));
   const id = await db.transaction(async (tx) => {
     const f = await parseFields(body, {}, tx.connection);
+    await assertMayReach(actor, [await usersRepo.findRole(f.roleId, tx.connection)], tx.connection);
     if (await usersRepo.findByUsername(f.username, tx.connection)) throw duplicateUsername();
     let newId;
     try {
@@ -146,6 +161,7 @@ async function update(idRaw, body, actor) {
     const before = await usersRepo.findById(id, tx.connection, { lock: true });
     if (!before) throw notFound('Account not found.');
     const f = await parseFields(body, { current: before }, tx.connection);
+    await assertMayReach(actor, [before, await usersRepo.findRole(f.roleId, tx.connection)], tx.connection);
     if (f.roleId !== before.role_id) {
       if (id === actor.userId) {
         throw conflict('You cannot change the role of your own account.', 'SELF_ROLE_CHANGE', { roleId: 'You cannot change your own role.' });
@@ -169,6 +185,7 @@ async function setActive(idRaw, active, actor) {
   await db.transaction(async (tx) => {
     const before = await usersRepo.findById(id, tx.connection, { lock: true });
     if (!before) throw notFound('Account not found.');
+    await assertMayReach(actor, [before], tx.connection);
     if (!!before.is_active === active) {
       throw conflict(active ? 'This account is already active.' : 'This account is already deactivated.', 'NO_CHANGE');
     }
@@ -187,8 +204,8 @@ async function setActive(idRaw, active, actor) {
 }
 
 /**
- * An administrator's reset: a new one-time password, shown once; the person's sessions end and they
- * choose their own password at next sign-in. The password is in the response only.
+ * An administrator's reset: a new one-time password, shown once; the person's sessions end, a lockout is lifted and
+ * they choose their own password at next sign-in. Two-step sign-in stays on. The password is in the response only.
  */
 async function resetPassword(idRaw, actor) {
   const id = Number.parseInt(idRaw, 10) || 0;
@@ -197,9 +214,11 @@ async function resetPassword(idRaw, actor) {
   const username = await db.transaction(async (tx) => {
     const target = await usersRepo.findById(id, tx.connection, { lock: true });
     if (!target) throw notFound('Account not found.');
+    await assertMayReach(actor, [target], tx.connection);
     if (id === actor.userId) throw conflict('Use Change Password in the account menu for your own account.', 'SELF_RESET');
     if (!target.is_active) throw conflict('This account is deactivated. Reactivate it before resetting its password.', 'ACCOUNT_INACTIVE');
     await usersRepo.setOneTimePassword(id, passwordHash, tx.connection);
+    await usersRepo.unlock(id, tx.connection);
     const ended = await usersRepo.endSessions(id, tx.connection);
     await audit.record(tx, actor, {
       action: 'UPDATE',
@@ -215,4 +234,50 @@ async function resetPassword(idRaw, actor) {
   return { user: await get(id), username, oneTimePassword: oneTime };
 }
 
-module.exports = { list, get, meta, lookup, create, update, setActive, resetPassword };
+/**
+ * Reset 2FA, for a lost phone: two-step sign-in is turned off, the recovery codes die, the person's sessions end and
+ * they set it up again at their next sign-in (after their password). Never on your own account.
+ */
+async function resetTwoFactor(idRaw, actor) {
+  const id = Number.parseInt(idRaw, 10) || 0;
+  await db.transaction(async (tx) => {
+    const target = await usersRepo.findById(id, tx.connection, { lock: true });
+    if (!target) throw notFound('Account not found.');
+    await assertMayReach(actor, [target], tx.connection);
+    if (id === actor.userId) throw conflict('You cannot reset the 2FA of your own account. Ask another administrator.', 'SELF_RESET_2FA');
+    if (!target.is_active) throw conflict('This account is deactivated. Reactivate it before resetting its 2FA.', 'ACCOUNT_INACTIVE');
+    await usersRepo.clearTwoFactor(id, tx.connection);
+    const ended = await usersRepo.endSessions(id, tx.connection);
+    await audit.record(tx, actor, {
+      action: 'UPDATE',
+      table: 'users',
+      recordId: target.username,
+      changes: [
+        { field: 'Two-step sign-in', from: target.totp_enabled_at ? 'On' : 'Not set up', to: 'Reset by an administrator' },
+        { field: 'sessions', from: ended ? `${ended} open` : 'None open', to: 'Ended' },
+      ],
+    });
+  });
+  return get(id);
+}
+
+/** Unlock: an account locked by too many failed sign-ins opens now, before its lockout ends. */
+async function unlock(idRaw, actor) {
+  const id = Number.parseInt(idRaw, 10) || 0;
+  await db.transaction(async (tx) => {
+    const target = await usersRepo.findById(id, tx.connection, { lock: true });
+    if (!target) throw notFound('Account not found.');
+    await assertMayReach(actor, [target], tx.connection);
+    if (!target.is_locked_out) throw conflict('This account is not locked.', 'NOT_LOCKED');
+    await usersRepo.unlock(id, tx.connection);
+    await audit.record(tx, actor, {
+      action: 'UPDATE',
+      table: 'users',
+      recordId: target.username,
+      changes: [{ field: 'Account', from: 'Locked after failed sign-ins', to: 'Open (unlocked by an administrator)' }],
+    });
+  });
+  return get(id);
+}
+
+module.exports = { list, get, meta, lookup, create, update, setActive, resetPassword, resetTwoFactor, unlock };

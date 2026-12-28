@@ -298,21 +298,15 @@
   document.addEventListener('click', (e) => { if (e.target.closest('[data-theme-toggle]')) toggleTheme(); });
   syncThemeButtons();
 
-  // ---- sign-in sea (as js/sections/login-canvas.js): day in light mode, night with stars in dark; every colour a --login-* token ----
+  // ---- sign-in sea chart (js/sections/login-canvas.js takes it once approved): the sun by day, stars by night; every colour a --login-* token ----
   const sea = (() => {
     const canvas = $('#login-canvas');
     const ctx = canvas.getContext('2d');
     const token = (name) => { const [rgb, alpha] = getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).split('/'); return { rgb: rgb.trim().split(/\s+/).join(', '), a: alpha === undefined ? 1 : parseFloat(alpha) }; };
     const rgba = (c, k = 1) => `rgba(${c.rgb}, ${c.a * k})`;
-    const WAVES = [
-      { level: 0.70, height: 0.022, length: 0.0042, speed: 0.00018, crest: 0.60 },
-      { level: 0.76, height: 0.028, length: 0.0034, speed: -0.00024, crest: 0.73 },
-      { level: 0.83, height: 0.034, length: 0.0027, speed: 0.00031, crest: 0.87 },
-      { level: 0.90, height: 0.040, length: 0.0021, speed: -0.00038, crest: 1 },
-    ];
     const still = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let paint = null; let width = 0; let height = 0; let stars = []; let frame = null;
-    const readPaint = () => { paint = { sky: ['login-from', 'login-via', 'login-to'].map(token), waves: WAVES.map((_, i) => token(`login-wave-${i + 1}`)), crest: token('login-crest'), glow: token('login-glow'), star: token('login-star') }; };
+    let paint = null; let chart = null; let width = 0; let height = 0; let stars = []; let frame = null;
+    const readPaint = () => { paint = { sky: ['login-from', 'login-via', 'login-to'].map(token), glow: token('login-glow'), star: token('login-star') }; paint.night = paint.star.a > 0; paint.ink = token(paint.night ? 'login-dot' : 'login-link'); };
     function resize() {
       const ratio = window.devicePixelRatio || 1;
       width = window.innerWidth; height = window.innerHeight;
@@ -320,8 +314,42 @@
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       const count = Math.max(50, Math.min(160, Math.round((width * height * 0.68) / 9000)));
       stars = Array.from({ length: count }, () => ({ x: Math.random() * width, y: Math.random() * height * 0.68, size: Math.random() * 1.2 + 0.3, base: Math.random() * 0.45 + 0.15, phase: Math.random() * Math.PI * 2, rank: Math.random() * 0.0015 + 0.0005 }));
+      drawChart();
     }
-    const waveY = (w, x, t) => { const base = height * w.level; const amp = height * w.height; return base + Math.sin(x * w.length + t * w.speed) * amp + Math.sin(x * w.length * 2.3 - t * w.speed * 1.7 + 1.3) * amp * 0.35; };
+    // the sea chart, very faint: depth lines, a compass behind the crest and plotted courses. It is drawn once and
+    // stands still, so that nothing swims behind the words; only the three ships on the courses move, slowly.
+    const COURSES = [[0.02, 0.86, 0.35, 0.98, 0.62, 0.70, 0.99, 0.93, 0], [0.42, 1.02, 0.50, 0.60, 0.55, 0.35, 0.99, 0.30, 0.45], [0.0, 0.16, 0.2, 0.02, 0.5, 0.20, 0.62, 0.98, 0.7]];
+    const FAINT = { day: 0.14, night: 0.18 }; // the strength of the whole chart
+    const ink = (a) => `rgba(${paint.ink.rgb}, ${a})`;
+    // a point of a course, u from 0 to 1
+    const along = (r, u) => { const m = 1 - u; const z = (o) => m * m * m * r[o] + 3 * m * m * u * r[o + 2] + 3 * m * u * u * r[o + 4] + u * u * u * r[o + 6]; return [z(0) * width, z(1) * height]; };
+    function drawChart() {
+      const ratio = window.devicePixelRatio || 1;
+      chart = document.createElement('canvas'); chart.width = canvas.width; chart.height = canvas.height;
+      const c = chart.getContext('2d'); c.setTransform(ratio, 0, 0, ratio, 0, 0);
+      // depth lines, from a smooth made-up sea bed
+      const step = 14; const cols = Math.ceil(width / step) + 1; const rows = Math.ceil(height / step) + 1; const depth = new Float32Array(cols * rows);
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const x = i * step * 0.0036; const y = j * step * 0.0046; depth[j * cols + i] = Math.sin(x * 1.3 + Math.sin(y * 1.1)) + Math.sin(y * 1.9 + Math.sin(x * 0.9) * 1.3) + 0.6 * Math.sin((x + y) * 2.2); }
+      for (let n = 0; n < 8; n++) {
+        const level = -2.1 + n * 0.58; c.beginPath();
+        for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) {
+          const [p, q, r, s] = [depth[j * cols + i], depth[j * cols + i + 1], depth[(j + 1) * cols + i + 1], depth[(j + 1) * cols + i]].map((d) => d - level); const x = i * step; const y = j * step; const cut = [];
+          if (p * q < 0) cut.push(x + step * p / (p - q), y); if (q * r < 0) cut.push(x + step, y + step * q / (q - r)); if (r * s < 0) cut.push(x + step * s / (s - r), y + step); if (s * p < 0) cut.push(x, y + step * p / (p - s));
+          for (let k = 0; k + 3 < cut.length; k += 4) { c.moveTo(cut[k], cut[k + 1]); c.lineTo(cut[k + 2], cut[k + 3]); }
+        }
+        c.strokeStyle = ink(n % 4 === 0 ? 0.55 : 0.35); c.lineWidth = 1; c.stroke();
+      }
+      // the compass
+      const phone = width < 760; const R = phone ? 88 : Math.min(width * 0.19, height * 0.33);
+      c.save(); c.translate(phone ? width / 2 : width * 0.25, phone ? 96 : height * 0.5); c.strokeStyle = ink(0.6); c.lineWidth = 1.2;
+      [1.02, 1.12].forEach((k) => { c.beginPath(); c.arc(0, 0, R * k, 0, 7); c.stroke(); });
+      c.beginPath(); for (let i = 0; i < 72; i++) { const a = i * Math.PI / 36; const from = R * (i % 6 === 0 ? 1.02 : 1.08); c.moveTo(Math.cos(a) * from, Math.sin(a) * from); c.lineTo(Math.cos(a) * R * 1.12, Math.sin(a) * R * 1.12); } c.stroke();
+      for (let i = 0; i < 8; i++) { c.save(); c.rotate(i * Math.PI / 4); const l = R * (i % 2 ? 1.1 : 1.18); const w = R * (i % 2 ? 0.1 : 0.15); [[w, 0.5], [-w, 0.22]].forEach(([side, a]) => { c.fillStyle = ink(a); c.beginPath(); c.moveTo(0, -l); c.lineTo(side, -w * 2); c.lineTo(0, 0); c.fill(); }); c.restore(); }
+      c.fillStyle = ink(0.75); c.font = `700 ${Math.round(R * 0.11)}px Inter, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      ['N', 'E', 'S', 'W'].forEach((s, i) => { const a = i * Math.PI / 2; c.fillText(s, Math.sin(a) * R * 1.24, -Math.cos(a) * R * 1.24); }); c.restore();
+      c.setLineDash([3, 8]); c.strokeStyle = ink(0.8); c.lineWidth = 1.3;
+      COURSES.forEach((r) => { c.beginPath(); for (let i = 0; i <= 60; i++) c.lineTo(...along(r, i / 60)); c.stroke(); });
+    }
     function draw(t) {
       const sky = ctx.createLinearGradient(0, 0, 0, height);
       sky.addColorStop(0, rgba(paint.sky[0])); sky.addColorStop(0.55, rgba(paint.sky[1])); sky.addColorStop(1, rgba(paint.sky[2]));
@@ -336,22 +364,20 @@
           ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2); ctx.fill();
         }
       }
-      const step = 8;
-      WAVES.forEach((w, i) => {
-        ctx.beginPath(); ctx.moveTo(0, height);
-        for (let x = 0; x <= width + step; x += step) ctx.lineTo(x, waveY(w, x, t));
-        ctx.lineTo(width, height); ctx.closePath();
-        ctx.fillStyle = rgba(paint.waves[i]); ctx.fill();
-        ctx.beginPath();
-        for (let x = 0; x <= width + step; x += step) { const y = waveY(w, x, t); if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-        ctx.strokeStyle = rgba(paint.crest, w.crest); ctx.lineWidth = 1.2; ctx.stroke();
+      const faint = paint.night ? FAINT.night : FAINT.day;
+      ctx.globalAlpha = faint; ctx.drawImage(chart, 0, 0, width, height); ctx.globalAlpha = Math.min(1, faint * 1.5);
+      COURSES.forEach((r) => {
+        const u = (t * 0.000012 + r[8]) % 1; const [x, y] = along(r, u); const [x2, y2] = along(r, Math.min(1, u + 0.01));
+        ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(y2 - y, x2 - x)); ctx.fillStyle = ink(1);
+        ctx.beginPath(); ctx.moveTo(11, 0); ctx.quadraticCurveTo(3, -5, -9, -4); ctx.lineTo(-9, 4); ctx.quadraticCurveTo(3, 5, 11, 0); ctx.fill(); ctx.restore();
       });
+      ctx.globalAlpha = 1;
     }
     const loop = (t) => { draw(t); frame = window.requestAnimationFrame(loop); };
     function stop() { if (frame !== null) window.cancelAnimationFrame(frame); frame = null; }
     function start() { stop(); readPaint(); resize(); if (still.matches) draw(0); else frame = window.requestAnimationFrame(loop); }
     window.addEventListener('resize', () => { if (frame === null && $('#login').classList.contains('hidden')) return; resize(); if (still.matches) draw(0); });
-    themeListeners.push(() => { if ($('#login').classList.contains('hidden')) return; readPaint(); if (still.matches) draw(0); });
+    themeListeners.push(() => { if ($('#login').classList.contains('hidden')) return; readPaint(); drawChart(); if (still.matches) draw(0); });
     return { start, stop };
   })();
 

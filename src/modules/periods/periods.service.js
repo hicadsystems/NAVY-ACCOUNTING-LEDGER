@@ -3,37 +3,49 @@
 /*
  * Month-end. One person sends the open month for closing, another approves; the checks run at both, the second time
  * with the month locked, so nothing can be posted between the check and the close. Months close in order: only the open
- * one can be, and closing it opens the next. There is no way to open a closed month again.
+ * one can be, and closing it opens the next. There is no way to open a closed month again, so a month that has not begun
+ * is never closed; one that has begun and not ended can be, and the page says so.
  *
  * Working choice A4 (docs/legacy/differences.md 4.2): closing posts nothing, and every check below stops it. Payroll's
  * checks join them with the payroll package.
  */
 const audit = require('../../shared/audit');
+const clock = require('../../shared/clock');
 const periods = require('../../shared/period');
 const { person } = require('../../shared/person');
 const { AppError, conflict } = require('../../shared/errors');
 const { paging, readReason } = require('../../shared/request');
 const ledger = require('../ledger/ledger.api');
+const opening = require('../opening/opening.repo');
 const repo = require('./periods.repo');
 
 const OWN_TEXT = 'You asked for this, so another person must approve it.';
 
+const dmy = (iso) => iso.split('-').reverse().join('/');
+const hasBegun = (period) => periods.firstDay(period) <= clock.today();
+const notBegun = (period) => `${periods.label(period)} has not begun`;
+
 /**
- * What stands between a month and its close. count 0 is done. The pages work out the balances of this month only, so
- * they open at once however long the books are; `whole` goes over every month, as sending and approving a close do.
+ * What stands between a month and its close: count 0 is done, `says` is what a check that is not done reads as.
+ * rebuild: which balances are worked out again from the journal. 'month', this month's, for the Month-End page, which
+ * must open at once however long the books are; 'all', every month's, when a close is sent and when it is approved;
+ * 'none' for the dashboard, which shows what the nightly check found.
  */
-async function checks(fundId, period, { whole = false } = {}, conn = null) {
+async function checks(fundId, period, { rebuild = 'month' } = {}, conn = null) {
   const docs = await repo.unposted(fundId, period, conn);
   const trial = await ledger.trialAgrees(fundId, period, conn);
-  const rebuilt = await ledger.check(whole ? { fundId } : { fundId, period }, conn);
+  const whole = rebuild === 'all';
+  const rebuilt = rebuild === 'none' ? null : await ledger.check(whole ? { fundId } : { fundId, period }, conn);
   const count = (n) => Number.parseInt(n, 10);
   const list = [
+    { key: 'begun', title: `${periods.label(period)} has begun`, count: hasBegun(period) ? 0 : 1, says: notBegun(period), detail: `It begins on ${dmy(periods.firstDay(period))}. A closed month is not opened again.`, href: '' },
+    { key: 'opening', title: 'Opening balances waiting for approval', count: await opening.countWaiting(fundId, conn), says: 'Opening balances are waiting for approval', detail: 'Approve or reject them: they are dated in the open month.', href: 'accounts/opening' },
     { key: 'waiting', title: 'Documents waiting for approval', count: count(docs.waiting), detail: 'Approve or reject them.', href: 'accounts/documents' },
     { key: 'draft', title: 'Drafts and rejected documents', count: count(docs.unfinished), detail: 'Send them for approval or discard them.', href: 'accounts/documents' },
     { key: 'balance', title: 'Trial balance debits equal credits', count: trial.agrees ? 0 : 1, detail: 'The difference must be found first.', href: 'accounts/trial-balance' },
-    { key: 'rebuild', title: whole ? 'Balances of every month agree with the journal' : 'Balances of this month agree with the journal', count: rebuilt.problems.length, detail: 'Every balance is worked out again from the postings. Tell the administrator: the daily check names each difference.', href: '' },
-  ];
-  return { list: list.map((c) => ({ ...c, blocks: true })), blocking: list.filter((c) => c.count > 0).length };
+    rebuilt && { key: 'rebuild', title: whole ? 'Balances of every month agree with the journal' : 'Balances of this month agree with the journal', count: rebuilt.problems.length, detail: 'Every balance is worked out again from the postings. Tell the administrator: the daily check names each difference.', href: '' },
+  ].filter(Boolean).map((c) => ({ ...c, blocks: true, says: c.says || `${c.title}: ${c.count}` }));
+  return { list, blocking: list.filter((c) => c.count > 0).length };
 }
 
 async function monthEnd(fund, user) {
@@ -41,7 +53,7 @@ async function monthEnd(fund, user) {
   const waiting = await repo.waitingRequest(fund.id);
   return {
     fund: fund.name, period: fund.period, month: periods.label(fund.period), next: periods.label(periods.next(fund.period)),
-    checks: found.list, blocking: found.blocking,
+    checks: found.list, blocking: found.blocking, begun: hasBegun(fund.period), ended: periods.lastDay(fund.period) < clock.today(), lastDay: periods.lastDay(fund.period),
     request: waiting ? { by: person(waiting, 'requested'), at: waiting.requested_at, own: waiting.requested_by === user.id } : null,
   };
 }
@@ -56,9 +68,10 @@ async function closedMonths(fund, query) {
   };
 }
 
-/** Throws unless every check is done. */
+/** Throws unless the month has begun and every check is done. */
 async function assertClosable(fund, period, conn) {
-  const { list, blocking } = await checks(fund.id, period, { whole: true }, conn);
+  if (!hasBegun(period)) throw conflict(`${notBegun(period)}, so it cannot be closed. It begins on ${dmy(periods.firstDay(period))}.`, 'MONTH_NOT_BEGUN');
+  const { list, blocking } = await checks(fund.id, period, { rebuild: 'all' }, conn);
   if (!blocking) return;
   const [first] = list.filter((c) => c.count > 0);
   throw conflict(`${periods.label(period)} cannot be closed yet: ${first.title.toLowerCase()} (${first.count})${blocking > 1 ? `, and ${blocking - 1} more` : ''}.`, 'MONTH_NOT_READY');

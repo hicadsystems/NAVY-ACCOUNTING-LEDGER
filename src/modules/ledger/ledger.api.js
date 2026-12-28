@@ -51,10 +51,12 @@
  *   balancesByFund({ accountId | mainId }, conn)                       incomeAndExpenses(fundId, from, to, conn)
  *   latestEntries(fundId, limit, conn)  hasEntries(fundId, conn)       isPosted(accountId, conn)
  *   check({ fundId }, conn)             every difference between the journal and the balances (ledger.check.js)
+ *   lastCheck(fundId)                   what the nightly check found last: { checked_at, differences } or null
  *   accountSql                          CODE, NAME, ORDER, JOIN: how an account is named in a query; OF_FUND: which are a fund's
  */
 const service = require('./ledger.service');
 const accountSql = require('./ledger.accounts');
 const { check } = require('./ledger.check');
+const { last: lastCheck } = require('./ledger.check.repo');
 
-module.exports = { ...service, check, accountSql };
+module.exports = { ...service, check, lastCheck, accountSql };

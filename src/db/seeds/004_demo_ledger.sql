@@ -73,8 +73,8 @@ SELECT d.code, d.name, d.started_on, c.id, l.id, b.id, t.id, i.id, n.id, s.id
   JOIN accounts s ON s.code = '3010-0001';
 
 -- the first open month, only for a fund that has no month yet: the months after it are opened by month-end
-INSERT INTO fund_periods (fund_id, period, status)
-SELECT f.id, DATE_FORMAT(f.started_on, '%Y%m'), 'open'
+INSERT INTO fund_periods (fund_id, open_fund_id, period, status)
+SELECT f.id, f.id, DATE_FORMAT(f.started_on, '%Y%m'), 'open'
   FROM funds f
  WHERE f.code IN ('NVP', 'DPF', 'WLF', 'CRF')
    AND NOT EXISTS (SELECT 1 FROM (SELECT fund_id FROM fund_periods) p WHERE p.fund_id = f.id);

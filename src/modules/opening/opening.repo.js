@@ -1,6 +1,9 @@
 'use strict';
 
-/* Opening balances' SQL. */
+/*
+ * Opening balances' SQL. live_fund_id is what makes "loaded once" true in the database: the fund until the file is
+ * rejected, NULL then. The table's own check refuses a write that forgets it.
+ */
 const db = require('../../db');
 const { personColumns, personJoin } = require('../../shared/person');
 const { accountSql } = require('../ledger/ledger.api');
@@ -17,6 +20,10 @@ async function live(fundId, conn = null) {
     [fundId],
     conn
   ))[0] || null;
+}
+
+async function countWaiting(fundId, conn = null) {
+  return (await db.query("SELECT COUNT(*) AS n FROM opening_balances WHERE live_fund_id = ? AND status = 'waiting'", [fundId], conn))[0].n;
 }
 
 async function lockLive(fundId, conn) {
@@ -62,7 +69,7 @@ async function controlCodes(conn = null) {
 }
 
 async function insert(o, conn) {
-  const res = await db.query('INSERT INTO opening_balances (fund_id, file_name, total, entered_by, created_by) VALUES (?, ?, ?, ?, ?)', [o.fundId, o.fileName, o.total, o.enteredBy, o.enteredBy], conn);
+  const res = await db.query("INSERT INTO opening_balances (fund_id, live_fund_id, file_name, status, total, entered_by, created_by) VALUES (?, ?, ?, 'waiting', ?, ?, ?)", [o.fundId, o.fundId, o.fileName, o.total, o.enteredBy, o.enteredBy], conn);
   return res.insertId;
 }
 
@@ -78,7 +85,7 @@ async function markLoaded(id, by, documentId, conn) {
 }
 
 async function markRejected(id, by, reason, conn) {
-  await db.query("UPDATE opening_balances SET status = 'rejected', decided_by = ?, decided_at = NOW(), reason = ? WHERE id = ?", [by, reason, id], conn);
+  await db.query("UPDATE opening_balances SET status = 'rejected', live_fund_id = NULL, decided_by = ?, decided_at = NOW(), reason = ? WHERE id = ?", [by, reason, id], conn);
 }
 
-module.exports = { live, lockLive, lastRejected, countLines, lines, accountsByCode, controlCodes, insert, insertLines, markLoaded, markRejected };
+module.exports = { live, countWaiting, lockLive, lastRejected, countLines, lines, accountsByCode, controlCodes, insert, insertLines, markLoaded, markRejected };

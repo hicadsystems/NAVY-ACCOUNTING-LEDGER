@@ -100,14 +100,14 @@ test('a posting and the closing of its month: wholly before it, or refused', asy
   const close = db.transaction(async (tx) => {
     await tx.query("SELECT id FROM fund_periods WHERE fund_id = ? AND period = '202612' FOR UPDATE", [w.funds.b]);
     [inside] = await tx.query('SELECT COUNT(*) AS n FROM journal_entries WHERE fund_id = ? FOR SHARE', [w.funds.b]);
-    await tx.query("UPDATE fund_periods SET status = 'closed' WHERE fund_id = ? AND period = '202612'", [w.funds.b]);
+    await tx.query("UPDATE fund_periods SET status = 'closed', open_fund_id = NULL WHERE fund_id = ? AND period = '202612'", [w.funds.b]);
   });
   const tried = await Promise.allSettled([...Array.from({ length: 20 }, () => post(entry([[w.acc.stationery, '1.00'], [w.acc.bankB, null, '1.00']], { fundId: w.funds.b }))), close]);
   const refused = tried.filter((t) => t.status === 'rejected');
   assert.ok(refused.every((t) => t.reason.code === 'PERIOD_NOT_OPEN'), refused.map((t) => t.reason.message).join('\n'));
   const [after] = await db.query('SELECT COUNT(*) AS n FROM journal_entries WHERE fund_id = ?', [w.funds.b]);
   assert.equal(after.n, inside.n, 'an entry was posted after the month closed');
-  await db.query("UPDATE fund_periods SET status = 'open' WHERE fund_id = ? AND period = '202612'", [w.funds.b]);
+  await db.query("UPDATE fund_periods SET status = 'open', open_fund_id = fund_id WHERE fund_id = ? AND period = '202612'", [w.funds.b]);
 });
 
 test('a deadlock is tried again, and the work is done once', async () => {

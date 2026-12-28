@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * Every day: ledger:check over every fund. When it finds a difference it writes to every active administrator, naming
+ * Every day: ledger:check over every fund, one after another, and what each gave is kept for the dashboard. When it finds a difference it writes to every active administrator, naming
  * each one; when it finds none it only leaves its note in job_runs.
  */
 const jobs = require('../../shared/jobs');
@@ -13,7 +13,14 @@ const { check } = require('./ledger.check');
 const MAX_IN_MAIL = 50;
 
 jobs.register('ledger.check', async ({ tx, today }) => {
-  const found = await check({}, tx.connection);
+  const found = { entries: 0, balances: 0, problems: [] };
+  for (const fundId of await repo.fundIds(tx.connection)) {
+    const one = await check({ fundId }, tx.connection);
+    await repo.keep(fundId, one, tx.connection);
+    found.entries += one.entries;
+    found.balances += one.balances;
+    found.problems.push(...one.problems);
+  }
   const n = found.problems.length;
   const what = `${found.entries} entries, ${found.balances} balances`;
   if (!n) return `the balances agree with the journal (${what})`;

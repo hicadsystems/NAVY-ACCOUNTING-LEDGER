@@ -1,5 +1,6 @@
 -- UP
--- Closing a month: one person asks, another approves. One request waits per fund at a time.
+-- Closing a month: one person asks, another approves. One request waits per fund at a time: waiting_fund_id is the fund
+-- while it waits and NULL after, unique, and tied to the status by the check (as fund_periods.open_fund_id is).
 CREATE TABLE month_end_requests (
   id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
   fund_id         INT UNSIGNED NOT NULL,
@@ -10,7 +11,7 @@ CREATE TABLE month_end_requests (
   decided_by      INT UNSIGNED NULL,
   decided_at      DATETIME     NULL,
   reason          VARCHAR(255) NULL,
-  waiting_fund_id INT UNSIGNED GENERATED ALWAYS AS (IF(status = 'waiting', fund_id, NULL)) VIRTUAL,
+  waiting_fund_id INT UNSIGNED NULL,
   created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   created_by      INT UNSIGNED NULL,
@@ -19,10 +20,12 @@ CREATE TABLE month_end_requests (
   KEY idx_month_end_fund (fund_id, period),
   CONSTRAINT fk_month_end_period FOREIGN KEY (fund_id, period) REFERENCES fund_periods (fund_id, period),
   CONSTRAINT fk_month_end_requested FOREIGN KEY (requested_by) REFERENCES users (id),
-  CONSTRAINT fk_month_end_decided FOREIGN KEY (decided_by) REFERENCES users (id)
+  CONSTRAINT fk_month_end_decided FOREIGN KEY (decided_by) REFERENCES users (id),
+  CONSTRAINT ck_month_end_waiting CHECK (waiting_fund_id <=> IF(status = 'waiting', fund_id, NULL))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Requests to close a month.';
 
--- The balances the books start from: one file waiting or loaded per fund (live_fund_id is unique), so they load once.
+-- The balances the books start from: one file waiting or loaded per fund, so they load once:
+-- live_fund_id is the fund until the file is rejected and NULL then, unique, and tied to the status by the check.
 CREATE TABLE opening_balances (
   id           INT UNSIGNED  NOT NULL AUTO_INCREMENT,
   fund_id      INT UNSIGNED  NOT NULL,
@@ -35,7 +38,7 @@ CREATE TABLE opening_balances (
   decided_at   DATETIME      NULL,
   reason       VARCHAR(255)  NULL,
   document_id  INT UNSIGNED  NULL,
-  live_fund_id INT UNSIGNED  GENERATED ALWAYS AS (IF(status = 'rejected', NULL, fund_id)) VIRTUAL,
+  live_fund_id INT UNSIGNED  NULL,
   created_at   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at   DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   created_by   INT UNSIGNED  NULL,
@@ -45,7 +48,8 @@ CREATE TABLE opening_balances (
   CONSTRAINT fk_opening_balances_fund FOREIGN KEY (fund_id) REFERENCES funds (id),
   CONSTRAINT fk_opening_balances_entered FOREIGN KEY (entered_by) REFERENCES users (id),
   CONSTRAINT fk_opening_balances_decided FOREIGN KEY (decided_by) REFERENCES users (id),
-  CONSTRAINT fk_opening_balances_document FOREIGN KEY (document_id) REFERENCES documents (id)
+  CONSTRAINT fk_opening_balances_document FOREIGN KEY (document_id) REFERENCES documents (id),
+  CONSTRAINT ck_opening_balances_live CHECK (live_fund_id <=> IF(status = 'rejected', NULL, fund_id))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Opening balances uploaded for a fund.';
 
 CREATE TABLE opening_balance_lines (

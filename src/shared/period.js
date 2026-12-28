@@ -8,6 +8,8 @@
  *   previous('202601')   '202512'
  *   compare(a, b)        -1, 0 or 1
  *   label('202612')      'December 2026'
+ *   firstDay('202612')   '2026-12-01'
+ *   lastDay('202612')    '2026-12-31'
  */
 const CODE = /^([1-9]\d{3})(0[1-9]|1[0-2])$/;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -47,4 +49,15 @@ function label(value) {
   return `${MONTHS[month - 1]} ${year}`;
 }
 
-module.exports = { PeriodError, parse, next, previous, compare, label };
+function firstDay(value) {
+  const { code } = parse(value);
+  return `${code.slice(0, 4)}-${code.slice(4)}-01`;
+}
+
+function lastDay(value) {
+  const { year, month } = parse(value);
+  // day 0 of the next month
+  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+}
+
+module.exports = { PeriodError, parse, next, previous, compare, label, firstDay, lastDay };

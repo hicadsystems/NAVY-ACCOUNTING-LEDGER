@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * The questions ledger.check.js asks. Reads only. Each takes the scope: { fundId } or {} for every fund, and with
+ * The questions ledger.check.js asks, and what the nightly check keeps. The questions only read. Each takes the scope: { fundId } or {} for every fund, and with
  * `period` one month only: what is kept for that month, and the entries dated in it.
  */
 const db = require('../../db');
@@ -134,6 +134,20 @@ async function counts(scope, conn) {
   return rows[0];
 }
 
+async function fundIds(conn) {
+  return (await db.query('SELECT id FROM funds ORDER BY id', [], conn)).map((f) => f.id);
+}
+
+/** Keeps what the nightly check found in a fund. */
+async function keep(fundId, { entries: made, balances, problems }, conn) {
+  await db.query('INSERT INTO ledger_checks (fund_id, entries, balances, differences) VALUES (?, ?, ?, ?)', [fundId, made, balances, problems.length], conn);
+}
+
+/** The last nightly check of a fund: { checked_at, differences }, or null when none has run. */
+async function last(fundId, conn = null) {
+  return (await db.query('SELECT checked_at, differences FROM ledger_checks WHERE fund_id = ? ORDER BY id DESC LIMIT 1', [fundId], conn))[0] || null;
+}
+
 /** Active administrators with an e-mail address: who the daily check writes to. */
 async function administrators(conn = null) {
   return db.query(
@@ -144,4 +158,4 @@ async function administrators(conn = null) {
   );
 }
 
-module.exports = { movements, entries, strayLines, reversals, sourceKeys, documents, counts, administrators };
+module.exports = { movements, entries, strayLines, reversals, sourceKeys, documents, counts, fundIds, keep, last, administrators };

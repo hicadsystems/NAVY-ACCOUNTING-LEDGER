@@ -22,8 +22,8 @@ const post = (date, lines, fundId = w.funds.a) => ledger.transaction((tx) => {
   });
 });
 async function openMonth(period) {
-  await db.query("UPDATE fund_periods SET status = 'closed' WHERE fund_id = ? AND status = 'open'", [w.funds.a]);
-  await db.query("UPDATE fund_periods SET status = 'open' WHERE fund_id = ? AND period = ?", [w.funds.a, period]);
+  await db.query("UPDATE fund_periods SET status = 'closed', open_fund_id = NULL WHERE fund_id = ? AND status = 'open'", [w.funds.a]);
+  await db.query("UPDATE fund_periods SET status = 'open', open_fund_id = fund_id WHERE fund_id = ? AND period = ?", [w.funds.a, period]);
 }
 
 /*

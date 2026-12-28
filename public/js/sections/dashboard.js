@@ -18,8 +18,18 @@ import { statTile } from '../ui/stat-tile.js';
 import { getUser } from '../shell/session.js';
 import { plural, tileRow } from './accounts-common.js';
 import { openDocument } from './accounts-document.js';
+import { stamp } from './admin-common.js';
 
 const ROW = 'flex w-full items-center gap-3 border-t border-border px-4 py-2.5 text-left first:border-t-0 hover:bg-subtle';
+
+/** What the nightly check of the balances found last, and when: nothing is worked out here. */
+function nightly(check) {
+  const cls = 'mt-3 border-t border-border pt-3 text-xs text-muted-foreground';
+  if (!check) return h('p', { className: cls, text: 'The nightly check of the balances has not run yet.' });
+  const when = `Nightly check of the balances, ${stamp(check.at)}`;
+  if (!check.differences) return h('p', { className: cls, text: `${when}: they agree with the journal.` });
+  return h('p', { className: `${cls} !text-error`, role: 'alert', text: `${when}: ${plural(check.differences, 'difference')} from the journal. Tell the administrator and do not close the month.` });
+}
 
 export async function mountDashboard(outlet, { info } = {}) {
   const title = info ? info.title : 'Dashboard';
@@ -68,8 +78,9 @@ export async function mountDashboard(outlet, { info } = {}) {
       ], w))
       : emptyState({ icon: 'circle-check', title: 'Nothing Is Waiting' }), f.waitingCount > f.waiting.length ? ['All', '#accounts/documents?status=waiting'] : null);
     const monthEnd = f.monthEnd ? panel(`Month-End, ${d.month}`, h('div', { className: 'p-4 text-sm' }, [
-      h('p', { text: f.monthEnd.blocking ? `${plural(f.monthEnd.blocking, 'check still stops', 'checks still stop')} the month from being closed.` : 'Nothing stops the month from being closed.' }),
-      h('ul', { className: 'mt-2 space-y-1.5' }, f.monthEnd.checks.map((c) => h('li', { className: 'flex items-start gap-2' }, [icon('circle-alert', 'icon mt-0.5 flex-none text-warning'), h('span', { text: `${c.title}: ${c.count}` })]))),
+      h('p', { text: f.monthEnd.blocking ? `${plural(f.monthEnd.blocking, 'check still stops', 'checks still stop')} the month from being closed.` : 'Nothing here stops the month from being closed. Month-End works out its balances again.' }),
+      h('ul', { className: 'mt-2 space-y-1.5' }, f.monthEnd.checks.map((c) => h('li', { className: 'flex items-start gap-2' }, [icon('circle-alert', 'icon mt-0.5 flex-none text-warning'), h('span', { text: c })]))),
+      nightly(f.monthEnd.lastCheck),
     ]), ['Open', '#accounts/month-end']) : null;
     const latest = panel('Latest Postings', f.latest.length
       ? f.latest.map((p) => row(words(`${p.number} · ${p.narration}`, `${formatDisplayDate(p.date)} · ${p.kindLabel}`, p.amount), { documentId: p.id }))

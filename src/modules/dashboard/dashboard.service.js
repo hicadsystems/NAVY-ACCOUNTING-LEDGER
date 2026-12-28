@@ -39,8 +39,14 @@ async function figures(fund, user) {
 
   let monthEnd = null;
   if (can(user, 'accounts.monthend', 'view')) {
-    const found = await periodsService.checks(fund.id, fund.period);
-    monthEnd = { blocking: found.blocking, checks: found.list.filter((c) => c.count > 0).map((c) => ({ title: c.title, count: c.count })) };
+    // the balances are not worked out here: everybody opens this page. Month-End works them out, and so does the night
+    const found = await periodsService.checks(fund.id, fund.period, { rebuild: 'none' });
+    const night = await ledger.lastCheck(fund.id);
+    monthEnd = {
+      blocking: found.blocking,
+      checks: found.list.filter((c) => c.count > 0).map((c) => c.says),
+      lastCheck: night && { at: night.checked_at, differences: night.differences },
+    };
   }
   return {
     cash: money.toDecimal(cash),

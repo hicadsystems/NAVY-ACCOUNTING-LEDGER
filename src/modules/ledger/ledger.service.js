@@ -327,8 +327,6 @@ async function balance({ fundId, accountId, upTo = LAST }, conn = null) {
   return money.toDecimal(net(await repo.movement(fundId, accountId, null, periods.parse(upTo).code, conn)));
 }
 
-const firstDay = (p) => `${p.slice(0, 4)}-${p.slice(4)}-01`;
-const lastDay = (p) => new Date(Date.UTC(Number.parseInt(p.slice(0, 4), 10), Number.parseInt(p.slice(4), 10), 0)).toISOString().slice(0, 10);
 
 /**
  * One account from a month to a month: what was brought forward, a page of its lines with the balance after each, the
@@ -336,8 +334,8 @@ const lastDay = (p) => new Date(Date.UTC(Number.parseInt(p.slice(0, 4), 10), Num
  */
 async function history({ fundId, accountId, from, to, page = 1, pageSize = 25 }) {
   if (periods.compare(from, to) > 0) throw validationError('The first month is after the last.', { from: 'Not after the last month.' });
-  const first = firstDay(from);
-  const last = lastDay(to);
+  const first = periods.firstDay(from);
+  const last = periods.lastDay(to);
   return atOneMoment(async (conn) => {
     const before = net(await repo.movement(fundId, accountId, null, periods.previous(from), conn));
     const moved = await repo.movement(fundId, accountId, from, to, conn);

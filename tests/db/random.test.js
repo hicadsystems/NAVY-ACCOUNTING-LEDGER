@@ -77,8 +77,8 @@ test(`random postings and reversals (SEED=${SEED})`, async () => {
   }
 
   for (const period of MONTHS) {
-    await db.query("UPDATE fund_periods SET status = 'closed' WHERE status = 'open'");
-    await db.query("UPDATE fund_periods SET status = 'open' WHERE period = ?", [period]);
+    await db.query("UPDATE fund_periods SET status = 'closed', open_fund_id = NULL WHERE status = 'open'");
+    await db.query("UPDATE fund_periods SET status = 'open', open_fund_id = fund_id WHERE period = ?", [period]);
     const date = () => `${period.slice(0, 4)}-${period.slice(4)}-${String(1 + upTo(28)).padStart(2, '0')}`;
     // the choices are made here, one after another, so that the seed alone decides them; only the posting is at once
     const work = Array.from({ length: Math.ceil(POSTINGS / MONTHS.length) }, () => {

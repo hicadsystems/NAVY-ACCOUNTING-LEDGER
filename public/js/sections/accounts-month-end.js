@@ -54,9 +54,12 @@ export async function mountMonthEnd(outlet) {
 
     const stops = `${plural(m.blocking, 'check stops', 'checks stop')} it.`;
     const banners = [];
+    // closing before the last day is allowed, and said twice: here and where it is confirmed
+    const early = m.begun && !m.ended ? `${m.month} has not ended: its last day is ${formatDisplayDate(m.lastDay)}. Once it is closed, nothing more dated in it can be posted.` : '';
     if (m.request) banners.push(m.request.own ? ownNote('this request') : note(`${m.request.by ? m.request.by.name : 'Someone'} asked for ${m.month} to be closed on ${formatDisplayDate(m.request.at)}.`));
     if (m.blocking) banners.push(note(`${m.month} cannot be closed yet: ${stops}`, 'error'));
-    else if (!m.request) banners.push(note(`Nothing stops ${m.month} from being closed.`, 'success'));
+    if (early) banners.push(note(early));
+    if (!m.blocking && !m.request) banners.push(note(`Nothing stops ${m.month} from being closed.`, 'success'));
     top.replaceChildren(
       pageHeader({ title: `Month-End, ${m.month}`, subtitle: `${m.fund}: close the open month and move to ${m.next}`, actions: buttons }),
       h('div', { className: 'space-y-4' }, [
@@ -67,7 +70,7 @@ export async function mountMonthEnd(outlet) {
     );
 
     async function send() {
-      if (!(await confirmDialog({ title: 'Send for Closing', message: `Ask for ${m.month} of ${m.fund} to be closed? A second person approves it.`, confirmLabel: 'Send' }))) return;
+      if (!(await confirmDialog({ title: 'Send for Closing', message: `Ask for ${m.month} of ${m.fund} to be closed? A second person approves it.${early ? ` ${early}` : ''}`, confirmLabel: 'Send' }))) return;
       const { error } = await attempt(buttons, () => api.post('/api/periods/month-end'));
       if (!error) toast('Month-end sent for approval.');
       await load();
@@ -75,7 +78,7 @@ export async function mountMonthEnd(outlet) {
     async function approve() {
       let done = null;
       const ok = await confirmAnd({
-        reason: `Close ${m.month} of ${m.fund}. Nothing more can then be posted to it.`, confirmLabel: 'Approve and Close', buttons,
+        reason: `Close ${m.month} of ${m.fund}. ${early || 'Nothing more can then be posted to it.'}`, confirmLabel: 'Approve and Close', buttons,
         work: async () => { done = (await api.post('/api/periods/month-end/approve')).data; },
       });
       if (!ok) { await load(); return; }

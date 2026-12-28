@@ -10,7 +10,9 @@ const crypto = require('crypto');
 process.env.TEST_POOL = '50';
 const h = require('./harness').open('documents');
 const { start, EVERY } = require('./api');
+const clock = require('../../src/shared/clock');
 const excel = require('../../src/shared/excel');
+const openingService = require('../../src/modules/opening/opening.service');
 const ledger = require('../../src/modules/ledger/ledger.api');
 
 const { db } = h;
@@ -20,6 +22,9 @@ let ada;
 let ben;
 let cyn;
 const D = '2026-12-10';
+// the day it is for these tests, in Nigeria: they close months, and a month that has not begun is not closed
+let day = '2026-12-31';
+clock.today = () => day;
 
 test.before(async () => {
   await h.create();
@@ -230,13 +235,20 @@ test('month-end: what waits stops it, two people close it, the next month opens,
   const stops = async () => Object.fromEntries(ok(await ada.get('/api/periods/month-end')).checks.map((c) => [c.key, c.count]));
   // one document was rejected in an earlier test: it stops the month until it is discarded
   const waiting = await make(ada, '3.00');
-  assert.deepEqual(await stops(), { waiting: 1, draft: 1, balance: 0, rebuild: 0 });
+  assert.deepEqual(await stops(), { begun: 0, opening: 0, waiting: 1, draft: 1, balance: 0, rebuild: 0 });
   no(await ada.post('/api/periods/month-end'), 409, 'MONTH_NOT_READY');
   ok(await ben.post(`/api/documents/${waiting.id}/approve`, at(waiting)));
-  assert.deepEqual(await stops(), { waiting: 0, draft: 1, balance: 0, rebuild: 0 });
+  assert.deepEqual(await stops(), { begun: 0, opening: 0, waiting: 0, draft: 1, balance: 0, rebuild: 0 });
   no(await ada.post('/api/periods/month-end'), 409, 'MONTH_NOT_READY');
   const [rejected] = ok(await ada.get('/api/documents?status=rejected'));
   ok(await ada.del(`/api/documents/${rejected.id}`, at(ok(await ada.get(`/api/documents/${rejected.id}`)))));
+  // opening balances that wait would be loaded a month late: they stop it too
+  const columns = [{ key: 'account', header: 'Account Number' }, { key: 'debit', header: 'Debit' }, { key: 'credit', header: 'Credit' }];
+  const balances = await excel.buildListWorkbook('Opening Balances', columns, [{ account: '1010-0001', debit: '50.00', credit: '' }, { account: '3010-0001', debit: '', credit: '50.00' }]);
+  ok(await ada.file('/api/opening', balances), 201);
+  assert.deepEqual(await stops(), { begun: 0, opening: 1, waiting: 0, draft: 0, balance: 0, rebuild: 0 });
+  assert.equal(no(await ada.post('/api/periods/month-end'), 409, 'MONTH_NOT_READY').message, 'December 2026 cannot be closed yet: opening balances waiting for approval (1).');
+  ok(await ben.post('/api/opening/reject', { reason: 'Not these' }));
   const me = ok(await ada.get('/api/periods/month-end'));
   assert.equal(me.blocking, 0, JSON.stringify(me.checks));
   ok(await ada.post('/api/periods/month-end'), 201);
@@ -247,6 +259,9 @@ test('month-end: what waits stops it, two people close it, the next month opens,
   const late = await make(ada, '4.00');
   no(await ben.post('/api/periods/month-end/approve'), 409, 'MONTH_NOT_READY');
   ok(await ben.post(`/api/documents/${late.id}/approve`, at(late)));
+  ok(await ada.file('/api/opening', balances), 201);
+  no(await ben.post('/api/periods/month-end/approve'), 409, 'MONTH_NOT_READY');
+  ok(await ben.post('/api/opening/reject', { reason: 'Not these' }));
 
   // twenty documents are entered and approved while the month is closed by ben: all in it, or refused
   const docs = [];
@@ -263,6 +278,10 @@ test('month-end: what waits stops it, two people close it, the next month opens,
   for (const p of await Promise.all(approving)) ok(p);
   const [left] = await db.query("SELECT COUNT(*) AS n FROM documents WHERE fund_id = ? AND period = '202612' AND status NOT IN ('posted', 'reversed')", [w.funds.a]);
   assert.equal(left.n, 0, 'a document was left behind in a closed month');
+
+  // balances sent by someone whose page still had December: refused, not left to be loaded in January
+  await assert.rejects(openingService.send({ id: w.funds.a, name: 'Alpha Fund', code: 'ALP', period: '202612' }, { originalname: 'late.xlsx', buffer: balances }, w.people.enter), { code: 'PERIOD_NOT_OPEN' });
+  assert.equal((await db.query("SELECT COUNT(*) AS n FROM opening_balances WHERE fund_id = ? AND status = 'waiting'", [w.funds.a]))[0].n, 0);
 
   assert.match(no(await ada.post('/api/documents', body('1.00')), 422).message, /January 2027 is the open month/);
   const [row] = ok(await ada.get('/api/periods/closed'));
@@ -283,6 +302,58 @@ test('a closed month’s posting is put right by a reversal in the open month', 
   await clean();
 });
 
+test('a month that has not begun is not closed; one that has begun and not ended is, and the page says it has not', async () => {
+  const [d] = ok(await ada.get('/api/documents?month=202701&status=waiting'));
+  if (d) ok(await cyn.post(`/api/documents/${d.id}/approve`, at(ok(await ada.get(`/api/documents/${d.id}`)))));
+  const page = async () => ok(await ada.get('/api/periods/month-end'));
+  const begun = (p) => p.checks.filter((c) => c.key === 'begun').map((c) => [c.count, c.says])[0];
+  const told = 'January 2027 has not begun, so it cannot be closed. It begins on 01/01/2027.';
+
+  day = '2026-12-31';
+  let now = await page();
+  assert.deepEqual([now.month, now.begun, now.ended, begun(now)], ['January 2027', false, false, [1, 'January 2027 has not begun']]);
+  assert.ok(now.blocking >= 1);
+  assert.equal(no(await ada.post('/api/periods/month-end'), 409, 'MONTH_NOT_BEGUN').message, told);
+
+  // its first day: allowed, with the warning
+  day = '2027-01-01';
+  now = await page();
+  assert.deepEqual([now.blocking, now.begun, now.ended, now.lastDay], [0, true, false, '2027-01-31'], JSON.stringify(now.checks));
+  ok(await ada.post('/api/periods/month-end'), 201);
+  // the approval asks the date again
+  day = '2026-12-31';
+  assert.equal(no(await ben.post('/api/periods/month-end/approve'), 409, 'MONTH_NOT_BEGUN').message, told);
+  assert.equal((await page()).month, 'January 2027');
+  ok(await ben.post('/api/periods/month-end/reject', { reason: 'Too early' }));
+
+  // its last day has not ended it; the day after has
+  day = '2027-01-31';
+  assert.equal((await page()).ended, false);
+  day = '2027-02-01';
+  assert.equal((await page()).ended, true);
+});
+
+test('the database itself allows one open month, one waiting request and one live file of opening balances', async () => {
+  const twice = (sql, params) => assert.rejects(db.query(sql, params), { code: 'ER_DUP_ENTRY' });
+  const lying = (sql, params) => assert.rejects(db.query(sql, params), { code: 'ER_CHECK_CONSTRAINT_VIOLATED' });
+  const a = w.funds.a;
+  await twice("INSERT INTO fund_periods (fund_id, open_fund_id, period, status) VALUES (?, ?, '202712', 'open')", [a, a]);
+  await lying("INSERT INTO fund_periods (fund_id, period, status) VALUES (?, '202712', 'open')", [a]);
+  await lying("INSERT INTO fund_periods (fund_id, open_fund_id, period, status) VALUES (?, ?, '202712', 'open')", [a, w.funds.b]);
+  await lying("UPDATE fund_periods SET status = 'open' WHERE fund_id = ? AND period = '202612'", [a]);
+  await lying("UPDATE fund_periods SET status = 'closed' WHERE fund_id = ? AND status = 'open'", [a]);
+  const ask = "INSERT INTO month_end_requests (fund_id, waiting_fund_id, period, status, requested_by) VALUES (?, ?, '202612', ?, ?)";
+  await db.query(ask, [a, a, 'waiting', ada.userId]);
+  await twice(ask, [a, a, 'waiting', ada.userId]);
+  await lying(ask, [a, null, 'waiting', ada.userId]);
+  await lying("UPDATE month_end_requests SET status = 'approved' WHERE waiting_fund_id = ?", [a]);
+  await db.query('DELETE FROM month_end_requests WHERE waiting_fund_id = ?', [a]);
+  const load = "INSERT INTO opening_balances (fund_id, live_fund_id, file_name, status, total, entered_by) VALUES (?, ?, 'x', ?, 1, ?)";
+  await twice(load, [w.funds.b, w.funds.b, 'waiting', ada.userId]); // Beta's were loaded in a test above
+  await lying(load, [w.funds.b, null, 'waiting', ada.userId]);
+  await lying(load, [w.funds.b, w.funds.b, 'rejected', ada.userId]);
+});
+
 test('a balance of an earlier month that is wrong stops the close, though the page looks at the open month only', async () => {
   // whatever the tests above left unposted in January goes first, so that only the balance can stop the close
   for (const d of ok(await ada.get('/api/documents?month=202701'))) {
@@ -290,6 +361,7 @@ test('a balance of an earlier month that is wrong stops the close, though the pa
     if (x.status === 'waiting') ok(await cyn.post(`/api/documents/${d.id}/approve`, at(x)));
     else if (['draft', 'rejected'].includes(x.status)) ok(await ada.del(`/api/documents/${d.id}`, at(x)));
   }
+  day = '2027-01-31';
   const only = (r) => assert.match(no(r, 409, 'MONTH_NOT_READY').message, /^January 2027 cannot be closed yet: balances of every month agree with the journal \(1\)\.$/);
   // ₦1.00 more on both sides of one December balance: the trial balance still agrees, the journal does not
   const [row] = await db.query("SELECT account_id FROM account_balances WHERE fund_id = ? AND period = '202612' LIMIT 1", [w.funds.a]);
@@ -301,6 +373,7 @@ test('a balance of an earlier month that is wrong stops the close, though the pa
   only(await ada.post('/api/periods/month-end'));
   await add('-1.00');
   await clean();
+  day = '2027-01-31';
   ok(await ada.post('/api/periods/month-end'), 201);
   // sent while all was right, then a balance goes wrong: the approval is refused as well
   await add('1.00');

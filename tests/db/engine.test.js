@@ -176,12 +176,12 @@ test('rule 6: nothing is posted to a closed month, a month not yet open, or a da
 test('rule 6: a repeat after the month has closed still says it is already posted', async () => {
   const input = entry([[w.acc.stationery, '3.00'], [w.acc.bankA, null, '3.00']]);
   const done = await post(input);
-  await db.query("UPDATE fund_periods SET status = 'closed' WHERE fund_id = ? AND period = '202612'", [w.funds.a]);
+  await db.query("UPDATE fund_periods SET status = 'closed', open_fund_id = NULL WHERE fund_id = ? AND period = '202612'", [w.funds.a]);
   try {
     assert.deepEqual(await post(input), { posted: false, entryId: done.entryId, number: done.number });
     await refused(entry([[w.acc.stationery, '3.00'], [w.acc.bankA, null, '3.00']]), 'PERIOD_NOT_OPEN');
   } finally {
-    await db.query("UPDATE fund_periods SET status = 'open' WHERE fund_id = ? AND period = '202612'", [w.funds.a]);
+    await db.query("UPDATE fund_periods SET status = 'open', open_fund_id = fund_id WHERE fund_id = ? AND period = '202612'", [w.funds.a]);
   }
 });
 

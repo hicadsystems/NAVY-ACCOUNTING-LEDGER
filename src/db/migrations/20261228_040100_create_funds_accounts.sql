@@ -61,7 +61,9 @@ ALTER TABLE funds
   ADD CONSTRAINT fk_funds_interest FOREIGN KEY (interest_account_id) REFERENCES accounts (id),
   ADD CONSTRAINT fk_funds_surplus FOREIGN KEY (surplus_account_id) REFERENCES accounts (id);
 
--- A fund's months: one open at a time (open_fund_id is unique), closed in order, never opened again.
+-- A fund's months: one open at a time, closed in order, never opened again. open_fund_id is the fund while the month is
+-- open and NULL after: it is unique, and the check ties it to the status, so the database itself allows one open month.
+-- It is an ordinary column on purpose: a dump by MariaDB's client cannot be loaded into MySQL with a generated one.
 CREATE TABLE fund_periods (
   id           INT UNSIGNED NOT NULL AUTO_INCREMENT,
   fund_id      INT UNSIGNED NOT NULL,
@@ -70,7 +72,7 @@ CREATE TABLE fund_periods (
   requested_by INT UNSIGNED NULL,
   approved_by  INT UNSIGNED NULL,
   closed_at    DATETIME     NULL,
-  open_fund_id INT UNSIGNED GENERATED ALWAYS AS (IF(status = 'open', fund_id, NULL)) VIRTUAL,
+  open_fund_id INT UNSIGNED NULL,
   created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   created_by   INT UNSIGNED NULL,
@@ -79,7 +81,8 @@ CREATE TABLE fund_periods (
   UNIQUE KEY uq_fund_periods_open (open_fund_id),
   CONSTRAINT fk_fund_periods_fund FOREIGN KEY (fund_id) REFERENCES funds (id),
   CONSTRAINT fk_fund_periods_requested FOREIGN KEY (requested_by) REFERENCES users (id),
-  CONSTRAINT fk_fund_periods_approved FOREIGN KEY (approved_by) REFERENCES users (id)
+  CONSTRAINT fk_fund_periods_approved FOREIGN KEY (approved_by) REFERENCES users (id),
+  CONSTRAINT ck_fund_periods_open CHECK (open_fund_id <=> IF(status = 'open', fund_id, NULL))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Each fund\'s months: open or closed. The row a posting and month-end both lock.';
 
 CREATE TABLE fund_rates (

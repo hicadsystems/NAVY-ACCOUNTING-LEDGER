@@ -34,7 +34,6 @@ const PAGE = 25;
 const OWN_TEXT = 'You entered these balances, so another person must approve them.';
 
 const blank = (v) => (v === '0.00' ? '' : v);
-const firstDay = (p) => `${p.slice(0, 4)}-${p.slice(4)}-01`;
 
 /** Where the fund stands: { status: 'none' | 'waiting' | 'loaded', ... }. */
 async function state(fund, user, query = {}) {
@@ -132,6 +131,8 @@ async function send(fund, file, actor) {
   const fileName = path.basename(String(file.originalname || 'opening-balances.xlsx')).replace(/[^\w .()-]/g, '_').slice(0, 150);
   try {
     await ledger.transaction(async (tx) => {
+      // no close of the month passes between this and its end, so a close always sees the file waiting
+      await ledger.holdOpenPeriod(tx, fund.id, fund.period);
       const id = await repo.insert({ fundId: fund.id, fileName, total, enteredBy: actor.userId }, tx.connection);
       await repo.insertLines(id, rows, tx.connection);
       await audit.record(tx, actor, {
@@ -157,7 +158,7 @@ async function approve(fund, actor) {
     if (o.entered_by === actor.userId) throw new AppError(403, 'SAME_PERSON', OWN_TEXT);
     const lines = await repo.lines(o.id, {}, tx.connection);
     const made = await documents.createPosted(tx, actor, {
-      fundId: fund.id, kind: 'opening', date: firstDay(fund.period), reference: 'Opening balances', narration: 'Balances brought in',
+      fundId: fund.id, kind: 'opening', date: periods.firstDay(fund.period), reference: 'Opening balances', narration: 'Balances brought in',
       sourceKey: `opening:${fund.id}`, enteredBy: o.entered_by, enteredAt: o.entered_at,
       lines: lines.map((l) => ({ accountId: l.account_id, debit: l.debit, credit: l.credit, memo: '' })),
     });

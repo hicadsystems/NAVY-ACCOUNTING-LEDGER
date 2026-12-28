@@ -167,7 +167,7 @@ export function checkRow(c) {
   const ok = c.count === 0;
   const inner = [
     h('span', { className: cx('flex h-8 w-8 flex-none items-center justify-center rounded-full', ok ? 'bg-success-soft text-success' : 'bg-error-soft text-error') }, icon(ok ? 'check' : 'x')),
-    h('span', { className: 'min-w-0 flex-1' }, [h('b', { className: 'block text-sm font-semibold', text: ok ? c.title : `${c.title}: ${c.count}` }), h('span', { className: 'block text-xs text-muted-foreground', text: ok ? 'Nothing to do.' : c.detail })]),
+    h('span', { className: 'min-w-0 flex-1' }, [h('b', { className: 'block text-sm font-semibold', text: ok ? c.title : c.says || `${c.title}: ${c.count}` }), h('span', { className: 'block text-xs text-muted-foreground', text: ok ? 'Nothing to do.' : c.detail })]),
     pill(ok ? 'Done' : 'Blocks Closing', ok ? 'success' : 'error'),
   ];
   const cls = 'flex items-center gap-3 border-t border-border px-4 py-3 first:border-t-0';

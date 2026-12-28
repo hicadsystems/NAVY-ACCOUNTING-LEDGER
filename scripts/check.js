@@ -117,6 +117,18 @@ const RULES = [
     why: 'no stored procedure, function, trigger or view: put the logic in a service and the SQL in a repo',
   },
   {
+    // MariaDB's dump gives a generated column's value and MySQL refuses it, so such a backup cannot be restored
+    name: 'generated',
+    applies: (file, kind) => kind === 'sql' || (kind === 'js' && /^(src\/|scripts\/|migrate\.js$)/.test(file) && file !== 'scripts/check.js'),
+    patterns: [
+      /\bGENERATED\s+ALWAYS\b/gi,
+      /\)\s*(?:VIRTUAL|STORED)\b/g,
+      // the short form: a column's type straight before AS (
+      /\b(?:(?:TINY|SMALL|MEDIUM|BIG)?INT|DECIMAL|NUMERIC|FLOAT|DOUBLE|CHAR|VARCHAR|TEXT|DATE|DATETIME|TIMESTAMP|TIME|YEAR|JSON|ENUM|BINARY|VARBINARY)\b(?:\s*\([^)]*\))?(?:\s+UNSIGNED)?\s+AS\s*\(/gi,
+    ],
+    why: 'no generated column: an ordinary one, tied to the others by a CHECK (CONVENTIONS.md, Database and migrations)',
+  },
+  {
     name: 'money',
     applies: (file, kind, code) => kind === 'js' && isMoneyCode(file, code),
     patterns: [/\bparseFloat\b/g, /(?<![\w$])Number\s*\(/g, /\btoFixed\b/g],

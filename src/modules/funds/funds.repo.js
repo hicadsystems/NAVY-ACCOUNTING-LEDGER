@@ -98,7 +98,7 @@ async function update(id, values, conn) {
 }
 
 async function openFirstPeriod(fundId, period, createdBy, conn) {
-  await db.query('INSERT INTO fund_periods (fund_id, period, created_by) VALUES (?, ?, ?)', [fundId, period, createdBy], conn);
+  await db.query("INSERT INTO fund_periods (fund_id, open_fund_id, period, status, created_by) VALUES (?, ?, ?, 'open', ?)", [fundId, fundId, period, createdBy], conn);
 }
 
 /** The accounts the fund names, by id, for its details. */

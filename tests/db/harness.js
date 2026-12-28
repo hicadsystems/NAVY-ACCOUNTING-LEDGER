@@ -88,7 +88,7 @@ function open(name) {
         [code, name, c, l, bank, trustee, acc.income, acc.income, acc.surplus]
       );
       for (let p = first; periods.compare(p, period) <= 0; p = periods.next(p)) {
-        await insert('INSERT INTO fund_periods (fund_id, period, status) VALUES (?, ?, ?)', [id, p, p === period ? 'open' : 'closed']);
+        await insert('INSERT INTO fund_periods (fund_id, open_fund_id, period, status) VALUES (?, ?, ?, ?)', [id, p === period ? id : null, p, p === period ? 'open' : 'closed']);
       }
       return id;
     };

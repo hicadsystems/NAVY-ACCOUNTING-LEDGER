@@ -23,6 +23,7 @@ Everything in this repository is about this system only: anything taken from NAV
 | `hicadsystems/AccountingLedger` | The old system: ASP.NET Core 2.2, EF Core, Dapper, SQL Server, Razor and Vue 2. Read only |
 | `hicadsystems/NAVALPERS` | The base app, its conventions and its way of working. Read only |
 | `hicadsystems/NAVY-PAYROLL` | The payroll the ledger reads. Read only |
+| `hicadsystems/office-internal-system` | Its security and how it sends e-mail. Read only |
 
 - The old code calls 60 stored procedures and **none of their SQL is in its repository**: loan approval, ledger
   posting, month-end, year-end, trial balance, balance sheet, claims, NAVIP and most school operations. The owner is
@@ -120,9 +121,10 @@ by the owner), Static Tables, Reports, System Administration (users, roles, audi
 | --- | --- | --- | --- |
 | WP0 | `legacy-map` | `docs/legacy/`: every page, table, upload, report and rule of the old system; keep, rename, change, add | plan |
 | WP1 | `base-app` | NAVALPERS copied and stripped to its shared parts, renamed, running | plan |
+| WP1S | `security-mail` | Two-step sign-in, lockout, confirmation before sensitive actions, request and header protection, encrypted backups, e-mail and daily jobs, from `office-internal-system`. Migration block `02` | WP1 |
 | WP2 | `design-accounting` | Demo: every screen but School | WP0, WP1 |
 | WP3 | `design-school` | Demo: School | WP2 |
-| WP4 | `ledger-core` | Funds, chart, posting engine, receipts, payments, journals, periods, trial balance. **Built alone** | WP2; the database script to finish |
+| WP4 | `ledger-core` | Funds, chart, posting engine, receipts, payments, journals, periods, trial balance. **Built alone** | WP1S, WP2; the database script to finish |
 | WP5 | `members` | Members, beneficiaries, contributions | WP4 |
 | WP6 | `payroll-link` | Section 5 | WP5 |
 | WP7 | `loans` | Application, eligibility, approval, repayment, reversal | WP6 |
@@ -149,8 +151,9 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 
 | Pkg | State |
 | --- | --- |
-| WP0 | Next |
-| WP1 | Next |
+| WP0 | On `main`, 28/12/2026: 286 items in `docs/legacy/differences.md` |
+| WP1 | Running from 28/12/2026 |
+| WP1S | After WP1 |
 | WP2 to WP13 | Waiting |
 
 ## 10. Decisions
@@ -163,6 +166,12 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 28/12/2026 | Online, on the server the online payroll uses | owner |
 | 28/12/2026 | CIRERMS's and NAVALPERS's rules apply here | owner |
 | 28/12/2026 | At most three sessions; the administrator checks and merges, and brings critical matters to the owner | owner |
+| 28/12/2026 | NPF stands for Non-Profit Funds; printouts and screens use that | owner |
+| 28/12/2026 | The owner will provide the old database's script (Q1) | owner |
+| 28/12/2026 | Security and e-mail are taken from `office-internal-system` | owner |
+| 28/12/2026 | The old system is not reachable from outside, and has been out of use since May 2025 | owner |
+| 28/12/2026 | School follows the working flow of the old code | owner |
+| 28/12/2026 | Until told otherwise: the Accountant, Loans Officer or School Officer enters, the Approving Officer approves, the Auditor only views | administrator |
 | 28/12/2026 | Same stack as NAVALPERS: Node 20, Express, MySQL 8, Tailwind, plain JavaScript modules | administrator |
 | 28/12/2026 | Users are staff accounts, not tied to a member | administrator |
 | 28/12/2026 | The fund is chosen at sign-in and changed from the top bar | administrator |

@@ -20,6 +20,9 @@ const wrap = (text, w) => `<span class="block ${w} whitespace-normal">${esc(text
 const openEvent = (i) => BOOK.investEvents.find((e) => e.investment === i.id && e.status === 'waiting');
 const investFunds = () => BOOK.funds.filter((f) => BOOK.investments.some((i) => i.fund === f.id));
 
+// the From Date and To Date of the list and its printout; a box left empty does not limit
+const investDates = () => ['ivFrom', 'ivTo'].map((k) => dmyToIso(state.ui[k] || '') || '');
+
 function viewInvestments() {
   const funds = investFunds();
   const fund = fundChoice('ivFund', funds);
@@ -27,7 +30,8 @@ function viewInvestments() {
   const groups = { running: (i) => i.status === 'running', soon: (i) => dueSoon(BOOK, fund).includes(i), waiting: (i) => i.status === 'waiting' || !!openEvent(i), closed: (i) => ['withdrawn', 'rolled', 'rejected'].includes(i.status) };
   const tabs = [['running', 'Outstanding Investment'], ['soon', 'Due Soon'], ['waiting', 'Waiting for Approval'], ['closed', 'Closed'], ['all', 'All']].map(([k, t]) => [k, t, k === 'soon' || k === 'waiting' ? mine.filter(groups[k]).length : 0]);
   const tab = tabNow('ivTab', tabs);
-  const rows = mine.filter((i) => tab === 'all' || groups[tab](i)).filter((i) => matches('invest', i.voucher, invName(i), i.remark))
+  const [from, to] = investDates();
+  const rows = mine.filter((i) => tab === 'all' || groups[tab](i)).filter((i) => (!from || i.date >= from) && (!to || i.date <= to)).filter((i) => matches('invest', i.voucher, invName(i), i.remark))
     .sort((a, c) => (a.due || '9999').localeCompare(c.due || '9999') || a.id - c.id).map((i) => ({ id: String(i.id), i }));
   const open = mine.filter((i) => i.status === 'running');
   const soon = isEmpty() ? [] : dueSoon(BOOK, fund);
@@ -36,7 +40,8 @@ function viewInvestments() {
     + (mine.length ? b('Register', 'outline', 'data-act="iv-print"', 'printer') : '');
   const waiting = isEmpty() ? [] : BOOK.investEvents.filter((e) => e.status === 'waiting' && (!fund || invById(e.investment).fund === fund));
   return pageHeader('Investment Register', 'Money Market deposits and Capital Market shares, and what they bring in', actions)
-    + filterRow(fundPicker('ivFund', funds, fund))
+    // From Date and To Date as the old pages had them; the fund is new
+    + filterRow(['From', 'To'].map((k) => `<div class="w-36 min-w-0 phone:w-full"><label class="${LABEL}">${k} Date</label><input data-ui="iv${k}" name="ui-iv${k}" value="${esc(state.ui[`iv${k}`] || '')}" class="${INPUT}" placeholder="dd/mm/yyyy" /></div>`).join('') + fundPicker('ivFund', funds, fund))
     + (mine.length ? tiles([
       tile('On Deposit', naira(sum(open.filter((i) => i.kind === 'money'), (i) => i.amount)), { icon: 'database', sub: plural(open.filter((i) => i.kind === 'money').length, 'deposit') }),
       tile('In Shares', naira(sum(open.filter((i) => i.kind === 'shares'), (i) => i.amount)), { icon: 'trending-up', tone: 'blue', sub: 'At cost' }),
@@ -172,7 +177,7 @@ Object.assign(PART_ACT, {
     confirmIdentity(`Approve and post: ${EVENT_NAME[e.kind].toLowerCase()}, ${i.voucher}.`, 'Approve and Post', () => { postInvestEvent(BOOK, e, ME.username, TODAY); changed('Approved and posted.'); });
   },
   'ive-reject': (el) => { const e = BOOK.investEvents.find((x) => x.id === Number(el.dataset.id)); askReason('Reject', 'Nothing is posted.', 'Reject', (reason) => { Object.assign(e, { status: 'rejected', reason }); changed('Rejected.', 'info'); }); },
-  'iv-print': () => showPdf('Investment Register', ...registerData(BOOK, fundChoice('ivFund', investFunds()))),
+  'iv-print': () => showPdf('Investment Register', ...registerData(BOOK, fundChoice('ivFund', investFunds()), ...investDates())),
   'stock-edit': (el) => {
     const s = STOCKS.find((x) => x.code === el.dataset.id);
     if (!can('investments.register', s ? 'edit' : 'add')) { openDialog({ title: s.name, size: 'sm', body: facts([['Code', s.code], ['Description', s.name], ['In Use', s.active ? 'Yes' : 'No']]), foot: cancel('Close') }); return; }

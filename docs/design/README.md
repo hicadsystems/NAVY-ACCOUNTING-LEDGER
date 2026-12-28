@@ -49,6 +49,15 @@ part of the system, person and width. `walkthrough.js all` runs every one, as ma
 cores. Each run drives one browser tab and must finish within five minutes. `SHOTS=<dir>` with `pages` saves a
 picture of every page at both widths, light and dark.
 
+## The old system's names
+
+Menu names, tab names and their order follow the old system, so that a person who used it finds their way.
+They are one list, `MENU` in `demo-src.html`; change it there when the old menu's own order is known. Forms
+and lists keep the old field and column names in the old order, with new ones after them.
+`demo/77-old-names.js` lists the old pages and jobs with the tab or dialog each one opens, and the old
+spellings; Search Screens finds them by it. The walkthrough run `old-names` checks the menu, the tabs and
+each name. What is where, and what differs, is in `docs/reports/WP3B.md`.
+
 ## Layouts
 
 - **Phone** (760 px and below, Tailwind `phone:`): a header (crest or back arrow, short title, search,

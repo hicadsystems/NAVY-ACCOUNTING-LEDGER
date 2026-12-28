@@ -177,8 +177,8 @@ function navipData(book, d) {
 const investName = (i) => (i.kind === 'shares' ? (STOCKS.find((s) => s.code === i.company) || {}).name || i.company : i.bank);
 const INVEST_STATUS = { running: 'Running', withdrawn: 'Taken Back', rolled: 'Rolled Over', waiting: 'Waiting', rejected: 'Rejected' };
 
-function registerData(book, fund) {
-  const rows = book.investments.filter((i) => (!fund || i.fund === fund) && i.status !== 'rejected').slice().sort((a, c) => a.date.localeCompare(c.date) || a.id - c.id);
+function registerData(book, fund, from = '', to = '') {
+  const rows = book.investments.filter((i) => (!fund || i.fund === fund) && i.status !== 'rejected' && (!from || i.date >= from) && (!to || i.date <= to)).slice().sort((a, c) => a.date.localeCompare(c.date) || a.id - c.id);
   const open = rows.filter((i) => i.status === 'running');
   return ['investment-register', {
     title: 'INVESTMENT REGISTER', subtitle: `${fund ? book.fund(fund).name : 'All Funds'}  |  Printed ${printedOn}`,

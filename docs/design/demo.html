@@ -3778,8 +3778,8 @@ function navipData(book, d) {
 const investName = (i) => (i.kind === 'shares' ? (STOCKS.find((s) => s.code === i.company) || {}).name || i.company : i.bank);
 const INVEST_STATUS = { running: 'Running', withdrawn: 'Taken Back', rolled: 'Rolled Over', waiting: 'Waiting', rejected: 'Rejected' };
 
-function registerData(book, fund) {
-  const rows = book.investments.filter((i) => (!fund || i.fund === fund) && i.status !== 'rejected').slice().sort((a, c) => a.date.localeCompare(c.date) || a.id - c.id);
+function registerData(book, fund, from = '', to = '') {
+  const rows = book.investments.filter((i) => (!fund || i.fund === fund) && i.status !== 'rejected' && (!from || i.date >= from) && (!to || i.date <= to)).slice().sort((a, c) => a.date.localeCompare(c.date) || a.id - c.id);
   const open = rows.filter((i) => i.status === 'running');
   return ['investment-register', {
     title: 'INVESTMENT REGISTER', subtitle: `${fund ? book.fund(fund).name : 'All Funds'}  |  Printed ${printedOn}`,
@@ -4312,7 +4312,7 @@ function surplusPrintData(book, fund, p, mode) {
     const acts = self ? '' : `<button type="button" data-act="deactivate" data-id="${u.username}" class="${btn.outline} text-destructive">${ic('lock-keyhole')}Deactivate</button>${b('Reset Password', 'blue', `data-act="reset" data-id="${u.username}"`, 'key-round')}`;
     openDialog({
       title: 'Account',
-      body: `<div class="space-y-4">${accountHead(u)}${facts([['Role', u.role], ['Personnel', u.member ? { html: `<a href="#members/${u.member}" data-act="close" class="font-semibold text-secondary underline underline-offset-2">${esc(`${BOOK.member(u.member).svc} · ${memberName(BOOK.member(u.member))}`)}</a>` } : 'None'], ['E-mail', u.email], ['Phone', u.phone], ['Last Sign In', u.username === 'admin' ? '28/12/2026 10:12' : ''], ['Password', 'Chosen by the person'], ['Created', '26/12/2026']])}${self ? note('This is your own account: you cannot deactivate it or change its role.') : ''}</div>`,
+      body: `<div class="space-y-4">${accountHead(u)}${facts([['Role', u.role], ['Personnel', u.member ? { html: `<a href="#members/${u.member}" data-act="close" class="font-semibold text-secondary underline underline-offset-2">${esc(`${BOOK.member(u.member).svc} · ${memberName(BOOK.member(u.member))}`)}</a>` } : 'None'], ['Email', u.email], ['Phone', u.phone], ['Last Sign In', u.username === 'admin' ? '28/12/2026 10:12' : ''], ['Password', 'Chosen by the person'], ['Created', '26/12/2026']])}${self ? note('This is your own account: you cannot deactivate it or change its role.') : ''}</div>`,
       foot: acts + b('Edit', 'primary', `data-act="user-edit" data-id="${u.username}"`, 'pencil'),
     });
   }
@@ -4332,7 +4332,7 @@ function surplusPrintData(book, fund, p, mode) {
       : field('Full Name *', input('fullName', v.fullName));
     openDialog({
       title: was ? 'Edit User' : 'Add User', size: 'lg',
-      body: `<form class="grid grid-cols-2 gap-4 phone:grid-cols-1" novalidate>${error ? `<div class="col-span-2 phone:col-span-1">${warnLine(error, 'error')}</div>` : ''}${name}${full}${member}${field('Role *', select('role', roleNames(), v.role, '-- Select --', self ? 'disabled' : ''), { hint: self ? 'You cannot change the role of your own account.' : '' })}${field('Phone', input('phone', v.phone, 'type="tel"'), { optional: true })}${field('E-mail', input('email', v.email, 'type="email"'), { optional: true, hint: 'Forgot Password sends its code here.', cls: 'col-span-2 phone:col-span-1' })}
+      body: `<form class="grid grid-cols-2 gap-4 phone:grid-cols-1" novalidate>${error ? `<div class="col-span-2 phone:col-span-1">${warnLine(error, 'error')}</div>` : ''}${field('Email', input('email', v.email, 'type="email"'), { optional: true })}${name}${full}${member}${field('Role *', select('role', roleNames(), v.role, '-- Select --', self ? 'disabled' : ''), { hint: self ? 'You cannot change the role of your own account.' : '' })}${field('Phone', input('phone', v.phone, 'type="tel"'), { optional: true })}
         ${was ? '' : '<div class="col-span-2 rounded-card bg-info-soft px-4 py-3 text-sm text-info phone:col-span-1" role="note">A one-time password is shown once the account is saved. The person chooses their own at first sign-in.</div>'}</form>`,
       foot: cancel() + b(was ? 'Save' : 'Add User', 'primary', 'data-act="user-save"', 'check'),
     });
@@ -4394,7 +4394,7 @@ function surplusPrintData(book, fund, p, mode) {
     editingGrants = new Set(r ? r.grants : []);
     openDialog({
       title: r ? (locked ? r.name : 'Edit Role') : 'Add Role', size: '2xl',
-      body: `<form class="space-y-4"><div class="grid grid-cols-2 gap-4 phone:grid-cols-1">${field('Role Name *', input('name', r ? r.name : '', locked ? 'disabled' : ''))}${field('Description', input('description', r ? r.description : '', locked ? 'disabled' : ''), { optional: true })}</div>
+      body: `<form class="space-y-4"><div class="grid grid-cols-2 gap-4 phone:grid-cols-1">${field('Name *', input('name', r ? r.name : '', locked ? 'disabled' : ''))}${field('Description', input('description', r ? r.description : '', locked ? 'disabled' : ''), { optional: true })}</div>
         ${locked ? `<p class="flex items-start gap-2 rounded-card bg-warning-soft px-4 py-3 text-sm text-warning" role="note">${ic('lock-keyhole', 'icon mt-0.5 flex-none')}The Administrator role has full access to every screen and action, including any added later. It cannot be edited or deleted.</p>` : ''}
         <div id="grid" class="space-y-3" data-readonly="${locked}">${gridHtml(locked)}</div></form>`,
       foot: locked ? cancel('Close') : `${r ? `<button type="button" data-act="role-delete" data-id="${esc(r.name)}" class="${btn.outline} text-destructive desk:mr-auto">${ic('trash-2')}Delete</button>` : ''}${cancel()}${b(r ? 'Save' : 'Add Role', 'primary', `data-act="done" data-msg="${r ? 'Role updated. It applies from the users’ next request.' : 'Role added.'} Demo only: nothing was saved."`, 'check')}`,
@@ -5639,7 +5639,7 @@ function viewTrial() {
   const { f, upTo, mode, main } = trialChoice();
   const t = trialBalance(BOOK, f.id, upTo, mode, main);
   const rows = rowsOr(t.rows).map((r) => ({ ...r, id: r.acct }));
-  const controls = picker('tbMode', TB_MODES, mode, 'Indicator') + picker('tbUpTo', monthOptions(), upTo, 'At the End Of', 'w-48')
+  const controls = picker('tbMode', TB_MODES, mode, 'Indicator') + picker('tbUpTo', monthOptions(), upTo, 'Period', 'w-48')
     + (mode === 'one' ? picker('tbMain', BOOK.mains.map((m) => [m.code, `${m.code} ${m.name}`]), main, 'Main Account', 'w-80') : '');
   const debit = sum(rows, (r) => r.debit);
   const credit = sum(rows, (r) => r.credit);
@@ -7744,11 +7744,13 @@ const LOAN_REPORT_NOTE = {
 };
 function viewLoanReports() {
   const d = loanReportData();
+  // the old filters first, in the old order: Batch then Loan Type; Year then Loan Type
   const filters = [
-    d.tab === 'position' ? picker('lrControl', [['1310', 'Welfare Loans'], ['1320', 'Car Refurbishing Loans']], d.control, 'Loan Account') : picker('lrType', [['', 'All Types'], ...LOAN_TYPES.map((t) => [t.code, t.name])], d.type, 'Loan Type'),
-    d.tab === 'receivables' ? picker('lrBatch', [['', 'All Batches'], ...batchesOf(d.type).map((x) => [x, x])], d.batch, 'Batch') + picker('lrOnly', [['', 'All Loans'], ['yes', 'Only Outstanding']], state.ui.lrOnly || '', 'Show') : '',
-    d.tab === 'summary' ? picker('lrYear', [['2026', '2026'], ['2025', '2025']], d.year, 'Year', 'w-32') : '',
+    d.tab === 'receivables' ? picker('lrBatch', [['', 'All Batches'], ...batchesOf(d.type).map((x) => [x, x])], d.batch, 'Batch') : '',
     d.tab === 'batch' ? picker('lrBatch', batchesOf(d.type).map((x) => [x, x]), d.batch, 'Batch') : '',
+    d.tab === 'summary' ? picker('lrYear', [['2026', '2026'], ['2025', '2025']], d.year, 'Year', 'w-32') : '',
+    d.tab === 'position' ? picker('lrControl', [['1310', 'Welfare Loans'], ['1320', 'Car Refurbishing Loans']], d.control, 'Loan Account') : picker('lrType', [['', 'All Types'], ...LOAN_TYPES.map((t) => [t.code, t.name])], d.type, 'Loan Type'),
+    d.tab === 'receivables' ? picker('lrOnly', [['', 'No'], ['yes', 'Yes']], state.ui.lrOnly || '', 'Only Outstanding') : '',
     d.tab === 'register' ? picker('lrStatus', [['', 'All Statuses'], ...Object.entries(LOAN_STATUS).map(([k, v]) => [k, v.label])], d.status, 'Status')
       + `<div class="w-36 min-w-0 phone:w-full"><label class="${LABEL}">From</label><input data-ui="lrFrom" name="ui-lrFrom" value="${esc(state.ui.lrFrom || '01/01/2025')}" class="${INPUT}" placeholder="dd/mm/yyyy" /></div><div class="w-36 min-w-0 phone:w-full"><label class="${LABEL}">To</label><input data-ui="lrTo" name="ui-lrTo" value="${esc(state.ui.lrTo || dmy(TODAY))}" class="${INPUT}" placeholder="dd/mm/yyyy" /></div>` : '',
   ].join('');
@@ -8090,8 +8092,10 @@ function viewClaimReports() {
     if (rows.length) print = b('Print', 'blue', 'data-act="cr-print"', 'printer');
   } else {
     const d = claimScheduleData();
-    body = filterRow(picker('crType', CLAIM_TYPES.map((t) => [t.code, t.name]), d.type, 'Claim Type')
-      + ['From', 'To'].map((k) => `<div class="w-36 min-w-0 phone:w-full"><label class="${LABEL}">${k === 'From' ? 'Start Date' : 'End Date'}</label><input data-ui="cr${k}" name="ui-cr${k}" value="${esc(state.ui[`cr${k}`] || (k === 'From' ? '01/10/2026' : dmy(TODAY)))}" class="${INPUT}" placeholder="dd/mm/yyyy" /></div>`).join(''))
+    // Status, Start Date and End Date as the old page had them; the claim type is new
+    body = filterRow(picker('crStatus', [['', 'All Statuses'], ['waiting', 'Waiting for Approval'], ['approved', 'Approved, Not Paid'], ['paid', 'Paid']], state.ui.crStatus || '', 'Status')
+      + ['From', 'To'].map((k) => `<div class="w-36 min-w-0 phone:w-full"><label class="${LABEL}">${k === 'From' ? 'Start Date' : 'End Date'}</label><input data-ui="cr${k}" name="ui-cr${k}" value="${esc(state.ui[`cr${k}`] || (k === 'From' ? '01/10/2026' : dmy(TODAY)))}" class="${INPUT}" placeholder="dd/mm/yyyy" /></div>`).join('')
+      + picker('crType', CLAIM_TYPES.map((t) => [t.code, t.name]), d.type, 'Claim Type'))
       + list('claimSchedule', {
         rows: d.rows, act: 'claim-open', emptyIcon: 'file-text', emptyTitle: 'No Claim in These Dates',
         columns: [['Account Name', (r) => esc(r.payee.name)], ['Designation', (r) => esc(r.member.rank)], ['Bank', (r) => esc(r.payee.bank || 'N/A')], ['Account Number', (r) => mono(r.payee.account || 'N/A')], ['Amount (₦)', (r) => amount(r.payee.amount), NUM], ['Remarks', (r) => `<span class="block max-w-[14rem] truncate">${esc(r.claim.remark || 'N/A')}</span>`], ['Status', (r) => claimPill(r.claim)]],
@@ -8109,7 +8113,7 @@ function claimScheduleData() {
   const type = state.ui.crType || 'DPF';
   const from = dmyToIso(state.ui.crFrom || '01/10/2026') || '2026-10-01';
   const to = dmyToIso(state.ui.crTo || dmy(TODAY)) || TODAY;
-  const rows = rowsOr(BOOK.claims.filter((c) => c.type === type && c.date >= from && c.date <= to && !['rejected', 'reversed'].includes(c.status)))
+  const rows = rowsOr(BOOK.claims.filter((c) => c.type === type && c.date >= from && c.date <= to && !['rejected', 'reversed'].includes(c.status) && (!state.ui.crStatus || c.status === state.ui.crStatus)))
     .flatMap((c) => claimPayees(BOOK, c).list.map((p, i) => ({ id: String(c.id), key: `${c.id}-${i}`, claim: c, member: BOOK.member(c.member), payee: p })));
   return { type, from, to, rows };
 }
@@ -8361,6 +8365,9 @@ const wrap = (text, w) => `<span class="block ${w} whitespace-normal">${esc(text
 const openEvent = (i) => BOOK.investEvents.find((e) => e.investment === i.id && e.status === 'waiting');
 const investFunds = () => BOOK.funds.filter((f) => BOOK.investments.some((i) => i.fund === f.id));
 
+// the From Date and To Date of the list and its printout; a box left empty does not limit
+const investDates = () => ['ivFrom', 'ivTo'].map((k) => dmyToIso(state.ui[k] || '') || '');
+
 function viewInvestments() {
   const funds = investFunds();
   const fund = fundChoice('ivFund', funds);
@@ -8368,7 +8375,8 @@ function viewInvestments() {
   const groups = { running: (i) => i.status === 'running', soon: (i) => dueSoon(BOOK, fund).includes(i), waiting: (i) => i.status === 'waiting' || !!openEvent(i), closed: (i) => ['withdrawn', 'rolled', 'rejected'].includes(i.status) };
   const tabs = [['running', 'Outstanding Investment'], ['soon', 'Due Soon'], ['waiting', 'Waiting for Approval'], ['closed', 'Closed'], ['all', 'All']].map(([k, t]) => [k, t, k === 'soon' || k === 'waiting' ? mine.filter(groups[k]).length : 0]);
   const tab = tabNow('ivTab', tabs);
-  const rows = mine.filter((i) => tab === 'all' || groups[tab](i)).filter((i) => matches('invest', i.voucher, invName(i), i.remark))
+  const [from, to] = investDates();
+  const rows = mine.filter((i) => tab === 'all' || groups[tab](i)).filter((i) => (!from || i.date >= from) && (!to || i.date <= to)).filter((i) => matches('invest', i.voucher, invName(i), i.remark))
     .sort((a, c) => (a.due || '9999').localeCompare(c.due || '9999') || a.id - c.id).map((i) => ({ id: String(i.id), i }));
   const open = mine.filter((i) => i.status === 'running');
   const soon = isEmpty() ? [] : dueSoon(BOOK, fund);
@@ -8377,7 +8385,8 @@ function viewInvestments() {
     + (mine.length ? b('Register', 'outline', 'data-act="iv-print"', 'printer') : '');
   const waiting = isEmpty() ? [] : BOOK.investEvents.filter((e) => e.status === 'waiting' && (!fund || invById(e.investment).fund === fund));
   return pageHeader('Investment Register', 'Money Market deposits and Capital Market shares, and what they bring in', actions)
-    + filterRow(fundPicker('ivFund', funds, fund))
+    // From Date and To Date as the old pages had them; the fund is new
+    + filterRow(['From', 'To'].map((k) => `<div class="w-36 min-w-0 phone:w-full"><label class="${LABEL}">${k} Date</label><input data-ui="iv${k}" name="ui-iv${k}" value="${esc(state.ui[`iv${k}`] || '')}" class="${INPUT}" placeholder="dd/mm/yyyy" /></div>`).join('') + fundPicker('ivFund', funds, fund))
     + (mine.length ? tiles([
       tile('On Deposit', naira(sum(open.filter((i) => i.kind === 'money'), (i) => i.amount)), { icon: 'database', sub: plural(open.filter((i) => i.kind === 'money').length, 'deposit') }),
       tile('In Shares', naira(sum(open.filter((i) => i.kind === 'shares'), (i) => i.amount)), { icon: 'trending-up', tone: 'blue', sub: 'At cost' }),
@@ -8513,7 +8522,7 @@ Object.assign(PART_ACT, {
     confirmIdentity(`Approve and post: ${EVENT_NAME[e.kind].toLowerCase()}, ${i.voucher}.`, 'Approve and Post', () => { postInvestEvent(BOOK, e, ME.username, TODAY); changed('Approved and posted.'); });
   },
   'ive-reject': (el) => { const e = BOOK.investEvents.find((x) => x.id === Number(el.dataset.id)); askReason('Reject', 'Nothing is posted.', 'Reject', (reason) => { Object.assign(e, { status: 'rejected', reason }); changed('Rejected.', 'info'); }); },
-  'iv-print': () => showPdf('Investment Register', ...registerData(BOOK, fundChoice('ivFund', investFunds()))),
+  'iv-print': () => showPdf('Investment Register', ...registerData(BOOK, fundChoice('ivFund', investFunds()), ...investDates())),
   'stock-edit': (el) => {
     const s = STOCKS.find((x) => x.code === el.dataset.id);
     if (!can('investments.register', s ? 'edit' : 'add')) { openDialog({ title: s.name, size: 'sm', body: facts([['Code', s.code], ['Description', s.name], ['In Use', s.active ? 'Yes' : 'No']]), foot: cancel('Close') }); return; }

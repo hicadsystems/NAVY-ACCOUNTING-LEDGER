@@ -136,11 +136,13 @@ const LOAN_REPORT_NOTE = {
 };
 function viewLoanReports() {
   const d = loanReportData();
+  // the old filters first, in the old order: Batch then Loan Type; Year then Loan Type
   const filters = [
-    d.tab === 'position' ? picker('lrControl', [['1310', 'Welfare Loans'], ['1320', 'Car Refurbishing Loans']], d.control, 'Loan Account') : picker('lrType', [['', 'All Types'], ...LOAN_TYPES.map((t) => [t.code, t.name])], d.type, 'Loan Type'),
-    d.tab === 'receivables' ? picker('lrBatch', [['', 'All Batches'], ...batchesOf(d.type).map((x) => [x, x])], d.batch, 'Batch') + picker('lrOnly', [['', 'All Loans'], ['yes', 'Only Outstanding']], state.ui.lrOnly || '', 'Show') : '',
-    d.tab === 'summary' ? picker('lrYear', [['2026', '2026'], ['2025', '2025']], d.year, 'Year', 'w-32') : '',
+    d.tab === 'receivables' ? picker('lrBatch', [['', 'All Batches'], ...batchesOf(d.type).map((x) => [x, x])], d.batch, 'Batch') : '',
     d.tab === 'batch' ? picker('lrBatch', batchesOf(d.type).map((x) => [x, x]), d.batch, 'Batch') : '',
+    d.tab === 'summary' ? picker('lrYear', [['2026', '2026'], ['2025', '2025']], d.year, 'Year', 'w-32') : '',
+    d.tab === 'position' ? picker('lrControl', [['1310', 'Welfare Loans'], ['1320', 'Car Refurbishing Loans']], d.control, 'Loan Account') : picker('lrType', [['', 'All Types'], ...LOAN_TYPES.map((t) => [t.code, t.name])], d.type, 'Loan Type'),
+    d.tab === 'receivables' ? picker('lrOnly', [['', 'No'], ['yes', 'Yes']], state.ui.lrOnly || '', 'Only Outstanding') : '',
     d.tab === 'register' ? picker('lrStatus', [['', 'All Statuses'], ...Object.entries(LOAN_STATUS).map(([k, v]) => [k, v.label])], d.status, 'Status')
       + `<div class="w-36 min-w-0 phone:w-full"><label class="${LABEL}">From</label><input data-ui="lrFrom" name="ui-lrFrom" value="${esc(state.ui.lrFrom || '01/01/2025')}" class="${INPUT}" placeholder="dd/mm/yyyy" /></div><div class="w-36 min-w-0 phone:w-full"><label class="${LABEL}">To</label><input data-ui="lrTo" name="ui-lrTo" value="${esc(state.ui.lrTo || dmy(TODAY))}" class="${INPUT}" placeholder="dd/mm/yyyy" /></div>` : '',
   ].join('');

@@ -42,7 +42,7 @@ function viewTrial() {
   const { f, upTo, mode, main } = trialChoice();
   const t = trialBalance(BOOK, f.id, upTo, mode, main);
   const rows = rowsOr(t.rows).map((r) => ({ ...r, id: r.acct }));
-  const controls = picker('tbMode', TB_MODES, mode, 'Indicator') + picker('tbUpTo', monthOptions(), upTo, 'At the End Of', 'w-48')
+  const controls = picker('tbMode', TB_MODES, mode, 'Indicator') + picker('tbUpTo', monthOptions(), upTo, 'Period', 'w-48')
     + (mode === 'one' ? picker('tbMain', BOOK.mains.map((m) => [m.code, `${m.code} ${m.name}`]), main, 'Main Account', 'w-80') : '');
   const debit = sum(rows, (r) => r.debit);
   const credit = sum(rows, (r) => r.credit);

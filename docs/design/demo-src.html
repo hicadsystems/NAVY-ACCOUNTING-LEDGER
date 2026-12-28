@@ -758,7 +758,7 @@
     const acts = self ? '' : `<button type="button" data-act="deactivate" data-id="${u.username}" class="${btn.outline} text-destructive">${ic('lock-keyhole')}Deactivate</button>${b('Reset Password', 'blue', `data-act="reset" data-id="${u.username}"`, 'key-round')}`;
     openDialog({
       title: 'Account',
-      body: `<div class="space-y-4">${accountHead(u)}${facts([['Role', u.role], ['Personnel', u.member ? { html: `<a href="#members/${u.member}" data-act="close" class="font-semibold text-secondary underline underline-offset-2">${esc(`${BOOK.member(u.member).svc} · ${memberName(BOOK.member(u.member))}`)}</a>` } : 'None'], ['E-mail', u.email], ['Phone', u.phone], ['Last Sign In', u.username === 'admin' ? '28/12/2026 10:12' : ''], ['Password', 'Chosen by the person'], ['Created', '26/12/2026']])}${self ? note('This is your own account: you cannot deactivate it or change its role.') : ''}</div>`,
+      body: `<div class="space-y-4">${accountHead(u)}${facts([['Role', u.role], ['Personnel', u.member ? { html: `<a href="#members/${u.member}" data-act="close" class="font-semibold text-secondary underline underline-offset-2">${esc(`${BOOK.member(u.member).svc} · ${memberName(BOOK.member(u.member))}`)}</a>` } : 'None'], ['Email', u.email], ['Phone', u.phone], ['Last Sign In', u.username === 'admin' ? '28/12/2026 10:12' : ''], ['Password', 'Chosen by the person'], ['Created', '26/12/2026']])}${self ? note('This is your own account: you cannot deactivate it or change its role.') : ''}</div>`,
       foot: acts + b('Edit', 'primary', `data-act="user-edit" data-id="${u.username}"`, 'pencil'),
     });
   }
@@ -778,7 +778,7 @@
       : field('Full Name *', input('fullName', v.fullName));
     openDialog({
       title: was ? 'Edit User' : 'Add User', size: 'lg',
-      body: `<form class="grid grid-cols-2 gap-4 phone:grid-cols-1" novalidate>${error ? `<div class="col-span-2 phone:col-span-1">${warnLine(error, 'error')}</div>` : ''}${name}${full}${member}${field('Role *', select('role', roleNames(), v.role, '-- Select --', self ? 'disabled' : ''), { hint: self ? 'You cannot change the role of your own account.' : '' })}${field('Phone', input('phone', v.phone, 'type="tel"'), { optional: true })}${field('E-mail', input('email', v.email, 'type="email"'), { optional: true, hint: 'Forgot Password sends its code here.', cls: 'col-span-2 phone:col-span-1' })}
+      body: `<form class="grid grid-cols-2 gap-4 phone:grid-cols-1" novalidate>${error ? `<div class="col-span-2 phone:col-span-1">${warnLine(error, 'error')}</div>` : ''}${field('Email', input('email', v.email, 'type="email"'), { optional: true })}${name}${full}${member}${field('Role *', select('role', roleNames(), v.role, '-- Select --', self ? 'disabled' : ''), { hint: self ? 'You cannot change the role of your own account.' : '' })}${field('Phone', input('phone', v.phone, 'type="tel"'), { optional: true })}
         ${was ? '' : '<div class="col-span-2 rounded-card bg-info-soft px-4 py-3 text-sm text-info phone:col-span-1" role="note">A one-time password is shown once the account is saved. The person chooses their own at first sign-in.</div>'}</form>`,
       foot: cancel() + b(was ? 'Save' : 'Add User', 'primary', 'data-act="user-save"', 'check'),
     });
@@ -840,7 +840,7 @@
     editingGrants = new Set(r ? r.grants : []);
     openDialog({
       title: r ? (locked ? r.name : 'Edit Role') : 'Add Role', size: '2xl',
-      body: `<form class="space-y-4"><div class="grid grid-cols-2 gap-4 phone:grid-cols-1">${field('Role Name *', input('name', r ? r.name : '', locked ? 'disabled' : ''))}${field('Description', input('description', r ? r.description : '', locked ? 'disabled' : ''), { optional: true })}</div>
+      body: `<form class="space-y-4"><div class="grid grid-cols-2 gap-4 phone:grid-cols-1">${field('Name *', input('name', r ? r.name : '', locked ? 'disabled' : ''))}${field('Description', input('description', r ? r.description : '', locked ? 'disabled' : ''), { optional: true })}</div>
         ${locked ? `<p class="flex items-start gap-2 rounded-card bg-warning-soft px-4 py-3 text-sm text-warning" role="note">${ic('lock-keyhole', 'icon mt-0.5 flex-none')}The Administrator role has full access to every screen and action, including any added later. It cannot be edited or deleted.</p>` : ''}
         <div id="grid" class="space-y-3" data-readonly="${locked}">${gridHtml(locked)}</div></form>`,
       foot: locked ? cancel('Close') : `${r ? `<button type="button" data-act="role-delete" data-id="${esc(r.name)}" class="${btn.outline} text-destructive desk:mr-auto">${ic('trash-2')}Delete</button>` : ''}${cancel()}${b(r ? 'Save' : 'Add Role', 'primary', `data-act="done" data-msg="${r ? 'Role updated. It applies from the users’ next request.' : 'Role added.'} Demo only: nothing was saved."`, 'check')}`,

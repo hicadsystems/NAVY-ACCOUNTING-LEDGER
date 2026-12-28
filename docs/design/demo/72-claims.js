@@ -260,8 +260,10 @@ function viewClaimReports() {
     if (rows.length) print = b('Print', 'blue', 'data-act="cr-print"', 'printer');
   } else {
     const d = claimScheduleData();
-    body = filterRow(picker('crType', CLAIM_TYPES.map((t) => [t.code, t.name]), d.type, 'Claim Type')
-      + ['From', 'To'].map((k) => `<div class="w-36 min-w-0 phone:w-full"><label class="${LABEL}">${k === 'From' ? 'Start Date' : 'End Date'}</label><input data-ui="cr${k}" name="ui-cr${k}" value="${esc(state.ui[`cr${k}`] || (k === 'From' ? '01/10/2026' : dmy(TODAY)))}" class="${INPUT}" placeholder="dd/mm/yyyy" /></div>`).join(''))
+    // Status, Start Date and End Date as the old page had them; the claim type is new
+    body = filterRow(picker('crStatus', [['', 'All Statuses'], ['waiting', 'Waiting for Approval'], ['approved', 'Approved, Not Paid'], ['paid', 'Paid']], state.ui.crStatus || '', 'Status')
+      + ['From', 'To'].map((k) => `<div class="w-36 min-w-0 phone:w-full"><label class="${LABEL}">${k === 'From' ? 'Start Date' : 'End Date'}</label><input data-ui="cr${k}" name="ui-cr${k}" value="${esc(state.ui[`cr${k}`] || (k === 'From' ? '01/10/2026' : dmy(TODAY)))}" class="${INPUT}" placeholder="dd/mm/yyyy" /></div>`).join('')
+      + picker('crType', CLAIM_TYPES.map((t) => [t.code, t.name]), d.type, 'Claim Type'))
       + list('claimSchedule', {
         rows: d.rows, act: 'claim-open', emptyIcon: 'file-text', emptyTitle: 'No Claim in These Dates',
         columns: [['Account Name', (r) => esc(r.payee.name)], ['Designation', (r) => esc(r.member.rank)], ['Bank', (r) => esc(r.payee.bank || 'N/A')], ['Account Number', (r) => mono(r.payee.account || 'N/A')], ['Amount (₦)', (r) => amount(r.payee.amount), NUM], ['Remarks', (r) => `<span class="block max-w-[14rem] truncate">${esc(r.claim.remark || 'N/A')}</span>`], ['Status', (r) => claimPill(r.claim)]],
@@ -279,7 +281,7 @@ function claimScheduleData() {
   const type = state.ui.crType || 'DPF';
   const from = dmyToIso(state.ui.crFrom || '01/10/2026') || '2026-10-01';
   const to = dmyToIso(state.ui.crTo || dmy(TODAY)) || TODAY;
-  const rows = rowsOr(BOOK.claims.filter((c) => c.type === type && c.date >= from && c.date <= to && !['rejected', 'reversed'].includes(c.status)))
+  const rows = rowsOr(BOOK.claims.filter((c) => c.type === type && c.date >= from && c.date <= to && !['rejected', 'reversed'].includes(c.status) && (!state.ui.crStatus || c.status === state.ui.crStatus)))
     .flatMap((c) => claimPayees(BOOK, c).list.map((p, i) => ({ id: String(c.id), key: `${c.id}-${i}`, claim: c, member: BOOK.member(c.member), payee: p })));
   return { type, from, to, rows };
 }

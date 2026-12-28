@@ -68,7 +68,7 @@ module.exports = {
           from: token('login-from'), via: token('login-via'), to: token('login-to'),
           ink: token('login-ink'), link: token('login-link'), dot: token('login-dot'),
           accent: { DEFAULT: token('login-accent'), deep: token('login-accent-deep') },
-          // carries its own alpha (ivory glass by day, smoked by night), so it takes no /opacity
+          // carries its own alpha (white glass by day, smoked by night), so it takes no /opacity
           glass: 'rgb(var(--login-glass))',
         },
         'on-fill': token('on-fill'),

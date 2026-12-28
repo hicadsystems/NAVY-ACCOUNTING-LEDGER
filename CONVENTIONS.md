@@ -15,7 +15,7 @@ MySQL database. These rules are binding on every package. The plan, the packages
 | Organisation | Module first: one folder per menu |
 | Sign-in | A staff account in `users` (user name, full name, e-mail, phone, role, active). A password, then a code from an authenticator app (every account). The session is an HttpOnly, `SameSite=Strict` cookie, `navy_ledger_session`, naming a `user_sessions` row, so it can be signed out, locked and refused. No bearer tokens |
 | Access | One role per user; a role holds privileges, each one action (view, add, edit, delete, approve) on one screen id, checked on every route |
-| Look | Teal sidebar and accents, ivory surfaces on a pale gradient, light and dark, Nigerian Navy crest, Lucide icons. `docs/design/demo.html` is the approved layout; a new screen is designed there first |
+| Look | The old system's colours: navy sidebar, blue buttons and accents, white cards on a pale blue page; light and dark, Nigerian Navy crest, Lucide icons. `docs/design/demo.html` is the approved layout; a new screen is designed there first |
 
 ## Folder layout
 
@@ -204,8 +204,11 @@ seed. A table holding money or a rate is a module's own screen, not a Static Tab
 - Two layouts: desktop (761 px and up, checked at 1440) and phone (760 px and below, checked at 390), in light and
   dark.
 - **Colour tokens only.** `public/css/input.css` is the only place a colour value lives; markup uses the roles
-  (`bg-background`, `text-muted-foreground`, `bg-primary`, `text-on-fill` ...). No hex, no `rgb()`, no palette class,
-  **no white**. Dark values are tokens too, so markup never says `dark:`. After a change run `npm run css:build`.
+  (`bg-background`, `text-muted-foreground`, `bg-primary`, `text-on-fill` ...). No hex, no `rgb()`, no palette class.
+  **White is a token, never written out:** `on-fill` for text and icons on a coloured fill, `card` for a surface.
+  Dark values are tokens too, so markup never says `dark:`. After a change run `npm run css:build`.
+  The colours are the old system's navy, blue and white. Every text pair is 4.5:1 or better except white on the old
+  blue (4.07:1: buttons, the current menu item, the light end of avatars), which the owner keeps.
 - Lists are 25 a page from the server. Every add is a dialog (a bottom sheet on a phone).
 - **Wide tables never scroll sideways:** show the columns a person scans; the row opens the full record.
 - Details are label and value on one row (`facts`), "N/A" when empty.
@@ -244,7 +247,7 @@ seed. A table holding money or a rate is a module's own screen, not a Static Tab
 
 - `npm test`: unit tests (Node's runner, `tests/unit/`). Every money rule has one.
 - `npm run check` (`scripts/check.js`) fails on a stored procedure, function, trigger or view; `parseFloat`,
-  `Number(` or `toFixed` in money code, or `decimalNumbers: true`; a hex or white colour in `public/`; an inline
+  `Number(` or `toFixed` in money code, or `decimalNumbers: true`; a hex or literal white colour in `public/`; an inline
   handler or script; the names of the system this app was made from; a secret in the lines a branch adds
   (`scripts/checks/secrets.js`); and a commit message with a co-author or session line (`scripts/checks/commits.js`).
 - Walkthroughs in `tests/e2e/` drive the app in a browser (see each file's header). Each prints its time and fails

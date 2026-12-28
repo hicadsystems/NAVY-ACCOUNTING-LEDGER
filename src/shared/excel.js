@@ -19,10 +19,10 @@ const ExcelJS = require('exceljs');
 
 const APP_NAME = 'NAVY ACCOUNTING LEDGER';
 
-// The workbooks' header: the printouts' teal and the app's ivory (public/css/input.css).
-const BAND = 'FF00756E';
-const BAND_EDGE = 'FF00635D';
-const ON_BAND = 'FFFAF9F0';
+// The workbooks' header: the printouts' navy, with white text (public/css/input.css).
+const BAND = 'FF153D77';
+const BAND_EDGE = 'FF0E2A54';
+const ON_BAND = 'FFFFFFFF';
 
 function styleHeaderRow(row) {
   row.height = 24;

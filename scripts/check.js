@@ -135,7 +135,7 @@ const RULES = [
     ],
     // the browser's own bars need a literal colour
     skipLine: (line) => /<meta\s+name="theme-color"/.test(line),
-    why: 'use a colour token (public/css/input.css); nothing is white',
+    why: 'use a colour token (public/css/input.css); white is the token on-fill or card',
   },
   {
     name: 'inline',

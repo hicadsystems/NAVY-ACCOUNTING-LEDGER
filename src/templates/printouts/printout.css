@@ -1,6 +1,6 @@
 /* NAVY ACCOUNTING LEDGER printouts: the one shared stylesheet.
-   The header, the footer, the crest watermark, the tinted page and the fonts.
-   Colours: the app's light-mode teals (public/css/input.css).
+   The header, the footer, the crest watermark, the page and the fonts.
+   Colours: the app's light-mode navy and blue (public/css/input.css).
    Everything is a local file: nothing is fetched when a PDF is made. */
 
 @font-face { font-family: 'Inter'; font-weight: 400; src: url('fonts/inter-latin-400-normal.woff2') format('woff2'); }
@@ -11,26 +11,28 @@
 @font-face { font-family: 'Libre Baskerville'; font-weight: 700; src: url('fonts/libre-baskerville-latin-700-normal.woff2') format('woff2'); }
 
 :root {
-  /* the name is kept; the colour is now the app's --brand teal. #00756e: 5.27:1 as text on the page, 5.19:1 on stripe, 4.83:1 on band-soft; page text on it 5.27:1 */
-  --navy: #00756e;
-  /* unchanged: the short rule under section headings, note edges, section numbers. #1caf9a: 2.60:1 on the page (2.65:1 before), under 4.5:1 as before */
-  --teal: #1caf9a;
-  --ink: #1d2939;
-  --muted: #556070;
-  --border: #d3d7db;
-  --stripe: #f5f7f9;
-  /* the same --brand teal. #00756e: white on it 5.57:1, page ivory on it 5.27:1 */
-  --band: #00756e;
-  /* pale teal for total, group and branch rows. #e6f1f0 (--brand at 10% on white): navy text on it 4.83:1, ink 12.74:1 */
-  --band-soft: #e6f1f0;
-  /* the app's ivory --paper, as its PDF preview already shows the page. #faf9f0: ink 13.91:1, muted 6.03:1, navy 5.27:1 */
-  --page: #faf9f0;
+  /* headings and rules: the app's navy, --secondary. #153d77: 10.68:1 as text on the page, 9.96:1 on stripe, 8.96:1 on band-soft */
+  --navy: #153d77;
+  /* the short rule under section headings, note edges: the app's --primary blue. Rules only, never text */
+  --blue: #3b7ddd;
+  /* blue text, such as section numbers: the app's --brand. #1e58ad: 6.88:1 on the page */
+  --accent: #1e58ad;
+  --ink: #2d3561;
+  --muted: #5c6570;
+  --border: #ced4da;
+  --stripe: #f4f7fc;
+  /* table heads: navy, white on it 10.68:1 */
+  --band: #153d77;
+  /* pale blue for total, group and branch rows. #e2ecfa: navy text on it 8.96:1, ink 9.82:1 */
+  --band-soft: #e2ecfa;
+  /* white paper, as the app's --paper and its PDF preview. #ffffff: ink 11.71:1, muted 5.91:1, navy 10.68:1 */
+  --page: #ffffff;
   --font-text: 'Inter', Helvetica, Arial, sans-serif;
   --font-head: 'Libre Baskerville', Georgia, serif;
   --font-mono: 'Courier New', Courier, monospace;
 }
 
-/* the tinted page (the app's ivory); the size and margins are set per printout */
+/* the page colour; the size and margins are set per printout */
 @page { background-color: var(--page); }
 
 * { box-sizing: border-box; }
@@ -99,8 +101,8 @@ dl.facts .fact.long dt { margin-bottom: 0.6mm; }
 
 /* ---- section headings ---- */
 h2.sec { font-family: var(--font-head); font-size: 9.5pt; font-weight: 700; color: var(--navy); margin: 5mm 0 2mm; padding-bottom: 1mm; border-bottom: 0.5pt solid var(--border); position: relative; break-after: avoid; }
-h2.sec::after { content: ""; position: absolute; left: 0; bottom: -0.5pt; width: 14mm; height: 1.4pt; background: var(--teal); }
-h2.sec .n { color: var(--teal); margin-right: 1.5mm; }
+h2.sec::after { content: ""; position: absolute; left: 0; bottom: -0.5pt; width: 14mm; height: 1.4pt; background: var(--blue); }
+h2.sec .n { color: var(--accent); margin-right: 1.5mm; }
 
 /* ---- tables ---- */
 table.data { width: 100%; border-collapse: collapse; font-size: 8pt; margin-bottom: 3mm; }
@@ -132,7 +134,7 @@ table.data tr.struck td.flag { text-decoration: none; font-weight: 700; color: v
 table.data tr.none td { text-align: center; color: var(--muted); font-style: italic; padding: 4mm; }
 table.data.blank td { height: 9mm; }
 
-p.note { margin: 2mm 0 3mm; padding: 2mm 3mm; border-left: 2pt solid var(--teal); background: rgba(28,175,154,0.07); color: var(--ink); font-size: 8.5pt; }
+p.note { margin: 2mm 0 3mm; padding: 2mm 3mm; border-left: 2pt solid var(--blue); background: rgba(59,125,221,0.07); color: var(--ink); font-size: 8.5pt; }
 
 /* ---- signature blocks: kept together, never split from the page's last lines ---- */
 .signatures { display: grid; grid-template-columns: repeat(var(--n, 2), 1fr); column-gap: 10mm; margin-top: 12mm; break-inside: avoid; page-break-inside: avoid; }

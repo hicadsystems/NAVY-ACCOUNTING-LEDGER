@@ -8,7 +8,7 @@
  *   public/assets/icons/apple-touch-icon.png    180 x 180: iOS fills transparency with black, so the crest sits on the
  *                                               page's light background colour with a small margin
  *
- * PAGE mirrors --background in public/css/input.css (#faf9f0), as the manifest's background_color does.
+ * PAGE mirrors --background in public/css/input.css (#ffffff), as the manifest's background_color does.
  * There is no maskable icon: it needs a filled background, which the app's icon does not have.
  *
  *   npm run icons:pwa
@@ -17,7 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 
-const PAGE = '#faf9f0';
+const PAGE = '#ffffff';
 const root = path.join(__dirname, '..');
 const crest = 'data:image/webp;base64,' + fs.readFileSync(path.join(root, 'public/assets/navy-crest.webp')).toString('base64');
 const outDir = path.join(root, 'public/assets/icons');

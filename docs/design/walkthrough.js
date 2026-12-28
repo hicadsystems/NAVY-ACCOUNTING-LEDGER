@@ -1142,6 +1142,8 @@ async function schoolPrintouts(browser) {
   await tab.context.close();
 }
 
+// the school has many buttons: two runs for each person keep them short
+const SCHOOL_REST = /^school\/(claims|terms|setup|reports)/;
 const books = (re, not = false) => BOOKS_ROUTES.filter((r) => re.test(r) !== not);
 const ACCOUNTS = /^(accounts|contributions|payroll)/;
 // each part of the system, and who presses its buttons: one person at one width makes one run
@@ -1151,7 +1153,8 @@ const PARTS = [
   ['loans', 'loans', LOAN_ROUTES, [['loans', 'desktop'], ['loans', 'phone'], ['approver', 'desktop'], ['admin', 'desktop']]],
   ['claims', 'claims and NAVIP', CLAIM_ROUTES, [['accountant', 'desktop'], ['accountant', 'phone'], ['approver', 'desktop'], ['admin', 'desktop']]],
   ['invest', 'investments and reports', INVEST_ROUTES, [['accountant', 'desktop'], ['accountant', 'phone'], ['approver', 'desktop'], ['admin', 'desktop']]],
-  ['school', 'the school', SCHOOL_ROUTES, [['school', 'desktop'], ['school', 'phone'], ['approver', 'desktop'], ['admin', 'desktop']]],
+  ['school', 'the school: home, students and payments', SCHOOL_ROUTES.filter((r) => !SCHOOL_REST.test(r)), [['school', 'desktop'], ['school', 'phone'], ['approver', 'desktop'], ['admin', 'desktop']]],
+  ['schoolclaims', 'the school: claims, utility, tables and reports', SCHOOL_ROUTES.filter((r) => SCHOOL_REST.test(r)), [['school', 'desktop'], ['school', 'phone'], ['approver', 'desktop'], ['admin', 'desktop']]],
 ];
 const RUNS = {
   pages: ['Every page but the school’s, 1440 and 390 px, light and dark', [pages(ROUTES)]],

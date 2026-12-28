@@ -160,6 +160,10 @@ The **screen id** is the one name of a screen: its page in `js/core/nav.js`, its
   reading them.
 - Amounts are `DECIMAL(19,2) NOT NULL`, rates `DECIMAL` with a stated scale, periods `CHAR(6)`, dates `DATE` or
   `DATETIME`. A missing date is `NULL`. Dates cross the wire as `YYYY-MM-DD` and show as `dd/mm/yyyy`.
+- **No generated columns.** MariaDB's `mysqldump`, Debian's default, writes their values and MySQL refuses to load them, so
+  the backup cannot be restored. For "only one" (one open month in a fund), use an ordinary nullable column with a unique
+  key, written with the status it follows, and a `CHECK` with `<=>` that refuses any other value: see
+  `fund_periods.open_fund_id`. `tests/db/backup.test.js` restores a full database with both clients.
 - A migration is `src/db/migrations/20261228_WWNNNN_name.sql` with `-- UP` and `-- DOWN` sections, `WW` being the
   package number (WP1 is `01`). A merged migration is never edited: write a new one.
 - Commands: `npm run migrate:up`, `migrate:down [batches]`, `migrate:status`, `migrate:make <name>`, `migrate:fresh`
@@ -292,7 +296,7 @@ seed. A table holding money or a rate is a module's own screen, not a Static Tab
 - `npm test`: unit tests (Node's runner, `tests/unit/`). `npm run test:db`: the engine and its routes against a real
   MySQL, in databases of their own. `npm run test:speed`: the books with 200,000 lines. Every money rule has a test.
 - `npm run ledger:check`: every balance worked out again from the journal; also every night.
-- `npm run check` (`scripts/check.js`) fails on a stored procedure, function, trigger or view; `parseFloat`,
+- `npm run check` (`scripts/check.js`) fails on a stored procedure, function, trigger or view; a generated column; `parseFloat`,
   `Number(` or `toFixed` in money code, or `decimalNumbers: true`; a hex or literal white colour in `public/`; an inline
   handler or script; a ledger table named outside `src/modules/ledger`; the names of the system this app was made from; a secret in the lines a branch adds
   (`scripts/checks/secrets.js`); and a commit message with a co-author or session line (`scripts/checks/commits.js`).

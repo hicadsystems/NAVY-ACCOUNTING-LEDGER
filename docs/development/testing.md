@@ -32,6 +32,10 @@ database user must be allowed to create databases. The figures are worked out by
 - `reading.test.js`: history, trial balance and the figures of the pages.
 - `documents.test.js`, `setup.test.js`: documents, month-end, opening balances, funds and the chart through the real
   routes.
+- `nightly.test.js`: the nightly check, fund by fund, and the Dashboard showing what it found.
+- `backup.test.js`: a database with funds, months, requests, openings and postings backed up, restored and compared row
+  for row, then `ledger:check` on the copy, for every pair of MySQL's and MariaDB's clients. It looks for them on the
+  PATH; `TEST_MYSQL_BIN` and `TEST_MARIADB_BIN` name other folders. A client that is not found is skipped by name.
 - `guards.test.js`: every route refuses without the privilege, for the wrong fund and for a locked session.
 
 `npm run test:speed` fills a database of its own with 100,000 entries, times every accounting page and fails when one
@@ -45,6 +49,7 @@ there is one. Comments are ignored by the code rules.
 | Rule | Looks at | Fails on |
 |---|---|---|
 | `sql` | `.sql` files, and JavaScript in `src/`, `scripts/` and `migrate.js` | Creating or altering a stored procedure, function, trigger or view; `DELIMITER`; `CALL` |
+| `generated` | As `sql` | A generated column, in its long or short form |
 | `money` | Money code | `parseFloat`, `Number(`, `toFixed` |
 | `ledger` | `src/` and `scripts/`, outside `src/modules/ledger` | A ledger table named: every module posts and reads through `ledger.api.js` |
 | `money` | `src/` and `migrate.js` | `decimalNumbers: true` |

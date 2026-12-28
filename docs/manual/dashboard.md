@@ -9,7 +9,7 @@ The Dashboard is the first page after you sign in.
 
 ## The Dashboard {#dashboard-home-page screen=dashboard.home}
 
-The Dashboard shows the fund you work in: its cash, what it holds for members or has lent them, its surplus this year, and what is waiting for a second person. Under the figures are the documents waiting for approval, what still stops the month from being closed, and the documents posted last. A person whose role has no accounting page sees **Nothing for Your Role Yet**.
+The Dashboard shows the fund you work in: its cash, what it holds for members or has lent them, its surplus this year, and what is waiting for a second person. Under the figures are the documents waiting for approval, what still stops the month from being closed, and the documents posted last. The balances are checked against the journal every night: the line under Month-End says when that was done last and whether they agreed. Month-End checks this month's again when you open it. A person whose role has no accounting page sees **Nothing for Your Role Yet**.
 
 ![The Dashboard](shot:dashboard-overview)
 

@@ -166,6 +166,8 @@ Opening balances are what a fund's books start from. They are loaded once, from 
 2. Press **Approve and Load**. To send them back, press **Reject** and give the reason.
 3. If **Confirm It Is You** opens, give your password.
 
+Opening balances that are waiting stop the month from being closed.
+
 > **Important:** They load once. A mistake found afterwards is put right with a journal.
 
 ## Month-End {#accounts-month-end screen=accounts.monthend}
@@ -174,13 +176,15 @@ Month-End closes the open month and opens the next. Closing posts nothing. Each 
 
 ![Month-End](shot:accounts-month-end-page)
 
-Four checks must be done first: no document waiting for approval, no draft or rejected document in the month, a trial balance that agrees, and balances that agree with the journal. The page works out this month's balances again; sending and approving work out every month's.
+Six checks must be done first: the month has begun, no opening balances waiting for approval, no document waiting for approval, no draft or rejected document in the month, a trial balance that agrees, and balances that agree with the journal. The page works out this month's balances again; sending and approving work out every month's.
 
 ### Send a month for closing {#accounts-send-month needs="accounts.monthend add"}
 
 1. Open [Month-End](#accounts/month-end).
 2. Clear every check that is not done.
 3. Press the button that sends the month for closing, at the top right, then **Send**.
+
+A month can be closed before its last day. The page and the confirmation then say that it has not ended: nothing more dated in it can be posted once it is closed.
 
 ### Approve and close a month {#accounts-close-month needs="accounts.monthend approve"}
 

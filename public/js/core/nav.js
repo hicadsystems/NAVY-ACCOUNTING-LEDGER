@@ -89,6 +89,8 @@ export const PAGES = [
   // the User Guide: open to every signed-in person (`open`); the server cuts what it sends to their privileges
   { pattern: 'guide', title: 'User Guide', subtitle: 'How to use NAVY ACCOUNTING LEDGER', short: 'User Guide', screen: 'guide', open: true, view: { file: 'guide.js', mount: 'mountGuide' } },
   { pattern: 'guide/:section', title: 'User Guide', subtitle: 'How to use NAVY ACCOUNTING LEDGER', short: 'User Guide', screen: 'guide', open: true, view: { file: 'guide.js', mount: 'mountGuide' } },
+  // My Profile, from the account menu: every signed-in person, and only ever their own account
+  { pattern: 'profile', title: 'My Profile', subtitle: 'Your own account', short: 'Profile', screen: 'account.profile', open: true, view: { file: 'profile.js', mount: 'mountProfile' } },
   ...TABLES.map((t) => ({
     pattern: `tables/${t.slug}`,
     module: 'tables',

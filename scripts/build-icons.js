@@ -21,7 +21,7 @@ const ICONS = [
   // modules (sidebar) and their tabs
   'users', 'user', 'user-plus', 'database', 'shield-user', 'key-round', 'history', 'sliders-horizontal', 'book-open',
   // actions
-  'plus', 'pencil', 'trash-2', 'eye', 'copy', 'printer', 'download', 'wifi-off', 'refresh-cw', 'funnel', 'x', 'check',
+  'plus', 'pencil', 'trash-2', 'eye', 'copy', 'printer', 'download', 'upload', 'wifi-off', 'refresh-cw', 'funnel', 'x', 'check',
   // files and documents
   'file-text', 'image', 'list',
   // status and feedback

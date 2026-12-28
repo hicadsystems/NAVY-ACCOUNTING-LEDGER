@@ -46,7 +46,7 @@ function renderHeader(info) {
     : h('span', { className: 'ml-1.5 flex h-9 w-9 flex-none items-center justify-center rounded-full bg-background p-0.5 ring-2 ring-sidebar-foreground/30' }, h('img', { src: '/assets/navy-logo.png', alt: '', className: 'h-8 w-8 object-contain' }));
   const search = h('button', { type: 'button', className: ROUND, 'aria-label': 'Search', onClick: () => openSearch() }, icon('search', 'icon h-5 w-5'));
   const account = h('button', { type: 'button', className: ROUND, 'aria-label': 'Account' },
-    avatar({ name: user.fullName || user.username || '', initials: user.initials, size: 'xs', className: 'bg-sidebar-accent text-sidebar-accent-foreground shadow-none ring-0' }));
+    avatar({ name: user.fullName || user.username || '', initials: user.initials, src: user.photo, size: 'xs', className: 'bg-sidebar-accent text-sidebar-accent-foreground shadow-none ring-0' }));
   attachMenu(account, accountItems, { variant: 'account', title: user.fullName || user.username || 'Account', subtitle: `${user.username || ''} · ${roleLabel(user)}` });
   header.replaceChildren(
     lead,

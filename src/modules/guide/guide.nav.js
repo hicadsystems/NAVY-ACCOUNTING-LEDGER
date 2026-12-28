@@ -35,6 +35,9 @@ function openAction(screen) {
   return page ? page.action || 'view' : 'view';
 }
 
+/** Is the screen's page open to every signed-in person, whatever their role (My Profile)? */
+const isOpen = (screen) => load().PAGES.some((p) => p.screen === screen && p.open);
+
 /** Every screen id that has a page. */
 const screens = () => new Set(load().PAGES.map((p) => p.screen).filter((s) => s !== 'soon'));
 
@@ -50,4 +53,4 @@ function moduleOf(screen) {
   return null;
 }
 
-module.exports = { pageFor, openAction, screens, moduleOf };
+module.exports = { pageFor, openAction, isOpen, screens, moduleOf };

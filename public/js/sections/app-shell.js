@@ -20,7 +20,7 @@ import { card } from '../ui/card.js';
 import { emptyState } from '../ui/empty-state.js';
 import { closeAllDialogs } from '../ui/dialog.js';
 import { closeMenus } from '../ui/menu.js';
-import { setUser } from '../shell/session.js';
+import { setUser, onUserChange } from '../shell/session.js';
 import { startLock, isLocked } from '../shell/lock.js';
 import { renderRail, isFolded, setFolded } from '../shell/rail.js';
 import { renderModuleTabs } from '../shell/module-tabs.js';
@@ -118,6 +118,11 @@ async function initAppShell() {
   }
   setUser(me.user);
   setAccess({ privileges: me.privileges, user: me.user });
+  // a new photo shows at once; only the chrome is drawn again, so an open dialog stays
+  onUserChange(() => {
+    renderRail(currentInfo);
+    renderPhone(currentInfo);
+  });
 
   bindChrome();
   // a locked session shows the lock first; the page draws once it is unlocked

@@ -169,6 +169,9 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 28/12/2026 | NPF stands for Non-Profit Funds; printouts and screens use that | owner |
 | 28/12/2026 | The owner will provide the old database's script (Q1) | owner |
 | 28/12/2026 | Security and e-mail are taken from `office-internal-system` | owner |
+| 28/12/2026 | The old system is not reachable from outside, and has been out of use since May 2025 | owner |
+| 28/12/2026 | School follows the working flow of the old code | owner |
+| 28/12/2026 | Until told otherwise: the Accountant, Loans Officer or School Officer enters, the Approving Officer approves, the Auditor only views | administrator |
 | 28/12/2026 | Same stack as NAVALPERS: Node 20, Express, MySQL 8, Tailwind, plain JavaScript modules | administrator |
 | 28/12/2026 | Users are staff accounts, not tied to a member | administrator |
 | 28/12/2026 | The fund is chosen at sign-in and changed from the top bar | administrator |

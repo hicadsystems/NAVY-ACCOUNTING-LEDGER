@@ -1,0 +1,113 @@
+{
+  "title": "RANKS",
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "portrait",
+  "subtitle": "10 entries  |  Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "List",
+      "value": "Ranks"
+    },
+    {
+      "label": "Search",
+      "value": "None"
+    },
+    {
+      "label": "Status",
+      "value": "All"
+    }
+  ],
+  "table": {
+    "columns": [
+      {
+        "label": "No",
+        "kind": "index",
+        "w": "6%"
+      },
+      {
+        "label": "Rank",
+        "key": "c0",
+        "kind": "name"
+      },
+      {
+        "label": "Code",
+        "key": "c1",
+        "kind": "code"
+      },
+      {
+        "label": "Order",
+        "key": "c2",
+        "kind": "num"
+      },
+      {
+        "label": "Active",
+        "key": "active",
+        "kind": "ctr",
+        "w": "9%"
+      }
+    ],
+    "rows": [
+      {
+        "c0": "Midshipman",
+        "c1": "MID",
+        "c2": 1,
+        "active": "Yes"
+      },
+      {
+        "c0": "Sub-Lieutenant",
+        "c1": "SLT",
+        "c2": 2,
+        "active": "Yes"
+      },
+      {
+        "c0": "Lieutenant",
+        "c1": "LT",
+        "c2": 3,
+        "active": "Yes"
+      },
+      {
+        "c0": "Lieutenant Commander",
+        "c1": "LCDR",
+        "c2": 4,
+        "active": "Yes"
+      },
+      {
+        "c0": "Commander",
+        "c1": "CDR",
+        "c2": 5,
+        "active": "Yes"
+      },
+      {
+        "c0": "Captain",
+        "c1": "CAPT",
+        "c2": 6,
+        "active": "Yes"
+      },
+      {
+        "c0": "Commodore",
+        "c1": "CDRE",
+        "c2": 7,
+        "active": "Yes"
+      },
+      {
+        "c0": "Rear Admiral",
+        "c1": "RADM",
+        "c2": 8,
+        "active": "Yes"
+      },
+      {
+        "c0": "Vice Admiral",
+        "c1": "VADM",
+        "c2": 9,
+        "active": "Yes"
+      },
+      {
+        "c0": "Admiral",
+        "c1": "ADM",
+        "c2": 10,
+        "active": "Yes"
+      }
+    ]
+  }
+}

@@ -1,0 +1,227 @@
+# NAVY ACCOUNTING LEDGER: Conventions
+
+The Nigerian Navy's fund accounting system: a Node/Express API and a plain JavaScript single-page app over its own
+MySQL database. These rules are binding on every package. The plan, the packages and the decisions are in
+`docs/PLAN.md`; its sections 3 (rules for every session) and 4 (money) come before anything written here.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Stack | HTML, Tailwind CSS v3 and plain JavaScript (SPA); Node.js 20 or later (CommonJS) with Express 4 |
+| Libraries | `mysql2` (parameterised SQL, no ORM), `bcryptjs` and `jsonwebtoken` (sign-in), `helmet`, `multer` (uploads), `exceljs` (Excel and CSV), `handlebars` with `puppeteer-core` and `@sparticuz/chromium` (printouts), `nodemailer` (mail), `dotenv`. Exact versions in `package.json`; a new dependency is explained in the package's report |
+| Database | MySQL 8. Its own database, shared with nothing. All SQL stays in `*.repo.js`. No stored procedures, functions, triggers or views: logic is code in `*.service.js` |
+| Money | See *Money* below: exact, in kobo, never a JavaScript number |
+| Organisation | Module first: one folder per menu |
+| Sign-in | A staff account in `users` (user name, full name, e-mail, phone, role, active). The session is an HttpOnly cookie, `navy_ledger_session`, naming a `user_sessions` row, so it can be signed out, locked and refused |
+| Access | One role per user; a role holds privileges, each one action (view, add, edit, delete, approve) on one screen id, checked on every route |
+| Look | Teal sidebar and accents, ivory surfaces on a pale gradient, light and dark, Nigerian Navy crest, Lucide icons. `docs/design/demo.html` is the approved layout; a new screen is designed there first |
+
+## Folder layout
+
+```
+src/
+  server.js, app.js          start-up; express: security, /api, the static app
+  config/index.js            .env read into one frozen object
+  db/                        index.js (pool, query, transaction), migrator.js, migrations/, seeds/
+  middleware/                auth.js (session), access.js (privileges), error.js, upload.js (documents, Excel)
+  shared/                    money.js, period.js, audit.js, password.js, excel.js, dates.js, initials.js, errors.js,
+                             settings/ (values the business may change), mail/, printouts/ (Handlebars to PDF)
+  templates/printouts/       the printout templates, partials, printout.css, helpers.js, fonts
+  modules/                   one folder each: access, audit, auth, dashboard, guide, lookups, settings, tables, users
+public/
+  index.html                 sign in and forgot password
+  app.html                   the shell: rail, top bar, module tabs, phone header, page, bottom bar
+  js/core/                   api, router, nav (the navigation catalogue), access, money, dates, lookups, icons, theme
+  js/shell/                  rail, module tabs, phone header and bottom bar, search, session, lock, guide panel
+  js/ui/                     the component kit (docs/design/components.md)
+  js/sections/               one file per screen
+  css/                       input.css (the design tokens) and the built output.css
+docs/                        PLAN.md, waves/, reports/, design/, manual/ (the User Guide), development/, runbooks/
+scripts/                     check.js, build-icons.js, guide/ (the guide's pictures), docs-book/
+storage/                     uploaded documents and development mail (not in Git)
+tests/                       unit/ (npm test), e2e/ (walkthroughs in a browser)
+```
+
+## Money
+
+PLAN section 4. A change to any of these rules needs the owner.
+
+1. **One way in.** Only the posting engine (`src/modules/ledger`) writes journal entries or balances. Every other
+   module calls it.
+2. **Every posting balances:** total debit equals total credit, checked on the server, within one fund.
+3. **All or nothing.** A posting, its balances, its audit row and the source record's status change in one database
+   transaction.
+4. **Never twice.** Each posting carries a unique source key (for example fund, payroll source, class, period),
+   enforced by a unique index.
+5. **Never edited, never deleted.** A mistake is reversed by a linked opposite entry. An entry is reversed once.
+6. **Closed periods stay closed.** Nothing posts to a closed month. A correction goes to the open month.
+7. **Exact amounts.** `DECIMAL(19,2)` in the database, strings in JSON, integer kobo (`BigInt`) for arithmetic, one
+   shared money helper. No floating point, no `parseFloat` or `Number` on an amount. `decimalNumbers` is off in
+   `src/db/index.js`, so a DECIMAL column arrives as text. Any rounding is written down where it happens.
+8. **Two people.** Whoever enters a transaction cannot approve it. The server checks it.
+9. **Balances can be rebuilt.** A check recomputes every balance from the journal and must find no difference.
+10. **Periods are one type everywhere:** a year and a month, stored as `YYYYMM`.
+11. **Every money rule has an automated test** with figures worked out by hand in the test.
+12. **Nothing guessed.** An unconfirmed accounting rule is a blocker or a named setting, never an invention.
+
+**The server helper** is `src/shared/money.js`: `parse` (text to kobo; refuses numbers, exponents and more than two
+decimals), `toDecimal` (kobo to the database and JSON), `format` (`₦1,250.00`), `add`, `subtract`, `compare`,
+`multiply(kobo, rate, rounding)` and `split(kobo, parts)`. Read an amount from a row with `money.parse(row.amount)`,
+write it with `money.toDecimal(kobo)`, and send it in JSON as that string.
+
+**Rounding.** `multiply` has no default: every call names `half-up` (a half kobo away from zero), `half-even` (to the
+even kobo), `down` (toward zero) or `up` (away from zero), with a comment saying whose rule it is. A negative amount
+rounds as the mirror of the positive one, so a reversal cancels its posting exactly. `split` gives equal parts that
+add back to the whole, the odd kobo going one each to the first parts. Which rounding a business rule uses is the
+accounts' decision, never a developer's (rule 12).
+
+**The screens** show an amount with `formatMoney(text)` from `public/js/core/money.js` and send what the person typed
+as text. No arithmetic on amounts happens in the browser.
+
+**Periods** go through `src/shared/period.js`: `parse('202612')`, `next`, `previous`, `compare`, `label`
+(`December 2026`). A period column is `CHAR(6)`.
+
+## Backend layering
+
+| File | Does | Never does |
+|---|---|---|
+| `<module>.routes.js` | Read the request, call the service, send the answer | SQL, business rules |
+| `<module>.service.js` | Business rules and validation | Touch `req` or `res`, write SQL |
+| `<module>.repo.js` | All the module's SQL, parameterised | Business decisions |
+
+- Placeholders (`?`) always; identifiers such as a sort column come only from an allow list.
+- A save touching more than one row or table uses `db.transaction()`.
+- Services throw the errors of `shared/errors.js`; `middleware/error.js` turns them into answers.
+
+## API
+
+- Routes are `/api/<module>/<resource>`, for example `GET /api/users`, `POST /api/users/:id/reset-password`.
+- Success: `{ "data": ..., "meta": { "page", "pageSize", "total", "totalPages" } }` (`meta` on lists only).
+- Error: `{ "error": { "code": "DUPLICATE_USERNAME", "message": "...", "fields": { ... } } }`.
+- Lists are paged (25), searched, filtered and sorted on the server.
+- Exports and printouts are server endpoints that use the list's own filters.
+
+## Naming
+
+| Thing | Style | Example |
+|---|---|---|
+| Files and folders | kebab-case | `static-table.js` |
+| JavaScript names | camelCase | `findByUsername` |
+| Tables and columns | snake_case | `user_sessions.user_id` |
+| Reference tables | `ref_` prefix | `ref_rank`, `ref_state` |
+| Screen ids | `module.screen` | `admin.users`, `tables.states` |
+| Settings | `module.rule` | `loans.max_months` |
+
+The **screen id** is the one name of a screen: its page in `js/core/nav.js`, its menu item and its privilege key.
+
+## Database and migrations
+
+- A table has `id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY`, `created_at`, `updated_at` and `created_by`, InnoDB,
+  `utf8mb4_unicode_ci`. **Declare a foreign key for every link**: the Static Tables refuse to delete a row in use by
+  reading them.
+- Amounts are `DECIMAL(19,2) NOT NULL`, rates `DECIMAL` with a stated scale, periods `CHAR(6)`, dates `DATE` or
+  `DATETIME`. A missing date is `NULL`. Dates cross the wire as `YYYY-MM-DD` and show as `dd/mm/yyyy`.
+- A migration is `src/db/migrations/20261228_WWNNNN_name.sql` with `-- UP` and `-- DOWN` sections, `WW` being the
+  package number (WP1 is `01`). A merged migration is never edited: write a new one.
+- Commands: `npm run migrate:up`, `migrate:down [batches]`, `migrate:status`, `migrate:make <name>`, `migrate:fresh`
+  (refused in production), `npm run seed`. A failed file can be half applied (MySQL commits schema changes at once):
+  fix it forward.
+- Seeds (`src/db/seeds/`) only add missing rows, so they are safe to run again, and never overwrite a value someone
+  changed. `002_demo_roles.sql` and `003_demo_users.sql` are demo data.
+
+## A module registers itself
+
+`src/modules/index.js` mounts every folder with a manifest; nothing else is edited on the server:
+
+```js
+module.exports = {
+  key: 'loans',                    // the folder name
+  label: 'Loans',                  // the module's name in the privilege catalogue
+  basePath: '/api/loans',          // where its router is mounted
+  routes: './loans.routes',        // its router
+  privileges: [                    // screen ids from public/js/core/nav.js, and their actions
+    { screen: 'loans.requests', label: 'Loan Requests', actions: ['view', 'add'] },
+    { screen: 'loans.approval', label: 'Loan Approval', actions: ['view', 'approve'] },
+  ],
+};
+```
+
+Then, in the app: the module and its tabs in `AREAS` and its pages in `PAGES` of `public/js/core/nav.js` (each page
+with `screen`, `action` and `view`: the file in `js/sections/` and the function that draws it), and its icons in
+`scripts/build-icons.js`. Grants to roles other than the Administrator are the module's seed. A value the business
+may change is a row in `settings` (the seed) and one entry in `src/modules/settings/settings.groups.js`. A number on
+the landing page is a route of the dashboard module and a tile in `js/sections/dashboard.js`.
+
+A new module folder is **money code** to `npm run check` until `scripts/check.js` lists it as holding no money.
+
+## Access and audit
+
+- **Every route is guarded** with `requirePrivilege(screen, action)` or `requireAnyPrivilege(...)` after
+  `requireAuth`; without the grant the answer is 403 `FORBIDDEN`. The server does not start when a module has an
+  unguarded route (only `auth` and the guide are `public` to the loader, and guard themselves).
+- `requireAuth` reads the session, user, role and privileges on every request: `req.user`, `req.can(screen, action)`
+  and `req.actor`, so a change of role applies at once.
+- **The screens hide what a person may not do** (`js/core/access.js`, `can(screen, action)`); the server still checks.
+- **Every write is audited inside its transaction:** `audit.record(tx, actor, { action, table, recordId, before,
+  after })`. Passwords, codes, tokens and hashes are never kept. The trail is read only.
+- **Two people** (Money rule 8): an approval route checks on the server that the approver did not enter the record.
+- **Passwords** go through `src/shared/password.js`: at least 8 characters with a letter and a digit. A new or reset
+  account gets a one-time password, shown once, and must choose its own before anything else opens. **Forgot
+  Password** e-mails a 6-digit code (10 minutes, once, 5 wrong tries, 3 an hour) and answers the same whether or not
+  the account exists. Accounts are deactivated, never deleted, and the last active Administrator is protected.
+- **The session lock** locks after `SESSION_IDLE_MINUTES` without use (default 15) or from the account menu; only the
+  password unlocks it, the server answers 423 while locked, and every open tab follows.
+
+## Static Tables
+
+One engine for Rank, States, Local Government and Relationship, driven by `src/modules/tables/tables.config.js`; the
+privilege of each is `tables.<slug>`. A row nothing uses is deleted; a row in use is refused (409 `IN_USE`) and made
+Inactive instead. To add one: its `ref_` migration, an entry in `tables.config.js` and in `TABLES` of `nav.js`, its
+seed. A table holding money or a rate is a module's own screen, not a Static Table.
+
+## Screens
+
+- The shell loads each page's section file, which draws the whole page with the kit in `js/ui/`
+  (`docs/design/components.md`). All requests go through `js/core/api.js`.
+- Two layouts: desktop (761 px and up, checked at 1440) and phone (760 px and below, checked at 390), in light and
+  dark.
+- **Colour tokens only.** `public/css/input.css` is the only place a colour value lives; markup uses the roles
+  (`bg-background`, `text-muted-foreground`, `bg-primary`, `text-on-fill` ...). No hex, no `rgb()`, no palette class,
+  **no white**. Dark values are tokens too, so markup never says `dark:`. After a change run `npm run css:build`.
+- Lists are 25 a page from the server. Every add is a dialog (a bottom sheet on a phone).
+- **Wide tables never scroll sideways:** show the columns a person scans; the row opens the full record.
+- Details are label and value on one row (`facts`), "N/A" when empty.
+- **A member is always picked with the search select:** after 2 characters, by service number or name, 10 at a time
+  from the server.
+- Dates are typed and shown `dd/mm/yyyy`.
+- Every `<select>` becomes a searchable dropdown (`js/core/choices.js`, **never edited**). Read one by
+  `querySelector('[name="..."]')`, not `form.elements`.
+- The tab strips work as they are; do not change how they behave.
+- **No inline scripts or handlers.** Icons come from the sprite (`scripts/build-icons.js`, `npm run icons:build`).
+- **Installable.** `public/sw.js` caches only the app's own static files, never `/api/`, PDFs or uploads; a new
+  version is offered with a Reload button and never reloads by itself. The manifest and the theme colour tags are the
+  only places a literal colour is allowed.
+
+## Printouts, Excel and mail
+
+- A printout is a Handlebars template in `src/templates/printouts/` made into PDF by Chromium
+  (`renderPdf(template, data, { landscape })`, `src/shared/printouts/`) and shown in the app's preview
+  (`openPdfPreview`). Pass `generatedBy`; give amounts to a column or fact of kind `money` as their database text.
+  Nothing is fetched from the internet while rendering.
+- Excel and CSV go through `src/shared/excel.js` (lists, upload templates, reading an upload). Uploaded files are
+  checked and stored by `src/middleware/upload.js` under `UPLOAD_DIR`, outside `public/`, and served only through
+  signed-in routes.
+- Mail goes through `src/shared/mail/`; with no `SMTP_HOST` it is written to `storage/mail/`.
+
+## Checks
+
+- `npm test`: unit tests (Node's runner, `tests/unit/`). Every money rule has one.
+- `npm run check` (`scripts/check.js`) fails on a stored procedure, function, trigger or view; `parseFloat`,
+  `Number(` or `toFixed` in money code, or `decimalNumbers: true`; a hex or white colour in `public/`; an inline
+  handler or script; and the names of the system this app was made from.
+- Walkthroughs in `tests/e2e/` drive the app in a browser (see each file's header). Each prints its time and fails
+  over 5 minutes.
+- A screen change also updates the User Guide chapter and its pictures (`npm run guide:shots`, `guide:check`).
+
+A failing test is reported, never skipped, loosened or deleted.

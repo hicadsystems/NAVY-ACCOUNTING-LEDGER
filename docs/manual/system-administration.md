@@ -1,0 +1,215 @@
+---
+title: System Administration
+summary: Manage accounts, roles and their privileges, reset passwords, read the Audit Trail and see the settings.
+order: 120
+module: admin
+---
+
+System Administration is for the people who look after who may use NAVY ACCOUNTING LEDGER and what they may do. It has five pages: **Manage Users**, **Manage Roles**, **Manage Password**, **Audit Trail** and **Settings**.
+
+Every person who signs in has one **account**, with a user name, a full name and one **role**. A role is a set of **privileges**. A privilege is one action (**View**, **Add**, **Edit**, **Delete** or **Approve**) on one screen. The server checks the privileges on every request, and the screens hide what a person may not use.
+
+## Manage Users {#admin-users screen=admin.users}
+
+The page lists the accounts with the user name, the name, the role and the status. Search by user name, name or e-mail, and filter by role and by status.
+
+![Manage Users](shot:admin-users-list)
+
+### Add an account {#admin-add-account needs="admin.users add"}
+
+1. Open [Manage Users](#admin/users).
+2. Press **Add Account**.
+3. Type the **User Name**. It is what the person types to sign in: 3 to 50 letters, digits, dots, hyphens or underscores. It cannot be changed later.
+4. Type the **Full Name**.
+5. Choose the **Role**.
+6. Type the **Phone** and **E-mail** if you have them. They are optional. Forgot Password sends its code to the e-mail address.
+7. Press **Add Account**.
+8. Read the one-time password. It is shown once. Give it to the person, then press **I Have Noted It**.
+
+The person chooses their own password at the first sign-in.
+
+> **Important:** The one-time password is shown only once and is kept nowhere. Write it down only to give it to the person.
+
+![The Add Account dialog](shot:admin-add-account-dialog)
+
+### Edit an account {#admin-edit-account needs="admin.users edit"}
+
+1. Press the account in the list.
+2. Press **Edit**.
+3. Change the name, the **Role**, the phone or the e-mail.
+4. Press **Save**.
+
+You cannot change the role of your own account. The last active administrator cannot be moved to another role.
+
+### Deactivate or reactivate an account {#admin-deactivate-account needs="admin.users edit"}
+
+1. Press the account.
+2. Press **Deactivate**. The box says the person's sessions end now and they cannot sign in until the account is reactivated.
+3. Press **Deactivate** again to confirm.
+4. To bring the account back, press the account and press **Reactivate**, then confirm.
+
+Nothing is deleted. You cannot deactivate your own account, or the last active administrator.
+
+![An account](shot:admin-account-dialog)
+
+### Reset a password from the account {#admin-reset-from-account needs="admin.users edit, admin.password edit"}
+
+1. Press the account.
+2. Press **Reset Password**.
+3. Press **Reset Password** again to confirm. A one-time password is made and shown once.
+
+## Manage Roles {#admin-roles screen=admin.roles}
+
+The page lists the roles with their description, the number of users and the access. The **Administrator** role holds every privilege and is shown as **Full Access**.
+
+![Manage Roles](shot:admin-roles-list)
+
+### Read a role {#admin-read-role}
+
+1. Open [Manage Roles](#admin/roles).
+2. Press a role. The privilege grid opens. The screens are grouped under their module, with only the actions each screen has.
+3. A pressed button is a privilege the role holds.
+
+![A role's privileges](shot:admin-role-grid)
+
+### Add a role {#admin-add-role needs="admin.roles add"}
+
+1. Press **Add Role**.
+2. Type the **Role Name**. A **Description** is optional.
+3. Press the privileges the role needs. Press **Select All** at a module to take all of its privileges.
+4. Press **Add Role**.
+
+### Change or delete a role {#admin-edit-role needs="admin.roles edit"}
+
+1. Press the role.
+2. Press privileges to turn them on or off. **Clear** turns off a module's.
+3. Press **Save**. The change applies from the users' next request. Nobody is signed out.
+4. {needs="admin.roles delete"} To remove a role no one uses, press the role, press **Delete** and confirm.
+
+The **Administrator** role cannot be edited or deleted. A role that still has users cannot be deleted.
+
+> **Tip:** Give a role only what its people need. A person who may not open a screen never sees its menu, tab or buttons, and the server refuses the request.
+
+## Manage Password {#admin-password screen=admin.password}
+
+Use this page when someone cannot sign in because they forgot their password.
+
+![Manage Password](shot:admin-password-page)
+
+### Reset a password {#admin-reset-password needs="admin.password edit"}
+
+1. Open [Manage Password](#admin/password).
+2. Type the person's **User Name** and press **Find**.
+3. Check that the name shown is the right person.
+4. Press **Reset Password** and confirm.
+5. Read the one-time password. It is shown once. Give it to the person.
+
+A one-time password is made and kept nowhere. The person's sessions end now. At the next sign-in they choose their own password before anything else opens. You cannot reset your own password here: use **Change Password** in the account menu.
+
+## Audit Trail {#admin-audit screen=admin.audit}
+
+The Audit Trail records actions and saved changes: who, when, what, which table and record, and what changed field by field. It also records sign in, sign out, lock and unlock. It lists the newest first, 25 to a page. Nothing in it can be edited or deleted here.
+
+![The Audit Trail](shot:admin-audit-page)
+
+### Search the Audit Trail {#admin-search-audit}
+
+1. Open [Audit Trail](#admin/audit).
+2. Choose an **Action** or a **Table**.
+3. Type a user name in **Performed By**, or a part of a record's key in **Record Key**.
+4. Type dates in **From** and **To**, as dd/mm/yyyy.
+5. Press **Search**. Press **Reset** to clear the filters.
+6. Press a row to see the entry: who, the time, the table and record, the address, and **What Changed** with the **Before** and **After** of each field.
+
+![An audit entry](shot:admin-audit-entry)
+
+## Settings {#admin-settings screen=admin.settings}
+
+Settings lists the values the business may change without a change to the system. There are none yet, so the page says **No Settings Yet**.
+
+![Settings](shot:admin-settings-page)
+
+```shot admin-users-list
+open: #admin/users
+as: admin
+crop: #app-main
+height: 520
+marks:
+  1: button "Add Account" | Add an account
+```
+
+```shot admin-add-account-dialog
+open: #admin/users
+as: admin
+do:
+  - click: button "Add Account"
+  - wait: label "Full Name *"
+crop: modal
+```
+
+```shot admin-account-dialog
+open: #admin/users
+as: admin
+do:
+  - click: text "Chinedu Okeke"
+  - wait: button "Edit"
+crop: modal
+marks:
+  1: button "Deactivate" | Stop the account signing in
+  2: button "Reset Password" | A new one-time password
+  3: button "Edit" | Change it
+```
+
+```shot admin-roles-list
+open: #admin/roles
+as: admin
+crop: #app-main
+height: 520
+marks:
+  1: button "Add Role" | Add a role
+```
+
+```shot admin-role-grid
+open: #admin/roles
+as: admin
+do:
+  - click: text "Accountant"
+  - wait: button "Save"
+crop: modal
+```
+
+```shot admin-password-page
+open: #admin/password
+as: admin
+do:
+  - fill: label "User Name" = accountant
+  - click: button "Find"
+  - wait: button "Reset Password"
+crop: #app-main
+marks:
+  1: button "Find" | Find the account
+  2: button "Reset Password" | Make a one-time password
+```
+
+```shot admin-audit-page
+open: #admin/audit
+as: admin
+crop: #app-main
+height: 560
+```
+
+```shot admin-audit-entry
+open: #admin/audit
+as: admin
+do:
+  - click: css #app-main tbody tr, #app-main div.space-y-2 > button
+  - wait: heading "What Changed"
+crop: modal
+```
+
+```shot admin-settings-page
+open: #admin/settings
+as: admin
+crop: #app-main
+height: 440
+```

@@ -2,6 +2,9 @@
 
 A question that has been answered moves to `docs/PLAN.md` section 10.
 
+**All open questions and decisions, with a recommendation for each and who can answer, are in
+`docs/decisions/Questions-and-Decisions.docx`** (28/12/2026). When one is answered, change it there too.
+
 | No. | Question | Holds up |
 | --- | --- | --- |
 | Q1 | The old database's schema script with its procedures, the chart of accounts, fund types and loan types, and trial balances for one closed month and the month before | Finishing WP4 and later |

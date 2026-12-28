@@ -62,7 +62,7 @@ Balance of a ledger account as used here: opening + debit - credit (`npf_Ledgers
 | `pf_loandisc` (`C/Entities/pf_loandisc.cs:8-31`) | staged monthly repayment of one loan account | `loanact`, `fundcode`, `loantype` (type id as text), `batchno`, `period`, `principal`, `interest`, `loanpay`, `prvloan`, `extpay`, `loanvar`, `loandiscr`, account codes | `money` (`:392-422`) |
 | Also read | `person`, `ranks`, `npf_Charts`, `npf_Ledgers`, `npf_Histories`, `npffundType`, `pf_Funds` | | |
 
-No database view is read by this area. 12 procedures (list in the procedures fragment).
+No database view is read by this area. 12 procedures (listed in [sql/procedures.md](sql/procedures.md)).
 
 ### 0.5 How pages are reached
 

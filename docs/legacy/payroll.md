@@ -121,7 +121,7 @@ Traps:
 - A `py_mastercum` row for month 3 could be last year's.
 
 **The ledger should not post from these two tables** unless the owner decides to take a month before payroll has closed
-it (see the questions).
+it (see [differences.md](differences.md), section 4).
 
 ### 3.3 `py_ipis_payhistory` (class database): IPPIS lines
 

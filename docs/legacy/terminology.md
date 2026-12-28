@@ -15,7 +15,7 @@ For screens, printouts, column names and messages in the new system. "Use" is a 
 | Trialbalance, TrialBalance; Balsheet, BalSheet, bl_code | `W/Controllers/TrialbalanceReportController.cs:17`; `W/Controllers/BalsheetReportController.cs:31` | Trial balance; balance sheet line | one spelling |
 | Period (school), Session | `W/wwwroot/Vue/components/SchoolFee/CreateUpdateSchoolFee.vue:10-11` | "Period" only for an accounting month; "session" and "term" for school | one meaning per word |
 | RETRICTED | `W/Views/TrialbalanceReport/ReportPage.cshtml:9`; `W/Views/ClaimType/ReportPage2.cshtml:9`; `W/Views/AuditTrail/AuditReport.cshtml:11` and other printouts | RESTRICTED | misspelt on printouts |
-| NIGERIAN NAVY NPF, NN-DNPF, Naval NPF, Directorate of Non-Public Fund | `W/Views/Shared/_Header.cshtml:50`; `W/Controllers/AuthenticationController.cs:111`; `W/Controllers/HomeController.cs:137` | one official name, to be confirmed by the owner | four forms |
+| NIGERIAN NAVY NPF, NN-DNPF, Naval NPF, Directorate of Non-Public Fund | `W/Views/Shared/_Header.cshtml:50`; `W/Controllers/AuthenticationController.cs:111`; `W/Controllers/HomeController.cs:137` | "Non-Profit Funds" for NPF (owner, 28/12/2026; PLAN section 10); the full heading to be confirmed | four forms; the old system says "Non-Public Fund" |
 
 ## Accounts and ledger
 
@@ -144,7 +144,7 @@ For screens, printouts, column names and messages in the new system. "Use" is a 
 | Descrepancy; DecrepancyReport; Discrepancy | `W/Controllers/SRPaymentRecordController.cs:256,270`; `Layout:97` | Discrepancy | Spelling |
 | Trash | `Vue/PaymentProposal/PaymentProposalDiscrepancy.vue:36` | Record as defaulter | The button does not bin the row |
 | Claim Payment Proposal; Student on Claim | `Layout:80,117` | Students on claim | Same page twice |
-| Claim School Reimbursement; Claim Deduction | `Layout:124`; `W/Services/ClaimRecordUpload.cs:103` | To be fixed after Q5 | Meaning unclear |
+| Claim School Reimbursement; Claim Deduction | `Layout:124`; `W/Services/ClaimRecordUpload.cs:103` | To be settled (differences.md, question S3) | Meaning unclear |
 | Students Fin Record | `Layout:178` | Student financial record | Abbreviation |
 | Nominal Role | `Layout:175` | Nominal roll | Misspelt |
 | Defaulter for the year | `Layout:143` | Defaulters | The page is by session |

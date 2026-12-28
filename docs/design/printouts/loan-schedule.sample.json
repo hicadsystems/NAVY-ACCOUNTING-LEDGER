@@ -1,0 +1,206 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "portrait",
+  "title": "REPAYMENT SCHEDULE",
+  "ref": "NN9029EL202610",
+  "subtitle": "Welfare Loan Fund  |  Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "Name",
+      "value": "Odili Emeka"
+    },
+    {
+      "label": "Service Number",
+      "value": "NN/9029"
+    },
+    {
+      "label": "Rank",
+      "value": "Leading Seaman"
+    },
+    {
+      "label": "Loan Type",
+      "value": "Emergency Loan"
+    },
+    {
+      "label": "Fund",
+      "value": "Welfare Loan Fund"
+    },
+    {
+      "label": "Batch",
+      "value": "EL-2610"
+    },
+    {
+      "label": "Amount Lent",
+      "value": "100000.00",
+      "kind": "money"
+    },
+    {
+      "label": "Rate",
+      "value": "3%"
+    },
+    {
+      "label": "Interest",
+      "value": "3000.00",
+      "kind": "money"
+    },
+    {
+      "label": "To Be Repaid",
+      "value": "103000.00",
+      "kind": "money"
+    },
+    {
+      "label": "Months",
+      "value": "12"
+    },
+    {
+      "label": "Each Month",
+      "value": "8583.33",
+      "kind": "money"
+    }
+  ],
+  "table": {
+    "columns": [
+      {
+        "label": "Month",
+        "key": "month",
+        "w": "18%"
+      },
+      {
+        "label": "Owed Before",
+        "key": "opening",
+        "kind": "money",
+        "nowrap": true
+      },
+      {
+        "label": "Principal",
+        "key": "principal",
+        "kind": "money",
+        "nowrap": true
+      },
+      {
+        "label": "Interest",
+        "key": "interest",
+        "kind": "money",
+        "nowrap": true
+      },
+      {
+        "label": "Deducted",
+        "key": "deduction",
+        "kind": "money",
+        "nowrap": true
+      },
+      {
+        "label": "Owed After",
+        "key": "outstanding",
+        "kind": "money",
+        "nowrap": true
+      }
+    ],
+    "rows": [
+      {
+        "month": "November 2026",
+        "opening": "103000.00",
+        "principal": "8333.33",
+        "interest": "250.00",
+        "deduction": "8583.33",
+        "outstanding": "94416.67"
+      },
+      {
+        "month": "December 2026",
+        "opening": "94416.67",
+        "principal": "8333.33",
+        "interest": "250.00",
+        "deduction": "8583.33",
+        "outstanding": "85833.34"
+      },
+      {
+        "month": "January 2027",
+        "opening": "85833.34",
+        "principal": "8333.33",
+        "interest": "250.00",
+        "deduction": "8583.33",
+        "outstanding": "77250.01"
+      },
+      {
+        "month": "February 2027",
+        "opening": "77250.01",
+        "principal": "8333.33",
+        "interest": "250.00",
+        "deduction": "8583.33",
+        "outstanding": "68666.68"
+      },
+      {
+        "month": "March 2027",
+        "opening": "68666.68",
+        "principal": "8333.33",
+        "interest": "250.00",
+        "deduction": "8583.33",
+        "outstanding": "60083.35"
+      },
+      {
+        "month": "April 2027",
+        "opening": "60083.35",
+        "principal": "8333.33",
+        "interest": "250.00",
+        "deduction": "8583.33",
+        "outstanding": "51500.02"
+      },
+      {
+        "month": "May 2027",
+        "opening": "51500.02",
+        "principal": "8333.33",
+        "interest": "250.00",
+        "deduction": "8583.33",
+        "outstanding": "42916.69"
+      },
+      {
+        "month": "June 2027",
+        "opening": "42916.69",
+        "principal": "8333.33",
+        "interest": "250.00",
+        "deduction": "8583.33",
+        "outstanding": "34333.36"
+      },
+      {
+        "month": "July 2027",
+        "opening": "34333.36",
+        "principal": "8333.33",
+        "interest": "250.00",
+        "deduction": "8583.33",
+        "outstanding": "25750.03"
+      },
+      {
+        "month": "August 2027",
+        "opening": "25750.03",
+        "principal": "8333.33",
+        "interest": "250.00",
+        "deduction": "8583.33",
+        "outstanding": "17166.70"
+      },
+      {
+        "month": "September 2027",
+        "opening": "17166.70",
+        "principal": "8333.33",
+        "interest": "250.00",
+        "deduction": "8583.33",
+        "outstanding": "8583.37"
+      },
+      {
+        "month": "October 2027",
+        "opening": "8583.37",
+        "principal": "8333.33",
+        "interest": "250.00",
+        "deduction": "8583.33",
+        "outstanding": "0.04"
+      }
+    ],
+    "totals": {
+      "month": "Total",
+      "principal": "99999.96",
+      "interest": "3000.00",
+      "deduction": "102999.96"
+    }
+  },
+  "note": "The total does not divide exactly by 12: ₦0.04 is left after the last month, as in the old system. How it is collected waits for an answer."
+}

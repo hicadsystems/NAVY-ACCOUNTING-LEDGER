@@ -1,0 +1,128 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "portrait",
+  "title": "LOAN APPLICATION",
+  "ref": "NN9029EL202610",
+  "subtitle": "Welfare Loan Fund  |  Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "Name",
+      "value": "Odili Emeka"
+    },
+    {
+      "label": "Service Number",
+      "value": "NN/9029"
+    },
+    {
+      "label": "Rank",
+      "value": "Leading Seaman"
+    },
+    {
+      "label": "Loan Type",
+      "value": "Emergency Loan"
+    },
+    {
+      "label": "Fund",
+      "value": "Welfare Loan Fund"
+    },
+    {
+      "label": "Batch",
+      "value": "EL-2610"
+    },
+    {
+      "label": "Amount Lent",
+      "value": "100000.00",
+      "kind": "money"
+    },
+    {
+      "label": "Rate",
+      "value": "3%"
+    },
+    {
+      "label": "Interest",
+      "value": "3000.00",
+      "kind": "money"
+    },
+    {
+      "label": "To Be Repaid",
+      "value": "103000.00",
+      "kind": "money"
+    },
+    {
+      "label": "Months",
+      "value": "12"
+    },
+    {
+      "label": "Each Month",
+      "value": "8583.33",
+      "kind": "money"
+    },
+    {
+      "label": "Entered On",
+      "value": "2026-10-02",
+      "kind": "date"
+    },
+    {
+      "label": "Effective Date",
+      "value": "2026-10-02",
+      "kind": "date"
+    }
+  ],
+  "table": {
+    "heading": "Tests",
+    "columns": [
+      {
+        "label": "Test",
+        "key": "title",
+        "kind": "name",
+        "w": "32%"
+      },
+      {
+        "label": "What Was Found",
+        "key": "detail"
+      },
+      {
+        "label": "Result",
+        "key": "result",
+        "w": "10%"
+      }
+    ],
+    "rows": [
+      {
+        "title": "Months are the loan type's months",
+        "detail": "Asked 12; Emergency Loan runs 12 months.",
+        "result": "Passes"
+      },
+      {
+        "title": "Amount is within the limit for the rank",
+        "detail": "Asked ₦100,000.00; the limit for Leading Seaman is ₦125,000.00.",
+        "result": "Passes"
+      },
+      {
+        "title": "Loans still owed",
+        "detail": "Owes on no loan.",
+        "result": "Passes"
+      },
+      {
+        "title": "Not already in the same batch",
+        "detail": "Not yet in batch EL-2610.",
+        "result": "Passes"
+      }
+    ]
+  },
+  "signatures": [
+    {
+      "role": "Applicant",
+      "name": ""
+    },
+    {
+      "role": "Entered By",
+      "name": "Chinedu Okeke"
+    },
+    {
+      "role": "Approved By",
+      "name": "Funmilayo Adebayo"
+    }
+  ]
+}

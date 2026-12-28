@@ -28,6 +28,10 @@ const USERS = [
 // The Administrator, the School's user and the Auditor are civilians.
 const USER_MEMBERS = { accountant: 16, approver: 5, loans: 24 };
 const userName = (u) => (USERS.find((x) => x.username === u) || {}).fullName || u || '';
+const dmy = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+const naira = (v) => money.format(v);
+const memberName = (m) => `${m.surname} ${m.first}`;
+const memberFull = (m) => `${m.surname} ${m.first}${m.other ? ` ${m.other}` : ''}`;
 
 // ---- reference lists (Static Tables) ----------------------------------------------------------------
 // [name, short code, order]. The ratings' ranks are added to the list: contributions are fixed by rank.
@@ -141,7 +145,7 @@ function buildBook() {
   at(17).left = '2026-09-30';
   at(40).left = '2026-10-31';
   at(47).joined = '2026-10-01';
-  [[0, 'Spouse', 'Chiamaka', 60], [0, 'Son', 'Tobi', 40], [1, 'Spouse', 'Yusuf', 100], [4, 'Mother', 'Hadiza', 50], [4, 'Sister', 'Blessing', 30], [6, 'Spouse', 'Ebere', 100], [13, 'Daughter', 'Adanna', 50], [13, 'Son', 'Chuka', 50], [20, 'Father', 'Bitrus', 100]].forEach(([i, relationship, first, share]) => {
+  [[40, 'Spouse', 'Ngozi', 60], [40, 'Daughter', 'Ifeoma', 40], [0, 'Spouse', 'Chiamaka', 60], [0, 'Son', 'Tobi', 40], [1, 'Spouse', 'Yusuf', 100], [4, 'Mother', 'Hadiza', 50], [4, 'Sister', 'Blessing', 30], [6, 'Spouse', 'Ebere', 100], [13, 'Daughter', 'Adanna', 50], [13, 'Son', 'Chuka', 50], [20, 'Father', 'Bitrus', 100]].forEach(([i, relationship, first, share]) => {
     at(i).beneficiaries.push({ name: `${first} ${at(i).surname}`, relationship, share, phone: `0800000${String(5000 + i * 10 + at(i).beneficiaries.length)}`, address: at(i).address || 'Apapa, Lagos' });
   });
 
@@ -181,10 +185,13 @@ function buildBook() {
     return set && set.amounts[rank] !== undefined ? set.amounts[rank] : null;
   };
 
-  // ---- welfare loans (the Loans module comes later: what a member record and payroll need) --------------
-  // [member index, amount lent, monthly repayment, first repayment month, still owed at 30/06/2026]
-  const loans = [[1, '600000', '25000', '202509', '350000'], [5, '480000', '20000', '202601', '360000'], [13, '360000', '15000', '202602', '285000'], [19, '240000', '10000', '202511', '160000'], [22, '240000', '10000', '202603', '200000'], [26, '180000', '7500', '202512', '127500'], [31, '120000', '5000', '202611', ''], [35, '96000', '4000', '202611', '']]
-    .map(([i, lent, monthly, from, opening], n) => ({ id: n + 1, member: i + 1, fund: 'WLF', type: 'Welfare Loan', lent: K(lent), monthly: K(monthly), from, opening: opening ? K(opening) : null, paidOut: opening ? '' : '2026-10-12' }));
+  // ---- loans (01-benefits.js) ---------------------------------------------------------------------------
+  const loans = seedLoans();
+  const loanSettings = seedLoanSettings();
+  // the batch each loan already paid out belongs to
+  loans.forEach((l) => { if (!l.batch && l.from) l.batch = l.opening !== null ? 'WL-2025' : l.type === 'EL' ? (l.status === 'repaid' ? 'EL-2024' : 'EL-2610') : 'WL-BATCH-10'; });
+  loans.filter((l) => l.batch === 'WL-BATCH-10').forEach((l) => { l.paidOn = '2026-10-12'; });
+  loans.filter((l) => l.type === 'EL' && l.from === '202611').forEach((l) => { l.paidOn = '2026-10-06'; });
 
   // ---- documents: every movement of money is one balanced document ---------------------------------------
   const docs = [];
@@ -245,10 +252,11 @@ function buildBook() {
   addDoc('NVP', 'payment', '2026-10-20', 'VCH-1020', 'Stationery and printing', [dr('5020-0001', K('48500.00'), 'Ledger paper and toner'), cr('1010-0001', K('48500.00'))]);
   addDoc('NVP', 'journal', '2026-11-05', 'MM-1105', 'Money market placement, 90 days', [dr('1210-0001', K('1000000.00')), cr('1010-0001', K('1000000.00'))]);
   const claim = addDoc('DPF', 'payment', '2026-10-22', 'CLM-0007', 'Dependant Fund claim paid', [dr('5030-0001', K('150000.00'), 'NN/9014'), cr('1010-0002', K('150000.00'))]);
-  addDoc('WLF', 'payment', '2026-10-12', 'WL-BATCH-10', 'Welfare loans paid out', [
-    ...loans.filter((l) => l.paidOut).map((l) => dr(memberAcct('1310', l.member), l.lent, 'Loan paid out')),
-    cr('1010-0003', sum(loans.filter((l) => l.paidOut), (l) => l.lent)),
-  ]);
+  const batch10 = loans.filter((l) => l.batch === 'WL-BATCH-10');
+  const loanBatch = addDoc('WLF', 'payment', '2026-10-12', 'WL-BATCH-10', 'Welfare loans paid out', [
+    ...batch10.map((l) => dr(memberAcct('1310', l.member), l.total, 'Loan paid out')),
+    cr('1010-0003', sum(batch10, (l) => l.amount)),
+  ], { module: 'loans', payingOut: true, payment: 1 });
 
   // the open month, December 2026
   addDoc('NVP', 'receipt', '2026-12-07', 'BA-NVP-12', 'Interest on money market deposit', [dr('1010-0001', K('106225.75')), cr('4010-0001', K('106225.75'))]);
@@ -286,7 +294,7 @@ function buildBook() {
     if (nvp !== null) out.PR401 = nvp;
     const dpf = m.dpf ? rateFor('DPF', m.rank, p) : null;
     if (dpf !== null) out.PR402 = dpf;
-    loans.filter((l) => l.member === m.id && l.from <= p).forEach((l) => { out.PL501 = (out.PL501 || 0n) + l.monthly; });
+    loans.filter((l) => l.member === m.id && loanDue(l, p)).forEach((l) => { const code = l.type === 'CR' ? 'PL502' : 'PL501'; out[code] = (out[code] || 0n) + l.monthly; });
     return out;
   }
   // the made-up differences: [period, member index, code, what payroll took ('' = no line)]
@@ -339,7 +347,7 @@ function buildBook() {
     batches.push(b);
   })));
 
-  const book = { funds, fundRates, bsLines, mains, accounts, members, rates, loans, docs, payCodes, batches, counters, claims: [], openings: {}, periods: {}, monthEnd: {} };
+  const book = { funds, fundRates, bsLines, mains, accounts, members, rates, loans, loanRates: loanSettings.rates, loanLimits: loanSettings.limits, docs, payCodes, batches, counters, claims: [], claimAmounts: seedClaimAmounts(), payments: [], receipts: [], benChanges: seedBeneficiaryChanges(members), navip: seedNavip(members), stocks: STOCKS, investments: [], investEvents: [], openings: {}, periods: {}, monthEnd: {} };
 
   // ---- the helpers every screen reads through -------------------------------------------------------------
   book.fund = (id) => funds.find((f) => f.id === id);
@@ -371,7 +379,8 @@ function buildBook() {
     const d = docs.find((x) => x.fund === id && x.kind === 'opening');
     book.openings[id] = { status: 'loaded', doc: d.id, file: 'opening-balances-2026.xlsx', enteredBy: 'accountant', approvedBy: 'approver', on: '2026-07-01' };
   });
-  book.claims = [{ member: 14, type: 'Dependant Fund claim', fund: 'DPF', amount: K('150000.00'), date: '2026-10-22', status: 'Paid', doc: claim.id }];
+  seedPaid(book, { loanBatch, claim });
+  book.prior = priorYear(book);
 
   // numbers run in date order within each fund and kind of document
   Object.keys(counters).forEach((k) => delete counters[k]);
@@ -386,7 +395,55 @@ function buildBook() {
   corrected.correction = { on: '2026-12-05', package: 'PKG-202611-3B', changes: [{ svc: l18.svc, name: l18.name, code: l18.code, was: l18.amount, now: l18.amount + K('250.00') }, { svc: l19.svc, name: l19.name, code: l19.code, was: l19.amount, now: 0n }] };
   batches.find((b) => b.period === '202611' && b.cls === 6 && b.source === 'navy').withdrawn = { on: '2026-12-07', reason: 'Payroll withdrew the published month to correct it.' };
   refreshFromPayroll(book, at);
+  seedWaiting(book);
   return book;
+}
+
+// ---- loans, claims and investments already posted when the demo opens -----------------------------------
+function seedPaid(book, { loanBatch, claim }) {
+  const posted = (pay) => book.payments.push({ cheque: '', chequeDate: '', bank: '', status: 'posted', enteredBy: 'accountant', approvedBy: 'approver', approvedOn: pay.date, enteredOn: pay.date, ...pay, id: book.payments.length + 1 });
+  posted({ kind: 'loan', items: book.loans.filter((l) => l.batch === 'WL-BATCH-10').map((l) => l.id), label: 'batch WL-BATCH-10', date: '2026-10-12', docs: [loanBatch.id] });
+  Object.assign(claim, { module: 'claims', payment: 2 });
+  book.claims.push({ id: 1, no: 'CLM-2610-0001', type: 'DPF', member: 14, reason: 'Death of a dependant', date: '2026-10-19', batch: '', status: 'paid', paidOn: '2026-10-22', enteredBy: 'accountant', enteredOn: '2026-10-19', approvedBy: 'approver', approvedOn: '2026-10-20', remark: '' });
+  posted({ kind: 'claim', items: [1], label: 'CLM-2610-0001', cheque: '000398', date: '2026-10-22', docs: [claim.id] });
+  const emergency = book.loans.find((l) => l.type === 'EL' && l.from === '202611');
+  posted({ kind: 'loan', items: [emergency.id], label: applicationNo(book, emergency), cheque: '000412', chequeDate: '2026-10-06', date: '2026-10-06', docs: [] });
+  const pay = book.payments[book.payments.length - 1];
+  loanPayLines(book, [emergency]).forEach((x) => pay.docs.push(book.addDoc(x.fund, 'payment', '2026-10-06', 'Cheque 000412', `Loans paid out, ${pay.label}`, x.lines, { module: 'loans', payingOut: true, payment: pay.id }).id));
+
+  const opened = {};
+  book.docs.filter((d) => d.kind === 'opening').forEach((d) => { opened[d.fund] = sum(d.lines.filter((l) => l.acct === '1210-0001'), (l) => l.dr); });
+  book.investments = seedInvestments(opened);
+  const placement = book.docs.find((d) => d.ref === 'MM-1105');
+  placement.module = 'investments';
+  book.investments.find((i) => i.voucher === 'MM-1105').doc = placement.id;
+  const back = book.investments.find((i) => i.voucher === 'MM-2604D');
+  const taken = { id: 1, investment: back.id, kind: 'withdraw', interest: back.interest, ref: 'MM-2604D-W', date: '2026-10-01', status: 'waiting', enteredBy: 'accountant', enteredOn: '2026-10-01' };
+  book.investEvents.push(taken);
+  postInvestEvent(book, taken, 'approver', '2026-10-01');
+  placeInvestment(book, book.investments.find((i) => i.kind === 'shares'), 'approver', '2026-12-04');
+}
+
+// ---- and what is waiting for a second person -------------------------------------------------------------
+function seedWaiting(book) {
+  const claim = (more) => {
+    const c = { id: book.claims.length + 1, no: `CLM-2612-${String(book.claims.length + 1).padStart(4, '0')}`, batch: '', status: 'waiting', enteredBy: 'accountant', approvedBy: '', approvedOn: '', remark: '', ...more };
+    c.enteredOn = c.enteredOn || c.date;
+    c.calc = claimCalc(book, c);
+    book.claims.push(c);
+    return c;
+  };
+  book.claims[0].calc = { amount: K('150000.00'), bonus: 0n, gross: K('150000.00'), deductions: [], deducted: 0n, due: K('150000.00'), set: book.claimAmounts[1] };
+  claim({ type: 'NVP', member: 29, reason: 'Leaving the service', date: '2026-12-21', enteredBy: 'loans' });
+  claim({ type: 'DPF', member: 41, reason: 'Death of the member', date: '2026-11-16', status: 'approved', approvedBy: 'approver', approvedOn: '2026-11-18' });
+  claim({ type: 'DIS', member: 18, reason: 'Leaving the service', date: '2026-12-15' });
+  claim({ type: 'NVP', member: 14, reason: 'Retirement', date: '2026-12-22', enteredBy: 'admin' });
+
+  book.payments.push({ id: book.payments.length + 1, kind: 'loan', items: book.loans.filter((l) => l.batch === 'WL-2612').map((l) => l.id), label: 'batch WL-2612', bank: '1010-0003', cheque: '000431', chequeDate: '2026-12-23', date: '2026-12-22', docs: [], status: 'waiting', enteredBy: 'accountant', enteredOn: '2026-12-22', approvedBy: '', approvedOn: '' });
+  const short = book.loans.find((l) => l.member === 20 && l.status === 'paid');
+  book.receipts.push({ id: 1, kind: 'receipt', loan: short.id, amount: K('2500.00'), ref: 'CASH-1223', date: '2026-12-23', note: 'Paid at the counter to make up December\'s short deduction', status: 'waiting', enteredBy: 'accountant', enteredOn: '2026-12-23', approvedBy: '', approvedOn: '' });
+  const due = book.investments.find((i) => i.voucher === 'MM-2606');
+  book.investEvents.push({ id: 2, investment: due.id, kind: 'rollover', interest: simpleInterest(due.amount, due.rate, due.days), addInterest: true, days: 180, rate: '12.00', ref: 'MM-2606-R', date: '2026-12-14', status: 'waiting', enteredBy: 'accountant', enteredOn: '2026-12-14' });
 }
 
 // ---- members, as the last refresh from payroll left them ------------------------------------------------

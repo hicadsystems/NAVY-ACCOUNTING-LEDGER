@@ -5,6 +5,7 @@
 const fs = require('fs');
 const path = require('path');
 const { loadData, money } = require('./load-data');
+const { samples } = require('./printouts/samples');
 
 const D = loadData();
 const book = D.buildBook();
@@ -101,15 +102,109 @@ book.funds.forEach((f) => {
   check(d.loans === side('1310') + side('1320'), `${f.id}: dashboard loans differ`);
 });
 
+// ---- loans, claims, investments and the statements -----------------------------------------------------
+// what must hold whatever has been posted; `when` says at what point it was looked at
+const PERIODS = ['202607', '202608', '202609', '202610', '202611', '202612'];
+function moduleBooks(b, when) {
+  const at = (message) => `${when}: ${message}`;
+  const posted = b.docs.filter((d) => d.status === 'posted' || d.status === 'reversed');
+  const owedOn = (fund, acct) => sum(posted.filter((d) => d.fund === fund).flatMap((d) => d.lines).filter((l) => l.acct === acct), (l) => l.dr - l.cr);
+  b.funds.forEach((f) => {
+    const t = D.trialBalance(b, f.id, '202612', 'all', '');
+    check(t.debit === t.credit, at(`${f.id}: trial balance does not balance`));
+  });
+  b.docs.forEach((d) => check(d.status === 'draft' || sum(d.lines, (l) => l.dr) === sum(d.lines, (l) => l.cr), at(`${d.fund} ${d.no} does not balance`)));
+
+  // every member's loan account holds what their loans still owe
+  const accounts = new Map();
+  b.loans.forEach((l) => {
+    const acct = D.loanAcct(b, l);
+    const balance = D.loanBalance(b, l);
+    accounts.set(`${l.fund}/${acct}`, (accounts.get(`${l.fund}/${acct}`) || 0n) + balance);
+    check(balance >= 0n, at(`loan ${l.id} is repaid more than lent`));
+    if (['waiting', 'failed', 'approved', 'rejected'].includes(l.status)) check(balance === 0n, at(`loan ${l.id} is not paid yet but has a balance`));
+  });
+  accounts.forEach((balance, key) => {
+    const [fund, acct] = key.split('/');
+    check(owedOn(fund, acct) === balance, at(`${key}: the loans owe ${show(balance)}, the ledger ${show(owedOn(fund, acct))}`));
+  });
+  posted.flatMap((d) => d.lines.filter((l) => b.isMemberAcct(l.acct) && ['1310', '1320'].includes(b.mainOf(l.acct))).map((l) => `${d.fund}/${l.acct}`))
+    .forEach((key) => check(accounts.has(key), at(`${key} has postings but no loan`)));
+
+  // a claim takes only the member's own loans, and pays exactly what is due
+  b.claims.forEach((c) => {
+    const k = c.calc;
+    check(k.deductions.every((x) => x.loan.member === c.member), at(`${c.no} deducts another member’s loan`));
+    check(k.deducted === sum(k.deductions, (x) => x.used) && k.due >= 0n, at(`${c.no}: deductions do not add up`));
+    if (k.fromFile === undefined && k.due > 0n) check(k.gross - k.deducted === k.due, at(`${c.no}: claim less loans is not the amount due`));
+    const payees = D.claimPayees(b, c);
+    if (payees.total === 100) check(sum(payees.list, (x) => x.amount) === k.due, at(`${c.no}: the payees do not add up to the amount due`));
+    if (['approved', 'paying'].includes(c.status)) D.claimPostings(b, c).forEach((p) => check(sum(p.lines, (l) => l.dr) === sum(p.lines, (l) => l.cr), at(`${c.no}: its posting in ${p.fund} does not balance`)));
+  });
+
+  // the register of investments is the investment accounts
+  b.funds.forEach((f) => {
+    [['money', '1210-0001'], ['shares', '1210-0002']].forEach(([kind, acct]) => {
+      const held = sum(b.investments.filter((i) => i.fund === f.id && i.kind === kind && i.status === 'running'), (i) => i.amount);
+      check(held === owedOn(f.id, acct), at(`${f.id}: ${kind} held ${show(held)}, ledger ${show(owedOn(f.id, acct))}`));
+    });
+  });
+
+  // the balance sheet balances, the surplus on it is the surplus statement's, and every figure is its accounts
+  [...b.funds.map((f) => f.id), 'ALL'].forEach((fund) => PERIODS.forEach((p) => {
+    const sheet = D.balanceSheet(b, fund, p);
+    const year = D.surplusStatement(b, fund, p, 'year');
+    [0, 1].forEach((i) => {
+      check(sheet.assets[i] === sheet.funded[i], at(`${fund} ${p} column ${i}: assets ${show(sheet.assets[i])}, liabilities and fund ${show(sheet.funded[i])}`));
+      check(sheet.surplus[i] === year.surplus[i], at(`${fund} ${p} column ${i}: surplus on the sheet ${show(sheet.surplus[i])}, on the statement ${show(year.surplus[i])}`));
+      sheet.groups.flatMap((g) => g.lines).forEach((l) => check(sum(l.accounts, (a) => a.amounts[i]) === l.amounts[i], at(`${fund} ${p} ${l.name}: the accounts do not make the figure`)));
+    });
+  }));
+  b.funds.forEach((f) => {
+    const months = sum(PERIODS, (p) => D.surplusStatement(b, f.id, p, 'month').surplus[0]);
+    check(months === D.surplusStatement(b, f.id, '202612', 'year').surplus[0], at(`${f.id}: the months do not add up to the year`));
+  });
+}
+moduleBooks(book, 'as the demo opens');
+
+// the plan of repayment takes what it says it takes
+book.loans.forEach((l) => {
+  const rows = D.loanSchedule(l);
+  check(rows.length === l.months && sum(rows, (r) => r.deduction) === l.monthly * BigInt(l.months), `loan ${l.id}: the schedule differs from the monthly figure`);
+});
+
+// approve everything that waits, then reverse what can be reversed: the same must still hold
+{
+  const b = D.buildBook();
+  const by = 'approver';
+  const on = '2026-12-28';
+  const pay = (kind, items) => {
+    const p = { id: b.payments.length + 1, kind, items, label: `check ${b.payments.length + 1}`, bank: '1010-0001', cheque: '', chequeDate: on, date: on, docs: [], status: 'waiting', enteredBy: 'accountant', enteredOn: on };
+    b.payments.push(p);
+    D.postPayment(b, p, by, on);
+    return p;
+  };
+  b.payments.filter((p) => p.status === 'waiting').forEach((p) => D.postPayment(b, p, by, on));
+  b.receipts.filter((r) => r.status === 'waiting').forEach((r) => D.postReceipt(b, r, by, on));
+  b.investments.filter((i) => i.status === 'waiting').forEach((i) => D.placeInvestment(b, i, by, on));
+  b.investEvents.filter((e) => e.status === 'waiting').forEach((e) => D.postInvestEvent(b, e, by, on));
+  b.claims.filter((c) => ['waiting', 'approved'].includes(c.status)).forEach((c) => {
+    c.calc = D.claimCalc(b, c);
+    c.status = 'approved';
+    if (c.calc.due > 0n) pay('claim', [c.id]);
+  });
+  const loans = b.loans.filter((l) => ['waiting', 'failed', 'approved'].includes(l.status));
+  loans.forEach((l) => { l.status = 'approved'; });
+  const made = loans.map((l) => pay('loan', [l.id]));
+  check(made.length > 3, 'the second pass found loans to pay');
+  moduleBooks(b, 'after approving all that waits');
+  made.forEach((p) => D.reversePayment(b, p, 'accountant', by, on, 'check'));
+  moduleBooks(b, 'after reversing the loan payments');
+  loans.forEach((l) => check(D.loanBalance(b, l) === 0n, `loan ${l.id}: a reversed payment leaves a balance`));
+}
+
 // the sample data beside each printout says what the books say
-const fresh = D.buildBook();
-const doc = (ref) => fresh.docs.find((d) => d.ref === ref && d.fund === 'NVP');
-const samples = [
-  D.voucherData(fresh, doc('BA-NVP-12')), D.voucherData(fresh, doc('VCH-1020')), D.voucherData(fresh, doc('Reversal of VCH-1015')),
-  D.trialData(fresh, 'NVP', '202612', 'all', ''), D.historyData(fresh, 'NVP', '1010-0001', '202607', '202612'), D.statementData(fresh, fresh.member(2), 'NVP', '202607', '202612'),
-  D.payrollData(fresh, fresh.batches.find((x) => x.period === '202612' && x.cls === 3 && x.source === 'navy')), D.discrepancyData(fresh, 'NVP', '202612'),
-];
-samples.forEach(([name, data]) => {
+samples(D, D.buildBook()).forEach(([name, data]) => {
   const file = path.join(__dirname, 'printouts', `${name}.sample.json`);
   const kept = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
   const same = Object.entries(JSON.parse(JSON.stringify(data))).every(([k, v]) => JSON.stringify(kept[k]) === JSON.stringify(v));

@@ -50,7 +50,7 @@
       {
         "code": "1010-0001",
         "name": "NAVIP Current Account, Demo Marine Bank",
-        "debit": "4261699.25",
+        "debit": "3761699.25",
         "credit": ""
       },
       {
@@ -63,6 +63,12 @@
         "code": "1210-0001",
         "name": "Money Market Deposits",
         "debit": "7000000.00",
+        "credit": ""
+      },
+      {
+        "code": "1210-0002",
+        "name": "Shares",
+        "debit": "500000.00",
         "credit": ""
       },
       {

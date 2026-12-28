@@ -1,0 +1,145 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "portrait",
+  "title": "NAVIP SCHEDULE",
+  "ref": "NN/9014",
+  "subtitle": "Batch NAV-2026-01  |  Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "Name",
+      "value": "Eze Umaru"
+    },
+    {
+      "label": "Rank",
+      "value": "Warrant Officer"
+    },
+    {
+      "label": "Bank",
+      "value": "Harbour Trust Bank"
+    },
+    {
+      "label": "Account No",
+      "value": "1000102947"
+    },
+    {
+      "label": "Beneficiary",
+      "value": "Eze Umaru"
+    },
+    {
+      "label": "Batch",
+      "value": "NAV-2026-01"
+    }
+  ],
+  "table": {
+    "columns": [
+      {
+        "label": "Rank",
+        "key": "rank",
+        "kind": "name"
+      },
+      {
+        "label": "From",
+        "key": "from",
+        "kind": "date",
+        "w": "13%"
+      },
+      {
+        "label": "To",
+        "key": "to",
+        "kind": "date",
+        "w": "13%"
+      },
+      {
+        "label": "Months",
+        "key": "months",
+        "kind": "num",
+        "w": "9%"
+      },
+      {
+        "label": "Each Month",
+        "key": "amount",
+        "kind": "money",
+        "nowrap": true,
+        "w": "17%"
+      },
+      {
+        "label": "Premium",
+        "key": "value",
+        "kind": "money",
+        "nowrap": true,
+        "w": "19%"
+      }
+    ],
+    "rows": [
+      {
+        "rank": "Ordinary Seaman",
+        "from": "2006-02-01",
+        "to": "2008-03-01",
+        "months": "25",
+        "amount": "1000.00",
+        "value": "25000.00"
+      },
+      {
+        "rank": "Seaman",
+        "from": "2008-03-01",
+        "to": "2010-03-01",
+        "months": "24",
+        "amount": "1250.00",
+        "value": "30000.00"
+      },
+      {
+        "rank": "Able Seaman",
+        "from": "2010-03-01",
+        "to": "2013-04-01",
+        "months": "37",
+        "amount": "1500.00",
+        "value": "55500.00"
+      },
+      {
+        "rank": "Leading Seaman",
+        "from": "2013-04-01",
+        "to": "2016-04-01",
+        "months": "36",
+        "amount": "1750.00",
+        "value": "63000.00"
+      },
+      {
+        "rank": "Petty Officer",
+        "from": "2016-04-01",
+        "to": "2020-07-01",
+        "months": "51",
+        "amount": "2000.00",
+        "value": "102000.00"
+      },
+      {
+        "rank": "Warrant Officer",
+        "from": "2020-07-01",
+        "to": "2026-12-28",
+        "months": "77",
+        "amount": "2500.00",
+        "value": "192500.00"
+      }
+    ],
+    "totals": {
+      "rank": "Premiums",
+      "months": "250",
+      "value": "468000.00"
+    }
+  },
+  "summary": [
+    {
+      "label": "Premiums",
+      "value": "₦468,000.00"
+    },
+    {
+      "label": "12% Added",
+      "value": "₦56,160.00"
+    },
+    {
+      "label": "Schedule Amount",
+      "value": "₦524,160.00"
+    }
+  ],
+  "note": "The premium of each rank is a stand-in (months held times the monthly amount now) until the rule is given."
+}

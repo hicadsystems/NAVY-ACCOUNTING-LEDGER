@@ -368,9 +368,14 @@
   // the accounts screens: [screen, name, actions]
   const BOOKS_CATALOGUE = [
     ['Accounts', [['accounts.documents', 'Documents', ['view', 'add', 'edit', 'delete', 'approve']], ['accounts.chart', 'Chart of Accounts', ['view', 'add', 'edit', 'delete']], ['accounts.history', 'Account History', ['view']], ['accounts.trial', 'Trial Balance', ['view']], ['accounts.opening', 'Opening Balances', ['view', 'add', 'approve']], ['accounts.monthend', 'Month-End', ['view', 'add', 'approve']], ['accounts.yearend', 'Year-End', ['view', 'add', 'approve']], ['accounts.funds', 'Funds', ['view', 'add', 'edit']]]],
-    ['Members', [['members.register', 'Members', ['view']], ['members.refresh', 'Refresh From Payroll', ['view', 'add']], ['members.beneficiaries', 'Beneficiaries', ['view', 'add', 'edit']]]],
+    ['Members', [['members.register', 'Members', ['view']], ['members.refresh', 'Refresh From Payroll', ['view', 'add', 'approve']], ['members.beneficiaries', 'Beneficiaries', ['view', 'add', 'edit', 'approve']]]],
     ['Contributions', [['contributions.monthly', 'Monthly Contributions', ['view', 'add']], ['contributions.rates', 'Contribution Rates', ['view', 'add', 'approve']]]],
     ['Payroll', [['payroll.months', 'Payroll Months', ['view', 'add', 'approve']], ['payroll.codes', 'Pay Codes', ['view', 'edit']]]],
+    ['Loans', [['loans.register', 'Applications and Loans', ['view', 'add', 'approve']], ['loans.payments', 'Loan Payments', ['view', 'add', 'approve']], ['loans.repayments', 'Repayments', ['view', 'add', 'approve']], ['loans.types', 'Loan Types, Rates and Limits', ['view', 'add', 'edit', 'approve']], ['loans.reports', 'Loan Reports', ['view']]]],
+    ['Claims', [['claims.register', 'Claims', ['view', 'add', 'approve']], ['claims.payments', 'Claim Payments', ['view', 'add', 'approve']], ['claims.types', 'Claim Types and Amounts', ['view', 'add', 'approve']], ['claims.reports', 'Claim Reports', ['view']]]],
+    ['NAVIP', [['navip.records', 'NAVIP Records and Schedule', ['view', 'add', 'edit']]]],
+    ['Investments', [['investments.register', 'Investments and Shares', ['view', 'add', 'edit', 'approve']]]],
+    ['Reports', [['reports.statements', 'Balance Sheet, Surplus and Deficit', ['view']]]],
   ];
   const CATALOGUE = [
     ['Dashboard', [['dashboard.home', 'Dashboard', ['view']]]],
@@ -394,7 +399,7 @@
     ['Accountant', 'Enters and checks the accounts', [...BASIC, ...bookGrants('view', 'add', 'edit', 'delete'), ...TABLE_TABS.flatMap(([s]) => ['add', 'edit', 'delete'].map((a) => `tables.${s}:${a}`))]],
     ['Approving Officer', 'Approves what another person entered', [...BASIC, ...bookGrants('view', 'approve')]],
     ['Auditor', 'Views everything; changes nothing', ALL.filter((p) => p.endsWith(':view'))],
-    ['Loans Officer', "Handles members' loans", BASIC],
+    ['Loans Officer', "Handles members' loans", [...BASIC, 'members.register:view', ...['loans.register:view', 'loans.register:add', 'loans.payments:view', 'loans.payments:add', 'loans.repayments:view', 'loans.repayments:add', 'loans.types:view', 'loans.reports:view']]],
     ['School Officer', 'Handles the school scheme', [...BASIC, 'members.register:view', 'school.students:view', 'school.students:add']],
   ].map(([name, description, grants, fullAccess]) => ({ name, description, grants: new Set(grants), fullAccess: !!fullAccess }));
 
@@ -551,12 +556,12 @@
     profile: { label: 'My Profile', short: 'Profile', icon: 'circle-user', href: 'profile', tabs: [] },
     contributions: { label: 'Contributions', short: 'Contrib.', icon: 'database', href: 'contributions/monthly', tabs: tabsOf([['contributions/monthly', 'Monthly', 'contributions.monthly'], ['contributions/discrepancies', 'Discrepancies', 'contributions.monthly'], ['contributions/rates', 'Rates', 'contributions.rates']]) },
     payroll: { label: 'Payroll', short: 'Payroll', icon: 'refresh-cw', href: 'payroll/months', tabs: tabsOf([['payroll/months', 'Months', 'payroll.months'], ['payroll/codes', 'Pay Codes', 'payroll.codes']]) },
-    loans: later('Loans', 'Loans', 'hand-coins', 'loans', 'The welfare and car refurbishing loans: applications, approvals, guarantors and repayments.'),
-    claims: later('Claims', 'Claims', 'file-text', 'claims', 'Claims on the funds, from the application to the payment.'),
-    navip: later('NAVIP', 'NAVIP', 'shield-user', 'navip', 'The NAVIP scheme’s own screens.'),
-    investments: later('Investments', 'Invest.', 'trending-up', 'investments', 'Shares and money market placements.'),
+    loans: { label: 'Loans', short: 'Loans', icon: 'hand-coins', href: 'loans', tabs: tabsOf([['loans', 'Register', 'loans.register'], ['loans/payments', 'Payments', 'loans.payments'], ['loans/repayments', 'Repayments', 'loans.repayments'], ['loans/types', 'Types, Rates and Limits', 'loans.types'], ['loans/reports', 'Reports', 'loans.reports']]) },
+    claims: { label: 'Claims', short: 'Claims', icon: 'file-text', href: 'claims', tabs: tabsOf([['claims', 'Register', 'claims.register'], ['claims/payments', 'Payments', 'claims.payments'], ['claims/types', 'Types and Amounts', 'claims.types'], ['claims/reports', 'Reports', 'claims.reports']]) },
+    navip: { label: 'NAVIP', short: 'NAVIP', icon: 'shield-user', href: 'navip', tabs: tabsOf([['navip', 'Records', 'navip.records'], ['navip/schedule', 'Schedule', 'navip.records'], ['navip/amounts', 'Amounts', 'navip.records']]) },
+    investments: { label: 'Investments', short: 'Invest.', icon: 'trending-up', href: 'investments', tabs: tabsOf([['investments', 'Register', 'investments.register'], ['investments/shares', 'Shares', 'investments.register']]) },
     school: later('School', 'School', 'graduation-cap', 'school', 'The school scheme.'),
-    reports: later('Reports', 'Reports', 'chart-column', 'reports', 'Balance sheet, surplus and the other reports.'),
+    reports: { label: 'Reports', short: 'Reports', icon: 'chart-column', href: 'reports', tabs: [] },
     tables: { label: 'Static Tables', short: 'Tables', icon: 'database', href: 'tables/rank', tabs: TABLE_TABS.map(([slug, tab]) => [`tables/${slug}`, tab, `tables.${slug}`]) },
     admin: { label: 'System Administration', short: 'Admin', icon: 'shield-user', href: 'admin/users', tabs: ADMIN_TABS.map(([route_, tab]) => [route_, tab, `admin.${route_.split('/')[1]}`]) },
   };
@@ -564,21 +569,28 @@
   const moduleOf = (r) => (MODULES[r.split('/')[0]] ? r.split('/')[0] : 'dashboard');
   // what of a module this person may open
   const tabsFor = (key) => MODULES[key].tabs.filter(([, , screen]) => can(screen));
-  const mayOpen = (key) => { const m = MODULES[key]; if (key === 'dashboard' || m.later) return true; return m.screen ? can(m.screen) : tabsFor(key).length > 0; };
+  const mayOpen = (key) => { const m = MODULES[key]; if (key === 'dashboard' || key === 'reports' || m.later) return true; return m.screen ? can(m.screen) : tabsFor(key).length > 0; };
   const hrefOf = (key) => (MODULES[key].tabs.length && tabsFor(key)[0] ? tabsFor(key)[0][0] : MODULES[key].href);
   const PAGES = {
     dashboard: ['Dashboard', 'Home', 'dashboard.home'], members: ['Members', 'Members', 'members.register'], 'members/refresh': ['Refresh From Payroll', 'Refresh', 'members.refresh'], profile: ['My Profile', 'Profile', null],
     'accounts/documents': ['Documents', 'Documents', 'accounts.documents'], 'accounts/chart': ['Chart of Accounts', 'Chart', 'accounts.chart'], 'accounts/history': ['Account History', 'History', 'accounts.history'], 'accounts/trial-balance': ['Trial Balance', 'Trial Balance', 'accounts.trial'], 'accounts/opening': ['Opening Balances', 'Opening', 'accounts.opening'], 'accounts/month-end': ['Month-End', 'Month-End', 'accounts.monthend'], 'accounts/year-end': ['Year-End', 'Year-End', 'accounts.yearend'], 'accounts/funds': ['Funds', 'Funds', 'accounts.funds'],
     'contributions/monthly': ['Monthly Contributions', 'Monthly', 'contributions.monthly'], 'contributions/discrepancies': ['Discrepancies', 'Discrepancies', 'contributions.monthly'], 'contributions/rates': ['Contribution Rates', 'Rates', 'contributions.rates'],
     'payroll/months': ['Payroll Months', 'Payroll', 'payroll.months'], 'payroll/codes': ['Pay Codes', 'Pay Codes', 'payroll.codes'],
+    loans: ['Loans', 'Loans', 'loans.register'], 'loans/payments': ['Loan Payments', 'Payments', 'loans.payments'], 'loans/repayments': ['Repayments', 'Repayments', 'loans.repayments'], 'loans/types': ['Loan Types', 'Loan Types', 'loans.types'], 'loans/reports': ['Loan Reports', 'Reports', 'loans.reports'],
+    claims: ['Claims', 'Claims', 'claims.register'], 'claims/payments': ['Claim Payments', 'Payments', 'claims.payments'], 'claims/types': ['Claim Types', 'Types', 'claims.types'], 'claims/reports': ['Claim Reports', 'Reports', 'claims.reports'],
+    navip: ['NAVIP', 'NAVIP', 'navip.records'], 'navip/schedule': ['NAVIP Schedule', 'Schedule', 'navip.records'], 'navip/amounts': ['NAVIP Amounts', 'Amounts', 'navip.records'],
+    investments: ['Investments', 'Invest.', 'investments.register'], 'investments/shares': ['Shares', 'Shares', 'investments.register'],
+    reports: ['Reports', 'Reports', null], 'reports/balance-sheet': ['Balance Sheet', 'Balance Sheet', 'reports.statements'], 'reports/surplus': ['Surplus and Deficit', 'Surplus', 'reports.statements'],
   };
+  // one record of a module has no tab of its own: it sits under the tab it was opened from
+  const DETAIL = [[/^members\/\d+$/, 'members', 'Member', 'members.register'], [/^payroll\/batch\/\d+$/, 'payroll/months', 'Payroll Month', 'payroll.months'], [/^loans\/\d+$/, 'loans', 'Loan', 'loans.register'], [/^claims\/\d+$/, 'claims', 'Claim', 'claims.register'], [/^navip\/\d+$/, 'navip', 'NAVIP Record', 'navip.records']];
   const pageInfo = (r) => {
     const t = TABLE_TABS.find(([slug]) => `tables/${slug}` === r);
     if (t) return { title: t[2], short: t[1], screen: `tables.${t[0]}` };
     const a = ADMIN_TABS.find(([x]) => x === r);
     if (a) return { title: a[1], short: a[2], subtitle: a[3], screen: `admin.${r.split('/')[1]}` };
-    if (/^members\/\d+$/.test(r)) return { title: 'Member', short: 'Member', screen: 'members.register' };
-    if (/^payroll\/batch\/\d+$/.test(r)) return { title: 'Payroll Month', short: 'Payroll', screen: 'payroll.months' };
+    const d = DETAIL.find(([re]) => re.test(r));
+    if (d) return { title: d[2], short: d[2] === 'Payroll Month' ? 'Payroll' : d[2], screen: d[3] };
     if (MODULES[r] && MODULES[r].later) return { title: MODULES[r].label, short: MODULES[r].label, screen: null };
     const p = PAGES[r] || PAGES.dashboard;
     return { title: p[0], short: p[1], screen: p[2] };
@@ -987,7 +999,8 @@
   let at = 0;
   const screens = () => [['Dashboard', 'dashboard', 'layout-dashboard'],
     ...(can('members.register') ? [['Members', 'members', 'users']] : []),
-    ...['accounts', 'contributions', 'payroll', 'tables', 'admin'].flatMap((k) => tabsFor(k).map(([href, tab]) => [`${MODULES[k].short === 'Tables' ? 'Tables' : MODULES[k].label === 'System Administration' ? 'Admin' : MODULES[k].label} · ${tab}`, href, MODULES[k].icon])),
+    ...['accounts', 'contributions', 'payroll', 'loans', 'claims', 'navip', 'investments', 'tables', 'admin'].flatMap((k) => tabsFor(k).map(([href, tab]) => [`${MODULES[k].short === 'Tables' ? 'Tables' : MODULES[k].label === 'System Administration' ? 'Admin' : MODULES[k].label} · ${tab}`, href, MODULES[k].icon])),
+    ['Reports', 'reports', 'chart-column'], ...(can('reports.statements') ? [['Reports · Balance Sheet', 'reports/balance-sheet', 'chart-column'], ['Reports · Surplus and Deficit', 'reports/surplus', 'chart-column']] : []),
     ['User Guide', 'guide', 'book-open']];
   const found = () => { const q = $('#palette-input').value.trim().toLowerCase(); return screens().filter(([l]) => !q || l.toLowerCase().includes(q)).slice(0, q ? 8 : 6); };
   function renderPalette() {

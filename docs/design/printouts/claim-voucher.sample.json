@@ -1,0 +1,126 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "portrait",
+  "title": "CLAIM VOUCHER",
+  "ref": "CLM-2610-0001",
+  "subtitle": "Dependant Fund Claim  |  Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "Name",
+      "value": "Eze Umaru"
+    },
+    {
+      "label": "Service Number",
+      "value": "NN/9014"
+    },
+    {
+      "label": "Rank",
+      "value": "Warrant Officer"
+    },
+    {
+      "label": "Claim Type",
+      "value": "Dependant Fund Claim"
+    },
+    {
+      "label": "Reason",
+      "value": "Death of a dependant"
+    },
+    {
+      "label": "Date",
+      "value": "2026-10-19",
+      "kind": "date"
+    },
+    {
+      "label": "Status",
+      "value": "Paid"
+    },
+    {
+      "label": "Amount Due",
+      "value": "150000.00",
+      "kind": "money",
+      "nowrap": true
+    }
+  ],
+  "summary": [
+    {
+      "label": "Claim",
+      "value": "₦150,000.00"
+    },
+    {
+      "label": "Less Loans",
+      "value": "₦0.00"
+    },
+    {
+      "label": "Amount Due",
+      "value": "₦150,000.00"
+    }
+  ],
+  "table": {
+    "heading": "Paid To",
+    "empty": "No approved beneficiary.",
+    "columns": [
+      {
+        "label": "Name",
+        "key": "name",
+        "kind": "name"
+      },
+      {
+        "label": "Relationship",
+        "key": "relationship",
+        "w": "16%"
+      },
+      {
+        "label": "Bank",
+        "key": "bank",
+        "w": "9%"
+      },
+      {
+        "label": "Account No",
+        "key": "account",
+        "kind": "code",
+        "w": "17%"
+      },
+      {
+        "label": "Share",
+        "key": "share",
+        "w": "8%"
+      },
+      {
+        "label": "Amount",
+        "key": "amount",
+        "kind": "money",
+        "nowrap": true,
+        "w": "18%"
+      }
+    ],
+    "rows": [
+      {
+        "name": "Eze Umaru",
+        "relationship": "Member",
+        "bank": "Harbour Trust Bank",
+        "account": "1000102947",
+        "share": "100%",
+        "amount": "150000.00"
+      }
+    ],
+    "totals": {
+      "name": "Total",
+      "amount": "150000.00"
+    }
+  },
+  "signatures": [
+    {
+      "role": "Prepared By",
+      "name": "Ibrahim Danjuma"
+    },
+    {
+      "role": "Approved By",
+      "name": "Funmilayo Adebayo"
+    },
+    {
+      "role": "Received By",
+      "name": ""
+    }
+  ]
+}

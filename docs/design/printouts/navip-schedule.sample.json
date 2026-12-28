@@ -1,0 +1,126 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "portrait",
+  "title": "NAVIP PAYMENT SCHEDULE",
+  "subtitle": "Batch NAV-2026-01  |  Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "Schedule",
+      "value": "Batch NAV-2026-01"
+    },
+    {
+      "label": "Records",
+      "value": "3"
+    }
+  ],
+  "table": {
+    "columns": [
+      {
+        "label": "No",
+        "kind": "index",
+        "w": "4%"
+      },
+      {
+        "label": "Rank",
+        "key": "rank",
+        "w": "5%"
+      },
+      {
+        "label": "Account Name",
+        "key": "name",
+        "kind": "name"
+      },
+      {
+        "label": "Bank",
+        "key": "bank",
+        "w": "6%"
+      },
+      {
+        "label": "Account No",
+        "key": "account",
+        "kind": "code",
+        "w": "11%"
+      },
+      {
+        "label": "Premiums",
+        "key": "total",
+        "kind": "money",
+        "nowrap": true,
+        "w": "11%"
+      },
+      {
+        "label": "12%",
+        "key": "added",
+        "kind": "money",
+        "nowrap": true,
+        "w": "9%"
+      },
+      {
+        "label": "Amount",
+        "key": "grand",
+        "kind": "money",
+        "nowrap": true,
+        "w": "12%"
+      },
+      {
+        "label": "Remark",
+        "key": "remark",
+        "w": "20%"
+      }
+    ],
+    "rows": [
+      {
+        "rank": "WO",
+        "name": "Eze Umaru",
+        "bank": "Harbour Trust Bank",
+        "account": "1000102947",
+        "total": "468000.00",
+        "added": "56160.00",
+        "grand": "524160.00",
+        "remark": "NAVIP Refund For WO Eze Umaru NN/9014"
+      },
+      {
+        "rank": "WO",
+        "name": "Idowu Zainab",
+        "bank": "Harbour Trust Bank",
+        "account": "1000134623",
+        "total": "574750.00",
+        "added": "68970.00",
+        "grand": "643720.00",
+        "remark": "NAVIP Refund For WO Idowu Zainab NN/9018"
+      },
+      {
+        "rank": "PO",
+        "name": "Igwe Grace",
+        "bank": "Anchor Savings Bank",
+        "account": "1000142542",
+        "total": "338000.00",
+        "added": "40560.00",
+        "grand": "378560.00",
+        "remark": "NAVIP Refund For PO Igwe Grace NN/9019"
+      }
+    ],
+    "totals": {
+      "name": "Grand Total",
+      "total": "1380750.00",
+      "added": "165690.00",
+      "grand": "1546440.00"
+    },
+    "empty": "No record to schedule."
+  },
+  "signatures": [
+    {
+      "role": "Prepared By",
+      "name": ""
+    },
+    {
+      "role": "Checked By",
+      "name": ""
+    },
+    {
+      "role": "Approved By",
+      "name": ""
+    }
+  ]
+}

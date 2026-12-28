@@ -13,6 +13,7 @@ shows the same screens with made-up data and no server.
 | `printouts/` | Templates still being designed, sample data, rendered PDFs and the scripts that make them |
 | `check-data.js` | Proves the demo's figures agree with each other: `node docs/design/check-data.js` |
 | `walkthrough.js` | Opens every page, state and button of the demo; see below |
+| `load-data.js` | Loads the demo's data and sums in Node, for the check and the samples |
 
 ## The layout demo
 
@@ -28,22 +29,24 @@ made-up books back.
 
 It has: Sign In, the lock, the shell and the Dashboard; Accounts (documents, chart, account history, trial
 balance, opening balances, month-end, year-end, funds); Members (read from payroll: the record, the family,
-everything linked to it, and Refresh From Payroll); Contributions; the Payroll link; choosing a student's
-parent; My Profile; the Static Tables; System Administration. Loans, Claims, NAVIP, Investments, School and Reports are in the menu
-as coming. The User Guide is not in it (the app's own guide is at `#guide`).
+everything linked to it, and Refresh From Payroll); Contributions; the Payroll link; Loans; Claims; NAVIP;
+Investments; Reports, with the balance sheet and the surplus or deficit; choosing a student's parent; My
+Profile; the Static Tables; System Administration. School is in the menu as coming. The User Guide is not in it
+(the app's own guide is at `#guide`).
 
-A screen that designs a step whose rule is not yet known says "Waiting for an answer" on it. The list is in
-`docs/reports/WP2A.md`.
+A screen that designs a step whose rule is not yet known says "Waiting for an answer" on it. The lists are in
+`docs/reports/WP2A.md` and `docs/reports/WP2B.md`.
 
 When a screen changes in the app, or a module is added, change the demo with it. Then:
 
     npm run demo:build
     node docs/design/check-data.js
-    NODE_PATH=$(npm root -g) node docs/design/walkthrough.js
-    NODE_PATH=$(npm root -g) node docs/design/walkthrough.js buttons
+    NODE_PATH=$(npm root -g) node docs/design/walkthrough.js <run>
 
-The walkthrough uses the Playwright installed on the machine. The first run opens every page and state and
-walks the flows; the second presses every button. Each must finish within five minutes. `SHOTS=<dir>` saves a
+The walkthrough uses the Playwright installed on the machine. It is split into runs, listed by giving no name:
+`pages`, `states-desktop`, `states-phone`, `flows`, `flows-benefits`, and the `buttons-...` runs, one for each
+part of the system, person and width. `walkthrough.js all` runs every one, as many at a time as the machine has
+cores. Each run drives one browser tab and must finish within five minutes. `SHOTS=<dir>` with `pages` saves a
 picture of every page at both widths, light and dark.
 
 ## Layouts

@@ -78,8 +78,10 @@ ${read(TEMPLATES, 'helpers.js')}
     // the printout's page, filled; on a narrow screen it is scaled to fit, as a PDF viewer does
     html(name, data, width) {
       const page = hbs.compile(source.templates[name])(data);
-      const zoom = Math.min(1, width / 794);
-      return page.replace('/*__PRINTCSS__*/', () => source.css).replace('</head>', () => '<style>@media screen{html{background:var(--page);zoom:' + zoom.toFixed(3) + '}body{width:794px;margin:0 auto;padding:45px}body::before{display:none}}</style></head>');
+      // an A4 page at 96 dots to the inch, on its side where the template says so
+      const sheet = /size: A4 landscape/.test(page) ? 1123 : 794;
+      const zoom = Math.min(1, width / sheet);
+      return page.replace('/*__PRINTCSS__*/', () => source.css).replace('</head>', () => '<style>@media screen{html{background:var(--page);zoom:' + zoom.toFixed(3) + '}body{width:' + sheet + 'px;margin:0 auto;padding:45px}body::before{display:none}}</style></head>');
     },
   };
 })();`;

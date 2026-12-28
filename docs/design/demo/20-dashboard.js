@@ -11,7 +11,7 @@ function waitingItems(fund) {
   if (me && me.status === 'waiting') items.push({ title: 'Month-end', sub: `Close ${period.label(me.period)}`, value: '', by: me.enteredBy, href: 'accounts/month-end' });
   const op = BOOK.openings[fund];
   if (op && op.status === 'waiting') items.push({ title: 'Opening balances', sub: op.file, value: '', by: op.enteredBy, href: 'accounts/opening' });
-  return items;
+  return items.concat(benefitsWaiting(fund));
 }
 
 const rowLink = (inner, { act, id, href }) => {

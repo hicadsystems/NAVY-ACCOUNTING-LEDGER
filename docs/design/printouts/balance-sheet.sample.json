@@ -1,0 +1,168 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "portrait",
+  "title": "BALANCE SHEET",
+  "subtitle": "NAVIP  |  Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "Fund",
+      "value": "NAVIP"
+    },
+    {
+      "label": "As at the End of",
+      "value": "December 2026"
+    },
+    {
+      "label": "Against",
+      "value": "December 2025"
+    }
+  ],
+  "groups": [
+    {
+      "heading": "Assets",
+      "columns": [
+        {
+          "label": "Line",
+          "key": "name",
+          "kind": "name"
+        },
+        {
+          "label": "December 2026",
+          "key": "now",
+          "kind": "money",
+          "nowrap": true,
+          "w": "22%"
+        },
+        {
+          "label": "December 2025",
+          "key": "before",
+          "kind": "money",
+          "nowrap": true,
+          "w": "22%"
+        }
+      ],
+      "rows": [
+        {
+          "name": "Cash and Bank Balances",
+          "now": "5779199.25",
+          "before": "5324000.00"
+        },
+        {
+          "name": "Investments",
+          "now": "7500000.00",
+          "before": "6000000.00"
+        }
+      ],
+      "totals": {
+        "name": "Total Assets",
+        "now": "13279199.25",
+        "before": "11324000.00"
+      },
+      "empty": "Nothing."
+    },
+    {
+      "heading": "Liabilities",
+      "columns": [
+        {
+          "label": "Line",
+          "key": "name",
+          "kind": "name"
+        },
+        {
+          "label": "December 2026",
+          "key": "now",
+          "kind": "money",
+          "nowrap": true,
+          "w": "22%"
+        },
+        {
+          "label": "December 2025",
+          "key": "before",
+          "kind": "money",
+          "nowrap": true,
+          "w": "22%"
+        }
+      ],
+      "rows": [
+        {
+          "name": "Members' Contributions",
+          "now": "5465250.00",
+          "before": "4178000.00"
+        }
+      ],
+      "totals": {
+        "name": "Total Liabilities",
+        "now": "5465250.00",
+        "before": "4178000.00"
+      },
+      "empty": "Nothing."
+    },
+    {
+      "heading": "Accumulated Fund and Surplus",
+      "columns": [
+        {
+          "label": "Line",
+          "key": "name",
+          "kind": "name"
+        },
+        {
+          "label": "December 2026",
+          "key": "now",
+          "kind": "money",
+          "nowrap": true,
+          "w": "22%"
+        },
+        {
+          "label": "December 2025",
+          "key": "before",
+          "kind": "money",
+          "nowrap": true,
+          "w": "22%"
+        }
+      ],
+      "rows": [
+        {
+          "name": "Accumulated Fund",
+          "now": "7302250.00",
+          "before": "6178800.00"
+        },
+        {
+          "name": "Surplus / (Deficit) for the Year",
+          "now": "511699.25",
+          "before": "967200.00"
+        }
+      ],
+      "totals": {
+        "name": "Total Accumulated Fund and Surplus",
+        "now": "7813949.25",
+        "before": "7146000.00"
+      },
+      "empty": "Nothing."
+    }
+  ],
+  "summary": [
+    {
+      "label": "Liabilities, Fund and Surplus, December 2026",
+      "value": "₦13,279,199.25"
+    },
+    {
+      "label": "Liabilities, Fund and Surplus, December 2025",
+      "value": "₦11,324,000.00"
+    }
+  ],
+  "signatures": [
+    {
+      "role": "Prepared By",
+      "name": ""
+    },
+    {
+      "role": "Checked By",
+      "name": ""
+    },
+    {
+      "role": "Approved By",
+      "name": ""
+    }
+  ]
+}

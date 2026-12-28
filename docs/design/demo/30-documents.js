@@ -64,6 +64,7 @@ function docDialog(d) {
     d.status === 'reversed' && reversal ? `<div class="rounded-card bg-info-soft px-4 py-3 text-sm text-info" role="note">Reversed by ${link(reversal, reversal.no)}. Both stay in the books.</div>` : '',
     d.status === 'posted' && reversal ? `<div class="rounded-card bg-warning-soft px-4 py-3 text-sm text-warning" role="note">A reversal is waiting for approval: ${link(reversal, reversal.no)}.</div>` : '',
     batchRow ? `<div class="rounded-card bg-info-soft px-4 py-3 text-sm text-info" role="note">Posted from payroll: <a class="font-semibold underline underline-offset-2" href="#payroll/batch/${batchRow.id}" data-act="close">${esc(SOURCES[batchRow.source])}, ${esc(className(batchRow.cls))}, ${esc(period.label(batchRow.period))}</a>. It is reversed from there, as one payroll month.</div>` : '',
+    d.module && d.status === 'posted' ? waitingLine(`Posted from ${MODULES[d.module].label}. It is reversed there, so the record and the books stay together.`) : '',
     d.status === 'waiting' && ownEntry(d) ? ownNote('this document') : '',
     d.status === 'waiting' && !ownEntry(d) && aboutMe(d) ? warnLine(ABOUT_TEXT) : '',
     d.status === 'waiting' && !ownEntry(d) && !can('accounts.documents', 'approve') ? waitingLine('Waiting for someone who may approve.') : '',
@@ -80,7 +81,7 @@ function docDialog(d) {
     else if (can('accounts.documents', 'approve')) {
       acts += `<button type="button" data-act="doc-reject" data-id="${d.id}" class="${btn.outline} text-destructive">${ic('x')}Reject</button>` + b('Approve and Post', 'primary', `data-act="doc-approve" data-id="${d.id}"`, 'shield-check');
     }
-  } else if (d.status === 'posted' && !reversal && !d.reversalOf && d.kind !== 'payroll' && d.kind !== 'opening') {
+  } else if (d.status === 'posted' && !reversal && !d.reversalOf && d.kind !== 'payroll' && d.kind !== 'opening' && !d.module) {
     acts += bIf('accounts.documents', 'add', 'Reverse', 'outline', `data-act="doc-reverse" data-id="${d.id}"`, 'rotate-ccw');
   }
   openDialog({

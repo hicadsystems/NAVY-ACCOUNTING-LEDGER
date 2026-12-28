@@ -7332,8 +7332,8 @@ function schoolTiles() {
   const current = BOOK.school.students.filter((s) => s.status !== 'inactive');
   const defaulters = defaulterCharges(BOOK);
   const waiting = schoolWaiting().length;
-  const defaultersTile = tile('Defaulters', String(new Set(defaulters.map((c) => c.student)).size), { icon: 'triangle-alert', tone: 'red', sub: `${naira(sum(defaulters, owedOn))} owed`, href: 'school/admin' })
-    .replace('<a href="#school/admin"', '<a href="#school/admin" data-act="sch-go" data-key="schAdmTab" data-tab="defaulters" data-to="school/admin"');
+  const defaultersTile = tile('Defaulters', String(new Set(defaulters.map((c) => c.student)).size), { icon: 'triangle-alert', tone: 'red', sub: `${naira(sum(defaulters, owedOn))} owed`, href: 'school/payments' })
+    .replace('<a href="#school/payments"', '<a href="#school/payments" data-act="sch-go" data-key="schPayTab" data-tab="defaulters" data-to="school/payments"');
   return tiles([
     tile('Students', String(current.length), { icon: 'users', sub: `In ${countOf(new Set(current.map((s) => s.school)).size, 'school')}`, href: 'school/students' }),
     tile('On Claim', String(current.filter((s) => s.status === 'onclaim').length), { icon: 'hand-coins', tone: 'blue', sub: `${naira(sum(BOOK.school.claims, (c) => claimLeft(BOOK, c)))} left on claims`, href: 'school/claims' }),
@@ -7400,11 +7400,11 @@ const SCHOOL_JOBS = [
   ['Claim Status', 'school.claims', 'school/claims', 'status', '', 'claim summary'],
   ['Initiate Term', 'school.terms', 'school/admin', 'term', '', 'migrate migreate to new term utility'],
   ['New Session Processing', 'school.terms', 'school/admin', 'session', '', 'migrate migreate to new session'],
-  ['Defaulter for the Year', 'school.terms', 'school/admin', 'defaulters', '', 'payment default report defaulters'],
+  ['Defaulter for the Year', 'school.payments', 'school/payments', 'defaulters', '', 'payment default report defaulters'],
   ['School', 'school.setup', 'school/admin', 'schools', '', 'school record static table add new school'],
   ['School Fee', 'school.setup', 'school/admin', 'fees', '', 'school fees static table'],
-  ['Parent', 'school.parents', 'school/admin', 'parent', '', 'parents static table'],
-  ['Guardian', 'school.parents', 'school/admin', 'guardian', '', 'guardians static table'],
+  ['Parent', 'school.parents', 'school/students', 'parent', '', 'parents static table'],
+  ['Guardian', 'school.parents', 'school/students', 'guardian', '', 'guardians static table'],
   ['Claim Processing', 'school.claims', 'school/claims', 'claims', '', 'student claim processing'],
   ['Utility', 'school.terms', 'school/admin', 'term'],
   ['Static Table', 'school.setup', 'school/admin', 'schools'],
@@ -7427,14 +7427,14 @@ function schoolJob(name) {
 
 /*
  * School: Student Records (existing, former and on claim), one student's page, the form, the upload, status changes,
- * and the parents and guardians shown under School Administration. Names, fields and columns are the old system's, in its
+ * and the parents and guardians. Names, fields and columns are the old system's, in its
  * order; what is new follows. A parent who is a member is picked from the member register and their details are payroll's; a civilian
  * parent is entered here. Parents the old records hold by name only are matched by a person, never by themselves.
  */
 const parentCell = (s) => { const p = parentOf(BOOK, s); return p.kind === 'old' ? `<span class="text-warning">${esc(p.name)}</span> ${pill('Name Only', 'warning')}` : p.kind === 'none' ? pill('No Parent Linked', 'warning') : esc(p.name); };
 
 // ---- the lists ------------------------------------------------------------------------------------------
-const ST_TABS = [['current', ''], ['former', ''], ['claim', '']];
+const ST_TABS = [['current', ''], ['former', ''], ['claim', ''], ['parent', ''], ['guardian', ''], ['link', '']];
 function studentRows() {
   const tab = tabNow('schStTab', ST_TABS);
   const school = Number(state.ui.schStSchool || 0);
@@ -7445,15 +7445,20 @@ function studentRows() {
     .sort((a, b2) => studentName(a).localeCompare(studentName(b2)))
     .map((s) => ({ id: String(s.id), s }));
 }
+// Parent and Guardian were under Static Table in the old menu; To Link is new
+const PARENT_TABS = { parent: 'Add New Parent', guardian: 'Add New Guardian', link: '' };
 function viewStudents() {
   const all = rowsOr(BOOK.school.students);
-  const tabs = [['current', 'Existing Students', all.filter((s) => s.status !== 'inactive').length], ['former', 'Former Students', all.filter((s) => s.status === 'inactive').length], ['claim', 'Student on Claim', all.filter((s) => s.status === 'onclaim').length]];
+  const tabs = [['current', 'Existing Students', all.filter((s) => s.status !== 'inactive').length], ['former', 'Former Students', all.filter((s) => s.status === 'inactive').length], ['claim', 'Student on Claim', all.filter((s) => s.status === 'onclaim').length],
+    ...(can('school.parents') ? [['parent', 'Parent'], ['guardian', 'Guardian'], ['link', 'To Link', rowsOr(unlinked()).length]] : [])];
   const tab = tabNow('schStTab', tabs);
   const printing = tab === 'claim' ? claimExports() : all.length ? b('Print List', 'blue', 'data-act="sch-students-print"', 'printer') : '';
-  const actions = bIf('school.students', 'add', 'New Student', 'primary', 'data-act="sch-student-new"', 'plus')
-    + bIf('school.students', 'add', 'New Student Upload', 'outline', 'data-act="sch-students-upload"', 'upload') + printing;
-  const head = pageHeader('Student Records', 'Every child in the school scheme, and those who have left', actions) + inTabs('schStTab', tabs);
+  const actions = tab in PARENT_TABS ? (PARENT_TABS[tab] ? bIf('school.parents', 'add', PARENT_TABS[tab], 'primary', 'data-act="sch-guardian-edit"', 'user-plus') : '')
+    : bIf('school.students', 'add', 'New Student', 'primary', 'data-act="sch-student-new"', 'plus')
+      + bIf('school.students', 'add', 'New Student Upload', 'outline', 'data-act="sch-students-upload"', 'upload') + printing;
+  const head = pageHeader('Student Records', 'Every child in the school scheme, those who have left, and their parents and guardians', actions) + inTabs('schStTab', tabs);
   if (tab === 'claim') return head + studentsOnClaim();
+  if (tab in PARENT_TABS) return head + setupParents(tab);
   const rows = studentRows();
   return head
     + filterRow(schoolFilter('schStSchool') + (tab === 'current' ? picker('schStStatus', [['', 'Active and On Claim'], ['active', 'Active'], ['onclaim', 'On Claim']], state.ui.schStStatus || '', 'Status') : ''))
@@ -7680,7 +7685,7 @@ function studentUpload(result = null) {
         columns: [['Row', (r) => String(r.line)], ['Student', (r) => two(`${r.surname} ${r.first}`, r.reg)], ['School', (r) => two(r.schoolName, r.cls)], ['Parent Status', (r) => esc(r.status)], ['Result', (r) => (r.errors.length ? `<span class="text-error">${esc(r.errors.join(' '))}</span>` : pill('Ready', 'success')), 'break-words']],
         rows: result.rows, phone: (r) => ({ title: `Row ${r.line} · ${r.surname} ${r.first}`, subtitle: r.errors.length ? r.errors.join(' ') : 'Ready', amounts: [['School', esc(r.schoolName)]] }),
       })}
-      ${result.bad.length ? '' : waitingLine('The file holds no parent or guardian: link each parent afterwards in School Administration, To Link.')}`;
+      ${result.bad.length ? '' : waitingLine('The file holds no parent or guardian: link each parent afterwards under To Link.')}`;
   openDialog({
     title: 'New Student Upload', size: result ? '2xl' : 'md', body: `<div class="space-y-4">${body}</div>`,
     foot: result ? b('Choose Another File', 'outline', 'data-act="sch-students-upload"', 'upload') + (result.bad.length ? '' : b(`Save ${countOf(result.rows.length, 'Student')}`, 'primary', `data-act="sch-students-load" data-file="${result.key}"`, 'check')) : cancel(),
@@ -7703,7 +7708,7 @@ function guardianRows() {
   return BOOK.school.guardians.map((g) => ({ id: `c${g.id}`, name: civilianName(g), relationship: g.relationship, address: g.address, phone: g.phone, email: g.email, work: 'Civilian', kids: BOOK.school.students.filter((s) => s.guardian === g.id) })).filter((g) => g.kids.length || !BOOK.school.students.some((s) => s.civilian === Number(g.id.slice(1))));
 }
 const kidNames = (kids) => kids.map((k) => k.first).join(', ');
-/** The Parent, Guardian and To Link tabs of School Administration. */
+/** The Parent, Guardian and To Link tabs. */
 function setupParents(tab) {
   if (tab === 'link') {
     const rows = rowsOr(unlinked()).filter((s) => matches('match', s.oldParent, studentName(s), s.reg)).map((s) => ({ id: String(s.id), s, found: s.oldParent ? parentProposals(BOOK, s.oldParent) : [] }));
@@ -7733,7 +7738,7 @@ function guardianForm(id = 0, error = '', typed = null) {
   const v = typed || g || { surname: '', others: '', relationship: '', phone: '', email: '', address: '' };
   const kids = g ? BOOK.school.students.filter((s) => s.civilian === g.id || s.guardian === g.id) : [];
   openDialog({
-    title: g ? civilianName(g) : state.ui.schAdmTab === 'parent' ? 'Add New Parent' : 'Add New Guardian', size: 'lg',
+    title: g ? civilianName(g) : state.ui.schStTab === 'parent' ? 'Add New Parent' : 'Add New Guardian', size: 'lg',
     body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}
       <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${field('Surname *', input('gd-surname', v.surname))}${field('Other Names *', input('gd-others', v.others))}${field('Address', input('gd-address', v.address), { optional: true })}${field('Phone Number *', input('gd-phone', v.phone, 'type="tel"'))}${field('Email', input('gd-email', v.email, 'type="email"'), { optional: true })}${field('Type of Account', input('gd-type', 'Civilian', 'disabled'), { hint: 'A military parent is picked from the member register.' })}${field('Relationship *', optionsSelect('gd-relationship', TABLES.relationship.rows.map((r) => [r[0], r[0]]), v.relationship))}</div>
       ${kids.length ? `<p class="text-sm text-muted-foreground">Students: ${kids.map((s) => studentLink(s)).join(', ')}</p>` : ''}</form>`,
@@ -7833,7 +7838,7 @@ Object.assign(PART_ACT, {
       id: BOOK.school.students.length + 1, reg: r.reg, surname: r.surname, first: r.first, other: r.other, gender: r.gender, born: '', age: r.age, email: r.email, phone: r.phone, school: r.school.id, cls: r.grade.id, category: r.category, boarding: 'Day',
       status: 'active', enrolled: r.date, exit: '', exitReason: '', member: 0, civilian: 0, oldParent: '', oldStatus: r.status, source: 'entered', name: `${r.first} ${r.surname}`, guardian: 0, history: [{ on: TODAY, by: ME.username, what: 'Enrolled', reason: `From ${result.name}` }],
     }));
-    changed(`${countOf(result.rows.length, 'student')} saved. Link their parents in School Administration, To Link.`);
+    changed(`${countOf(result.rows.length, 'student')} saved. Link their parents under To Link.`);
   },
   'sch-students-print': () => printIt('Student List', studentListData(BOOK, Number(state.ui.schStSchool || 0))),
   'sch-record-print': (el) => printIt('Student Financial Record', studentRecordData(BOOK, el.dataset.id)),
@@ -7864,18 +7869,18 @@ function pickChild(value) {
 }
 
 /*
- * School Administration: the old menu's Static Table (School, School Fee, Parent, Guardian), then what is new: parents to
- * link, classes, the termly charge and claim sum from a date, and the accounts the school posts to. Nothing is deleted once used: it is made inactive.
+ * School Administration: the old menu's Utility (its terms and sessions) and Static Table (School, School
+ * Fee), then what is new: classes, the termly charge and claim sum from a date, and the accounts the school posts to. Nothing is deleted once used: it is made inactive.
  */
 const usedSchool = (id) => BOOK.school.students.some((s) => s.school === id) || BOOK.school.charges.some((c) => c.school === id);
 const FEE_CATEGORIES = ['Primary', 'Secondary'];
 const PARENT_STATUSES = ['Ratings', 'Officers', 'Civilians'];
 
-// one page for the old menu's Utility and Static Table: [tab, name, what it asks for, how many wait]
-const TERM_TABS = ['term', 'session', 'defaulters'];
+// [tab, name, how many wait]. Parent and Guardian are in Student Records, and Defaulter for the Year in Payment Processing
+const TERM_TABS = ['term', 'session'];
 const schoolAdminTabs = () => [
-  ['term', 'Initiate Term'], ['session', 'New Session Processing'], ['defaulters', 'Defaulter for the Year'],
-  ['schools', 'School'], ['fees', 'School Fee'], ['parent', 'Parent'], ['guardian', 'Guardian'], ['link', 'To Link', rowsOr(unlinked()).length], ['classes', 'Class'],
+  ['term', 'Initiate Term'], ['session', 'New Session Processing'],
+  ['schools', 'School'], ['fees', 'School Fee'], ['classes', 'Class'],
   ['amounts', 'Amounts', rowsOr(BOOK.school.settings.filter((x) => x.status === 'waiting')).length], ['accounts', 'Accounts'],
 ].filter(([k]) => can(TERM_TABS.includes(k) ? 'school.terms' : 'school.setup'));
 function viewSchoolAdmin() {
@@ -7890,13 +7895,11 @@ function viewSchoolSetup(tab, tabs) {
   const actions = {
     schools: () => bIf('school.setup', 'add', 'Add New School', 'primary', 'data-act="sch-school-edit"', 'plus') + exports_('sch-summary-print', 'sch-summary-excel'),
     fees: () => bIf('school.setup', 'add', 'Add New School Fee', 'primary', 'data-act="sch-fee-edit"', 'plus') + exports_('sch-fees-print', 'sch-fees-excel'),
-    parent: () => bIf('school.parents', 'add', 'Add New Parent', 'primary', 'data-act="sch-guardian-edit"', 'user-plus'),
-    guardian: () => bIf('school.parents', 'add', 'Add New Guardian', 'primary', 'data-act="sch-guardian-edit"', 'user-plus'),
     classes: () => bIf('school.setup', 'add', 'New Class', 'primary', 'data-act="sch-class-edit"', 'plus'),
     amounts: () => bIf('school.setup', 'add', 'New Amounts', 'primary', 'data-act="sch-amounts-new"', 'plus'),
   }[tab];
-  const body = tab === 'parent' || tab === 'guardian' || tab === 'link' ? setupParents(tab) : { schools: setupSchools, classes: setupClasses, fees: setupFees, amounts: setupAmounts, accounts: setupAccounts }[tab](waiting);
-  return pageHeader('School Administration', 'Schools, fees, parents, guardians and the sums the scheme works with', actions ? actions() : '') + inTabs('schAdmTab', tabs) + body;
+  const body = { schools: setupSchools, classes: setupClasses, fees: setupFees, amounts: setupAmounts, accounts: setupAccounts }[tab](waiting);
+  return pageHeader('School Administration', 'Schools, fees, classes and the sums the scheme works with', actions ? actions() : '') + inTabs('schAdmTab', tabs) + body;
 }
 
 // ---- schools ------------------------------------------------------------------------------------------------
@@ -8295,15 +8298,16 @@ const payTermPicker = () => picker('schPayTerm', termChoices(), termKey(payTerm(
 
 const openBatches = () => BOOK.school.batches.filter((b) => b.status === 'draft' || b.status === 'waiting' || b.reversal);
 const exportButtons = (pdf, excel) => b('Export to PDF', 'blue', `data-act="${pdf}"`, 'printer') + b('Export to Excel', 'outline', `data-act="${excel}"`, 'download');
-// the old menu's four jobs, a tab each
+// the old menu's four jobs, a tab each, and the defaulters, which it had under Utility
 function viewSchoolPayments() {
   const open = rowsOr(BOOK.school.batches.filter((b) => b.status === 'draft')).flatMap((b) => batchFigures(BOOK, b).open).length;
-  const tabs = [['schedule', 'Print Payment Schedule'], ['uploads', 'Payment Upload'], ['diffs', 'Print Discrepancy Report', open], ['update', 'Payment Update', rowsOr(openBatches()).length]];
+  const tabs = [['schedule', 'Print Payment Schedule'], ['uploads', 'Payment Upload'], ['diffs', 'Print Discrepancy Report', open], ['update', 'Payment Update', rowsOr(openBatches()).length], ['defaulters', 'Defaulter for the Year']];
   const tab = tabNow('schPayTab', tabs);
   const actions = tab === 'schedule' ? exportButtons('sch-schedule-print', 'sch-schedule-excel')
     : tab === 'uploads' ? bIf('school.payments', 'add', 'Payment Upload', 'primary', 'data-act="sch-pay-upload"', 'upload')
-      : tab === 'diffs' ? exportButtons('sch-diff-print', 'sch-diff-excel') : '';
-  const body = { schedule: paySchedule, uploads: payUploads, diffs: payDifferences, update: payUpdate }[tab]();
+      : tab === 'diffs' ? exportButtons('sch-diff-print', 'sch-diff-excel')
+        : tab === 'defaulters' ? exportButtons('sch-default-print', 'sch-default-excel') : '';
+  const body = { schedule: paySchedule, uploads: payUploads, diffs: payDifferences, update: payUpdate, defaulters: payDefaulters }[tab]();
   return pageHeader('Payment Processing', 'The term’s charge: who is to pay, what was paid and who did not', actions) + inTabs('schPayTab', tabs) + body;
 }
 
@@ -8996,7 +9000,7 @@ Object.assign(PART_ACT, {
 });
 
 /*
- * School Administration: the three jobs of the old menu's Utility: Initiate Term, New Session Processing and Defaulter for the Year. The next one is prepared as a preview of exactly what will move, checked, and started
+ * School Administration: two jobs of the old menu's Utility: Initiate Term and New Session Processing. The next one is prepared as a preview of exactly what will move, checked, and started
  * only when a second person approves. It cannot be started twice.
  */
 const nextStart = () => (termAfter(currentTerm(BOOK)).term === 'Second Term' ? '11/01/2027' : '03/05/2027');
@@ -9029,9 +9033,7 @@ function viewSchoolTerms(tab, tabs) {
   const next = termAfter(now);
   const name = next.kind === 'session' ? `New Session ${next.session}` : next.term;
   const job = next.kind === 'session' ? 'New Session Processing' : 'Initiate Term';
-  const actions = tab === 'defaulters' ? exportButtons('sch-default-print', 'sch-default-excel') : '';
-  const head = pageHeader('School Administration', `Now: ${termLabel(now)}`, actions) + inTabs('schAdmTab', tabs);
-  if (tab === 'defaulters') return head + payDefaulters();
+  const head = pageHeader('School Administration', `Now: ${termLabel(now)}`) + inTabs('schAdmTab', tabs);
   if (isEmpty()) return head + `<div class="${CARD}">${empty('graduation-cap', 'No Term Yet', 'Enter the first term to begin.')}</div>`;
   if (tab === 'term' && next.kind === 'session') return head + `<div class="mb-4">${warnLine(`${TERM_NAMES[2]} is running: the next move is a new session, under New Session Processing.`)}</div>` + termHistory();
   if (tab === 'session' && next.kind === 'term') return head + sessionLook() + `<div class="mt-4">${termHistory()}</div>`;
@@ -9103,7 +9105,7 @@ function viewSchoolReports() {
   const tab = tabNow('schRepTab', tabs);
   const actions = tab === 'roll' ? exportButtons('sch-roll-print', 'sch-roll-excel') : tab === 'summary' ? exportButtons('sch-summary-print', 'sch-summary-excel') : '';
   const body = { roll: reportRoll, record: reportRecord, summary: reportSummary }[tab]();
-  const more = [['Print Payment Schedule', 'school/payments', 'schedule'], ['Print Discrepancy Report', 'school/payments', 'diffs'], ['Defaulter for the Year', 'school/admin', 'defaulters'], ['Claim Payment Proposal', 'school/claims', 'claims'], ['Claim Status', 'school/claims', 'status'], ['School Fee', 'school/admin', 'fees']]
+  const more = [['Print Payment Schedule', 'school/payments', 'schedule'], ['Print Discrepancy Report', 'school/payments', 'diffs'], ['Defaulter for the Year', 'school/payments', 'defaulters'], ['Claim Payment Proposal', 'school/claims', 'claims'], ['Claim Status', 'school/claims', 'status'], ['School Fee', 'school/admin', 'fees']]
     .map(([label, route_, key]) => tabLink(`${route_}:${key}`, label, btn.outline)).join('');
   return pageHeader('School Reports', 'On the screen, on paper and in Excel', actions) + inTabs('schRepTab', tabs) + body
     + `<div class="mt-5"><h2 class="mb-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">Printed From Their Own Pages</h2><div class="flex flex-wrap gap-2">${more}</div></div>`
@@ -11223,7 +11225,7 @@ const REPORTS = [
     ['School Summary Reports', 'Strength, insured and on claim', 'school/reports:summary', 'school.reports'],
     ['Print Payment Schedule', 'Who is to pay this term', 'school/payments:schedule', 'school.payments'],
     ['Print Discrepancy Report', 'Missing, short, over and unknown', 'school/payments:diffs', 'school.payments'],
-    ['Defaulter for the Year', 'Who has not paid', 'school/admin:defaulters', 'school.terms'],
+    ['Defaulter for the Year', 'Who has not paid', 'school/payments:defaulters', 'school.payments'],
     ['Claim Payment Proposal', 'School fees to be paid from claims', 'school/claims:claims', 'school.claims'],
     ['Claim Status', 'One student’s claim', 'school/claims:status', 'school.claims'],
     ['School Fee', 'By session, term, category and type', 'school/admin:fees', 'school.setup'],

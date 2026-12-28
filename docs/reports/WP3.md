@@ -15,11 +15,19 @@ and an example.
 
 The school's pages are lines of the side menu, under its School heading, instead of a line of tabs: **Overview**
 (the old "School" home), **Student Records**, **Payment Processing**, **Student Claims** (the old Claim Processing,
-shortened), **School Administration** and **School Reports**. School Administration (`school/admin`) is one page for
-the old Utility and Static Table: Initiate Term, New Session Processing, Defaulter for the Year, School, School Fee,
-Parent, Guardian, To Link, Class, Amounts, Accounts. Each tab still asks for its own permission (`school.terms` or
-`school.setup`). Search Screens still finds Claim Processing, Utility and Static Table. Where this report below
-says Utility, Static Table or `school/terms`, `school/setup`, read School Administration.
+shortened), **School Administration** and **School Reports**. The owner also agreed where the old Utility and Static
+Table go:
+
+| Page | Tabs |
+| --- | --- |
+| Student Records | Existing Students, Former Students, Student on Claim, Parent, Guardian, To Link |
+| Payment Processing | Print Payment Schedule, Payment Upload, Print Discrepancy Report, Payment Update, Defaulter for the Year |
+| School Administration (`school/admin`) | Initiate Term, New Session Processing, School, School Fee, Class, Amounts, Accounts |
+
+A tab shows only with its permission: Parent, Guardian and To Link ask for `school.parents`, Defaulter for the Year for
+`school.payments`, the two term tabs for `school.terms`, the rest for `school.setup`. Search Screens still finds Claim
+Processing, Utility and Static Table. Where this report below says otherwise (Utility, Static Table, `school/terms`,
+`school/setup`), this table counts.
 
 The app's own menu (`nav.js`) must keep its scroll position, since an Administrator's menu is now longer than a
 900 px screen.

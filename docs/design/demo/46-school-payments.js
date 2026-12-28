@@ -15,15 +15,16 @@ const payTermPicker = () => picker('schPayTerm', termChoices(), termKey(payTerm(
 
 const openBatches = () => BOOK.school.batches.filter((b) => b.status === 'draft' || b.status === 'waiting' || b.reversal);
 const exportButtons = (pdf, excel) => b('Export to PDF', 'blue', `data-act="${pdf}"`, 'printer') + b('Export to Excel', 'outline', `data-act="${excel}"`, 'download');
-// the old menu's four jobs, a tab each
+// the old menu's four jobs, a tab each, and the defaulters, which it had under Utility
 function viewSchoolPayments() {
   const open = rowsOr(BOOK.school.batches.filter((b) => b.status === 'draft')).flatMap((b) => batchFigures(BOOK, b).open).length;
-  const tabs = [['schedule', 'Print Payment Schedule'], ['uploads', 'Payment Upload'], ['diffs', 'Print Discrepancy Report', open], ['update', 'Payment Update', rowsOr(openBatches()).length]];
+  const tabs = [['schedule', 'Print Payment Schedule'], ['uploads', 'Payment Upload'], ['diffs', 'Print Discrepancy Report', open], ['update', 'Payment Update', rowsOr(openBatches()).length], ['defaulters', 'Defaulter for the Year']];
   const tab = tabNow('schPayTab', tabs);
   const actions = tab === 'schedule' ? exportButtons('sch-schedule-print', 'sch-schedule-excel')
     : tab === 'uploads' ? bIf('school.payments', 'add', 'Payment Upload', 'primary', 'data-act="sch-pay-upload"', 'upload')
-      : tab === 'diffs' ? exportButtons('sch-diff-print', 'sch-diff-excel') : '';
-  const body = { schedule: paySchedule, uploads: payUploads, diffs: payDifferences, update: payUpdate }[tab]();
+      : tab === 'diffs' ? exportButtons('sch-diff-print', 'sch-diff-excel')
+        : tab === 'defaulters' ? exportButtons('sch-default-print', 'sch-default-excel') : '';
+  const body = { schedule: paySchedule, uploads: payUploads, diffs: payDifferences, update: payUpdate, defaulters: payDefaulters }[tab]();
   return pageHeader('Payment Processing', 'The term’s charge: who is to pay, what was paid and who did not', actions) + inTabs('schPayTab', tabs) + body;
 }
 

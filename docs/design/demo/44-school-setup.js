@@ -1,16 +1,16 @@
 /*
- * School Administration: the old menu's Static Table (School, School Fee, Parent, Guardian), then what is new: parents to
- * link, classes, the termly charge and claim sum from a date, and the accounts the school posts to. Nothing is deleted once used: it is made inactive.
+ * School Administration: the old menu's Utility (its terms and sessions) and Static Table (School, School
+ * Fee), then what is new: classes, the termly charge and claim sum from a date, and the accounts the school posts to. Nothing is deleted once used: it is made inactive.
  */
 const usedSchool = (id) => BOOK.school.students.some((s) => s.school === id) || BOOK.school.charges.some((c) => c.school === id);
 const FEE_CATEGORIES = ['Primary', 'Secondary'];
 const PARENT_STATUSES = ['Ratings', 'Officers', 'Civilians'];
 
-// one page for the old menu's Utility and Static Table: [tab, name, what it asks for, how many wait]
-const TERM_TABS = ['term', 'session', 'defaulters'];
+// [tab, name, how many wait]. Parent and Guardian are in Student Records, and Defaulter for the Year in Payment Processing
+const TERM_TABS = ['term', 'session'];
 const schoolAdminTabs = () => [
-  ['term', 'Initiate Term'], ['session', 'New Session Processing'], ['defaulters', 'Defaulter for the Year'],
-  ['schools', 'School'], ['fees', 'School Fee'], ['parent', 'Parent'], ['guardian', 'Guardian'], ['link', 'To Link', rowsOr(unlinked()).length], ['classes', 'Class'],
+  ['term', 'Initiate Term'], ['session', 'New Session Processing'],
+  ['schools', 'School'], ['fees', 'School Fee'], ['classes', 'Class'],
   ['amounts', 'Amounts', rowsOr(BOOK.school.settings.filter((x) => x.status === 'waiting')).length], ['accounts', 'Accounts'],
 ].filter(([k]) => can(TERM_TABS.includes(k) ? 'school.terms' : 'school.setup'));
 function viewSchoolAdmin() {
@@ -25,13 +25,11 @@ function viewSchoolSetup(tab, tabs) {
   const actions = {
     schools: () => bIf('school.setup', 'add', 'Add New School', 'primary', 'data-act="sch-school-edit"', 'plus') + exports_('sch-summary-print', 'sch-summary-excel'),
     fees: () => bIf('school.setup', 'add', 'Add New School Fee', 'primary', 'data-act="sch-fee-edit"', 'plus') + exports_('sch-fees-print', 'sch-fees-excel'),
-    parent: () => bIf('school.parents', 'add', 'Add New Parent', 'primary', 'data-act="sch-guardian-edit"', 'user-plus'),
-    guardian: () => bIf('school.parents', 'add', 'Add New Guardian', 'primary', 'data-act="sch-guardian-edit"', 'user-plus'),
     classes: () => bIf('school.setup', 'add', 'New Class', 'primary', 'data-act="sch-class-edit"', 'plus'),
     amounts: () => bIf('school.setup', 'add', 'New Amounts', 'primary', 'data-act="sch-amounts-new"', 'plus'),
   }[tab];
-  const body = tab === 'parent' || tab === 'guardian' || tab === 'link' ? setupParents(tab) : { schools: setupSchools, classes: setupClasses, fees: setupFees, amounts: setupAmounts, accounts: setupAccounts }[tab](waiting);
-  return pageHeader('School Administration', 'Schools, fees, parents, guardians and the sums the scheme works with', actions ? actions() : '') + inTabs('schAdmTab', tabs) + body;
+  const body = { schools: setupSchools, classes: setupClasses, fees: setupFees, amounts: setupAmounts, accounts: setupAccounts }[tab](waiting);
+  return pageHeader('School Administration', 'Schools, fees, classes and the sums the scheme works with', actions ? actions() : '') + inTabs('schAdmTab', tabs) + body;
 }
 
 // ---- schools ------------------------------------------------------------------------------------------------

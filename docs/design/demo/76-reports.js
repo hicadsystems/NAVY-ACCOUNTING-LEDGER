@@ -47,7 +47,7 @@ const REPORTS = [
     ['School Summary Reports', 'Strength, insured and on claim', 'school/reports:summary', 'school.reports'],
     ['Print Payment Schedule', 'Who is to pay this term', 'school/payments:schedule', 'school.payments'],
     ['Print Discrepancy Report', 'Missing, short, over and unknown', 'school/payments:diffs', 'school.payments'],
-    ['Defaulter for the Year', 'Who has not paid', 'school/admin:defaulters', 'school.terms'],
+    ['Defaulter for the Year', 'Who has not paid', 'school/payments:defaulters', 'school.payments'],
     ['Claim Payment Proposal', 'School fees to be paid from claims', 'school/claims:claims', 'school.claims'],
     ['Claim Status', 'One student’s claim', 'school/claims:status', 'school.claims'],
     ['School Fee', 'By session, term, category and type', 'school/admin:fees', 'school.setup'],

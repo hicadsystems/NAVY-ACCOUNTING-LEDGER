@@ -1,5 +1,5 @@
 /*
- * School Administration: the three jobs of the old menu's Utility: Initiate Term, New Session Processing and Defaulter for the Year. The next one is prepared as a preview of exactly what will move, checked, and started
+ * School Administration: two jobs of the old menu's Utility: Initiate Term and New Session Processing. The next one is prepared as a preview of exactly what will move, checked, and started
  * only when a second person approves. It cannot be started twice.
  */
 const nextStart = () => (termAfter(currentTerm(BOOK)).term === 'Second Term' ? '11/01/2027' : '03/05/2027');
@@ -32,9 +32,7 @@ function viewSchoolTerms(tab, tabs) {
   const next = termAfter(now);
   const name = next.kind === 'session' ? `New Session ${next.session}` : next.term;
   const job = next.kind === 'session' ? 'New Session Processing' : 'Initiate Term';
-  const actions = tab === 'defaulters' ? exportButtons('sch-default-print', 'sch-default-excel') : '';
-  const head = pageHeader('School Administration', `Now: ${termLabel(now)}`, actions) + inTabs('schAdmTab', tabs);
-  if (tab === 'defaulters') return head + payDefaulters();
+  const head = pageHeader('School Administration', `Now: ${termLabel(now)}`) + inTabs('schAdmTab', tabs);
   if (isEmpty()) return head + `<div class="${CARD}">${empty('graduation-cap', 'No Term Yet', 'Enter the first term to begin.')}</div>`;
   if (tab === 'term' && next.kind === 'session') return head + `<div class="mb-4">${warnLine(`${TERM_NAMES[2]} is running: the next move is a new session, under New Session Processing.`)}</div>` + termHistory();
   if (tab === 'session' && next.kind === 'term') return head + sessionLook() + `<div class="mt-4">${termHistory()}</div>`;

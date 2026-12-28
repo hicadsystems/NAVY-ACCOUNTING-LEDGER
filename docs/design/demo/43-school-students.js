@@ -1,13 +1,13 @@
 /*
  * School: Student Records (existing, former and on claim), one student's page, the form, the upload, status changes,
- * and the parents and guardians shown under School Administration. Names, fields and columns are the old system's, in its
+ * and the parents and guardians. Names, fields and columns are the old system's, in its
  * order; what is new follows. A parent who is a member is picked from the member register and their details are payroll's; a civilian
  * parent is entered here. Parents the old records hold by name only are matched by a person, never by themselves.
  */
 const parentCell = (s) => { const p = parentOf(BOOK, s); return p.kind === 'old' ? `<span class="text-warning">${esc(p.name)}</span> ${pill('Name Only', 'warning')}` : p.kind === 'none' ? pill('No Parent Linked', 'warning') : esc(p.name); };
 
 // ---- the lists ------------------------------------------------------------------------------------------
-const ST_TABS = [['current', ''], ['former', ''], ['claim', '']];
+const ST_TABS = [['current', ''], ['former', ''], ['claim', ''], ['parent', ''], ['guardian', ''], ['link', '']];
 function studentRows() {
   const tab = tabNow('schStTab', ST_TABS);
   const school = Number(state.ui.schStSchool || 0);
@@ -18,15 +18,20 @@ function studentRows() {
     .sort((a, b2) => studentName(a).localeCompare(studentName(b2)))
     .map((s) => ({ id: String(s.id), s }));
 }
+// Parent and Guardian were under Static Table in the old menu; To Link is new
+const PARENT_TABS = { parent: 'Add New Parent', guardian: 'Add New Guardian', link: '' };
 function viewStudents() {
   const all = rowsOr(BOOK.school.students);
-  const tabs = [['current', 'Existing Students', all.filter((s) => s.status !== 'inactive').length], ['former', 'Former Students', all.filter((s) => s.status === 'inactive').length], ['claim', 'Student on Claim', all.filter((s) => s.status === 'onclaim').length]];
+  const tabs = [['current', 'Existing Students', all.filter((s) => s.status !== 'inactive').length], ['former', 'Former Students', all.filter((s) => s.status === 'inactive').length], ['claim', 'Student on Claim', all.filter((s) => s.status === 'onclaim').length],
+    ...(can('school.parents') ? [['parent', 'Parent'], ['guardian', 'Guardian'], ['link', 'To Link', rowsOr(unlinked()).length]] : [])];
   const tab = tabNow('schStTab', tabs);
   const printing = tab === 'claim' ? claimExports() : all.length ? b('Print List', 'blue', 'data-act="sch-students-print"', 'printer') : '';
-  const actions = bIf('school.students', 'add', 'New Student', 'primary', 'data-act="sch-student-new"', 'plus')
-    + bIf('school.students', 'add', 'New Student Upload', 'outline', 'data-act="sch-students-upload"', 'upload') + printing;
-  const head = pageHeader('Student Records', 'Every child in the school scheme, and those who have left', actions) + inTabs('schStTab', tabs);
+  const actions = tab in PARENT_TABS ? (PARENT_TABS[tab] ? bIf('school.parents', 'add', PARENT_TABS[tab], 'primary', 'data-act="sch-guardian-edit"', 'user-plus') : '')
+    : bIf('school.students', 'add', 'New Student', 'primary', 'data-act="sch-student-new"', 'plus')
+      + bIf('school.students', 'add', 'New Student Upload', 'outline', 'data-act="sch-students-upload"', 'upload') + printing;
+  const head = pageHeader('Student Records', 'Every child in the school scheme, those who have left, and their parents and guardians', actions) + inTabs('schStTab', tabs);
   if (tab === 'claim') return head + studentsOnClaim();
+  if (tab in PARENT_TABS) return head + setupParents(tab);
   const rows = studentRows();
   return head
     + filterRow(schoolFilter('schStSchool') + (tab === 'current' ? picker('schStStatus', [['', 'Active and On Claim'], ['active', 'Active'], ['onclaim', 'On Claim']], state.ui.schStStatus || '', 'Status') : ''))
@@ -253,7 +258,7 @@ function studentUpload(result = null) {
         columns: [['Row', (r) => String(r.line)], ['Student', (r) => two(`${r.surname} ${r.first}`, r.reg)], ['School', (r) => two(r.schoolName, r.cls)], ['Parent Status', (r) => esc(r.status)], ['Result', (r) => (r.errors.length ? `<span class="text-error">${esc(r.errors.join(' '))}</span>` : pill('Ready', 'success')), 'break-words']],
         rows: result.rows, phone: (r) => ({ title: `Row ${r.line} · ${r.surname} ${r.first}`, subtitle: r.errors.length ? r.errors.join(' ') : 'Ready', amounts: [['School', esc(r.schoolName)]] }),
       })}
-      ${result.bad.length ? '' : waitingLine('The file holds no parent or guardian: link each parent afterwards in School Administration, To Link.')}`;
+      ${result.bad.length ? '' : waitingLine('The file holds no parent or guardian: link each parent afterwards under To Link.')}`;
   openDialog({
     title: 'New Student Upload', size: result ? '2xl' : 'md', body: `<div class="space-y-4">${body}</div>`,
     foot: result ? b('Choose Another File', 'outline', 'data-act="sch-students-upload"', 'upload') + (result.bad.length ? '' : b(`Save ${countOf(result.rows.length, 'Student')}`, 'primary', `data-act="sch-students-load" data-file="${result.key}"`, 'check')) : cancel(),
@@ -276,7 +281,7 @@ function guardianRows() {
   return BOOK.school.guardians.map((g) => ({ id: `c${g.id}`, name: civilianName(g), relationship: g.relationship, address: g.address, phone: g.phone, email: g.email, work: 'Civilian', kids: BOOK.school.students.filter((s) => s.guardian === g.id) })).filter((g) => g.kids.length || !BOOK.school.students.some((s) => s.civilian === Number(g.id.slice(1))));
 }
 const kidNames = (kids) => kids.map((k) => k.first).join(', ');
-/** The Parent, Guardian and To Link tabs of School Administration. */
+/** The Parent, Guardian and To Link tabs. */
 function setupParents(tab) {
   if (tab === 'link') {
     const rows = rowsOr(unlinked()).filter((s) => matches('match', s.oldParent, studentName(s), s.reg)).map((s) => ({ id: String(s.id), s, found: s.oldParent ? parentProposals(BOOK, s.oldParent) : [] }));
@@ -306,7 +311,7 @@ function guardianForm(id = 0, error = '', typed = null) {
   const v = typed || g || { surname: '', others: '', relationship: '', phone: '', email: '', address: '' };
   const kids = g ? BOOK.school.students.filter((s) => s.civilian === g.id || s.guardian === g.id) : [];
   openDialog({
-    title: g ? civilianName(g) : state.ui.schAdmTab === 'parent' ? 'Add New Parent' : 'Add New Guardian', size: 'lg',
+    title: g ? civilianName(g) : state.ui.schStTab === 'parent' ? 'Add New Parent' : 'Add New Guardian', size: 'lg',
     body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}
       <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${field('Surname *', input('gd-surname', v.surname))}${field('Other Names *', input('gd-others', v.others))}${field('Address', input('gd-address', v.address), { optional: true })}${field('Phone Number *', input('gd-phone', v.phone, 'type="tel"'))}${field('Email', input('gd-email', v.email, 'type="email"'), { optional: true })}${field('Type of Account', input('gd-type', 'Civilian', 'disabled'), { hint: 'A military parent is picked from the member register.' })}${field('Relationship *', optionsSelect('gd-relationship', TABLES.relationship.rows.map((r) => [r[0], r[0]]), v.relationship))}</div>
       ${kids.length ? `<p class="text-sm text-muted-foreground">Students: ${kids.map((s) => studentLink(s)).join(', ')}</p>` : ''}</form>`,
@@ -406,7 +411,7 @@ Object.assign(PART_ACT, {
       id: BOOK.school.students.length + 1, reg: r.reg, surname: r.surname, first: r.first, other: r.other, gender: r.gender, born: '', age: r.age, email: r.email, phone: r.phone, school: r.school.id, cls: r.grade.id, category: r.category, boarding: 'Day',
       status: 'active', enrolled: r.date, exit: '', exitReason: '', member: 0, civilian: 0, oldParent: '', oldStatus: r.status, source: 'entered', name: `${r.first} ${r.surname}`, guardian: 0, history: [{ on: TODAY, by: ME.username, what: 'Enrolled', reason: `From ${result.name}` }],
     }));
-    changed(`${countOf(result.rows.length, 'student')} saved. Link their parents in School Administration, To Link.`);
+    changed(`${countOf(result.rows.length, 'student')} saved. Link their parents under To Link.`);
   },
   'sch-students-print': () => printIt('Student List', studentListData(BOOK, Number(state.ui.schStSchool || 0))),
   'sch-record-print': (el) => printIt('Student Financial Record', studentRecordData(BOOK, el.dataset.id)),

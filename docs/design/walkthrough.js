@@ -742,10 +742,10 @@ async function benefitPrintouts(browser) {
 
 // ---- the school's tabs, and the old menu's names ----------------------------------------------------------
 const SCHOOL_TABS = [
-  ['school/students', 'schStTab', ['current', 'former', 'claim']],
-  ['school/payments', 'schPayTab', ['schedule', 'uploads', 'diffs', 'update']],
+  ['school/students', 'schStTab', ['current', 'former', 'claim', 'parent', 'guardian', 'link']],
+  ['school/payments', 'schPayTab', ['schedule', 'uploads', 'diffs', 'update', 'defaulters']],
   ['school/claims', 'schClaimTab', ['claims', 'deductions', 'status']],
-  ['school/admin', 'schAdmTab', ['term', 'session', 'defaulters', 'schools', 'fees', 'parent', 'guardian', 'link', 'classes', 'amounts', 'accounts']],
+  ['school/admin', 'schAdmTab', ['term', 'session', 'schools', 'fees', 'classes', 'amounts', 'accounts']],
   ['school/reports', 'schRepTab', ['roll', 'record', 'summary']],
 ];
 async function schoolTabPages(browser) {
@@ -770,8 +770,8 @@ const OLD_JOBS = [
   ['Print Payment Schedule', 'payments', 'Print Payment Schedule'], ['Payment Upload', 'payments', 'Payment Upload', 'Payment Upload'], ['Print Discrepancy Report', 'payments', 'Print Discrepancy Report'], ['Payment Update', 'payments', 'Payment Update'],
   ['Initiate Claim', 'claims', 'Claim Payment Proposal', 'Initiate Claim'], ['Claim Upload', 'claims', 'Claim Payment Proposal', 'Claim Upload'], ['Claim Payment Proposal', 'claims', 'Claim Payment Proposal'],
   ['Reimbursement Upload', 'claims', 'Claim School Reimbursement', 'Reimbursement Upload'], ['Claim School Reimbursement', 'claims', 'Claim School Reimbursement', 'Claim School Reimbursement'], ['Claim Status', 'claims', 'Claim Status'],
-  ['Initiate Term', 'admin', 'Initiate Term'], ['New Session Processing', 'admin', 'New Session Processing'], ['Defaulter for the Year', 'admin', 'Defaulter for the Year'],
-  ['School', 'admin', 'School'], ['School Fee', 'admin', 'School Fee'], ['Parent', 'admin', 'Parent'], ['Guardian', 'admin', 'Guardian'],
+  ['Initiate Term', 'admin', 'Initiate Term'], ['New Session Processing', 'admin', 'New Session Processing'], ['Defaulter for the Year', 'payments', 'Defaulter for the Year'],
+  ['School', 'admin', 'School'], ['School Fee', 'admin', 'School Fee'], ['Parent', 'students', 'Parent'], ['Guardian', 'students', 'Guardian'],
   ['Nominal Roll', 'reports', 'Nominal Roll'], ['Students Fin Record', 'reports', 'Students Fin Record'], ['School Summary Reports', 'reports', 'School Summary Reports'],
 ];
 const OLD_SPELLINGS = [['Cliam Upload', 'Claim Upload'], ['Cliam Reimbursment', 'Reimbursement Upload'], ['Nominal Role', 'Nominal Roll'], ['Old Student List', 'Former Students'], ['Migreate', 'Initiate Term']];
@@ -881,8 +881,8 @@ async function schoolStudents(browser) {
   check(await students() === before + 3, 'a good file saves every row');
 
   // old parent names are linked by a person, never by themselves
-  await go(tab, 'school/admin', 'school');
-  await inTab(tab, 'schAdmTab', 'link');
+  await go(tab, 'school/students', 'school');
+  await inTab(tab, 'schStTab', 'link');
   const nameOnly = () => read(tab, () => window.ledgerDemo.BOOK.school.students.filter((s) => s.oldParent).length);
   const old = await nameOnly();
   await act(tab, 'sch-match');
@@ -992,8 +992,7 @@ async function schoolPayments(browser) {
   await inTab(tab, 'schPayTab', 'uploads');
   await act(tab, 'sch-school-default');
   await reason(tab, 'No payment sent');
-  await move(tab, 'school/admin');
-  await inTab(tab, 'schAdmTab', 'defaulters');
+  await inTab(tab, 'schPayTab', 'defaulters');
   await press(page, '#view [data-act="sch-late"]');
   await act(tab, 'sch-late-save');
   await dialog(tab, /receipt or teller/, 'a late payment needs its receipt');
@@ -1130,7 +1129,7 @@ async function schoolPrintouts(browser) {
     [`school/students/${onClaim}`, ['[data-act="sch-record-print"]'], /STUDENT FINANCIAL RECORD/],
     ['school/payments', ['[data-act="sch-schedule-print"]'], /PAYMENT SCHEDULE/],
     ['school/payments', [tabTo('schPayTab', 'diffs'), '[data-act="sch-diff-print"]'], /PAYMENT DISCREPANCIES/],
-    ['school/admin', [tabTo('schAdmTab', 'defaulters'), '[data-act="sch-default-print"]'], /DEFAULTERS/],
+    ['school/payments', [tabTo('schPayTab', 'defaulters'), '[data-act="sch-default-print"]'], /DEFAULTERS/],
     ['school/claims', ['[data-act="sch-claim-report"]'], /CLAIM PAYMENT REPORT/],
     [`school/claims/${claimAt('approved')}`, ['[data-act="sch-claim-summary"]'], /CLAIM SUMMARY/],
     ['school/admin', [tabTo('schAdmTab', 'fees'), '[data-act="sch-fees-print"]'], /SCHOOL FEES/],

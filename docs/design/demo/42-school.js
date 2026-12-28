@@ -98,8 +98,8 @@ function schoolTiles() {
   const current = BOOK.school.students.filter((s) => s.status !== 'inactive');
   const defaulters = defaulterCharges(BOOK);
   const waiting = schoolWaiting().length;
-  const defaultersTile = tile('Defaulters', String(new Set(defaulters.map((c) => c.student)).size), { icon: 'triangle-alert', tone: 'red', sub: `${naira(sum(defaulters, owedOn))} owed`, href: 'school/admin' })
-    .replace('<a href="#school/admin"', '<a href="#school/admin" data-act="sch-go" data-key="schAdmTab" data-tab="defaulters" data-to="school/admin"');
+  const defaultersTile = tile('Defaulters', String(new Set(defaulters.map((c) => c.student)).size), { icon: 'triangle-alert', tone: 'red', sub: `${naira(sum(defaulters, owedOn))} owed`, href: 'school/payments' })
+    .replace('<a href="#school/payments"', '<a href="#school/payments" data-act="sch-go" data-key="schPayTab" data-tab="defaulters" data-to="school/payments"');
   return tiles([
     tile('Students', String(current.length), { icon: 'users', sub: `In ${countOf(new Set(current.map((s) => s.school)).size, 'school')}`, href: 'school/students' }),
     tile('On Claim', String(current.filter((s) => s.status === 'onclaim').length), { icon: 'hand-coins', tone: 'blue', sub: `${naira(sum(BOOK.school.claims, (c) => claimLeft(BOOK, c)))} left on claims`, href: 'school/claims' }),
@@ -166,11 +166,11 @@ const SCHOOL_JOBS = [
   ['Claim Status', 'school.claims', 'school/claims', 'status', '', 'claim summary'],
   ['Initiate Term', 'school.terms', 'school/admin', 'term', '', 'migrate migreate to new term utility'],
   ['New Session Processing', 'school.terms', 'school/admin', 'session', '', 'migrate migreate to new session'],
-  ['Defaulter for the Year', 'school.terms', 'school/admin', 'defaulters', '', 'payment default report defaulters'],
+  ['Defaulter for the Year', 'school.payments', 'school/payments', 'defaulters', '', 'payment default report defaulters'],
   ['School', 'school.setup', 'school/admin', 'schools', '', 'school record static table add new school'],
   ['School Fee', 'school.setup', 'school/admin', 'fees', '', 'school fees static table'],
-  ['Parent', 'school.parents', 'school/admin', 'parent', '', 'parents static table'],
-  ['Guardian', 'school.parents', 'school/admin', 'guardian', '', 'guardians static table'],
+  ['Parent', 'school.parents', 'school/students', 'parent', '', 'parents static table'],
+  ['Guardian', 'school.parents', 'school/students', 'guardian', '', 'guardians static table'],
   ['Claim Processing', 'school.claims', 'school/claims', 'claims', '', 'student claim processing'],
   ['Utility', 'school.terms', 'school/admin', 'term'],
   ['Static Table', 'school.setup', 'school/admin', 'schools'],

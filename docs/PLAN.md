@@ -49,7 +49,7 @@ The owner's (binding, the same as CIRERMS and NAVALPERS):
    copies. Logic lives in `*.service.js`, with parameterised SQL in `*.repo.js`.
 8. **Design first.** Design packages change only `docs/design/`. Build packages make the app match the approved demo;
    anything the design lacks is raised in the report, not invented.
-9. **`CONVENTIONS.md` is binding:** colour tokens only (no hex, no white), light and dark, desktop (1440 px) and phone
+9. **`CONVENTIONS.md` is binding:** colour tokens only (no hex; white is the token `on-fill` or `card`), light and dark, desktop (1440 px) and phone
    (390 px), 25 rows a page from the server, every add in a dialog (a sheet on a phone), the component kit, no inline
    scripts, dates dd/mm/yyyy, wide tables never scroll sideways, details as label and value on one row with "N/A" when
    empty, printouts as Handlebars templates made into PDF by Chromium and shown in the app's own preview.
@@ -107,6 +107,15 @@ Binding on every package. A change to any of them needs the owner.
 - Payroll skips a person it cannot find when it imports an IPPIS file, so the total IPPIS paid is entered and compared,
   and the gap shown.
 - To confirm on the server: that the published monthly figures really reach it.
+- **Members come from payroll and nobody edits them here** (the owner): no add, edit, upload, leaving or change of number
+  on any screen, for any role, the Administrator included. Payroll's central database holds each person (`hr_employees`),
+  with a photo, and their `children`, `spouse` and `nextofkin`, all by service number. The ledger keeps its own read-only
+  copy, refreshed by a daily job and on demand, and shows when it was last refreshed. A mistake is corrected in payroll.
+- A member has an internal id here, and every account, loan, claim, student and user points at that id. When payroll
+  changes a service number the copy follows it and keeps the former number. A number that disappears without a clear
+  successor is listed for a person to settle, never guessed.
+- `hr_employees` also holds passwords and reset codes. The payroll login is granted **named columns only**, never the
+  whole table.
 
 ## 6. Scope
 
@@ -123,6 +132,7 @@ by the owner), Static Tables, Reports, System Administration (users, roles, audi
 | WP1 | `base-app` | NAVALPERS copied and stripped to its shared parts, renamed, running | plan |
 | WP1S | `security-mail` | Two-step sign-in, lockout, confirmation before sensitive actions, request and header protection, encrypted backups, e-mail and daily jobs, from `office-internal-system`. Migration block `02` | WP1 |
 | WP2A | `design-accounts` | Demo: shell, accounts, members, contributions, payroll link | WP0, WP1 |
+| WP1P | `user-profile` | My Profile: photo, own contact details, sign-in security, the linked member. Migration block `14` | WP2A |
 | WP2B | `design-loans-claims` | Demo: loans, claims, NAVIP, investments, reports | WP2A |
 | WP3 | `design-school` | Demo: School | WP2B |
 | WP4 | `ledger-core` | Funds, chart, posting engine, receipts, payments, journals, periods, trial balance. **Built alone** | WP1S, WP2A; the database script to finish |
@@ -155,7 +165,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP0 | On `main`, 28/12/2026: 286 items in `docs/legacy/differences.md` |
 | WP1 | On `main`, 28/12/2026 |
 | WP1S | On `main`, 28/12/2026. A route that changes an account or a role asks `modules/access/access.rules`. The payroll connection (WP6) needs TLS or the same public-key decision as `DB_ALLOW_PUBLIC_KEY_RETRIEVAL` |
-| WP2A | Finished on `design-accounts`, 28/12/2026; the demo waits for the owner's approval before it is merged |
+| WP2A | Layout approved by the owner, 28/12/2026. Being revised: the old system's colours, members read-only from payroll, links, My Profile (`docs/waves/wave-2a-revision.md`) |
 | WP2B to WP13 | Waiting |
 
 ## 10. Decisions
@@ -175,5 +185,10 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 28/12/2026 | School follows the working flow of the old code | owner |
 | 28/12/2026 | Until told otherwise: the Accountant, Loans Officer or School Officer enters, the Approving Officer approves, the Auditor only views | administrator |
 | 28/12/2026 | Same stack as NAVALPERS: Node 20, Express, MySQL 8, Tailwind, plain JavaScript modules | administrator |
-| 28/12/2026 | Users are staff accounts, not tied to a member | administrator |
-| 28/12/2026 | The fund is chosen at sign-in and changed from the top bar | administrator |
+| 28/12/2026 | A user account may be linked to the member it belongs to; it still works without one (replaces: users are not tied to a member) | owner |
+| 28/12/2026 | Members are loaded from payroll and their details cannot be edited here by anyone | owner |
+| 28/12/2026 | Members link to users, to their children in the school, and to everything the old system kept by person | owner |
+| 28/12/2026 | The layout of the accounts demo is approved | owner |
+| 28/12/2026 | The colours are the old system's navy, blue and white, not NAVALPERS's teal | owner |
+| 28/12/2026 | Approval posts at once; there is no separate posting step | owner |
+| 28/12/2026 | The fund is chosen at sign-in, as in the old system, and can also be changed from the top bar | administrator |

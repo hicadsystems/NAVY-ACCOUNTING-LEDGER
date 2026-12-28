@@ -9,7 +9,8 @@
  *   pick.el   pick.value() -> { id, title } or null   pick.set(row)
  *
  * Arrow keys and Enter choose; Esc closes the list and puts back what was chosen. The list is laid over the page, so a
- * dialog never cuts it off. Same on a phone, with taller rows.
+ * dialog never cuts it off, and it follows the box for as long as it is open: a dialog still sliding into place moves
+ * the box without a scroll or a resize to tell of it. Same on a phone, with taller rows.
  */
 import { cx, h } from './html.js';
 import { INPUT } from './classes.js';
@@ -35,8 +36,14 @@ export function searchSelect({ name = '', search, value = null, label = '', plac
   const list = h('div', { id: listId, role: 'listbox', 'aria-label': label || 'Matches', className: 'fixed z-[60] max-h-64 overflow-y-auto rounded-card border border-border bg-popover p-1 text-popover-foreground shadow-pop' });
 
   const note = (text) => h('div', { className: 'px-3 py-2 text-xs text-muted-foreground', text });
+  let placed = '';
+  let frame = 0;
+  /** Lays the list at the box; does nothing while the box and the window are where they were. */
   function place() {
     const r = input.getBoundingClientRect();
+    const now = [r.left, r.top, r.width, r.height, window.innerWidth, window.innerHeight].join();
+    if (now === placed) return;
+    placed = now;
     const width = Math.min(Math.max(r.width, 288), window.innerWidth - 16);
     const below = window.innerHeight - r.bottom - 12;
     list.style.width = `${width}px`;
@@ -47,17 +54,20 @@ export function searchSelect({ name = '', search, value = null, label = '', plac
     list.style.bottom = up ? `${window.innerHeight - r.top + 4}px` : 'auto';
   }
   const outside = (e) => { if (!el.contains(e.target) && !list.contains(e.target)) close(); };
-  const moved = (e) => { if (!list.contains(e.target)) place(); };
+  function follow() {
+    if (!input.isConnected) { close(); return; }
+    place();
+    frame = requestAnimationFrame(follow);
+  }
   function open(content) {
     list.replaceChildren(...content);
     if (!list.isConnected) {
       document.body.appendChild(list);
       input.setAttribute('aria-expanded', 'true');
       document.addEventListener('pointerdown', outside, true);
-      window.addEventListener('scroll', moved, true);
-      window.addEventListener('resize', place);
+      placed = '';
+      follow();
     }
-    place();
   }
   /** Closes the list; the box shows what is chosen, never text that chose nothing. */
   function close() {
@@ -71,8 +81,7 @@ export function searchSelect({ name = '', search, value = null, label = '', plac
     list.remove();
     input.setAttribute('aria-expanded', 'false');
     document.removeEventListener('pointerdown', outside, true);
-    window.removeEventListener('scroll', moved, true);
-    window.removeEventListener('resize', place);
+    cancelAnimationFrame(frame);
   }
   function choose(row) {
     chosen = { id: row.id, title: row.title };
@@ -111,7 +120,9 @@ export function searchSelect({ name = '', search, value = null, label = '', plac
     timer = setTimeout(ask, WAIT_MS);
   });
   input.addEventListener('focus', () => input.select());
-  input.addEventListener('blur', () => setTimeout(() => { if (!list.contains(document.activeElement)) close(); }, 150));
+  // a press on the list never takes the focus from the box, so a slow press does not lose the list before it is let go
+  list.addEventListener('mousedown', (e) => e.preventDefault());
+  input.addEventListener('blur', () => setTimeout(() => { if (document.activeElement !== input && !list.contains(document.activeElement)) close(); }, 150));
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && list.isConnected) { e.preventDefault(); e.stopPropagation(); close(); }
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (list.isConnected) mark(at + (e.key === 'ArrowDown' ? 1 : -1)); else ask(); }

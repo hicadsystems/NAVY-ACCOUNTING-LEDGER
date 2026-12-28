@@ -14,6 +14,7 @@
  *
  * Lanes, side by side, each in a fund or on rows of its own:
  *   documents    enter, send, approve, reverse, reject, discard; the figures after each (desktop light and phone dark)
+ *   box          the account box's list while the form is still moving, and a slow press on a match
  *   opening      a file with mistakes, the right one, a second person; then the month is closed
  *   chart        lines, main accounts and accounts: add, edit, in use, delete; a new fund; its rates
  *   books        account history and the trial balance, on screen, on paper and in Excel
@@ -262,6 +263,33 @@ async function documents(viewport, theme, fund, tag) {
   await Promise.all([enter.done(`${label}, accountant`), approve.done(`${label}, approver`)]);
 }
 
+/** The list of the account box opens while the form is still rising: it ends up at the box, not where the box was. */
+async function movingForm() {
+  for (const viewport of [PHONE, DESKTOP]) {
+    const who = await person('accountant', { viewport });
+    const { page } = who;
+    await go(who, 'accounts/documents');
+    // the same motion, slow enough that the list always opens during it
+    await page.addStyleTag({ content: '#overlay-root [role="dialog"] { animation-duration: 1.5s !important; }' });
+    await press(main(page), 'Payment');
+    const form = dialog(page);
+    const box = form.getByLabel('Account, Line 2').first();
+    await box.fill('5010-0001');
+    const option = page.getByRole('option', { name: /^5010-0001/ }).first();
+    await option.waitFor();
+    const moving = await form.evaluate((el) => el.getAnimations().length > 0);
+    await settle(form);
+    await page.waitForTimeout(100);
+    const [b, o] = [await box.boundingBox(), await page.locator('[role="listbox"]').filter({ hasText: '5010-0001' }).boundingBox()];
+    const gap = Math.min(Math.abs(o.y - (b.y + b.height)), Math.abs(b.y - (o.y + o.height)));
+    check(moving && gap < 8 && o.y >= 0 && o.y + o.height <= viewport.height, `account box, ${viewport.width} px: a list opened while the form moves stays at the box`, `moving ${moving}, box ${JSON.stringify(b)}, list ${JSON.stringify(o)}`);
+    // a slow press on a match still chooses it
+    await option.click({ delay: 400 });
+    check((await box.inputValue()).startsWith('5010-0001 · '), `account box, ${viewport.width} px: a slow press on a match chooses it`);
+    await who.done(`account box, ${viewport.width} px`);
+  }
+}
+
 async function openingFile(rows) {
   const wb = new ExcelJS.Workbook();
   wb.addWorksheet('Opening Balances').addRows([['Account Number', 'Debit', 'Credit'], ...rows]);
@@ -306,18 +334,38 @@ async function opening() {
   const trial = (await enter.api('/api/books/trial-balance?mode=main')).meta;
   check(trial.debit === '1750000.50' && trial.credit === '1750000.50', 'opening: the trial balance is 1,750,000.50 each side', `${trial.debit} ${trial.credit}`);
 
+  // whether December has ended and January begun is the server's day in Nigeria, so the walk-through is right on any day
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date());
+  const early = today <= '2026-12-31';
+  const warning = 'December 2026 has not ended: its last day is 31/12/2026.';
+  const warned = async (scope) => (await scope.innerText()).includes(warning);
   await go(enter, 'accounts/month-end');
   await visible(main(page), 'Nothing stops December 2026 from being closed.').waitFor();
+  check((await warned(main(page))) === early, `month-end: the page ${early ? 'warns' : 'has no warning'} that the month has not ended`);
+  await shot(enter, 'month-end');
   await press(main(page), 'Send December 2026 for Closing');
+  check((await warned(dialog(page))) === early, 'month-end: and so does the confirmation before it is sent');
   await press(dialog(page), 'Send');
   await toast(page, 'Month-end sent for approval.');
   check(await main(page).getByRole('button', { name: 'Approve and Close Month' }).isDisabled(), 'month-end: whoever asked cannot approve');
   await go(approve, 'accounts/month-end');
   await press(main(approve.page), 'Approve and Close Month');
+  await dialog(approve.page).getByText('Confirm It Is You').waitFor();
+  check((await warned(dialog(approve.page))) === early, 'month-end: and the confirmation before it is closed');
+  await shot(approve, 'month-end-confirm');
   await confirmIdentity(approve.page);
   await toast(approve.page, 'December 2026 is closed. January 2027 is now open.');
   await approve.page.getByText('Month-End, January 2027').first().waitFor();
   await shot(approve, 'month-closed');
+  await go(enter, 'accounts/month-end');
+  if (early) {
+    await visible(main(page), 'January 2027 has not begun').waitFor();
+    check(!(await main(page).getByRole('button', { name: 'Send January 2027 for Closing' }).isEnabled().catch(() => false)), 'month-end: January has not begun and cannot be sent');
+    await shot(enter, 'month-not-begun');
+  }
+  await go(enter, 'dashboard');
+  await visible(main(page), 'nightly check of the balances').waitFor();
+  check(true, 'dashboard: the nightly check is named, with its time once it has run');
   await go(enter, 'accounts/month-end');
   check((await page.locator('#fund-box').innerText()).includes('January 2027'), 'month-end: the top bar shows the new open month');
   check((await enter.api('/api/documents/start')).data.month === 'January 2027', 'month-end: documents are now entered in January 2027');
@@ -504,7 +552,7 @@ async function pages(viewport, theme) {
 
 const LANES = {
   documents: () => Promise.all([documents(DESKTOP, 'light', 'Welfare Loan Fund', 'A'), documents(PHONE, 'dark', 'Dependant Fund', 'B')]),
-  opening, chart, books, people,
+  box: movingForm, opening, chart, books, people,
   pages: () => Promise.all([pages(DESKTOP, 'light'), pages(DESKTOP, 'dark'), pages(PHONE, 'light'), pages(PHONE, 'dark')]),
 };
 

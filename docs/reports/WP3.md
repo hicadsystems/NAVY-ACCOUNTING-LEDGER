@@ -119,6 +119,7 @@ Differences from the old forms and lists:
 | Guardian and Parent form | Surname, Other Names, Address, Phone Number, Email, Type of Account as before; Relationship is new | - |
 | Claim School Reimbursement | School Type is said once above the list, and To Pay and a note follow School Fee | One school at a time |
 | Removing a row from the discrepancy list | An action with a reason on the upload | Nothing disappears without a trace |
+| Tabs on a phone | The tab strips scroll sideways, as everywhere in the app; a tab near the end opened from Search Screens can be partly off the screen | The tab strips are not to be changed |
 
 Not carried, with the reason:
 
@@ -172,7 +173,44 @@ They are not old rules; say if any is wrong.
 
 Run in this container on the branch as it is.
 
-CHECKS_GO_HERE
+After merging the latest `origin/main`:
+
+```
+$ npm run demo:build
+Wrote docs/design/demo.html (1710 KB)
+$ node docs/design/check-data.js
+  SCH: trial balance ₦2,708,950.00 debit, ₦2,708,950.00 credit, 22 accounts
+check-data: every figure agrees
+$ npm run check
+check: 773 files, no problems
+$ npm run printouts:render
+ok   (every template, the ten of the school among them)
+$ node docs/design/walkthrough.js all
+walkthrough all: 36 of 36 runs passed, 815 seconds
+```
+
+The school's runs, each inside the 5 minutes while four ran side by side:
+
+```
+walkthrough school-pages: 828 checks passed, 0 failed, 96 seconds
+walkthrough flows-school-claims: 61 checks passed, 0 failed, 21 seconds
+walkthrough flows-school: 53 checks passed, 0 failed, 27 seconds
+walkthrough school-menu: 66 checks passed, 0 failed, 38 seconds
+walkthrough buttons-school-school-phone: 517 checks passed, 0 failed, 63 seconds
+walkthrough buttons-school-school: 541 checks passed, 0 failed, 76 seconds
+walkthrough buttons-school-approver: 352 checks passed, 0 failed, 51 seconds
+walkthrough buttons-school-admin: 568 checks passed, 0 failed, 82 seconds
+walkthrough buttons-schoolclaims-school-phone: 670 checks passed, 0 failed, 78 seconds
+walkthrough buttons-schoolclaims-school: 670 checks passed, 0 failed, 100 seconds
+walkthrough buttons-schoolclaims-approver: 610 checks passed, 0 failed, 82 seconds
+walkthrough buttons-schoolclaims-admin: 706 checks passed, 0 failed, 66 seconds
+```
+
+`school-pages` opens every page and every list tab at 1440 and 390 px, light and dark, and each page empty,
+loading, failed and refused; it fails on a browser error, sideways scrolling or a half-filled value.
+
+Looked at by eye: each tab of the six at 1440 px and a sample at 390 px, the changed dialogs in dark at both
+widths, the home, student, upload, claim, matching, member and posting views, and the school printouts.
 
 ## Not checked
 

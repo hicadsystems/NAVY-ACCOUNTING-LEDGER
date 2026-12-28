@@ -151,7 +151,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 
 | Pkg | State |
 | --- | --- |
-| WP0 | Running from 28/12/2026 |
+| WP0 | On `main`, 28/12/2026: 286 items in `docs/legacy/differences.md` |
 | WP1 | Running from 28/12/2026 |
 | WP1S | After WP1 |
 | WP2 to WP13 | Waiting |

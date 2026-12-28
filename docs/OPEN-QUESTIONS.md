@@ -9,3 +9,10 @@ A question that has been answered moves to `docs/PLAN.md` section 10.
 | Q3 | Do published monthly payroll figures reach the online server today | Go-live of WP6 |
 | Q4 | Should payroll postings need an officer's approval (proposed: yes) | WP6 |
 | Q6 | Should members get e-mails (loan approved, claim paid, statement), or staff only | E-mails in WP5 to WP9 |
+| Q7 | The old system can be used without signing in (`docs/legacy/differences.md` F1). Is it reachable from outside, and will it be restricted now | Nothing here; urgent for the live system |
+| Q8 | Member balances may be wrong in the old system (F3, F4): which is the truth, the balance table or the history | WP11 |
+| Q9 | Payroll publishes net pay and staff count only, so section 5's comparison with "payroll's own totals" cannot be per deduction. Proposed: total the lines read per code, and compare IPPIS with an outside figure entered by staff | WP6 |
+| Q10 | Proposed for money rule 4: the source key also covers each payroll line, since a class transfer can repeat one | WP4 |
+
+The module questions are in `docs/legacy/differences.md` section 4; F1 to F10 come first. The database script may answer
+many of them.

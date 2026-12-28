@@ -1,0 +1,80 @@
+/*
+ * Funds: each with its own books and open month, the accounts postings use, and the fund's interest rates.
+ * The signed-in person works in one fund at a time, chosen at sign-in and changed from the top bar.
+ */
+const FUND_ACCOUNTS = [['contribution', 'Members’ Contribution Account', 'main'], ['loan', 'Members’ Loan Account', 'main'], ['bank', 'Bank Account'], ['trustee', 'NHQ Trustee Account'], ['income', 'Income Account'], ['interest', 'Interest Account'], ['surplus', 'Surplus Account']];
+const acctText = (code) => {
+  if (!code) return '';
+  const main = BOOK.mains.find((m) => m.code === code);
+  return main ? `${code} ${main.name}` : `${code} ${BOOK.acctName(code)}`;
+};
+
+function viewFunds() {
+  const rows = rowsOr(BOOK.funds).filter((f) => matches('funds', f.id, f.name)).map((f) => ({ ...f, id: f.id }));
+  return pageHeader('Funds', 'Each fund keeps its own books and open month', bIf('accounts.funds', 'add', 'Add Fund', 'primary', 'data-act="fund-add"', 'plus'))
+    + toolbar('funds', 'Search funds', rows.length, ['fund', 'funds'])
+    + list('funds', {
+      rows, act: 'fund-open', emptyIcon: 'database', emptyTitle: 'No Funds', emptyText: 'Add the first fund.',
+      columns: [['Code', (f) => `<span class="font-mono text-xs">${f.id}</span>`], ['Fund', (f) => `${esc(f.name)}${f.id === state.fund ? ` ${pill('In View', 'info')}` : ''}`], ['Open Month', (f) => period.label(f.openPeriod)], ['Member Accounts', (f) => (f.contribution ? `Contributions ${f.contribution}` : `Loans ${f.loan}`)], ['Status', (f) => statusPill(f.active)]],
+      card: (f) => ({ title: f.name, subtitle: `${f.id} · open month ${period.label(f.openPeriod)}`, aside: f.id === state.fund ? pill('In View', 'info') : statusPill(f.active) }),
+    });
+}
+
+function fundDialog(f) {
+  const rates = BOOK.fundRates.filter((r) => r.fund === f.id).sort((a, b2) => b2.period.localeCompare(a.period));
+  const rateTable = rates.length ? lineTable({ columns: [['From', (r) => period.label(r.period)], ['Interest', (r) => esc(r.interest)], ['Rate % a Year', (r) => r.rate, 'num']], rows: rates, phone: (r) => ({ title: r.interest, subtitle: `From ${period.label(r.period)}`, amounts: [['Rate % a Year', r.rate]] }) }) : `<p class="text-sm text-muted-foreground">No rate is recorded for this fund.</p>`;
+  openDialog({
+    title: f.name, size: 'lg',
+    body: `<div class="space-y-4">${facts([['Code', f.id], ['Started', dmy(f.started)], ['Open Month', period.label(f.openPeriod)], ...FUND_ACCOUNTS.map(([k, label]) => [label, acctText(f[k])])])}
+      <div class="flex flex-wrap items-center gap-2"><h3 class="flex-1 text-sm font-semibold text-brand">Interest Rates</h3>${bIf('accounts.funds', 'edit', 'Add Rate', 'ghost', `data-act="rate-add" data-id="${f.id}"`, 'plus')}</div>${rateTable}
+      ${waitingLine('Waiting for an answer: what these rates are used for. They are kept here as the old system keeps them.')}</div>`,
+    foot: (f.id === state.fund ? '' : b('Work in This Fund', 'outline', `data-act="fund-set" data-id="${f.id}"`)) + bIf('accounts.funds', 'edit', 'Edit', 'primary', `data-act="fund-edit" data-id="${f.id}"`, 'pencil') || cancel('Close'),
+  });
+}
+function fundForm(f, error = '') {
+  const accounts = BOOK.accounts.map((a) => [a.code, `${a.code} ${a.name}`]);
+  const mains = BOOK.mains.filter((m) => m.code[0] === '1' || m.code[0] === '2').map((m) => [m.code, `${m.code} ${m.name}`]);
+  openDialog({
+    title: f ? 'Edit Fund' : 'Add Fund', size: 'lg',
+    body: `<form class="grid grid-cols-2 gap-4 phone:grid-cols-1" novalidate>${error ? `<div class="col-span-2 phone:col-span-1">${warnLine(error, 'error')}</div>` : ''}
+      ${f ? facts([['Code', f.id]]) : field('Code *', input('code', '', 'maxlength="3"'), { hint: 'Three letters.' })}
+      ${field('Name *', input('name', f ? f.name : ''))}
+      ${f ? '' : field('First Open Month *', optionsSelect('start', monthOptions(['202612', '202701']), '202612', null))}
+      ${FUND_ACCOUNTS.map(([k, label, kind]) => field(`${label}${k === 'contribution' || k === 'loan' ? '' : ' *'}`, optionsSelect(k, kind === 'main' ? mains : accounts, f ? f[k] : ''), { hint: k === 'contribution' ? 'Give this one, or the loan account.' : '' })).join('')}</form>`,
+    foot: cancel() + b('Save', 'primary', `data-act="fund-save" data-id="${f ? f.id : ''}"`, 'check'),
+  });
+}
+
+Object.assign(PART_ACT, {
+  'fund-open': (el) => fundDialog(BOOK.fund(el.dataset.id)),
+  'fund-add': () => fundForm(null),
+  'fund-edit': (el) => fundForm(BOOK.fund(el.dataset.id)),
+  'fund-save': (el) => {
+    const f = BOOK.fund(el.dataset.id);
+    const head = { name: dlgValue('name'), ...Object.fromEntries(FUND_ACCOUNTS.map(([k]) => [k, dlgValue(k)])) };
+    const code = f ? f.id : dlgValue('code').toUpperCase();
+    if (!code || !head.name || (!head.contribution && !head.loan) || FUND_ACCOUNTS.slice(2).some(([k]) => !head[k])) { fundForm(f, 'Fill in every field marked *, and a contribution or loan account.'); return; }
+    if (!f && BOOK.fund(code)) { fundForm(null, `${code} is already a fund.`); return; }
+    if (f) Object.assign(f, head);
+    else {
+      BOOK.funds.push({ id: code, started: TODAY, openPeriod: dlgValue('start'), active: true, ...head });
+      BOOK.periods[code] = [];
+    }
+    changed(`${head.name} saved.`);
+  },
+  'rate-add': (el) => {
+    const f = BOOK.fund(el.dataset.id);
+    openDialog({
+      title: `Add Rate, ${f.name}`, size: 'sm',
+      body: `<form class="grid gap-4" novalidate><p id="rate-error" class="hidden text-xs font-medium text-error" role="alert">Fill in every field; the rate is a number.</p>${field('From *', optionsSelect('from', monthOptions(['202612', '202701']), '202701', null))}${field('Interest *', input('interest', ''))}${field('Rate % a Year *', input('rate', '', 'inputmode="decimal"'))}</form>`,
+      foot: cancel() + b('Save', 'primary', `data-act="rate-save" data-id="${f.id}"`, 'check'),
+    });
+  },
+  'rate-save': (el) => {
+    const row = { fund: el.dataset.id, period: dlgValue('from'), interest: dlgValue('interest'), rate: dlgValue('rate') };
+    if (!row.interest || !/^\d{1,3}(\.\d{1,4})?$/.test(row.rate)) { document.getElementById('rate-error').classList.remove('hidden'); return; }
+    BOOK.fundRates.push(row);
+    fundDialog(BOOK.fund(row.fund));
+    toast('Rate added.');
+  },
+});

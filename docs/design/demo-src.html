@@ -30,7 +30,9 @@
       <button type="button" data-act="toggle-rail" class="inline-flex h-9 w-9 flex-none items-center justify-center rounded-ctl text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Fold Menu">
         <svg class="icon h-5 w-5" aria-hidden="true"><use href="#i-panel-left"></use></svg>
       </button>
-      <button type="button" data-act="palette" class="flex h-9 w-full max-w-md items-center gap-2 rounded-full border border-border bg-muted px-3.5 text-sm text-muted-foreground transition-all hover:border-input hover:bg-background hover:shadow-card">
+      <!-- the fund in view and its open month, always shown -->
+      <div id="fund-box" class="relative flex-none"></div>
+      <button type="button" data-act="palette" class="flex h-9 w-full min-w-0 max-w-md items-center gap-2 rounded-full border border-border bg-muted px-3.5 text-sm text-muted-foreground transition-all hover:border-input hover:bg-background hover:shadow-card">
         <svg class="icon" aria-hidden="true"><use href="#i-search"></use></svg>
         <span class="truncate">Search Screens</span>
         <span class="ml-auto flex gap-1 text-2xs font-semibold"><kbd class="rounded border border-border bg-background px-1.5 py-0.5">Ctrl</kbd><kbd class="rounded border border-border bg-background px-1.5 py-0.5">K</kbd></span>
@@ -40,6 +42,9 @@
         <span class="rounded-full bg-warning-soft px-2 py-1 font-semibold text-warning">Layout Demo</span>
         <button type="button" data-act="phone-preview" class="inline-flex h-8 items-center gap-1.5 rounded-full bg-brand px-3 font-medium text-brand-foreground hover:opacity-90">
           <svg class="icon" aria-hidden="true"><use href="#i-smartphone"></use></svg>Phone Preview
+        </button>
+        <button type="button" data-act="demo-controls" class="inline-flex h-8 items-center gap-1.5 rounded-full border border-input bg-background px-3 font-medium hover:bg-subtle">
+          <svg class="icon" aria-hidden="true"><use href="#i-sliders-horizontal"></use></svg>Demo Controls
         </button>
       </div>
       <!-- light / dark -->
@@ -153,6 +158,10 @@
                 </button>
               </div>
             </div>
+            <div>
+              <label for="login-fund" class="mb-1 block text-xs font-semibold text-login-ink/80">Fund</label>
+              <select id="login-fund" name="login-fund" class="w-full rounded-ctl border border-login-ink/15 bg-login-ink/5 px-3 py-2.5 text-sm text-login-ink focus:border-login-dot focus:outline-none focus:ring-4 focus:ring-login-dot/30 phone:h-tap"></select>
+            </div>
             <button type="submit"
               class="group inline-flex h-11 w-full items-center justify-center gap-2 rounded-ctl bg-gradient-to-r from-login-accent to-login-accent-deep px-4 text-sm font-semibold text-on-fill shadow-lg transition-all hover:-translate-y-0.5 hover:shadow-xl hover:brightness-110 active:translate-y-0 phone:h-tap">
               <svg class="icon" aria-hidden="true"><use href="#i-log-in"></use></svg>
@@ -198,7 +207,7 @@
             <p class="text-center"><button type="button" data-act="back-to-sign-in" class="inline-flex items-center gap-1.5 rounded-ctl px-1 text-sm font-semibold text-login-link hover:underline phone:h-tap"><svg class="icon h-3.5 w-3.5" aria-hidden="true"><use href="#i-arrow-left"></use></svg>Back to Sign In</button></p>
           </form>
         </div>
-        <p class="mt-3 text-center text-xs text-login-ink/70">Layout demo: any user name and password sign in.</p>
+        <p class="mt-3 text-center text-xs text-login-ink/70">Layout demo: any password. User names: admin, accountant, approver, auditor, loans, school.</p>
       </div>
     </main>
   <footer class="absolute bottom-0 left-0 w-full px-4 py-4 text-center text-sm text-login-ink/70 desk:bottom-8 desk:left-8 desk:w-auto desk:p-0 desk:text-left">
@@ -215,13 +224,13 @@
     <div id="lock-card" class="animate-rise rounded-dialog border border-border/60 bg-card p-6 text-card-foreground shadow-pop">
       <div class="flex flex-col items-center text-center">
         <span class="relative">
-          <span class="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-brand-fill to-brand-deep text-2xl font-bold text-on-fill shadow-md ring-4 ring-background">AN</span>
+          <span class="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-brand-fill to-brand-deep text-2xl font-bold text-on-fill shadow-md ring-4 ring-background" id="lock-initials">AN</span>
           <span class="absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-hover text-primary-foreground shadow-md ring-4 ring-card"><svg class="icon" aria-hidden="true"><use href="#i-lock-keyhole"></use></svg></span>
         </span>
         <h2 id="lock-title" class="mt-4 text-2xl font-bold tracking-tight phone:font-semibold">Session Locked</h2>
         <p id="lock-reason" class="mt-1 text-sm text-muted-foreground">Locked while you were away</p>
-        <p class="mt-4 font-semibold">Adaeze Nwankwo</p>
-        <p class="text-sm text-muted-foreground">admin · Administrator</p>
+        <p class="mt-4 font-semibold" id="lock-name">Adaeze Nwankwo</p>
+        <p class="text-sm text-muted-foreground" id="lock-who">admin · Administrator</p>
       </div>
       <label class="mt-5 block"><span class="mb-1 block text-xs font-semibold text-muted-foreground">Password</span>
         <span class="relative block">
@@ -243,6 +252,9 @@
 /*__CHOICES__*/
 </script>
 <script>
+/*__HANDLEBARS__*/
+</script>
+<script>
 (function () {
   'use strict';
 
@@ -250,6 +262,16 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const ic = (name, cls = 'icon') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"></use></svg>`;
   // ---- light / dark (as js/core/theme.js): the choice is kept in localStorage; the device decides until then ----
+  // the app's own money and period helpers (src/shared), inlined by the build
+  const money = (() => { const module = { exports: {} };
+/*__MONEY__*/
+  return module.exports; })();
+  const period = (() => { const module = { exports: {} };
+/*__PERIOD__*/
+  return module.exports; })();
+  // the made-up books, their sums and the printout data (docs/design/demo)
+/*__DATA__*/
+
   const THEME_KEY = 'ledger-theme';
   const themeListeners = [];
   const storedTheme = () => { try { const v = window.localStorage.getItem(THEME_KEY); return v === 'dark' || v === 'light' ? v : null; } catch (_) { return null; } };
@@ -338,21 +360,21 @@
   // Demonstration data: made-up people, placeholder reference lists
   // ==========================================================================
   const PAGE_SIZE = 25;
-  const ME = { username: 'admin', fullName: 'Adaeze Nwankwo', initials: 'AN', role: 'Administrator' };
-  const USERS = [
-    ['admin', 'Adaeze Nwankwo', 'Administrator', 'admin@example.test', '08000000001'],
-    ['accountant', 'Ibrahim Danjuma', 'Accountant', 'accountant@example.test', '08000000002'],
-    ['approver', 'Funmilayo Adebayo', 'Approving Officer', 'approver@example.test', '08000000003'],
-    ['loans', 'Chinedu Okeke', 'Loans Officer', 'loans@example.test', '08000000004'],
-    ['school', 'Hadiza Bello', 'School Officer', 'school@example.test', '08000000005'],
-    ['auditor', 'Tamuno Briggs', 'Auditor', 'auditor@example.test', '08000000006'],
-  ].map(([username, fullName, role, email, phone]) => ({ username, fullName, role, email, phone, active: true }));
+  const ME = { username: 'admin', fullName: 'Adaeze Nwankwo', role: 'Administrator' };
   const initialsOf = (name) => String(name).trim().split(/\s+/).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
 
   // Manage Roles: every module's screens, each with only the actions it has
-  const TABLE_TABS = [['rank', 'Rank', 'Ranks', 'Rank'], ['states', 'States', 'States', 'State'], ['local-government', 'Local Government', 'Local Governments', 'Local Government'], ['relationship', 'Relationship', 'Relationships', 'Relationship']];
+  const TABLE_TABS = [['rank', 'Rank', 'Ranks', 'Rank'], ['states', 'States', 'States', 'State'], ['local-government', 'Local Government', 'Local Governments', 'Local Government'], ['relationship', 'Relationship', 'Relationships', 'Relationship'], ['bank', 'Bank', 'Banks', 'Bank']];
+  // the accounts screens: [screen, name, actions]
+  const BOOKS_CATALOGUE = [
+    ['Accounts', [['accounts.documents', 'Documents', ['view', 'add', 'edit', 'delete', 'approve']], ['accounts.chart', 'Chart of Accounts', ['view', 'add', 'edit', 'delete']], ['accounts.history', 'Account History', ['view']], ['accounts.trial', 'Trial Balance', ['view']], ['accounts.opening', 'Opening Balances', ['view', 'add', 'approve']], ['accounts.monthend', 'Month-End', ['view', 'add', 'approve']], ['accounts.yearend', 'Year-End', ['view', 'add', 'approve']], ['accounts.funds', 'Funds', ['view', 'add', 'edit']]]],
+    ['Members', [['members.register', 'Members', ['view', 'add', 'edit', 'approve']]]],
+    ['Contributions', [['contributions.monthly', 'Monthly Contributions', ['view', 'add']], ['contributions.rates', 'Contribution Rates', ['view', 'add', 'approve']]]],
+    ['Payroll', [['payroll.months', 'Payroll Months', ['view', 'add', 'approve']], ['payroll.codes', 'Pay Codes', ['view', 'edit']]]],
+  ];
   const CATALOGUE = [
     ['Dashboard', [['dashboard.home', 'Dashboard', ['view']]]],
+    ...BOOKS_CATALOGUE,
     ['Static Tables', TABLE_TABS.map(([slug, tab]) => [`tables.${slug}`, tab, ['view', 'add', 'edit', 'delete']])],
     ['System Administration', [
       ['admin.roles', 'Manage Roles', ['view', 'add', 'edit', 'delete']],
@@ -365,10 +387,11 @@
   const ALL = CATALOGUE.flatMap(([, screens]) => screens.flatMap(([s, , actions]) => actions.map((a) => `${s}:${a}`)));
   const VIEW_TABLES = TABLE_TABS.map(([slug]) => `tables.${slug}:view`);
   const BASIC = ['dashboard.home:view', ...VIEW_TABLES];
+  const bookGrants = (...actions) => BOOKS_CATALOGUE.flatMap(([, screens]) => screens.flatMap(([s, , has]) => has.filter((a) => actions.includes(a)).map((a) => `${s}:${a}`)));
   const ROLES = [
     ['Administrator', 'Full access to every module and screen', ALL, true],
-    ['Accountant', 'Enters and checks the accounts', [...BASIC, ...TABLE_TABS.flatMap(([s]) => ['add', 'edit', 'delete'].map((a) => `tables.${s}:${a}`))]],
-    ['Approving Officer', 'Approves what another person entered', BASIC],
+    ['Accountant', 'Enters and checks the accounts', [...BASIC, ...bookGrants('view', 'add', 'edit', 'delete'), ...TABLE_TABS.flatMap(([s]) => ['add', 'edit', 'delete'].map((a) => `tables.${s}:${a}`))]],
+    ['Approving Officer', 'Approves what another person entered', [...BASIC, ...bookGrants('view', 'approve')]],
     ['Auditor', 'Views everything; changes nothing', ALL.filter((p) => p.endsWith(':view'))],
     ['Loans Officer', "Handles members' loans", BASIC],
     ['School Officer', 'Handles the school scheme', BASIC],
@@ -379,7 +402,8 @@
     .split(';').flatMap((part) => { const [state, names] = part.split(':'); return names.split(',').map((n) => [n, state, '']); });
   // columns: [label, key in the row, type]; the name is first
   const TABLES = {
-    rank: { cols: ['Rank', 'Code', 'Order'], rows: [['Midshipman', 'MID', '1'], ['Sub-Lieutenant', 'SLT', '2'], ['Lieutenant', 'LT', '3'], ['Lieutenant Commander', 'LCDR', '4'], ['Commander', 'CDR', '5'], ['Captain', 'CAPT', '6'], ['Commodore', 'CDRE', '7'], ['Rear Admiral', 'RADM', '8'], ['Vice Admiral', 'VADM', '9'], ['Admiral', 'ADM', '10']], hints: { Code: 'The short form written before a name, for example LCDR', Order: 'Lowest first: the order of the ranks in the lists' } },
+    rank: { cols: ['Rank', 'Code', 'Order'], rows: RANKS.map((r) => [...r]), hints: { Code: 'The short form written before a name, for example LCDR', Order: 'Lowest first: the order of the ranks in the lists' } },
+    bank: { cols: ['Bank', 'Code', 'Branch'], rows: BANKS.map((r) => [...r]) },
     states: { cols: ['State', 'Code'], rows: STATE_LIST },
     'local-government': { cols: ['Local Government', 'State', 'Code'], rows: LGAS, optional: ['Code'], choices: { State: STATE_LIST.map(([n]) => n) } },
     relationship: { cols: ['Relationship', 'Code'], rows: [['Spouse', 'SPS'], ['Father', 'FTH'], ['Mother', 'MTH'], ['Son', 'SON'], ['Daughter', 'DTR'], ['Brother', 'BRO'], ['Sister', 'SIS'], ['Uncle', 'UNC'], ['Aunt', 'AUN'], ['Cousin', 'CSN'], ['Guardian', 'GRD']], optional: ['Code'] },
@@ -397,7 +421,7 @@
     ['26/12/2026 17:30', 'SIGN OUT', 'users', 'admin', 'admin', []],
   ].map(([time, action, table, key, by, changes]) => ({ time, action, table, key, by, changes }));
 
-  const state = { folded: false, q: {}, page: {}, roleFilter: '', activeFilter: '', audit: {}, found: null };
+  const state = { folded: false, q: {}, page: {}, roleFilter: '', activeFilter: '', audit: {}, found: null, fund: 'NVP', pageState: 'normal', ui: {} };
 
   // ==========================================================================
   // Components, with the classes of public/js/ui
@@ -516,20 +540,46 @@
   // Modules, pages and the shell
   // ==========================================================================
   const ADMIN_TABS = [['admin/users', 'Manage Users', 'Users', 'Accounts that can sign in'], ['admin/roles', 'Manage Roles', 'Roles', 'What each role may open and change'], ['admin/password', 'Manage Password', 'Password', 'Reset a password for someone who cannot sign in'], ['admin/audit', 'Audit Trail', 'Audit', 'Every action and change, newest first'], ['admin/settings', 'Settings', 'Settings', 'Values the business may change']];
+  // [route, tab label, screen]
+  const tabsOf = (list_) => list_.map(([route_, label, screen]) => [route_, label, screen]);
+  const later = (label, short, icon, key, when) => ({ label, short, icon, href: key, tabs: [], later: when });
   const MODULES = {
     dashboard: { label: 'Dashboard', short: 'Home', icon: 'layout-dashboard', href: 'dashboard', tabs: [] },
-    tables: { label: 'Static Tables', short: 'Tables', icon: 'database', href: 'tables/rank', tabs: TABLE_TABS.map(([slug, tab]) => [`tables/${slug}`, tab]) },
-    admin: { label: 'System Administration', short: 'Admin', icon: 'shield-user', href: 'admin/users', tabs: ADMIN_TABS.map(([route, tab]) => [route, tab]) },
+    accounts: { label: 'Accounts', short: 'Accounts', icon: 'book-open', href: 'accounts/documents', tabs: tabsOf([['accounts/documents', 'Documents', 'accounts.documents'], ['accounts/chart', 'Chart of Accounts', 'accounts.chart'], ['accounts/history', 'Account History', 'accounts.history'], ['accounts/trial-balance', 'Trial Balance', 'accounts.trial'], ['accounts/opening', 'Opening Balances', 'accounts.opening'], ['accounts/month-end', 'Month-End', 'accounts.monthend'], ['accounts/year-end', 'Year-End', 'accounts.yearend'], ['accounts/funds', 'Funds', 'accounts.funds']]) },
+    members: { label: 'Members', short: 'Members', icon: 'users', href: 'members', tabs: [], screen: 'members.register' },
+    contributions: { label: 'Contributions', short: 'Contrib.', icon: 'database', href: 'contributions/monthly', tabs: tabsOf([['contributions/monthly', 'Monthly', 'contributions.monthly'], ['contributions/discrepancies', 'Discrepancies', 'contributions.monthly'], ['contributions/rates', 'Rates', 'contributions.rates']]) },
+    payroll: { label: 'Payroll', short: 'Payroll', icon: 'refresh-cw', href: 'payroll/months', tabs: tabsOf([['payroll/months', 'Months', 'payroll.months'], ['payroll/codes', 'Pay Codes', 'payroll.codes']]) },
+    loans: later('Loans', 'Loans', 'hand-coins', 'loans', 'The welfare and car refurbishing loans: applications, approvals, guarantors and repayments.'),
+    claims: later('Claims', 'Claims', 'file-text', 'claims', 'Claims on the funds, from the application to the payment.'),
+    navip: later('NAVIP', 'NAVIP', 'shield-user', 'navip', 'The NAVIP scheme’s own screens.'),
+    investments: later('Investments', 'Invest.', 'trending-up', 'investments', 'Shares and money market placements.'),
+    school: later('School', 'School', 'graduation-cap', 'school', 'The school scheme.'),
+    reports: later('Reports', 'Reports', 'chart-column', 'reports', 'Balance sheet, surplus and the other reports.'),
+    tables: { label: 'Static Tables', short: 'Tables', icon: 'database', href: 'tables/rank', tabs: TABLE_TABS.map(([slug, tab]) => [`tables/${slug}`, tab, `tables.${slug}`]) },
+    admin: { label: 'System Administration', short: 'Admin', icon: 'shield-user', href: 'admin/users', tabs: ADMIN_TABS.map(([route_, tab]) => [route_, tab, `admin.${route_.split('/')[1]}`]) },
   };
-  const AREAS = [['Overview', ['dashboard']], ['Administration', ['tables', 'admin']]];
-  const BOTTOM = [['dashboard', 'Home', 'house', 'dashboard'], ['tables', 'Tables', 'database', 'tables/rank'], ['users', 'Users', 'users', 'admin/users'], ['audit', 'Audit', 'history', 'admin/audit'], ['more', 'More', 'layout-grid', '']];
-  const moduleOf = (route) => (route.startsWith('tables/') ? 'tables' : route.startsWith('admin/') ? 'admin' : 'dashboard');
-  const pageInfo = (route) => {
-    const t = TABLE_TABS.find(([slug]) => `tables/${slug}` === route);
-    if (t) return { title: t[2], short: t[1] };
-    const a = ADMIN_TABS.find(([r]) => r === route);
-    if (a) return { title: a[1], short: a[2], subtitle: a[3] };
-    return { title: 'Dashboard', short: 'Home' };
+  const AREAS = [['Overview', ['dashboard']], ['Accounting', ['accounts', 'members', 'contributions', 'payroll']], ['Benefits', ['loans', 'claims', 'navip', 'investments']], ['School', ['school']], ['Records', ['reports']], ['Administration', ['tables', 'admin']]];
+  const moduleOf = (r) => (MODULES[r.split('/')[0]] ? r.split('/')[0] : 'dashboard');
+  // what of a module this person may open
+  const tabsFor = (key) => MODULES[key].tabs.filter(([, , screen]) => can(screen));
+  const mayOpen = (key) => { const m = MODULES[key]; if (key === 'dashboard' || m.later) return true; return m.screen ? can(m.screen) : tabsFor(key).length > 0; };
+  const hrefOf = (key) => (MODULES[key].tabs.length && tabsFor(key)[0] ? tabsFor(key)[0][0] : MODULES[key].href);
+  const PAGES = {
+    dashboard: ['Dashboard', 'Home', 'dashboard.home'], members: ['Members', 'Members', 'members.register'],
+    'accounts/documents': ['Documents', 'Documents', 'accounts.documents'], 'accounts/chart': ['Chart of Accounts', 'Chart', 'accounts.chart'], 'accounts/history': ['Account History', 'History', 'accounts.history'], 'accounts/trial-balance': ['Trial Balance', 'Trial Balance', 'accounts.trial'], 'accounts/opening': ['Opening Balances', 'Opening', 'accounts.opening'], 'accounts/month-end': ['Month-End', 'Month-End', 'accounts.monthend'], 'accounts/year-end': ['Year-End', 'Year-End', 'accounts.yearend'], 'accounts/funds': ['Funds', 'Funds', 'accounts.funds'],
+    'contributions/monthly': ['Monthly Contributions', 'Monthly', 'contributions.monthly'], 'contributions/discrepancies': ['Discrepancies', 'Discrepancies', 'contributions.monthly'], 'contributions/rates': ['Contribution Rates', 'Rates', 'contributions.rates'],
+    'payroll/months': ['Payroll Months', 'Payroll', 'payroll.months'], 'payroll/codes': ['Pay Codes', 'Pay Codes', 'payroll.codes'],
+  };
+  const pageInfo = (r) => {
+    const t = TABLE_TABS.find(([slug]) => `tables/${slug}` === r);
+    if (t) return { title: t[2], short: t[1], screen: `tables.${t[0]}` };
+    const a = ADMIN_TABS.find(([x]) => x === r);
+    if (a) return { title: a[1], short: a[2], subtitle: a[3], screen: `admin.${r.split('/')[1]}` };
+    if (/^members\/\d+$/.test(r)) return { title: 'Member', short: 'Member', screen: 'members.register' };
+    if (/^payroll\/batch\/\d+$/.test(r)) return { title: 'Payroll Month', short: 'Payroll', screen: 'payroll.months' };
+    if (MODULES[r] && MODULES[r].later) return { title: MODULES[r].label, short: MODULES[r].label, screen: null };
+    const p = PAGES[r] || PAGES.dashboard;
+    return { title: p[0], short: p[1], screen: p[2] };
   };
 
   const themeLabel = () => (currentTheme() === 'dark' ? `${ic('sun')}Light Mode` : `${ic('moon')}Dark Mode`);
@@ -539,6 +589,7 @@
     <div class="my-1 h-px bg-border"></div>
     <button type="button" role="menuitem" data-act="theme" class="${menuItem}">${themeLabel()}</button>
     <button type="button" role="menuitem" data-act="guide" class="${menuItem}">${ic('book-open')}User Guide</button>
+    ${framed ? '' : `<button type="button" role="menuitem" data-act="demo-controls" class="${menuItem}">${ic('sliders-horizontal')}Demo Controls</button>`}
     <div class="my-1 h-px bg-border"></div>
     <button type="button" role="menuitem" data-act="sign-out" class="${menuItem} text-destructive hover:bg-error-soft">${ic('log-out')}Sign Out</button>`;
 
@@ -551,9 +602,9 @@
         <span class="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-background p-0.5 shadow-md ring-2 ring-sidebar-foreground/30"><img src="__CREST__" alt="" class="h-10 w-10 object-contain" /></span>
         ${c ? '' : '<span class="min-w-0 leading-tight"><b class="block text-sm font-bold tracking-wide">NAVY ACCOUNTING LEDGER</b><span class="block text-2xs text-sidebar-muted">Nigerian Navy</span></span>'}
       </a>
-      <nav aria-label="Modules" class="ledger-scroll flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2.5 pb-3">${AREAS.map(([label, keys]) => `
-        <div class="text-2xs font-semibold uppercase tracking-widest text-sidebar-muted ${c ? 'mx-2 mb-1.5 mt-3 h-px bg-sidebar-border' : 'px-2 pb-1.5 pt-4'}">${c ? '' : label}</div>
-        ${keys.map((k) => { const m = MODULES[k]; const on = k === current; return `<a href="#${m.href}" ${on ? 'aria-current="page"' : ''} title="${c ? m.label : ''}" class="relative flex min-h-10 items-center gap-3 rounded-ctl px-2.5 py-2 text-sm transition-colors ${c ? 'justify-center' : ''} ${on ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-md shadow-black/10' : 'text-sidebar-foreground hover:bg-sidebar-hover'}">${ic(m.icon, 'icon h-[18px] w-[18px]')}${c ? '' : `<span class="min-w-0 flex-1 leading-snug">${m.label}</span>`}</a>`; }).join('')}`).join('')}
+      <nav aria-label="Modules" class="ledger-scroll flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2.5 pb-3">${AREAS.filter(([, keys]) => keys.some(mayOpen)).map(([label, keys]) => `
+        <div class="flex-none text-2xs font-semibold uppercase tracking-widest text-sidebar-muted ${c ? 'mx-2 mb-1 mt-2 h-px bg-sidebar-border' : 'px-2 pb-1 pt-3'}">${c ? '' : label}</div>
+        ${keys.filter(mayOpen).map((k) => { const m = MODULES[k]; const on = k === current; return `<a href="#${hrefOf(k)}" ${on ? 'aria-current="page"' : ''} title="${c ? m.label : ''}" class="relative flex min-h-9 items-center gap-3 rounded-ctl px-2.5 py-2 text-sm transition-colors ${c ? 'justify-center' : ''} ${on ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-md shadow-black/10' : 'text-sidebar-foreground hover:bg-sidebar-hover'}">${ic(m.icon, 'icon h-[18px] w-[18px]')}${c ? '' : `<span class="min-w-0 flex-1 leading-snug">${m.label}</span>${m.later ? '<span class="rounded-full border border-sidebar-border px-1.5 text-2xs text-sidebar-muted">Soon</span>' : ''}`}</a>`; }).join('')}`).join('')}
       </nav>
       <div class="relative flex-none border-t border-sidebar-border p-2.5">
         <button type="button" data-act="account" aria-haspopup="menu" aria-label="Account" class="flex w-full items-center gap-2.5 rounded-ctl p-1 text-left hover:bg-sidebar-hover ${c ? 'justify-center' : ''}">
@@ -565,7 +616,7 @@
   }
   function renderTabs(route) {
     const nav = $('#tabs');
-    const tabs = MODULES[moduleOf(route)].tabs;
+    const tabs = tabsFor(moduleOf(route));
     if (!tabs.length) { nav.innerHTML = ''; nav.className = 'hidden'; return; }
     nav.className = 'relative z-10 flex-none';
     nav.innerHTML = `<div class="flex gap-1 overflow-x-auto scrollbar-none border-b border-border/60 bg-background/60 px-4 backdrop-blur-xl phone:hidden">${tabs.map(([r, label]) => `<a href="#${r}" ${r === route ? 'aria-current="page"' : ''} class="relative whitespace-nowrap px-3 py-3 text-sm font-medium transition-colors ${r === route ? 'text-brand after:absolute after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand' : 'text-muted-foreground hover:text-foreground'}">${label}</a>`).join('')}</div>
@@ -575,37 +626,39 @@
   function renderPhoneHeader(route) {
     const round = 'inline-flex h-tap w-tap flex-none items-center justify-center rounded-full hover:bg-sidebar-hover';
     $('#phone-header').innerHTML = `<span class="ml-1.5 flex h-9 w-9 flex-none items-center justify-center rounded-full bg-background p-0.5 ring-2 ring-sidebar-foreground/30"><img src="__CREST__" alt="" class="h-8 w-8 object-contain" /></span>
-      <span class="min-w-0 flex-1 truncate px-1 text-base font-semibold">${esc(pageInfo(route).short)}</span>
+      <button type="button" data-act="fund-sheet" class="flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center px-1 text-left" aria-label="Change Fund"><span class="w-full truncate text-base font-semibold leading-tight">${esc(pageInfo(route).short)}</span><span class="flex w-full items-center gap-1 text-2xs text-sidebar-muted"><span class="truncate">${esc(fundNow().name)} · ${esc(openMonth())}</span>${ic('chevron-down', 'icon h-3 w-3 flex-none')}</span></button>
       <button type="button" data-act="palette" class="${round}" aria-label="Search">${ic('search', 'icon h-5 w-5')}</button>
       <button type="button" data-act="account-sheet" class="${round}" aria-label="Account">${avatar(ME.fullName, 'h-8 w-8 text-2xs', 'bg-none bg-sidebar-accent text-sidebar-accent-foreground shadow-none ring-0')}</button>`;
   }
+  // the bar holds the four screens used most; More holds every module
+  const barItems = () => [['dashboard', 'Home', 'house'], ...['accounts', 'members', 'payroll', 'tables'].filter(mayOpen).slice(0, 3).map((k) => [k, MODULES[k].short, MODULES[k].icon])];
   function renderBottomBar(route) {
-    const cur = route === 'dashboard' ? 'dashboard' : moduleOf(route) === 'tables' ? 'tables' : route === 'admin/users' ? 'users' : route === 'admin/audit' ? 'audit' : 'more';
-    $('#bottom-bar').innerHTML = BOTTOM.map(([key, label, icon, href]) => {
+    const items = barItems();
+    const cur = items.some(([k]) => k === moduleOf(route)) ? moduleOf(route) : 'more';
+    $('#bottom-bar').innerHTML = [...items, ['more', 'More', 'layout-grid']].map(([key, label, icon]) => {
       const on = key === cur;
-      const cls = `flex h-16 flex-col items-center justify-center gap-1 text-2xs ${on ? 'font-semibold text-brand' : 'text-muted-foreground'}`;
+      const cls = `flex h-16 min-w-0 flex-col items-center justify-center gap-1 text-2xs ${on ? 'font-semibold text-brand' : 'text-muted-foreground'}`;
       const inner = `<span class="flex h-7 w-14 items-center justify-center rounded-full ${on ? 'bg-brand/10' : ''}">${ic(icon, 'icon h-[22px] w-[22px]')}</span><span>${label}</span>`;
-      return href ? `<a href="#${href}" class="${cls}" ${on ? 'aria-current="page"' : ''}>${inner}</a>` : `<button type="button" data-act="more" aria-haspopup="dialog" class="${cls}">${inner}</button>`;
+      return key === 'more' ? `<button type="button" data-act="more" aria-haspopup="dialog" class="${cls}">${inner}</button>` : `<a href="#${hrefOf(key)}" class="${cls}" ${on ? 'aria-current="page"' : ''}>${inner}</a>`;
     }).join('');
+    $('#bottom-bar').className = `grid flex-none ${items.length === 1 ? 'grid-cols-2' : items.length === 2 ? 'grid-cols-3' : items.length === 3 ? 'grid-cols-4' : 'grid-cols-5'} border-t border-border/60 bg-background/80 px-1 shadow-pop backdrop-blur-xl desk:hidden`;
   }
   function openMore() {
     openDialog({
       title: 'More',
-      body: AREAS.map(([label, keys]) => `<div class="mb-4"><div class="mb-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">${label}</div>
-        <div class="grid grid-cols-4 gap-2">${keys.map((k) => `<a href="#${MODULES[k].href}" data-act="close" aria-label="${MODULES[k].label}" class="relative flex flex-col items-center gap-1.5 rounded-card p-2 text-center text-2xs font-medium hover:bg-muted">
-          <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-fill to-brand-deep text-on-fill shadow-md shadow-brand-fill/30">${ic(MODULES[k].icon, 'icon h-6 w-6')}</span>${MODULES[k].short}</a>`).join('')}</div></div>`).join(''),
+      body: AREAS.filter(([, keys]) => keys.some(mayOpen)).map(([label, keys]) => `<div class="mb-4"><div class="mb-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">${label}</div>
+        <div class="grid grid-cols-4 gap-2">${keys.filter(mayOpen).map((k) => `<a href="#${hrefOf(k)}" data-act="close" aria-label="${MODULES[k].label}" class="relative flex min-w-0 flex-col items-center gap-1.5 rounded-card p-2 text-center text-2xs font-medium hover:bg-muted">
+          <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-fill to-brand-deep text-on-fill shadow-md shadow-brand-fill/30 ${MODULES[k].later ? 'opacity-50' : ''}">${ic(MODULES[k].icon, 'icon h-6 w-6')}</span>${MODULES[k].short}${MODULES[k].later ? '<span class="-mt-1 text-muted-foreground">Soon</span>' : ''}</a>`).join('')}</div></div>`).join(''),
     });
   }
 
   // ==========================================================================
   // Pages
   // ==========================================================================
-  const viewDashboard = () => pageHeader('Dashboard') + `<div class="${CARD} overflow-hidden">${empty('layout-dashboard', 'Nothing to Show Yet', 'Figures appear here once the accounting modules are in use.')}</div>`;
-
   function viewTable(slug) {
     const [, , title, item] = TABLE_TABS.find(([s]) => s === slug);
     const t = TABLES[slug];
-    const rows = t.rows.map((r, i) => ({ id: String(i), r })).filter(({ r }) => matches(slug, ...r));
+    const rows = rowsOr(t.rows.map((r, i) => ({ id: String(i), r }))).filter(({ r }) => matches(slug, ...r));
     const active = statusPill(true);
     return pageHeader(title, 'Reference values the other screens pick from', b('Print List', 'blue', 'data-act="print"', 'printer') + b(`Add ${item}`, 'primary', 'data-act="row-add"', 'plus'))
       + toolbar(slug, `Search ${title.toLowerCase()}`, rows.length, ['entry', 'entries'])
@@ -633,7 +686,7 @@
   const roleNames = () => ROLES.map((r) => r.name);
   const rolePill = (u) => pill(u.role, u.role === 'Administrator' ? 'warning' : 'info');
   function viewUsers() {
-    const rows = USERS.filter((u) => matches('users', u.username, u.fullName, u.email)
+    const rows = rowsOr(USERS).filter((u) => matches('users', u.username, u.fullName, u.email)
       && (!state.roleFilter || u.role === state.roleFilter) && (!state.activeFilter || (state.activeFilter === 'Active') === u.active))
       .slice().sort((a, b2) => a.fullName.localeCompare(b2.fullName)).map((u) => ({ ...u, id: u.username }));
     const filters = `<div class="w-52 phone:hidden">${select('role-filter', roleNames(), state.roleFilter, 'All Roles', 'aria-label="Role"')}</div><div class="w-44 phone:hidden">${select('active-filter', ['Active', 'Inactive'], state.activeFilter, 'All Accounts', 'aria-label="Status"')}</div>`;
@@ -673,7 +726,7 @@
   const accessPill = (r) => (r.fullAccess ? pill('Full Access', 'warning') : pill(`${count(r)} privileges`, 'neutral'));
   const usersOf = (r) => USERS.filter((u) => u.role === r.name).length;
   function viewRoles() {
-    const rows = ROLES.filter((r) => matches('roles', r.name, r.description)).map((r) => ({ ...r, id: r.name }));
+    const rows = rowsOr(ROLES).filter((r) => matches('roles', r.name, r.description)).map((r) => ({ ...r, id: r.name }));
     return pageHeader('Manage Roles', 'What each role may open and change', b('Add Role', 'primary', 'data-act="role-add"', 'plus'))
       + toolbar('roles', 'Search roles', rows.length, ['role', 'roles'])
       + list('roles', {
@@ -686,7 +739,7 @@
   }
   let editingGrants = null;
   function gridHtml(readOnly) {
-    const LABELS = { view: 'View', add: 'Add', edit: 'Edit', delete: 'Delete' };
+    const LABELS = { view: 'View', add: 'Add', edit: 'Edit', delete: 'Delete', approve: 'Approve' };
     return CATALOGUE.map(([label, screens]) => {
       const all = screens.flatMap(([s, , actions]) => actions.map((a) => `${s}:${a}`));
       const on = all.every((p) => editingGrants.has(p));
@@ -725,7 +778,7 @@
   const actionPill = (a) => pill(a, TONE[a] || 'neutral');
   function viewAudit() {
     const f = state.audit;
-    const rows = AUDIT.map((e, i) => ({ ...e, id: String(i) })).filter((e) => (!f.action || e.action === f.action) && (!f.table || e.table === f.table)
+    const rows = rowsOr(AUDIT).map((e, i) => ({ ...e, id: String(i) })).filter((e) => (!f.action || e.action === f.action) && (!f.table || e.table === f.table)
       && (!f.user || e.by === f.user.trim().toLowerCase()) && (!f.record || e.key === f.record.trim()));
     const panel = `<div class="${CARD} mb-4 p-4"><div class="mb-3 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">Filters</div>
       <form id="audit-filters" class="grid grid-cols-3 gap-3 phone:grid-cols-2 [&>*]:min-w-0" novalidate>
@@ -803,10 +856,22 @@
     $('#login').classList.remove('hidden');
     $('#shell').setAttribute('inert', '');
     $('#username').value = ''; $('#password').value = '';
+    $('#login-fund').innerHTML = BOOK.funds.map((f) => `<option value="${f.id}"${f.id === state.fund ? ' selected' : ''}>${esc(f.name)}</option>`).join('');
     showAuth('signin');
     sea.start();
   }
+  // who is signed in: the menu, the lock card and what may be opened follow
+  function signInAs(username) {
+    const u = USERS.find((x) => x.username === username) || USERS[0];
+    Object.assign(ME, { username: u.username, fullName: u.fullName, role: u.role });
+    $('#lock-initials').textContent = initialsOf(u.fullName);
+    $('#lock-name').textContent = u.fullName;
+    $('#lock-who').textContent = `${u.username} · ${u.role}`;
+  }
   function signIn() {
+    signInAs($('#username').value.trim().toLowerCase());
+    state.fund = $('#login-fund').value || state.fund;
+    state.ui = {}; state.page = {}; state.q = {};
     $('#login').classList.add('hidden'); sea.stop();
     $('#shell').removeAttribute('inert');
     if (!location.hash || location.hash === '#') location.hash = '#dashboard';
@@ -881,11 +946,11 @@
   // Search (Ctrl K): the screens
   // ==========================================================================
   let at = 0;
-  const SCREENS = [['Dashboard', 'dashboard', 'layout-dashboard'],
-    ...TABLE_TABS.map(([slug, tab]) => [`Tables · ${tab}`, `tables/${slug}`, 'database']),
-    ...ADMIN_TABS.map(([route, tab]) => [`Admin · ${tab}`, route, 'shield-user']),
+  const screens = () => [['Dashboard', 'dashboard', 'layout-dashboard'],
+    ...(can('members.register') ? [['Members', 'members', 'users']] : []),
+    ...['accounts', 'contributions', 'payroll', 'tables', 'admin'].flatMap((k) => tabsFor(k).map(([href, tab]) => [`${MODULES[k].short === 'Tables' ? 'Tables' : MODULES[k].label === 'System Administration' ? 'Admin' : MODULES[k].label} · ${tab}`, href, MODULES[k].icon])),
     ['User Guide', 'guide', 'book-open']];
-  const found = () => { const q = $('#palette-input').value.trim().toLowerCase(); return SCREENS.filter(([l]) => !q || l.toLowerCase().includes(q)).slice(0, q ? 8 : 6); };
+  const found = () => { const q = $('#palette-input').value.trim().toLowerCase(); return screens().filter(([l]) => !q || l.toLowerCase().includes(q)).slice(0, q ? 8 : 6); };
   function renderPalette() {
     const items = found();
     at = Math.max(0, Math.min(at, items.length - 1));
@@ -909,23 +974,9 @@
   });
 
   // ==========================================================================
-  // Render, route and events
+  // Events (the route and render() are in demo/90-wiring.js)
   // ==========================================================================
   let route = 'dashboard';
-  const VIEWS = { dashboard: viewDashboard, 'admin/users': viewUsers, 'admin/roles': viewRoles, 'admin/password': viewPassword, 'admin/audit': viewAudit, 'admin/settings': viewSettings };
-  function render() {
-    route = location.hash.replace(/^#\/?/, '') || 'dashboard';
-    const table = route.startsWith('tables/') && TABLES[route.slice(7)];
-    if (!table && !VIEWS[route]) { location.replace('#dashboard'); return; }
-    $('#view').innerHTML = table ? viewTable(route.slice(7)) : VIEWS[route]();
-    renderRail(route);
-    renderTabs(route);
-    renderPhoneHeader(route);
-    renderBottomBar(route);
-    document.title = `${pageInfo(route).title} · NAVY ACCOUNTING LEDGER`;
-  }
-  window.addEventListener('hashchange', () => { closeDialog(); closePalette(); state.found = null; render(); $('#page').scrollTop = 0; });
-
   const userById = (id) => USERS.find((u) => u.username === id);
   const ACT = {
     'toggle-rail': () => { state.folded = !state.folded; renderRail(route); },
@@ -1047,18 +1098,21 @@
     }
   });
 
+  // ==========================================================================
+  // The accounts screens (docs/design/demo)
+  // ==========================================================================
+/*__PARTS__*/
+
   // ---- phone preview (demo only) ----
   function openPhone() {
     const frame = $('#phone-frame');
-    $('#phone-iframe').src = `${location.href.split('#')[0].split('?')[0]}?frame=phone${location.hash || '#dashboard'}`;
+    $('#phone-iframe').src = `${location.href.split('#')[0].split('?')[0]}?frame=phone&user=${ME.username}&fund=${state.fund}&state=${state.pageState}${location.hash || '#dashboard'}`;
     frame.classList.remove('hidden'); frame.classList.add('flex');
   }
   function closePhone() { const f = $('#phone-frame'); f.classList.add('hidden'); f.classList.remove('flex'); $('#phone-iframe').src = 'about:blank'; }
   if (framed) $('#demo-bar').remove();
   themeListeners.push(() => renderRail(route));
-
-  render();
-  if (framed) $('#login').classList.add('hidden'); else showLogin();
+  start();
   if (store.get()) lockScreen(store.get(), { announce: false });
 })();
 </script>

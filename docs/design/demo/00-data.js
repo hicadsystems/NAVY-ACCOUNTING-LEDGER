@@ -285,7 +285,8 @@ function buildBook() {
     batches.push(b);
   })));
 
-  const book = { funds, fundRates, bsLines, mains, accounts, members, rates, loans, docs, payCodes, batches, counters, claims: [], openings: {}, serviceChanges: [], periods: {}, monthEnd: {} };
+  const book = { funds, fundRates, bsLines, mains, accounts, members, rates, loans, docs, payCodes, batches, counters, claims: [], openings: {}, periods: {}, monthEnd: {} };
+  book.serviceChanges = [{ id: 1, member: 11, from: 'NN/9011', to: 'NN/8711', reason: 'Payroll has given a new number.', status: 'waiting', enteredBy: 'accountant', on: '2026-12-21' }];
 
   // ---- the helpers every screen reads through -------------------------------------------------------------
   book.fund = (id) => funds.find((f) => f.id === id);

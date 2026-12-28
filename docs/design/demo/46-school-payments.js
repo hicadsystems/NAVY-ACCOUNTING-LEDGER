@@ -121,12 +121,12 @@ const DIFF_ASK = {
   hold: ['Hold the Money', (l) => (l.state === 'over' ? `${naira(l.expected)} pays the charge and ${naira(l.amount - l.expected)} is held, not applied (S5).` : `${naira(l.amount)} is received and held: no charge takes it.`)],
   drop: ['Leave the Row Out', (l) => `The row for ${l.reg} is left out: no money is taken to have come for it.`],
 };
-function diffDialog(b, l, kind, error = '', v = {}) {
+function diffDialog(upload, l, kind, error = '', v = {}) {
   if (kind === 'match') {
     openDialog({
       title: 'Match to a Student', size: 'md',
       body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}<p class="text-sm">The file says <b>${esc(l.reg)}</b>, ${esc(l.schoolName)}, ${naira(l.amount)}.</p>${field('Student *', searchSelect('df-student', 'student', v.student || '', { placeholder: 'Registration number or name' }))}${field('Reason *', input('df-reason', v.reason || ''))}</form>`,
-      foot: cancel() + b('Match', 'primary', `data-act="sch-diff-save" data-id="${b.id}" data-key="${l.key}" data-kind="match"`, 'check'),
+      foot: cancel() + b('Match', 'primary', `data-act="sch-diff-save" data-id="${upload.id}" data-key="${l.key}" data-kind="match"`, 'check'),
     });
     return;
   }
@@ -134,13 +134,13 @@ function diffDialog(b, l, kind, error = '', v = {}) {
     openDialog({
       title: 'Correct the Amount', size: 'sm',
       body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}<p class="text-sm">The file says ${naira(l.was)} for ${esc(studentName(l.student))}. Correct it only where the school’s own list shows it was typed wrongly.</p>${field('Amount Paid (₦) *', input('df-amount', v.amount || '', 'inputmode="decimal"'))}${field('Reason *', input('df-reason', v.reason || ''))}</form>`,
-      foot: cancel() + b('Correct', 'primary', `data-act="sch-diff-save" data-id="${b.id}" data-key="${l.key}" data-kind="correct"`, 'check'),
+      foot: cancel() + b('Correct', 'primary', `data-act="sch-diff-save" data-id="${upload.id}" data-key="${l.key}" data-kind="correct"`, 'check'),
     });
     return;
   }
   const [title, what] = DIFF_ASK[kind];
   askReason(title, what(l), title, (reason) => {
-    b.actions[l.key] = { kind, reason, by: ME.username, on: TODAY };
+    upload.actions[l.key] = { kind, reason, by: ME.username, on: TODAY };
     changed('Difference settled.');
   }, { variant: 'primary', icon: 'check' });
 }

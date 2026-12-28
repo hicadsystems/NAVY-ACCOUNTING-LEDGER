@@ -3,7 +3,8 @@
 const db = require('../../db');
 const audit = require('../../shared/audit');
 const accessRepo = require('./access.repo');
-const { validationError, notFound, conflict } = require('../../shared/errors');
+const rules = require('./access.rules');
+const { validationError, notFound, conflict, AppError } = require('../../shared/errors');
 
 const PAGE_SIZE = 25;
 
@@ -43,7 +44,7 @@ async function getCatalogue() {
   return { modules };
 }
 
-const toRole = (r, grants) => {
+const toRole = (r, grants, holder) => {
   const privileges = {};
   grants.forEach((g) => { (privileges[g.screen] = privileges[g.screen] || []).push(g.action); });
   return {
@@ -54,11 +55,13 @@ const toRole = (r, grants) => {
     isActive: !!r.is_active,
     userCount: Number(r.user_count) || 0,
     privileges,
+    // may the person asking edit or delete it? (the screen offers only what the server will accept)
+    mayChange: !r.full_access && rules.withinReach(holder, false, grants),
   };
 };
 
 /** One page of roles (25 a page, `q` matches name or description) with their privileges. */
-async function listRoles(query = {}) {
+async function listRoles(query, holder) {
   const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
   const pageSize = Math.min(100, Math.max(1, Number.parseInt(query.pageSize, 10) || PAGE_SIZE));
   const q = String(query.q ?? '').trim().slice(0, 100) || null;
@@ -67,7 +70,7 @@ async function listRoles(query = {}) {
     accessRepo.listRolePrivilegeRows(),
   ]);
   return {
-    items: items.map((r) => toRole(r, grants.filter((g) => g.role_id === r.id))),
+    items: items.map((r) => toRole(r, grants.filter((g) => g.role_id === r.id), holder)),
     page,
     pageSize,
     total,
@@ -75,10 +78,10 @@ async function listRoles(query = {}) {
   };
 }
 
-async function getRole(idRaw, conn = null) {
+async function getRole(idRaw, holder, conn = null) {
   const row = await accessRepo.findRole(Number.parseInt(idRaw, 10) || 0, conn);
   if (!row) throw notFound('Role not found.');
-  return toRole(row, await accessRepo.listRoleGrants(row.id, conn));
+  return toRole(row, await accessRepo.listRoleGrants(row.id, conn), holder);
 }
 
 /**
@@ -160,9 +163,30 @@ function grantChanges(before, after) {
   return out;
 }
 
-async function createRole(body, actor) {
+/**
+ * Nobody gives a role a privilege their own role lacks: `added` are the grants an edit would newly give, `holder`
+ * the signed-in person (req.user). A full-access role holds everything.
+ */
+function assertOwnGrants(holder, added) {
+  const beyond = rules.missing(holder, added);
+  if (beyond.length) {
+    const message = `You can only give privileges your own role has. Not yours: ${grantText(beyond)}.`;
+    throw new AppError(403, 'BEYOND_OWN_ROLE', message, { privileges: message });
+  }
+}
+
+/** A role that already holds more than the editor's own is not theirs to edit or delete (access.rules). */
+function assertWithinReach(holder, grants) {
+  const beyond = rules.missing(holder, grants);
+  if (beyond.length) {
+    throw new AppError(403, 'BEYOND_OWN_ROLE', `This role holds privileges your own role lacks, so you cannot change or delete it: ${grantText(beyond)}.`);
+  }
+}
+
+async function createRole(body, actor, holder) {
   const id = await db.transaction(async (tx) => {
     const f = await parseRole(body, {}, tx.connection);
+    assertOwnGrants(holder, f.grants);
     const newId = await accessRepo.insertRole({ name: f.name, description: f.description, createdBy: actor.userId }, tx.connection);
     await accessRepo.setRoleGrants(newId, f.grants, actor.userId, tx.connection);
     const changes = audit.diff(null, { name: f.name, description: f.description });
@@ -170,7 +194,7 @@ async function createRole(body, actor) {
     await audit.record(tx, actor, { action: 'INSERT', table: 'roles', recordId: f.name, changes });
     return newId;
   });
-  return getRole(id);
+  return getRole(id, holder);
 }
 
 function assertEditable(role) {
@@ -179,36 +203,40 @@ function assertEditable(role) {
   }
 }
 
-async function updateRole(idRaw, body, actor) {
+async function updateRole(idRaw, body, actor, holder) {
   const id = Number.parseInt(idRaw, 10) || 0;
   await db.transaction(async (tx) => {
     const role = await accessRepo.findRole(id, tx.connection, { lock: true });
     if (!role) throw notFound('Role not found.');
     assertEditable(role);
+    const beforeGrants = await accessRepo.listRoleGrants(id, tx.connection, { share: true });
+    assertWithinReach(holder, beforeGrants);
     const f = await parseRole(body, { currentId: id }, tx.connection);
-    const beforeGrants = await accessRepo.listRoleGrants(id, tx.connection);
+    const had = new Set(beforeGrants.map((g) => `${g.screen}:${g.action}`));
+    assertOwnGrants(holder, f.grants.filter((g) => !had.has(`${g.screen}:${g.action}`)));
     await accessRepo.updateRole(id, f, tx.connection);
     await accessRepo.setRoleGrants(id, f.grants, actor.userId, tx.connection);
     const changes = audit.diff({ name: role.name, description: role.description }, { name: f.name, description: f.description });
     changes.push(...grantChanges(beforeGrants, f.grants));
     await audit.record(tx, actor, { action: 'UPDATE', table: 'roles', recordId: role.name, changes });
   });
-  return getRole(id);
+  return getRole(id, holder);
 }
 
-async function deleteRole(idRaw, actor) {
+async function deleteRole(idRaw, actor, holder) {
   const id = Number.parseInt(idRaw, 10) || 0;
   await db.transaction(async (tx) => {
     const role = await accessRepo.findRole(id, tx.connection, { lock: true });
     if (!role) throw notFound('Role not found.');
     assertEditable(role);
+    const grants = await accessRepo.listRoleGrants(id, tx.connection, { share: true });
+    assertWithinReach(holder, grants);
     if (Number(role.user_count) > 0) {
       throw conflict(
         `${role.name} still has ${role.user_count} ${Number(role.user_count) === 1 ? 'user' : 'users'}. Move them to another role first.`,
         'ROLE_IN_USE'
       );
     }
-    const grants = await accessRepo.listRoleGrants(id, tx.connection);
     await accessRepo.deleteRole(id, tx.connection);
     const changes = audit.diff({ name: role.name, description: role.description }, null);
     if (grants.length) changes.push({ field: 'privileges', from: `${grants.length} granted: ${grantText(grants)}`, to: null });

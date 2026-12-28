@@ -12,7 +12,8 @@ A failing test is reported, never skipped, loosened or deleted.
 ## Unit tests
 
 `npm test` runs `tests/unit/*.test.js` with Node's own test runner. It needs no database and no server. The tests
-cover the money and period helpers, the Excel helper and the settings rules. **Every money rule has a test** with
+cover the money and period helpers, the Excel helper, the settings rules, the encryption and backup archive, the
+request header and confirmation guards, and mail. **Every money rule has a test** with
 figures worked out by hand in the test.
 
 ## `npm run check`
@@ -27,6 +28,8 @@ there is one. Comments are ignored by the code rules.
 | `money` | `src/` and `migrate.js` | `decimalNumbers: true` |
 | `colour` | `public/` (not `choices.js`, `output.css` or `icons.svg`) | A hex colour or white. The theme colour `meta` tags are exempt |
 | `inline` | Pages and templates, and JavaScript in `public/js/` and `src/` | An inline event handler, or a `<script>` without `src` |
+| `secrets` | The lines the branch adds | A key, password or token written into a file |
+| `commits` | The branch's commit messages | A co-author or session line; the words in `FORBIDDEN_WORDS` |
 | `names` | Every text file and file name | A name from the system this app was made from. The plan, administrator guide, open questions, work briefs, reports and old-code map are exempt, and so are the three role names |
 
 **Money code** is every module in `src/modules/` and every screen in `public/js/sections/` except those the script
@@ -49,6 +52,11 @@ NODE_PATH=$(npm root -g) node tests/e2e/<name>-walkthrough.js
 | `static-tables-walkthrough.js` | The Static Tables |
 | `installable-walkthrough.js` | Installing the app, the offline page, the update message |
 | `demo-walkthrough.js` | A quick pass through the whole app on the demo data |
+| `security-walkthrough.js` | Two-step sign-in, lockout, Reset 2FA, the request header, start-up refusals, the daily run, backup and restore. It starts its own servers |
+
+**Signing in.** Every account needs a code, so the walkthroughs use `scripts/dev/two-step.js`: it gives the accounts a
+secret made at random for the run, using the database and key of `.env`, and refuses anything but a development
+database.
 
 **Read the header of the one you run**: it says what database and servers it needs and what it changes. Run it against
 a throw-away database. Each prints its time and fails when it takes more than five minutes.

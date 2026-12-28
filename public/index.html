@@ -17,7 +17,8 @@
 <!--
   auth.login: the sea canvas (js/sections/login-canvas.js, day in light mode, night in
   dark), the crest at the left on desktop, and the sign-in form at the right. The
-  button at the top right switches light and dark. js/sections/auth.js signs in.
+  button at the top right switches light and dark. js/sections/auth.js signs in: the
+  password, then the two-step check, or a new account's first steps.
 -->
 <body class="relative min-h-dvh overflow-x-hidden bg-gradient-to-b from-login-from via-login-via to-login-to text-login-ink">
   <canvas id="login-canvas" class="pointer-events-none fixed inset-0 h-full w-full" aria-hidden="true"></canvas>
@@ -114,6 +115,7 @@
           <form id="reset-form" class="hidden space-y-4 p-6" novalidate>
             <p id="reset-notice" class="rounded-card border border-info/40 bg-info-soft px-3.5 py-2.5 text-sm font-medium text-info" role="status">If this user name has an account with an e-mail address, a code has been sent to it. It is valid for 10 minutes.</p>
             <p class="text-xs text-login-ink/70">No e-mail on your account? Ask your administrator to reset your password.</p>
+            <p class="text-xs text-login-ink/70">This resets your password only. You still need your 2FA code to sign in; a lost phone is reset by an administrator.</p>
             <div id="reset-error" class="hidden items-start gap-2 rounded-card border border-error/40 bg-error-soft px-3.5 py-2.5 text-sm font-medium text-error" role="alert">
               <svg class="icon mt-0.5 flex-none" aria-hidden="true"><use href="/assets/icons.svg#circle-alert"></use></svg>
               <span data-error-text></span>
@@ -167,6 +169,9 @@
               </button>
             </p>
           </form>
+
+          <!-- Two-step sign-in and a new account's first steps, drawn one at a time (js/sections/auth.js) -->
+          <div id="step-host" class="hidden"></div>
         </div>
       </div>
     </main>

@@ -21,7 +21,6 @@ import { emptyState } from '../ui/empty-state.js';
 import { closeAllDialogs } from '../ui/dialog.js';
 import { closeMenus } from '../ui/menu.js';
 import { setUser } from '../shell/session.js';
-import { openChangePassword } from '../shell/password.js';
 import { startLock, isLocked } from '../shell/lock.js';
 import { renderRail, isFolded, setFolded } from '../shell/rail.js';
 import { renderModuleTabs } from '../shell/module-tabs.js';
@@ -112,17 +111,17 @@ async function initAppShell() {
     window.location.replace('/index.html');
     return;
   }
+  // a new or reset account chooses its password and sets up two-step sign-in on the sign-in page first
+  if (me.user.setupStep) {
+    window.location.replace('/index.html');
+    return;
+  }
   setUser(me.user);
   setAccess({ privileges: me.privileges, user: me.user });
 
   bindChrome();
   // a locked session shows the lock first; the page draws once it is unlocked
   await startLock(me.session || {});
-  // a new or reset account chooses its own password before anything else opens
-  while (me.user.mustChangePassword) {
-    if (await openChangePassword({ forced: true })) me.user.mustChangePassword = false;
-  }
-
   // Ctrl H: the guide beside the page in view. Claimed like Ctrl K, on a desktop only, never while the session is locked
   document.addEventListener('keydown', (e) => {
     if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.key.toLowerCase() !== 'h') return;

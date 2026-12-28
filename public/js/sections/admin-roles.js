@@ -7,6 +7,8 @@
  *
  *   mountAdminRoles(outlet, { info })      (the page's `view` in core/nav.js)
  *
+ * A role holding a privilege your own role lacks opens read-only too (the role's mayChange), and in a role you may
+ * edit the privileges you lack cannot be chosen.
  * The Administrator role (full access) opens read-only: it cannot be edited or deleted. A role that
  * still has users cannot be deleted, and role names are unique (the server says so). A change applies
  * from the users' next request; nobody is signed out.
@@ -30,7 +32,7 @@ const ACTION_LABEL = { view: 'View', add: 'Add', edit: 'Edit', delete: 'Delete',
 const count = (role) => Object.values(role.privileges || {}).reduce((n, a) => n + a.length, 0);
 
 /** One action as a toggle: on is a brand fill, off is muted; aria-pressed carries the state. */
-function actionChip(label, on, disabled, onToggle) {
+function actionChip(label, on, disabled, onToggle, notYours = false) {
   const b = h('button', {
     type: 'button',
     disabled,
@@ -39,6 +41,7 @@ function actionChip(label, on, disabled, onToggle) {
       'inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/15 phone:h-tap phone:px-4 phone:text-sm',
       on ? 'bg-brand text-brand-foreground' : 'bg-muted text-muted-foreground hover:bg-subtle',
       disabled && 'cursor-default opacity-70',
+      notYours && 'opacity-40',
     ),
     onClick: () => !disabled && onToggle(),
   }, [on ? icon('check', 'icon h-3 w-3') : null, label]);
@@ -80,7 +83,9 @@ export async function mountAdminRoles(outlet, { info } = {}) {
   // ---- the role's dialog: add (role null), edit, or read-only for a role that cannot be edited
   function openRole(role) {
     const locked = !!role && role.fullAccess;
-    const readOnly = locked || (role ? !allow.edit : !allow.add);
+    // a role that already holds more than yours is not yours to edit or delete
+    const beyond = !!role && !locked && !role.mayChange;
+    const readOnly = locked || beyond || (role ? !allow.edit : !allow.add);
     // the grid's state: { screen: Set(actions) }
     const grants = {};
     Object.entries((role && role.privileges) || {}).forEach(([s, a]) => { grants[s] = new Set(a); });
@@ -90,20 +95,26 @@ export async function mountAdminRoles(outlet, { info } = {}) {
       field({ label: 'Role Name *', control: textInput({ name: 'name', value: role ? role.name : '', maxlength: 60, disabled: readOnly }) }),
       field({ label: 'Description', optional: true, control: textInput({ name: 'description', value: role ? role.description || '' : '', maxlength: 255, disabled: readOnly }) }),
     ]);
-    const note = locked
+    const explain = (text) => h('p', { className: 'flex items-start gap-2 rounded-card bg-info-soft px-4 py-3 text-sm text-info', role: 'note' }, [icon('lock-keyhole', 'icon mt-0.5 flex-none'), text]);
+    // may this action be chosen? Yours to give, and where a screen has View, its View too
+    const mine = (s, a) => can(s.screen, a) && (!s.actions.includes('view') || can(s.screen, 'view'));
+    const someNotMine = catalogue.modules.some((m) => m.screens.some((s) => s.actions.some((a) => !mine(s, a))));
+    let note = locked
       ? h('p', { className: 'flex items-start gap-2 rounded-card bg-warning-soft px-4 py-3 text-sm text-warning', role: 'note' }, [icon('lock-keyhole', 'icon mt-0.5 flex-none'), 'The Administrator role has full access to every screen and action, including any added later. It cannot be edited or deleted.'])
       : null;
+    if (beyond) note = explain('This role holds privileges yours does not, so you cannot edit or delete it. Ask an administrator.');
+    else if (!readOnly && someNotMine) note = explain('The faded privileges are ones your own role lacks, so you cannot give them.');
     const privError = h('p', { className: 'hidden text-xs font-medium text-error', role: 'alert', dataset: { privError: '' } });
     const grid = h('div', { className: 'space-y-3', dataset: { grid: '' } });
     form.append(...[top, note, privError, grid].filter(Boolean));
 
     function drawGrid() {
       grid.replaceChildren(...catalogue.modules.map((mod) => {
-        const all = mod.screens.flatMap((s) => s.actions.map((a) => [s.screen, a]));
+        const all = mod.screens.flatMap((s) => s.actions.filter((a) => readOnly || mine(s, a)).map((a) => [s.screen, a]));
         const allOn = all.every(([s, a]) => grants[s] && grants[s].has(a));
         const head = h('div', { className: 'flex items-center gap-3 border-b border-border/70 bg-subtle/70 px-4 py-2' }, [
           h('h3', { className: 'flex-1 text-2xs font-semibold uppercase tracking-widest text-muted-foreground', text: mod.label }),
-          readOnly ? null : button({
+          readOnly || !all.length ? null : button({
             label: allOn ? 'Clear' : 'Select All',
             variant: 'ghost',
             ariaLabel: `${allOn ? 'Clear' : 'Select all of'} ${mod.label}`,
@@ -120,7 +131,7 @@ export async function mountAdminRoles(outlet, { info } = {}) {
           const hasView = s.actions.includes('view');
           return h('div', { className: 'flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/70 px-4 py-2.5 first:border-t-0', dataset: { screen: s.screen } }, [
             h('span', { className: 'min-w-0 flex-1 basis-48 text-sm font-medium', text: s.label }),
-            h('span', { className: 'flex flex-wrap gap-1.5' }, s.actions.map((a) => actionChip(ACTION_LABEL[a] || a, set.has(a), readOnly, () => {
+            h('span', { className: 'flex flex-wrap gap-1.5' }, s.actions.map((a) => actionChip(ACTION_LABEL[a] || a, set.has(a), readOnly || !mine(s, a), () => {
               const cur = (grants[s.screen] = grants[s.screen] || new Set());
               if (cur.has(a)) {
                 cur.delete(a);
@@ -130,7 +141,7 @@ export async function mountAdminRoles(outlet, { info } = {}) {
                 if (hasView) cur.add('view');
               }
               drawGrid();
-            }))),
+            }, !readOnly && !mine(s, a)))),
           ]);
         });
         return h('section', { className: 'overflow-hidden rounded-card border border-border/70', dataset: { module: mod.label } }, [head, ...rows]);
@@ -145,7 +156,7 @@ export async function mountAdminRoles(outlet, { info } = {}) {
       initialFocus: readOnly ? undefined : 'input[name="name"]',
     });
     const save = readOnly ? null : button({ label: role ? 'Save' : 'Add Role', icon: 'check', variant: 'primary', onClick: () => submit() });
-    const del = role && !locked && allow.del ? button({ label: 'Delete', icon: 'trash-2', variant: 'outline', className: 'text-destructive desk:mr-auto', onClick: () => remove() }) : null;
+    const del = role && !locked && !beyond && allow.del ? button({ label: 'Delete', icon: 'trash-2', variant: 'outline', className: 'text-destructive desk:mr-auto', onClick: () => remove() }) : null;
     dlg.setFooter([del, button({ label: readOnly ? 'Close' : 'Cancel', variant: 'outline', onClick: () => dlg.close() }), save]);
     form.addEventListener('submit', (e) => { e.preventDefault(); if (!readOnly) submit(); });
 

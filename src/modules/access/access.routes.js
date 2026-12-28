@@ -24,7 +24,7 @@ router.get(
   '/roles',
   requirePrivilege('admin.roles', 'view'),
   asyncHandler(async (req, res) => {
-    const r = await accessService.listRoles(req.query);
+    const r = await accessService.listRoles(req.query, req.user);
     res.json({ data: r.items, meta: { page: r.page, pageSize: r.pageSize, total: r.total, totalPages: r.totalPages } });
   })
 );
@@ -33,7 +33,7 @@ router.get(
   '/roles/:id',
   requirePrivilege('admin.roles', 'view'),
   asyncHandler(async (req, res) => {
-    res.json({ data: await accessService.getRole(req.params.id) });
+    res.json({ data: await accessService.getRole(req.params.id, req.user) });
   })
 );
 
@@ -41,7 +41,7 @@ router.post(
   '/roles',
   requirePrivilege('admin.roles', 'add'),
   asyncHandler(async (req, res) => {
-    res.status(201).json({ data: await accessService.createRole(req.body || {}, req.actor) });
+    res.status(201).json({ data: await accessService.createRole(req.body || {}, req.actor, req.user) });
   })
 );
 
@@ -49,7 +49,7 @@ router.put(
   '/roles/:id',
   requirePrivilege('admin.roles', 'edit'),
   asyncHandler(async (req, res) => {
-    res.json({ data: await accessService.updateRole(req.params.id, req.body || {}, req.actor) });
+    res.json({ data: await accessService.updateRole(req.params.id, req.body || {}, req.actor, req.user) });
   })
 );
 
@@ -57,7 +57,7 @@ router.delete(
   '/roles/:id',
   requirePrivilege('admin.roles', 'delete'),
   asyncHandler(async (req, res) => {
-    res.json({ data: await accessService.deleteRole(req.params.id, req.actor) });
+    res.json({ data: await accessService.deleteRole(req.params.id, req.actor, req.user) });
   })
 );
 

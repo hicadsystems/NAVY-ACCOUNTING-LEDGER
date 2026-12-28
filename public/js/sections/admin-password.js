@@ -2,12 +2,15 @@
  * admin-password (admin.password): Manage Password. An administrator finds an account by its user name
  * and resets its password: a random one-time password is made and shown once, the person's sessions end
  * now, and they must choose a new password at next sign-in. (A person with an e-mail address on their
- * account can also use Forgot Password on the sign-in page.)
+ * account can also use Forgot Password on the sign-in page.) For a lost phone it resets the account's
+ * two-step sign-in (Reset 2FA), and it unlocks an account locked by failed sign-ins (with admin.users edit).
  *
  *   mountAdminPassword(outlet, { info })      (the page's `view` in core/nav.js)
  *
- * Needs admin.password view to open and edit to reset. Nobody resets their own password here: that is
- * Change Password in the account menu.
+ * Needs admin.password view to open and edit to reset. Nobody resets their own password or 2FA here: the
+ * password is Change Password in the account menu, and another administrator resets your 2FA. Only an
+ * administrator resets an administrator's account, and nobody else resets or unlocks one whose role holds a privilege
+ * their own role lacks (the account's mayChange).
  */
 import { api } from '../core/api.js';
 import { can } from '../core/access.js';
@@ -21,10 +24,13 @@ import { facts } from '../ui/facts.js';
 import { field, textInput, setFieldErrors, clearFieldErrors } from '../ui/field.js';
 import { confirmDialog } from '../ui/confirm.js';
 import { toast } from '../ui/toast.js';
-import { accountHead, showOneTimePassword, stamp } from './admin-common.js';
+import {
+  accountHead, showOneTimePassword, stamp, twoFactorText, lockedUntil, resetTwoFactor, unlockAccount, outOfReach,
+} from './admin-common.js';
 
 export function mountAdminPassword(outlet, { info } = {}) {
   const canReset = can('admin.password', 'edit');
+  const canUnlock = can('admin.users', 'edit');
   const me = getUser() || {};
 
   const input = textInput({ name: 'q', maxlength: 50, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
@@ -42,6 +48,7 @@ export function mountAdminPassword(outlet, { info } = {}) {
       'A one-time password is made and shown to you once. It is kept nowhere.',
       'The person’s sessions end now.',
       'At their next sign-in they choose their own password before anything else opens.',
+      'Their two-step sign-in stays. For a lost phone, use Reset 2FA: they set it up again at their next sign-in.',
     ].map((t) => h('li', { className: 'flex items-start gap-2.5' }, [
       h('span', { className: 'mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full bg-success-soft text-success' }, icon('check', 'icon h-3 w-3')),
       t,
@@ -75,19 +82,29 @@ export function mountAdminPassword(outlet, { info } = {}) {
   function showAccount(u) {
     const isSelf = u.id === me.id;
     let why = null;
-    if (!canReset) why = 'You may look accounts up but not reset passwords.';
+    const reach = u.mayChange;
+    if (!reach) why = outOfReach(u);
+    else if (!canReset) why = 'You may look accounts up but not reset passwords.';
     else if (isSelf) why = 'This is your own account. Use Change Password in the account menu.';
     else if (!u.isActive) why = 'This account is deactivated. Reactivate it in Manage Users before resetting its password.';
     const resetBtn = button({ label: 'Reset Password', icon: 'key-round', variant: 'primary', disabled: !!why, onClick: () => reset(u) });
+    const locked = lockedUntil(u);
+    const after = (changed) => { if (changed) showAccount(changed); };
+    const others = [
+      locked && canUnlock && reach ? button({ label: 'Unlock', icon: 'lock-keyhole-open', variant: 'outline', onClick: async () => after(await unlockAccount(u)) }) : null,
+      !why && u.twoFactorEnabled ? button({ label: 'Reset 2FA', icon: 'shield-check', variant: 'outline', onClick: async () => after(await resetTwoFactor(u)) }) : null,
+    ];
     result.replaceChildren(...[
       accountHead(u),
       h('div', { className: 'mt-4' }, facts([
+        ...(locked ? [['Locked Until', locked]] : []),
         ['Role', u.role],
         ['Last Sign In', stamp(u.lastLoginAt)],
         ['Password', u.mustChangePassword ? 'Must be chosen at next sign-in' : 'Chosen by the person'],
+        ['Two-Step Sign-In', twoFactorText(u)],
       ])),
       why ? h('p', { className: 'mt-4 rounded-card bg-info-soft px-4 py-3 text-sm text-info', role: 'note', text: why }) : null,
-      h('div', { className: 'mt-4 flex justify-end' }, resetBtn),
+      h('div', { className: 'mt-4 flex flex-wrap justify-end gap-2 phone:flex-col-reverse' }, [...others, resetBtn]),
     ].filter(Boolean));
     result.hidden = false;
   }

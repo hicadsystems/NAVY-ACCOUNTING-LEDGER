@@ -8,6 +8,7 @@ const escapeLike = (s) => String(s).replace(/[\\%_]/g, (c) => `\\${c}`);
 const COLUMNS = `u.id, u.username, u.full_name, u.email, u.phone,
        u.role_id, r.name AS role_name, r.full_access,
        u.is_active, u.must_change_password, u.last_login_at, u.password_changed_at,
+       u.totp_enabled_at, u.locked_until > NOW() AS is_locked_out, TIMESTAMPDIFF(SECOND, NOW(), u.locked_until) AS locked_seconds,
        u.created_at, u.updated_at`;
 const FROM = `FROM users u
        JOIN roles r ON r.id = u.role_id`;
@@ -85,6 +86,23 @@ async function setOneTimePassword(id, passwordHash, conn) {
   await db.query('UPDATE users SET password_hash = ?, must_change_password = 1, password_changed_at = NULL WHERE id = ?', [passwordHash, id], conn);
 }
 
+/** Reset 2FA: the secret and the recovery codes go; the person sets it up again at their next sign-in. */
+async function clearTwoFactor(id, conn) {
+  await db.query(
+    `UPDATE users
+        SET totp_key_version = NULL, totp_iv = NULL, totp_tag = NULL, totp_ciphertext = NULL, totp_enabled_at = NULL, totp_last_step = NULL
+      WHERE id = ?`,
+    [id],
+    conn
+  );
+  await db.query('DELETE FROM user_recovery_codes WHERE user_id = ?', [id], conn);
+}
+
+/** Opens a locked account: the count of failures starts again. */
+async function unlock(id, conn) {
+  await db.query('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?', [id], conn);
+}
+
 /** Ends every open or locked session of the account (all of them, or all but `exceptSessionId`). */
 async function endSessions(userId, conn, exceptSessionId = null) {
   const res = await db.query(
@@ -117,6 +135,8 @@ module.exports = {
   update,
   setActive,
   setOneTimePassword,
+  clearTwoFactor,
+  unlock,
   endSessions,
   countOtherActiveAdministrators,
 };

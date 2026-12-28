@@ -76,13 +76,25 @@ async function deleteRole(id, conn) {
   await db.query('DELETE FROM roles WHERE id = ?', [id], conn);
 }
 
-async function listRoleGrants(roleId, conn = null) {
+/** `share` holds the role's grants as they are until the transaction ends (a role edit waits). */
+async function listRoleGrants(roleId, conn = null, { share = false } = {}) {
+  if (share) await db.query('SELECT id FROM roles WHERE id = ? FOR SHARE', [roleId], conn);
   return db.query(
     `SELECT p.screen, p.action FROM role_privileges rp JOIN privileges p ON p.id = rp.privilege_id
-      WHERE rp.role_id = ? ORDER BY p.sort_order`,
+      WHERE rp.role_id = ? ORDER BY p.sort_order${share ? ' FOR SHARE' : ''}`,
     [roleId],
     conn
   );
+}
+
+/** The role an account has: { role_id, full_access }, or null. */
+async function findRoleOfUser(userId, conn = null) {
+  const rows = await db.query(
+    'SELECT r.id AS role_id, r.full_access FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = ? LIMIT 1',
+    [userId],
+    conn
+  );
+  return rows[0] || null;
 }
 
 /** Replaces the role's grants with `grants` ([{ screen, action }]); only the differences are written. */
@@ -125,6 +137,7 @@ module.exports = {
   updateRole,
   deleteRole,
   listRoleGrants,
+  findRoleOfUser,
   setRoleGrants,
   listRolePrivilegeRows,
 };

@@ -3,7 +3,9 @@
 const db = require('../../db');
 
 const USER_COLUMNS = `u.id, u.username, u.password_hash, u.full_name, u.is_active, u.last_login_at,
-       u.role_id, u.must_change_password, r.name AS role_name, r.full_access`;
+       u.role_id, u.must_change_password, u.totp_enabled_at, u.failed_attempts,
+       u.locked_until > NOW() AS is_locked_out, TIMESTAMPDIFF(SECOND, NOW(), u.locked_until) AS locked_seconds,
+       r.name AS role_name, r.full_access`;
 
 async function findByUsername(username, conn = null) {
   const rows = await db.query(
@@ -156,6 +158,7 @@ async function findSession(sessionId, conn = null) {
   const rows = await db.query(
     `SELECT s.id AS session_id, s.user_id, s.locked_at, s.lock_reason, s.ended_at,
             TIMESTAMPDIFF(SECOND, s.last_seen_at, NOW()) AS idle_seconds,
+            TIMESTAMPDIFF(SECOND, s.confirmed_at, NOW()) AS confirmed_seconds,
             ${USER_COLUMNS}
        FROM user_sessions s
        JOIN users u ON u.id = s.user_id
@@ -206,6 +209,119 @@ async function endSession(sessionId, conn = null) {
   return res.affectedRows > 0;
 }
 
+/** Stamps the session: the person has just given their password or a code. */
+async function confirmSession(sessionId, conn = null) {
+  await db.query('UPDATE user_sessions SET confirmed_at = NOW() WHERE id = ? AND ended_at IS NULL', [sessionId], conn);
+}
+
+// ---- the lockout ----
+
+/**
+ * One more failure for the account. At `limit` the account is locked for `minutes` and the count starts again.
+ * Resolves the row's failed_attempts, is_locked_out and locked_seconds after the change. The caller holds the
+ * account's row lock.
+ */
+async function recordFailure(userId, limit, minutes, conn) {
+  // MySQL assigns left to right: locked_until is worked out from the count before it changes
+  await db.query(
+    `UPDATE users
+        SET locked_until = IF(failed_attempts + 1 >= ?, NOW() + INTERVAL ? MINUTE, locked_until),
+            failed_attempts = IF(failed_attempts + 1 >= ?, 0, failed_attempts + 1)
+      WHERE id = ?`,
+    [limit, minutes, limit, userId],
+    conn
+  );
+  const rows = await db.query(
+    `SELECT failed_attempts, locked_until > NOW() AS is_locked_out, TIMESTAMPDIFF(SECOND, NOW(), locked_until) AS locked_seconds
+       FROM users WHERE id = ?`,
+    [userId],
+    conn
+  );
+  return rows[0] || null;
+}
+
+/** A sign-in that worked: no failures counted, and an expired lock forgotten. */
+async function clearFailures(userId, conn) {
+  await db.query('UPDATE users SET failed_attempts = 0, locked_until = NULL WHERE id = ?', [userId], conn);
+}
+
+/** Refused sign-ins from one address in the last `minutes`, since its last sign-in that worked. */
+async function countRefusedFrom(ip, minutes, conn = null) {
+  const address = String(ip).slice(0, 45);
+  const rows = await db.query(
+    `SELECT COUNT(*) AS n FROM audit_trail
+      WHERE ip_address = ? AND action = 'SIGN IN FAILED' AND created_at > NOW(3) - INTERVAL ? MINUTE
+        AND created_at > COALESCE((SELECT MAX(created_at) FROM audit_trail WHERE ip_address = ? AND action = 'SIGN IN'), '1970-01-01')`,
+    [address, minutes, address],
+    conn
+  );
+  return Number(rows[0].n);
+}
+
+// ---- two-step sign-in (TOTP) ----
+
+/** The encrypted TOTP secret and the last 30-second step a code was accepted for. */
+async function findTotp(userId, conn = null) {
+  const rows = await db.query(
+    `SELECT totp_key_version, totp_iv, totp_tag, totp_ciphertext, totp_enabled_at, totp_last_step
+       FROM users WHERE id = ?`,
+    [userId],
+    conn
+  );
+  return rows[0] || null;
+}
+
+/** A new secret, not yet on. */
+async function setPendingTotp(userId, box, conn) {
+  await db.query(
+    `UPDATE users
+        SET totp_key_version = ?, totp_iv = ?, totp_tag = ?, totp_ciphertext = ?, totp_enabled_at = NULL, totp_last_step = NULL
+      WHERE id = ?`,
+    [box.keyVersion, box.iv, box.tag, box.ciphertext, userId],
+    conn
+  );
+}
+
+async function enableTotp(userId, conn) {
+  await db.query('UPDATE users SET totp_enabled_at = NOW() WHERE id = ?', [userId], conn);
+}
+
+/**
+ * Takes a code's time step: true when no code of that step or a later one has been accepted. One statement, so
+ * two requests with the same code cannot both take it.
+ */
+async function takeTotpStep(userId, step, conn) {
+  const res = await db.query(
+    'UPDATE users SET totp_last_step = ? WHERE id = ? AND (totp_last_step IS NULL OR totp_last_step < ?)',
+    [step, userId, step],
+    conn
+  );
+  return res.affectedRows === 1;
+}
+
+// ---- recovery codes ----
+
+async function replaceRecoveryCodes(userId, hashes, conn) {
+  await db.query('DELETE FROM user_recovery_codes WHERE user_id = ?', [userId], conn);
+  for (const hash of hashes) {
+    await db.query('INSERT INTO user_recovery_codes (user_id, code_hash) VALUES (?, ?)', [userId, hash], conn);
+  }
+}
+
+async function listUnusedRecoveryCodes(userId, conn) {
+  return db.query(
+    'SELECT id, code_hash FROM user_recovery_codes WHERE user_id = ? AND used_at IS NULL ORDER BY id FOR UPDATE',
+    [userId],
+    conn
+  );
+}
+
+/** False when the code was used in the meantime. */
+async function useRecoveryCode(codeId, conn) {
+  const res = await db.query('UPDATE user_recovery_codes SET used_at = NOW() WHERE id = ? AND used_at IS NULL', [codeId], conn);
+  return res.affectedRows === 1;
+}
+
 // ---- privileges ----
 
 async function listRolePrivileges(roleId, conn = null) {
@@ -243,4 +359,15 @@ module.exports = {
   unlockSession,
   endSession,
   listRolePrivileges,
+  confirmSession,
+  recordFailure,
+  clearFailures,
+  countRefusedFrom,
+  findTotp,
+  setPendingTotp,
+  enableTotp,
+  takeTotpStep,
+  replaceRecoveryCodes,
+  listUnusedRecoveryCodes,
+  useRecoveryCode,
 };

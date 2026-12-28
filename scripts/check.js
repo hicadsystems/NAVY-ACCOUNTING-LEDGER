@@ -11,6 +11,9 @@
  *   inline    no inline event handler and no inline script
  *   names     no name of the system this app was made from
  *
+ * It then runs the secrets check (scripts/checks/secrets.js: no key, token or password in what the branch adds) and
+ * the commit check (scripts/checks/commits.js: no Co-Authored-By or session line in the branch's commit messages).
+ *
  * Money code is every module in src/modules and every section in public/js/sections except the ones listed
  * below as holding no money, so a new module is checked without anyone adding it here; and any file that
  * uses a money helper.
@@ -18,6 +21,8 @@
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const secrets = require('./checks/secrets');
+const commits = require('./checks/commits');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -179,6 +184,14 @@ for (const file of files) {
     });
   }
 }
+
+const notes = [];
+for (const check of [secrets, commits]) {
+  const found = check.scan();
+  problems.push(...found.problems);
+  notes.push(found.note);
+}
+notes.forEach((n) => console.log(n));
 
 // exitCode, not exit(): a long list piped to another program must arrive whole
 if (problems.length) {

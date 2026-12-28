@@ -3,4 +3,71 @@
 The fund accounting system for the Nigerian Navy: funds, ledger, members' contributions, loans, claims, NAVIP,
 investments and the school scheme. It replaces the old system, `AccountingLedger`.
 
-The plan, its rules and the status of the work: `docs/PLAN.md`.
+The plan and the status of the work: `docs/PLAN.md`. The rules the code follows: `CONVENTIONS.md`.
+
+What runs today is the base app: sign-in and forgotten password, the session lock, users, roles and privileges, the
+audit trail, settings, four static tables (Rank, States, Local Government, Relationship), printouts, the User Guide
+and the installable web app. The accounting modules are built on it, package by package.
+
+## Run it
+
+Needs Node.js 20 or later and MySQL 8.
+
+```bash
+npm ci
+cp .env.example .env          # set DB_USER, DB_PASSWORD, DB_NAME and JWT_SECRET
+npm run migrate:up            # create the tables
+npm run seed                  # static tables and the demo accounts
+npm start                     # http://localhost:3000
+```
+
+The database and its user must exist first:
+
+```sql
+CREATE DATABASE navy_ledger CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'navy_ledger'@'localhost' IDENTIFIED BY 'change_me';
+GRANT ALL PRIVILEGES ON navy_ledger.* TO 'navy_ledger'@'localhost';
+```
+
+Or with Docker: `docker compose up --build`. That is a development set-up: it creates the tables and seeds them,
+demo accounts included. Production is in `docs/runbooks/deployment.md`.
+
+## Demo accounts
+
+**Demo only.** The seeds create these made-up people, all with the password `Ledger@123`, which is public. Never use
+them, or keep them, on a system holding real records.
+
+| User name | Role |
+|---|---|
+| `admin` | Administrator |
+| `accountant` | Accountant |
+| `approver` | Approving Officer |
+| `loans` | Loans Officer |
+| `school` | School Officer |
+| `auditor` | Auditor (view only) |
+
+## Settings in `.env`
+
+| Setting | What it is |
+|---|---|
+| `PORT`, `HOST`, `NODE_ENV` | Where and how the server runs |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_POOL_LIMIT` | The ledger's own database |
+| `JWT_SECRET`, `JWT_EXPIRES_IN` | Signing the session; use a long random secret in production |
+| `SESSION_IDLE_MINUTES` | Minutes without use before the screen locks |
+| `UPLOAD_DIR`, `MAX_DOC_SIZE_MB`, `MAX_EXCEL_SIZE_MB` | Uploaded files |
+| `PDF_*` | Printouts (Chromium); see `.env.example` |
+| `SMTP_*`, `MAIL_FROM`, `MAIL_DIR` | E-mail for Forgot Password; without `SMTP_HOST` it is written to `storage/mail/` |
+
+## Commands
+
+| Command | Does |
+|---|---|
+| `npm start`, `npm run dev` | Run the server (dev restarts on a change) |
+| `npm test` | Unit tests |
+| `npm run check` | The code rules (`CONVENTIONS.md`, Checks) |
+| `npm run migrate:up`, `migrate:down`, `migrate:status`, `migrate:fresh`, `seed` | The database |
+| `npm run css:build`, `icons:build` | Rebuild the stylesheet and the icon sprite |
+| `npm run demo:build` | Rebuild the design demo, `docs/design/demo.html` |
+| `npm run guide:shots`, `guide:check` | The User Guide's pictures and checks |
+
+More: `docs/development/` (how it is put together) and `docs/runbooks/` (running it).

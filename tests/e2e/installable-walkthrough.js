@@ -4,14 +4,14 @@
 /*
  * Walk-through of the installable app (X1). Uses the Playwright installed on the machine (not a project dependency):
  *
- *   npm run migrate:fresh && npm run seed
+ *   npm run migrate:fresh                       # a fresh demo database (it seeds too)
  *   npm start                                   # the app on :3000
  *   NODE_PATH=$(npm root -g) node tests/e2e/installable-walkthrough.js
  *
  * BASE changes the address; SHOTS=<dir> saves screenshots of the offline page and the update banner (1440 light, 390 dark).
  * Checks: the manifest's fields and icons (their real sizes) load and both pages link them; the manifest and the worker are
  * served with the right headers and the CSP allows them; the service worker registers and controls the page; after a
- * sign-in an /api/ answer, a PDF and a photo are never in the cache or served by the worker, and the cache holds only
+ * sign-in an /api/ answer, a PDF and an upload are never in the cache or served by the worker, and the cache holds only
  * static files; with the network cut a page load shows the offline page (light and dark) and Try Again works once the
  * network is back; the network cut inside the app (a plain message, an offline banner, a list that never reads as empty); a new version brings the update banner and Reload moves to it, with no reload by itself; Download App is
  * not in the account menu without an install offer; no browser errors at 1440 and 390. Exits non-zero when a check fails.
@@ -23,7 +23,7 @@ const { chromium } = require('playwright');
 
 const BASE = process.env.BASE || 'http://localhost:3000';
 const SHOTS = process.env.SHOTS || '';
-const ADMIN = { username: 'HICO001', password: 'Admin@123' };
+const ADMIN = { username: 'admin', password: 'Ledger@123' };
 const STARTED = Date.now();
 const LIMIT_SECONDS = 300;
 let failures = 0;
@@ -78,7 +78,7 @@ async function manifestAndServer(browser) {
   const res = await context.request.get(`${BASE}/manifest.webmanifest`);
   check(res.status() === 200 && /^application\/manifest\+json/.test(res.headers()['content-type'] || ''), 'the manifest is served as application/manifest+json');
   const m = await res.json();
-  check(m.name === 'NAVPERS' && m.short_name === 'NAVPERS' && !!m.description, 'name, short name and description');
+  check(m.name === 'NAVY ACCOUNTING LEDGER' && m.short_name === 'Navy Ledger' && !!m.description, 'name, short name and description');
   check(m.start_url === '/app.html' && m.scope === '/' && m.display === 'standalone', 'start_url /app.html, scope /, display standalone');
   check(/^#[0-9a-f]{6}$/i.test(m.theme_color) && /^#[0-9a-f]{6}$/i.test(m.background_color), 'theme_color and background_color are set');
   const purposes = new Set();
@@ -126,10 +126,10 @@ async function layout(browser, viewport, theme) {
   state.quiet = true;
   const me = await page.evaluate(async () => {
     const r = await fetch('/api/health', { credentials: 'include' });
-    const a = await fetch('/api/access/me', { credentials: 'include' }).catch(() => null);
-    return { health: r.status, me: a ? a.status : 0 };
+    const a = await fetch('/api/auth/me', { credentials: 'include' });
+    return { health: r.status, me: a.status };
   });
-  check(me.health === 200, `${label}: an /api/ request is answered`);
+  check(me.health === 200 && me.me === 200, `${label}: an /api/ request is answered, with the session`, JSON.stringify(me));
   // each answer is read from its own finished request, so no listener outlives the check
   const served = [];
   for (const url of ['/api/access/privileges', '/api/health']) {
@@ -146,16 +146,18 @@ async function layout(browser, viewport, theme) {
   check(stored.length > 20 && stored.includes('/offline.html') && stored.includes('/js/core/pwa.js'), `${label}: the cache holds the app's static files (${stored.length})`);
   check(stored.every((p) => !/^\/(api|uploads|documents|photos|storage)\//.test(p) && !/\.pdf$/i.test(p)), `${label}: nothing from /api/, uploads, documents, photos or PDFs is cached`);
   check(Object.keys(caches_).length === 1, `${label}: one cache, named for the version`, Object.keys(caches_).join(','));
-  const pdfPhoto = await page.evaluate(async () => {
+  const pdfUpload = await page.evaluate(async () => {
     const out = [];
-    for (const u of ['/api/officers/NN%2F0005/photo', '/uploads/x.pdf', '/documents/x.pdf']) {
-      await fetch(u, { credentials: 'include' }).catch(() => null);
+    let printed = null;
+    for (const u of ['/api/tables/states/print', '/uploads/x.pdf', '/documents/x.pdf']) {
+      const r = await fetch(u, { credentials: 'include' });
+      if (printed === null) printed = `${r.status} ${r.headers.get('content-type')}`;
       out.push(await caches.match(u) === undefined);
     }
-    return out;
+    return { printed, out };
   });
   state.quiet = false;
-  check(pdfPhoto.every(Boolean), `${label}: a photo, an upload and a PDF are not found in the cache after asking for them`);
+  check(/^200 application\/pdf/.test(pdfUpload.printed) && pdfUpload.out.every(Boolean), `${label}: a printed list (PDF), an upload and a document are not found in the cache after asking for them`, JSON.stringify(pdfUpload));
 
   // Download App is only offered when the browser offers installation
   await page.locator(phone ? '#phone-header [aria-haspopup="menu"]' : '#rail [aria-haspopup="menu"]').last().click().catch(() => {});
@@ -197,7 +199,7 @@ async function layout(browser, viewport, theme) {
   await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration()).update(); });
   const banner = page.locator('#update-banner');
   await banner.waitFor({ timeout: 15000 });
-  check(/A new version of NAVPERS is ready\./.test(await banner.textContent()) && await banner.getByRole('button', { name: 'Reload' }).isVisible(), `${label}: a new version shows the update banner with Reload`);
+  check(/A new version of NAVY ACCOUNTING LEDGER is ready\./.test(await banner.textContent()) && await banner.getByRole('button', { name: 'Reload' }).isVisible(), `${label}: a new version shows the update banner with Reload`);
   await shot(page, `update-banner-${viewport.width}-${theme}`);
   await page.waitForTimeout(800);
   check(await page.evaluate(() => window.__same === true), `${label}: the page did not reload by itself`);
@@ -211,14 +213,14 @@ async function layout(browser, viewport, theme) {
   check(keys.length === 1, `${label}: the old version's cache was replaced`, keys.join(','));
 
   // the network cut while the app is open: a plain message, the offline banner, and a list that never reads as empty
-  await page.goto(`${BASE}/app.html#officers/former`);
+  await page.goto(`${BASE}/app.html#tables/states`);
   await page.waitForSelector('#app-main h1');
   await page.waitForFunction(() => !document.querySelector('#app-main')?.textContent.includes('Loading'), null, { timeout: 15000 });
   check(await page.locator('#offline-banner').count() === 0, `${label}: no offline banner while online`);
   await context.setOffline(true);
   await page.locator('#offline-banner').waitFor({ timeout: 5000 });
   const ob = await page.locator('#offline-banner').textContent();
-  check(/You are offline\. NAVPERS needs the server; your work is not saved until you are back online\./.test(ob), `${label}: going offline shows the offline banner`);
+  check(/You are offline\. NAVY ACCOUNTING LEDGER needs the server; your work is not saved until you are back online\./.test(ob), `${label}: going offline shows the offline banner`);
   const pos = await page.evaluate(() => {
     const b = document.getElementById('offline-banner').getBoundingClientRect();
     const r = document.getElementById('rail');
@@ -230,14 +232,16 @@ async function layout(browser, viewport, theme) {
   check(pos.fits && Math.abs(pos.mid - pos.area) < 24, `${label}: the offline banner is centred beside the sidebar and fits`, JSON.stringify(pos));
   const msg = await page.evaluate(async () => {
     const { api } = await import('/js/core/api.js');
-    try { await api.get('/api/officers?status=current'); return 'no error'; } catch (e) { return `${e.status}|${e.code}|${e.message}`; }
+    try { await api.get('/api/tables/states'); return 'no error'; } catch (e) { return `${e.status}|${e.code}|${e.message}`; }
   });
-  check(msg === '0|NETWORK|NAVPERS cannot reach the server. Check your connection and try again.', `${label}: an unreachable server gives the plain message, not "Failed to fetch"`, msg);
+  check(msg === '0|NETWORK|NAVY ACCOUNTING LEDGER cannot reach the server. Check your connection and try again.', `${label}: an unreachable server gives the plain message, not "Failed to fetch"`, msg);
   state.quiet = true;
-  await page.evaluate(() => { window.location.hash = '#officers/current'; });
+  // the list asks the server again (a search)
+  await page.fill('#app-main input[type="search"]', 'Lagos');
+  await page.press('#app-main input[type="search"]', 'Enter');
   await page.locator('#app-main p:visible', { hasText: 'Could Not Load the List' }).first().waitFor({ timeout: 10000 });
   const body = await page.locator('#app-main').textContent();
-  check(!/No Officers Found/.test(body) && /NAVPERS cannot reach the server/.test(body), `${label}: the list shows the error state, never "No Officers Found"`, body.slice(0, 200));
+  check(!/Nothing Matches/.test(body) && /NAVY ACCOUNTING LEDGER cannot reach the server/.test(body), `${label}: the list shows the error state, never "Nothing Matches"`, body.slice(0, 200));
   const toastText = await page.locator('#toast-root').textContent().catch(() => '');
   check(!/Failed to fetch/.test(toastText + body) && /cannot reach the server/.test(toastText), `${label}: the toast reads the plain message`, toastText);
   await shot(page, `offline-in-app-${viewport.width}-${theme}`);
@@ -253,7 +257,7 @@ async function layout(browser, viewport, theme) {
   const offline = page.locator('main h1', { hasText: 'You Are Offline' });
   await offline.waitFor({ timeout: 10000 });
   const text = await page.locator('main').textContent();
-  check(/NAVPERS needs a connection to the server\. Check your network and try again\./.test(text), `${label}: with the network cut a page load shows the offline page`);
+  check(/NAVY ACCOUNTING LEDGER needs a connection to the server\. Check your network and try again\./.test(text), `${label}: with the network cut a page load shows the offline page`);
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
   check(theme === 'dark' ? /rgb\(20, 29, 48\)|rgb\(1[0-9], \d+, \d+\)/.test(bg) : /rgb\(2[45]\d/.test(bg), `${label}: the offline page follows ${theme} mode`, bg);
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);

@@ -563,7 +563,7 @@ async function lgaRules(browser) {
 }
 
 // ---------------------------------------------------------------------------
-// Privileges: an officer, a viewer, the Static Tables role, one table's grants
+// Privileges: no table grant, a viewer, every table grant, one table's grants
 // ---------------------------------------------------------------------------
 async function withoutGrants(browser, theme, viewport) {
   const phone = viewport.width < 700;

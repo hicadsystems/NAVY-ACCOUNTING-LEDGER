@@ -47,7 +47,7 @@ async function clean() {
   assert.deepEqual(problems, []);
 }
 
-test('rule 1: debits equal credits, balances move by exactly the lines, and amounts are exact to the kobo', async () => {
+test('rule 2: debits equal credits, balances move by exactly the lines, and amounts are exact to the kobo', async () => {
   // Stationery 1,250.50 and bank charges 0.10 are paid from the bank: 1,250.50 + 0.10 = 1,250.60
   const done = await post(entry([[w.acc.stationery, '1250.50'], [w.acc.charges, '0.10'], [w.acc.bankA, null, '1250.60']]));
   assert.equal(done.posted, true);
@@ -61,13 +61,13 @@ test('rule 1: debits equal credits, balances move by exactly the lines, and amou
   await clean();
 });
 
-test('rule 1: an unbalanced entry is refused, by one kobo as by a million', async () => {
+test('rule 2: an unbalanced entry is refused, by one kobo as by a million', async () => {
   // 100.00 against 99.99 differ by 0.01
   await assert.rejects(post(entry([[w.acc.stationery, '100.00'], [w.acc.bankA, null, '99.99']])), (e) => e.code === 'LEDGER_UNBALANCED' && e.message.includes('₦0.01'));
   await refused(entry([[w.acc.stationery, '1000000.00'], [w.acc.bankA, null, '1.00']]), 'LEDGER_UNBALANCED');
 });
 
-test('rule 1: a line has one side, above zero; an entry has two lines', async () => {
+test('rule 2: a line has one side, above zero; an entry has two lines', async () => {
   await refused(entry([[w.acc.stationery, '5.00', '5.00'], [w.acc.bankA, '5.00', '5.00']]), 'LEDGER_SIDE');
   await refused(entry([[w.acc.stationery, '5.00'], [w.acc.bankA, null, '5.00'], [w.acc.charges, '0.00', '']]), 'LEDGER_SIDE');
   await refused(entry([[w.acc.stationery, '-5.00'], [w.acc.bankA, null, '-5.00']]), 'LEDGER_AMOUNT');
@@ -77,7 +77,7 @@ test('rule 1: a line has one side, above zero; an entry has two lines', async ()
   await refused(entry([]), 'LEDGER_LINES');
 });
 
-test('rule 2: the largest amount the columns hold is posted exactly, and one kobo more is refused', async () => {
+test('rule 7: the largest amount the columns hold is posted exactly, and one kobo more is refused', async () => {
   const most = '99999999999999999.99'; // 17 digits of naira, 2 of kobo: DECIMAL(19,2)
   const done = await post(entry([[w.acc.charges, most], [w.acc.other, null, most]], { fundId: w.funds.b }));
   assert.equal(await ledger.balance({ fundId: w.funds.b, accountId: w.acc.charges }), most);
@@ -185,7 +185,7 @@ test('rule 6: a repeat after the month has closed still says it is already poste
   }
 });
 
-test('rule 7: who entered it, and who last changed it, cannot approve it', async () => {
+test('rule 8: who entered it, and who last changed it, cannot approve it', async () => {
   const lines = [[w.acc.stationery, '2.00'], [w.acc.bankA, null, '2.00']];
   await refused(entry(lines), 'SAME_PERSON', w.people.enter);
   await refused(entry(lines, { changedBy: w.people.third.userId }), 'SAME_PERSON', w.people.third);
@@ -194,7 +194,7 @@ test('rule 7: who entered it, and who last changed it, cannot approve it', async
   assert.deepEqual({ ...row }, { entered_by: w.people.enter.userId, approved_by: w.people.approve.userId });
 });
 
-test('rule 8: each fund has its own balances, and one fund cannot use another fund’s accounts', async () => {
+test('rule 2: each fund has its own balances, and one fund cannot use another fund’s accounts', async () => {
   const a = await bal(w.acc.stationery);
   await post(entry([[w.acc.stationery, '700.00'], [w.acc.bankB, null, '700.00']], { fundId: w.funds.b }));
   assert.equal(await bal(w.acc.stationery), a, 'Alpha moved when Beta posted');
@@ -208,7 +208,7 @@ test('rule 8: each fund has its own balances, and one fund cannot use another fu
   await clean();
 });
 
-test('rule 8: a missing or inactive account, or one under an inactive main account, is refused', async () => {
+test('rule 2: a missing or inactive account, or one under an inactive main account, is refused', async () => {
   await refused(entry([[999999, '1.00'], [w.acc.bankA, null, '1.00']]), 'LEDGER_ACCOUNT');
   await db.query('UPDATE accounts SET is_active = 0 WHERE id = ?', [w.acc.other]);
   await refused(entry([[w.acc.bankA, '1.00'], [w.acc.other, null, '1.00']]), 'LEDGER_ACCOUNT');
@@ -228,6 +228,9 @@ test('rule 9: ledger:check names a balance, a line, a key and a document that di
   await db.query('UPDATE account_balances SET debit = debit + 0.01 WHERE fund_id = ? AND account_id = ?', [w.funds.a, w.acc.stationery]);
   await find('Stationery');
   assert.deepEqual((await ledger.check({ fundId: w.funds.b })).problems, [], 'Beta was blamed for Alpha');
+  // one month alone: December has the difference, November does not
+  const month = async (period) => (await ledger.check({ fundId: w.funds.a, period })).problems.length;
+  assert.deepEqual([await month('202612'), await month('202611')], [1, 0]);
   await db.query('UPDATE account_balances SET debit = ? WHERE fund_id = ? AND account_id = ?', [row.debit, w.funds.a, w.acc.stationery]);
   await clean();
   // a balance row that is missing altogether
@@ -242,13 +245,24 @@ test('rule 9: ledger:check names a balance, a line, a key and a document that di
   await clean();
 });
 
-test('rule 10: every posting and reversal leaves an audit row naming who approved and who entered', async () => {
+test('rule 3: every posting and reversal leaves an audit row naming who approved and who entered', async () => {
   const done = await post(entry([[w.acc.stationery, '11.00'], [w.acc.bankA, null, '11.00']]));
   const rows = await db.query("SELECT * FROM audit_trail WHERE table_name = 'journal_entries' AND record_id = ?", [done.number]);
   assert.equal(rows.length, 1);
   assert.equal(rows[0].username, 'approve');
   const said = JSON.stringify(rows[0]);
   assert.ok(said.includes('11.00') && said.includes('enter'), said);
+});
+
+test('rule 10: a posting belongs to the year and month of its date, stored as YYYYMM, and so do its lines and balances', async () => {
+  // 31 December 2026 is month 202612; the first of the next month, 202701, is not open yet
+  const done = await post(entry([[w.acc.charges, '1.05'], [w.acc.bankA, null, '1.05']], { date: '2026-12-31' }));
+  const [row] = await db.query('SELECT e.period, e.entry_date, MIN(l.period) AS first, MAX(l.period) AS last FROM journal_entries e JOIN journal_lines l ON l.entry_id = e.id WHERE e.id = ? GROUP BY e.id', [done.entryId]);
+  assert.deepEqual({ ...row }, { period: '202612', entry_date: '2026-12-31', first: '202612', last: '202612' });
+  const columns = await db.query(`SELECT table_name AS t, column_type AS type FROM information_schema.columns
+    WHERE table_schema = DATABASE() AND column_name IN ('period', 'from_period') AND table_name <> 'migrations'`);
+  assert.ok(columns.length >= 5);
+  columns.forEach((c) => assert.equal(c.type, 'char(6)', c.t));
 });
 
 test('member accounts: found by member id, opened once, one per type and fund', async () => {

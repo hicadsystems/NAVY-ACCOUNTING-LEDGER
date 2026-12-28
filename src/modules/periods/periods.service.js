@@ -18,11 +18,14 @@ const repo = require('./periods.repo');
 
 const OWN_TEXT = 'You asked for this, so another person must approve it.';
 
-/** What stands between a month and its close. count 0 is done. */
-async function checks(fundId, period, conn = null) {
+/**
+ * What stands between a month and its close. count 0 is done. The pages work out the balances of this month only, so
+ * they open at once however long the books are; `whole` goes over every month, as sending and approving a close do.
+ */
+async function checks(fundId, period, { whole = false } = {}, conn = null) {
   const docs = await repo.unposted(fundId, period, conn);
   const trial = await ledger.trialAgrees(fundId, period, conn);
-  const rebuilt = await ledger.check({ fundId }, conn);
+  const rebuilt = await ledger.check(whole ? { fundId } : { fundId, period }, conn);
   const count = (n) => Number.parseInt(n, 10);
   const list = [
     { key: 'waiting', title: 'Documents waiting for approval', count: count(docs.waiting), detail: 'Approve or reject them.', href: 'accounts/documents' },
@@ -55,7 +58,7 @@ async function closedMonths(fund, query) {
 
 /** Throws unless every check is done. */
 async function assertClosable(fund, period, conn) {
-  const { list, blocking } = await checks(fund.id, period, conn);
+  const { list, blocking } = await checks(fund.id, period, { whole: true }, conn);
   if (!blocking) return;
   const [first] = list.filter((c) => c.count > 0);
   throw conflict(`${periods.label(period)} cannot be closed yet: ${first.title.toLowerCase()} (${first.count})${blocking > 1 ? `, and ${blocking - 1} more` : ''}.`, 'MONTH_NOT_READY');

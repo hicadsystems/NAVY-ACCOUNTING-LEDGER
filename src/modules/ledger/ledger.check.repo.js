@@ -1,15 +1,23 @@
 'use strict';
 
-/* The questions ledger.check.js asks. Reads only. Each takes a fund id, or null for every fund. */
+/*
+ * The questions ledger.check.js asks. Reads only. Each takes the scope: { fundId } or {} for every fund, and with
+ * `period` one month only: what is kept for that month, and the entries dated in it.
+ */
 const db = require('../../db');
 const { CODE, NAME, JOIN } = require('./ledger.accounts');
 
-const ofFund = (column, fundId) => (fundId ? `AND ${column} = ${db.getPool().escape(fundId)}` : '');
+const quote = (v) => db.getPool().escape(v);
+const ofFund = (alias, { fundId, period }, month = null) => [
+  fundId ? `AND ${alias}fund_id = ${quote(fundId)}` : '',
+  period && month === 'period' ? `AND ${alias}period = ${quote(period)}` : '',
+  period && month && month !== 'period' ? `AND ${alias}${month} BETWEEN ${quote(`${period.slice(0, 4)}-${period.slice(4)}-01`)} AND LAST_DAY(${quote(`${period.slice(0, 4)}-${period.slice(4)}-01`)})` : '',
+].join(' ');
 
 /** Months whose kept movements are not what the journal adds up to, whichever side is missing. */
-async function movements(fundId, conn) {
+async function movements(scope, conn) {
   const journal = `(SELECT fund_id, account_id, period, SUM(debit) AS debit, SUM(credit) AS credit
-                      FROM journal_lines WHERE 1 = 1 ${ofFund('fund_id', fundId)} GROUP BY fund_id, account_id, period)`;
+                      FROM journal_lines WHERE 1 = 1 ${ofFund('', scope, 'period')} GROUP BY fund_id, account_id, period)`;
   return db.query(
     `SELECT d.*, f.name AS fund, ${CODE} AS code, ${NAME} AS name
        FROM (SELECT j.fund_id, j.account_id, j.period, j.debit AS journal_debit, j.credit AS journal_credit,
@@ -21,7 +29,7 @@ async function movements(fundId, conn) {
              SELECT b.fund_id, b.account_id, b.period, 0.00, 0.00, b.debit, b.credit
                FROM account_balances b
                LEFT JOIN ${journal} j ON j.fund_id = b.fund_id AND j.account_id = b.account_id AND j.period = b.period
-              WHERE j.fund_id IS NULL AND (b.debit <> 0 OR b.credit <> 0) ${ofFund('b.fund_id', fundId)}) d
+              WHERE j.fund_id IS NULL AND (b.debit <> 0 OR b.credit <> 0) ${ofFund('b.', scope, 'period')}) d
        JOIN funds f ON f.id = d.fund_id
        JOIN accounts a ON a.id = d.account_id
        ${JOIN}
@@ -32,14 +40,14 @@ async function movements(fundId, conn) {
 }
 
 /** Entries that do not balance, have fewer than two lines, or whose total is not their lines'. */
-async function entries(fundId, conn) {
+async function entries(scope, conn) {
   return db.query(
     `SELECT e.id, e.number, e.total, f.name AS fund, COUNT(l.id) AS line_count,
             COALESCE(SUM(l.debit), 0.00) AS debit, COALESCE(SUM(l.credit), 0.00) AS credit
        FROM journal_entries e
        JOIN funds f ON f.id = e.fund_id
        LEFT JOIN journal_lines l ON l.entry_id = e.id
-      WHERE 1 = 1 ${ofFund('e.fund_id', fundId)}
+      WHERE 1 = 1 ${ofFund('e.', scope, 'entry_date')}
       GROUP BY e.id
      HAVING line_count < 2 OR debit <> credit OR debit <> e.total
       ORDER BY e.id`,
@@ -49,14 +57,14 @@ async function entries(fundId, conn) {
 }
 
 /** Lines whose fund, month or date is not their entry's, or whose month is not the month of the date. */
-async function strayLines(fundId, conn) {
+async function strayLines(scope, conn) {
   return db.query(
     `SELECT e.number, l.line_no, f.name AS fund
        FROM journal_lines l
        JOIN journal_entries e ON e.id = l.entry_id
        JOIN funds f ON f.id = e.fund_id
       WHERE (l.fund_id <> e.fund_id OR l.period <> e.period OR l.entry_date <> e.entry_date OR e.period <> DATE_FORMAT(e.entry_date, '%Y%m'))
-            ${ofFund('e.fund_id', fundId)}
+            ${ofFund('e.', scope, 'entry_date')}
       ORDER BY l.id`,
     [],
     conn
@@ -64,7 +72,7 @@ async function strayLines(fundId, conn) {
 }
 
 /** Reversals that are not exactly the opposite of what they reverse, line by line. */
-async function reversals(fundId, conn) {
+async function reversals(scope, conn) {
   return db.query(
     `SELECT DISTINCT r.number, o.number AS original, f.name AS fund
        FROM journal_entries r
@@ -74,7 +82,7 @@ async function reversals(fundId, conn) {
        LEFT JOIN journal_lines rl ON rl.entry_id = r.id AND rl.line_no = ol.line_no
       WHERE (r.fund_id <> o.fund_id OR r.total <> o.total OR o.reverses_id IS NOT NULL
              OR rl.id IS NULL OR rl.account_id <> ol.account_id OR rl.debit <> ol.credit OR rl.credit <> ol.debit)
-            ${ofFund('r.fund_id', fundId)}
+            ${ofFund('r.', scope, 'entry_date')}
       ORDER BY r.number`,
     [],
     conn
@@ -82,7 +90,7 @@ async function reversals(fundId, conn) {
 }
 
 /** Standing entries without their source key, and reversed ones that still hold it. */
-async function sourceKeys(fundId, conn) {
+async function sourceKeys(scope, conn) {
   return db.query(
     `SELECT e.number, f.name AS fund, r.id IS NOT NULL AS reversed, k.source_key AS held
        FROM journal_entries e
@@ -90,7 +98,7 @@ async function sourceKeys(fundId, conn) {
        LEFT JOIN journal_entries r ON r.reverses_id = e.id
        LEFT JOIN ledger_source_keys k ON k.entry_id = e.id
       WHERE ((r.id IS NULL AND (k.source_key IS NULL OR k.source_key <> e.source_key)) OR (r.id IS NOT NULL AND k.source_key IS NOT NULL))
-            ${ofFund('e.fund_id', fundId)}
+            ${ofFund('e.', scope, 'entry_date')}
       ORDER BY e.id`,
     [],
     conn
@@ -98,7 +106,7 @@ async function sourceKeys(fundId, conn) {
 }
 
 /** Documents whose status and posting do not agree. */
-async function documents(fundId, conn) {
+async function documents(scope, conn) {
   return db.query(
     `SELECT d.number, d.status, f.name AS fund
        FROM documents d
@@ -108,18 +116,18 @@ async function documents(fundId, conn) {
       WHERE ((d.status IN ('posted', 'reversed')) <> (e.id IS NOT NULL)
              OR (e.id IS NOT NULL AND (e.fund_id <> d.fund_id OR e.number <> d.number OR e.total <> d.total_debit))
              OR (d.status = 'reversed') <> (r.id IS NOT NULL))
-            ${ofFund('d.fund_id', fundId)}
+            ${ofFund('d.', scope, 'document_date')}
       ORDER BY d.id`,
     [],
     conn
   );
 }
 
-async function counts(fundId, conn) {
+async function counts(scope, conn) {
   const rows = await db.query(
-    `SELECT (SELECT COUNT(*) FROM journal_entries e WHERE 1 = 1 ${ofFund('e.fund_id', fundId)}) AS entries,
-            (SELECT COUNT(*) FROM journal_lines l WHERE 1 = 1 ${ofFund('l.fund_id', fundId)}) AS line_count,
-            (SELECT COUNT(*) FROM account_balances b WHERE 1 = 1 ${ofFund('b.fund_id', fundId)}) AS balances`,
+    `SELECT (SELECT COUNT(*) FROM journal_entries e WHERE 1 = 1 ${ofFund('e.', scope)}) AS entries,
+            (SELECT COUNT(*) FROM journal_lines l WHERE 1 = 1 ${ofFund('l.', scope)}) AS line_count,
+            (SELECT COUNT(*) FROM account_balances b WHERE 1 = 1 ${ofFund('b.', scope)}) AS balances`,
     [],
     conn
   );

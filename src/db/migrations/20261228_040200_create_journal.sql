@@ -48,6 +48,7 @@ CREATE TABLE journal_lines (
   PRIMARY KEY (id),
   UNIQUE KEY uq_journal_lines (entry_id, line_no),
   KEY idx_journal_lines_history (fund_id, account_id, entry_date, id, debit, credit),
+  KEY idx_journal_lines_month (fund_id, period, account_id, debit, credit),
   CONSTRAINT fk_journal_lines_entry FOREIGN KEY (entry_id) REFERENCES journal_entries (id),
   CONSTRAINT fk_journal_lines_account FOREIGN KEY (account_id) REFERENCES accounts (id),
   CONSTRAINT ck_journal_lines_side CHECK ((debit > 0 AND credit = 0) OR (credit > 0 AND debit = 0))

@@ -88,7 +88,13 @@ async function login(origin, account) {
   const [username, password] = ACCOUNTS[account];
   const post = (url, body, cookie) => fetch(`${origin}${url}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'navy-ledger', ...(cookie ? { Cookie: cookie } : {}) },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Requested-With': 'navy-ledger',
+      // the list of sessions on My Profile names each one by its browser
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/130.0 Safari/537.36',
+      ...(cookie ? { Cookie: cookie } : {}),
+    },
     body: JSON.stringify(body),
   });
   const first = await post('/api/auth/login', { username, password });

@@ -9,7 +9,7 @@
  */
 import { api } from '../core/api.js';
 import { icon } from '../core/icons.js';
-import { cx, h } from '../ui/html.js';
+import { h } from '../ui/html.js';
 import { field } from '../ui/field.js';
 import { openDialog } from '../ui/dialog.js';
 import { button } from '../ui/button.js';
@@ -135,7 +135,7 @@ function openCrop({ img, url }, onSaved) {
     move(...step);
   });
 
-  const zoom = h('input', { type: 'range', name: 'zoom', min: '1', max: '3', step: '0.05', value: String(at.zoom), className: cx('w-full accent-primary phone:h-tap') });
+  const zoom = h('input', { type: 'range', name: 'zoom', min: '1', max: '3', step: '0.05', value: String(at.zoom), className: 'w-full rounded-full accent-primary focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring/15 phone:h-tap' });
   zoom.addEventListener('input', () => move(0, 0, Number(zoom.value)));
 
   const dlg = openDialog({

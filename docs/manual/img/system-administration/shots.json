@@ -1,7 +1,7 @@
 {
   "admin-account-dialog": {
     "spec": "d82fd726ad304174",
-    "source": "1809502edf694e77",
+    "source": "970fc2491f90f6cb",
     "devices": [
       "desktop",
       "phone"
@@ -9,7 +9,7 @@
   },
   "admin-add-account-dialog": {
     "spec": "0b68aa5a0fe1be6c",
-    "source": "1809502edf694e77",
+    "source": "970fc2491f90f6cb",
     "devices": [
       "desktop",
       "phone"
@@ -17,7 +17,7 @@
   },
   "admin-audit-entry": {
     "spec": "f4880d9d4afa77ca",
-    "source": "0ae4d68d34044960",
+    "source": "f7165e1a6ff529e4",
     "devices": [
       "desktop",
       "phone"
@@ -25,7 +25,7 @@
   },
   "admin-audit-page": {
     "spec": "b734fdd2559c6c79",
-    "source": "0ae4d68d34044960",
+    "source": "f7165e1a6ff529e4",
     "devices": [
       "desktop",
       "phone"
@@ -33,7 +33,7 @@
   },
   "admin-password-page": {
     "spec": "5b47fcae4e1e5a23",
-    "source": "a59a8e4a124d184a",
+    "source": "f44ffd6fb3d59afa",
     "devices": [
       "desktop",
       "phone"
@@ -41,7 +41,7 @@
   },
   "admin-role-grid": {
     "spec": "7a6d654b0e0f9170",
-    "source": "3776e69bcc949dc3",
+    "source": "51517d716245dc60",
     "devices": [
       "desktop",
       "phone"
@@ -49,7 +49,7 @@
   },
   "admin-roles-list": {
     "spec": "38848aab26a69436",
-    "source": "3776e69bcc949dc3",
+    "source": "51517d716245dc60",
     "devices": [
       "desktop",
       "phone"
@@ -65,7 +65,7 @@
   },
   "admin-users-list": {
     "spec": "7110e774a83563fd",
-    "source": "1809502edf694e77",
+    "source": "970fc2491f90f6cb",
     "devices": [
       "desktop",
       "phone"

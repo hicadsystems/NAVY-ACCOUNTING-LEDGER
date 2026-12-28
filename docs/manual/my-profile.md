@@ -134,7 +134,7 @@ used. **This Device** is the one you are using.
 open: #profile
 as: accountant
 crop: #app-main
-height: 620
+height: 440
 marks:
   1: button "Upload Photo" | Add your photo
   2: button "Save" | Save your phone and e-mail
@@ -175,5 +175,5 @@ do:
 crop: [data-panel="sessions"]
 height: 360
 marks:
-  1: css [data-panel="sessions"] thead, [data-panel="sessions"] [data-session="current"] | Where you are signed in
+  1: css [data-panel="sessions"] [data-session="current"] | This device
 ```

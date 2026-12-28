@@ -177,11 +177,24 @@ export async function mountProfile(outlet, { info } = {}) {
     }
     me.recoveryCodesLeft = codes.length;
     drawSecurity();
-    // shown once: only the two buttons leave it, not Esc or a tap beside it
+    // shown once: Esc or a tap beside it must not lose them
+    const copy = button({
+      label: 'Copy Codes',
+      icon: 'copy',
+      onClick: async () => {
+        try {
+          await navigator.clipboard.writeText(codes.join('\n'));
+          toast('Copied.');
+        } catch (_) {
+          toast('Could not copy. Write the codes down.', 'error');
+        }
+      },
+    });
     const dlg = openDialog({
       title: 'Your New Recovery Codes',
       size: 'sm',
       dismissible: false,
+      initialFocus: copy,
       body: h('div', { className: 'space-y-3' }, [
         h('div', { className: 'flex items-start gap-2 rounded-card bg-warning-soft px-4 py-3 text-sm text-warning', role: 'note' }, [
           icon('triangle-alert', 'icon mt-0.5 flex-none'),
@@ -190,20 +203,8 @@ export async function mountProfile(outlet, { info } = {}) {
         h('ul', { className: 'grid grid-cols-2 gap-2 text-center font-mono text-sm', dataset: { codes: '' } }, codes.map((c) => h('li', { className: 'rounded-ctl border border-border bg-subtle py-1.5', text: c }))),
       ]),
     });
-    dlg.setDismissible(false);
     dlg.setFooter([
-      button({
-        label: 'Copy Codes',
-        icon: 'copy',
-        onClick: async () => {
-          try {
-            await navigator.clipboard.writeText(codes.join('\n'));
-            toast('Copied.');
-          } catch (_) {
-            toast('Could not copy. Write the codes down.', 'error');
-          }
-        },
-      }),
+      copy,
       button({ label: 'I Have Saved Them', icon: 'check', variant: 'primary', onClick: () => { dlg.close(); toast('New recovery codes made.'); } }),
     ]);
   }
@@ -225,7 +226,7 @@ export async function mountProfile(outlet, { info } = {}) {
 
   // ---- where I am signed in
   const sessionsBox = h('div');
-  const endOthers = h('button', { type: 'button', className: cx(buttonClass('ghost'), 'hidden text-destructive'), text: 'Sign Out All Others' });
+  const endOthers = h('button', { type: 'button', className: cx(buttonClass('ghost'), 'hidden'), text: 'Sign Out All Others' });
   const pages = pager({ onPage: (n) => loadSessions(n) });
   let page = 1;
 
@@ -234,7 +235,7 @@ export async function mountProfile(outlet, { info } = {}) {
     ? pill('This Device', 'success')
     : h('button', {
       type: 'button',
-      className: cx(buttonClass('ghost'), 'text-destructive'),
+      className: buttonClass('ghost'),
       dataset: { end: '' },
       onClick: () => endOne(s),
     }, [icon('log-out'), 'Sign Out']));

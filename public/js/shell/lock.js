@@ -154,6 +154,8 @@ function show(reason) {
 function hide() {
   ui.root.classList.add('hidden');
   ui.root.classList.remove('flex');
+  // nothing of the person stays on the hidden card (a photo removed later must not linger)
+  ui.face.replaceChildren();
   setHidden(false);
 }
 

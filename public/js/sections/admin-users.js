@@ -61,7 +61,7 @@ export async function mountAdminUsers(outlet, { info } = {}) {
         label: 'Name',
         render: (u) => h('span', { className: 'inline-flex items-center gap-2' }, [
           avatar({ name: u.fullName, initials: u.initials, src: u.photo, size: 'xs', className: 'shadow-none ring-0' }),
-          u.fullName,
+          h('span', { text: u.fullName }),
         ]),
       },
       { key: 'role', label: 'Role', render: (u) => pill(u.role, u.fullAccess ? 'warning' : 'info') },

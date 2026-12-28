@@ -7,11 +7,11 @@
  *               options: ['A', 'B'] or [{ value, label }]
  *     onChange(values)  called (search debounced 300 ms) with { [search.name || 'q']: ..., [filter name]: ... }
  *     actions   extra nodes at the end (desktop) or after Filter (phone)
- *     noun      ['officer', 'officers'] for the count ("112 officers")
+ *     noun      ['account', 'accounts'] for the count ("12 accounts")
  *   tb.el  tb.values()  tb.setCount(n)  tb.setOptions(name, options)
  *
  * Phones: the filters fold into a Filter button (with how many are set) that
- * opens a sheet of the same selects (changes apply at once; "Show Officers"
+ * opens a sheet of the same selects (changes apply at once; "Show Accounts"
  * closes it); the count is hidden.
  */
 import { cx, h } from './html.js';

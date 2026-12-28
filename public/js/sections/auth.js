@@ -3,9 +3,9 @@
  * Already signed in goes straight to the dashboard. The eye shows or hides a password; the button at
  * the top right switches light and dark, the same setting the app uses.
  *
- * Forgot password? opens the reset in place on the sign-in card: the Service Number and Send Code,
+ * Forgot password? opens the reset in place on the sign-in card: the user name and Send Code,
  * then the e-mailed code with a new password (the rules shown as it is typed). The page says the same
- * words whether or not the number has an account, and never shows a hint of the e-mail address. On
+ * words whether or not the user name has an account, and never shows a hint of the e-mail address. On
  * success it returns to Sign In with a toast.
  */
 import '../core/pwa.js';
@@ -41,8 +41,8 @@ if (year) year.textContent = String(new Date().getFullYear());
 // ---- the three screens of the card ----
 
 const SCREENS = {
-  signin: { form, icon: 'circle-user', title: 'Welcome Back', lead: 'Sign in to NAVPERS, the Nigerian Navy officers records.', focus: usernameInput },
-  forgot: { form: forgotForm, icon: 'key-round', title: 'Forgot Password', lead: 'Enter your Service Number and we will e-mail you a one-time code.', focus: forgotInput },
+  signin: { form, icon: 'circle-user', title: 'Welcome Back', lead: 'Sign in to NAVY ACCOUNTING LEDGER.', focus: usernameInput },
+  forgot: { form: forgotForm, icon: 'key-round', title: 'Forgot Password', lead: 'Enter your user name and we will e-mail you a one-time code.', focus: forgotInput },
   reset: { form: resetForm, icon: 'key-round', title: 'Reset Your Password', lead: 'Type the code from the e-mail and choose a new password.', focus: $('reset-code') },
 };
 
@@ -131,7 +131,7 @@ form.addEventListener('submit', async (e) => {
 
 // ---- Forgot password ----
 
-let serviceNumber = '';
+let resetFor = '';
 
 PASSWORD_RULES.forEach((r) => {
   const li = document.createElement('li');
@@ -179,7 +179,7 @@ $('forgot-link').addEventListener('click', () => {
 document.querySelectorAll('[data-back-to-sign-in]').forEach((btn) => {
   btn.addEventListener('click', () => {
     clearResetForm();
-    if (serviceNumber) usernameInput.value = serviceNumber;
+    if (resetFor) usernameInput.value = resetFor;
     hideError();
     show('signin');
   });
@@ -187,7 +187,7 @@ document.querySelectorAll('[data-back-to-sign-in]').forEach((btn) => {
 
 $('reset-again').addEventListener('click', () => {
   clearResetForm();
-  forgotInput.value = serviceNumber;
+  forgotInput.value = resetFor;
   show('forgot');
 });
 
@@ -195,9 +195,9 @@ forgotForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   hideBox($('forgot-error'));
   setFieldErrors(forgotForm, null);
-  const number = forgotInput.value.trim();
-  if (!number) {
-    setFieldErrors(forgotForm, { username: 'Enter your Service Number.' });
+  const username = forgotInput.value.trim();
+  if (!username) {
+    setFieldErrors(forgotForm, { username: 'Enter your user name.' });
     forgotInput.focus();
     return;
   }
@@ -205,8 +205,8 @@ forgotForm.addEventListener('submit', async (e) => {
   btn.disabled = true;
   $('forgot-submit-text').textContent = 'Sending';
   try {
-    const res = await api.post('/api/auth/forgot-password', { username: number }, { skipAuthRedirect: true });
-    serviceNumber = number;
+    const res = await api.post('/api/auth/forgot-password', { username }, { skipAuthRedirect: true });
+    resetFor = username;
     if (res?.data?.message) $('reset-notice').textContent = res.data.message;
     clearResetForm();
     show('reset');
@@ -224,7 +224,7 @@ resetForm.addEventListener('submit', async (e) => {
   hideBox($('reset-error'));
   setFieldErrors(resetForm, null);
   const body = {
-    username: serviceNumber,
+    username: resetFor,
     code: $('reset-code').value.trim(),
     newPassword: $('reset-new').value,
     confirmPassword: $('reset-confirm').value,
@@ -235,7 +235,7 @@ resetForm.addEventListener('submit', async (e) => {
   try {
     await api.post('/api/auth/reset-password', body, { skipAuthRedirect: true });
     clearResetForm();
-    usernameInput.value = serviceNumber;
+    usernameInput.value = resetFor;
     passwordInput.value = '';
     hideError();
     show('signin');

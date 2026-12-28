@@ -7,7 +7,7 @@
  *     align      'start' | 'end' (default): which edge lines up with the button
  *     placement  'bottom' (default) | 'top' (the rail's account menu); flips when there is no room
  *     title      the phone sheet's title (default: the button's text or aria-label)
- *     subtitle   a line under the sheet's title (the account sheet's "HICO001 · Administrator")
+ *     subtitle   a line under the sheet's title (the account sheet's "admin · Administrator")
  *     width      the popover's width class (default 'w-44'; the account menu uses 'w-56')
  *     variant    'account' gives the account menu its roomier look: grouped rows with dividers, muted icons, no red;
  *                other menus keep the default look

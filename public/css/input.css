@@ -3,14 +3,12 @@
 @tailwind utilities;
 
 /*
- * NAVPERS design tokens: the only place a colour is defined. tailwind.config.js
+ * NAVY ACCOUNTING LEDGER design tokens: the only place a colour is defined. tailwind.config.js
  * turns each one into classes by its role (bg-background, text-muted-foreground,
  * border-input, bg-sidebar, bg-primary hover:bg-primary-hover ...).
  *
  * Values are the house palette, pixel-sampled from the old system's screens;
- * the sidebar, the main action and the brand accent are the live Navpers
- * system's teal (the NAVPERS look, approved in the demo by package DX,
- * 12/12/2026). Values marked "derived" are new and say where they come from. Every text
+ * the sidebar, the main action and the brand accent are the house teal. Values marked "derived" are new and say where they come from. Every text
  * pair carries its WCAG 2 contrast ratio, computed, not estimated: AA is 4.5:1
  * for body text and 3:1 for large or bold text. Pairs under AA are the legacy
  * look kept as it was, and are marked "under AA".
@@ -64,7 +62,7 @@
     --error: 169 68 66;                   /* #a94442: 4.53:1 on error-soft */
     --error-soft: 242 222 222;            /* #f2dede */
 
-    /* ---- Sidebar: the live Navpers system's teal (the owner's screenshot, 12/12/2026) ---- */
+    /* ---- Sidebar: the house teal ---- */
     --sidebar: 0 168 158;                 /* #00a89e: the live system's sidebar. sidebar-foreground 2.80:1 (under AA, the owner's colour) */
     --sidebar-deep: 0 140 132;            /* #008c84: where the sidebar's gradient ends (and the phone header's). sidebar-foreground 3.91:1 */
     --sidebar-foreground: var(--on-fill); /* the white (ivory) menu text: 2.80:1 on sidebar, 3.91:1 on sidebar-deep (under AA) */
@@ -253,8 +251,8 @@
     *::-webkit-scrollbar-thumb:hover {
       background: var(--scrollbar-hover);
     }
-    .navalpers-scroll::-webkit-scrollbar-thumb,
-    .navalpers-scroll::-webkit-scrollbar-thumb:hover {
+    .ledger-scroll::-webkit-scrollbar-thumb,
+    .ledger-scroll::-webkit-scrollbar-thumb:hover {
       background: var(--scrollbar-on-sidebar);
     }
   }
@@ -263,7 +261,7 @@
       scrollbar-width: thin;
       scrollbar-color: var(--scrollbar) transparent;
     }
-    .navalpers-scroll {
+    .ledger-scroll {
       scrollbar-color: var(--scrollbar-on-sidebar) transparent;
     }
   }
@@ -289,28 +287,28 @@
 
 /* Completeness meter: a thin plain bar, red below 50%, amber to 79%, green from 80%.
    The page sets data-level="low|mid|high" on the bar with its width. */
-.navalpers-progress-track {
+.ledger-progress-track {
   background-color: rgb(var(--muted));
   border-radius: 9999px;
   height: 6px;
   overflow: hidden;
 }
 
-.navalpers-progress-bar {
+.ledger-progress-bar {
   height: 100%;
   border-radius: 9999px;
   background-color: rgb(var(--meter-low));
   transition: width 240ms ease-in-out, background-color 240ms ease-in-out;
 }
-.navalpers-progress-bar[data-level="mid"] {
+.ledger-progress-bar[data-level="mid"] {
   background-color: rgb(var(--meter-mid));
 }
-.navalpers-progress-bar[data-level="high"] {
+.ledger-progress-bar[data-level="high"] {
   background-color: rgb(var(--meter-high));
 }
 
 /*
- * Searchable dropdowns (js/core/choices.js) in the NAVPERS look: the field
+ * Searchable dropdowns (js/core/choices.js) in the app's look: the field
  * matches the kit's text fields (INPUT in js/ui/classes.js), the list is a rounded floating panel with a tick on
  * the chosen item, and the chevron is a 16 px muted icon like the rest of the
  * set. The script draws its own colours (classes on its parts and a <style> it

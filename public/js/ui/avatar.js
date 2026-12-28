@@ -1,17 +1,16 @@
 /*
- * avatar: a round badge with a person's initials (or their photo).
+ * avatar: a round badge with a person's initials (or a picture).
  *
  *   avatar({ name, initials, src, size })
- *     name      "Okonkwo Chukwuemeka": initials are taken from its first two words
+ *     name      "Ibrahim Danjuma": initials are taken from its first two words
  *     initials  given directly instead
- *     src       a photo URL; shown instead of the initials
+ *     src       a picture's URL; shown instead of the initials
  *     size      'xs' (32 px, search rows) | 'sm' (36 px, dashboard rows) | 'md' (40 px, list cards)
  *               | 'base' (44 px, default) | 'lg' (48 px, record card) | 'xl' (64 px, the record head)
  *
  * Same on a phone, except 'xl' drops to 56 px.
  */
 import { cx, h } from './html.js';
-import { api } from '../core/api.js';
 
 const SIZES = {
   xs: 'h-8 w-8 text-2xs',
@@ -36,24 +35,4 @@ export function avatar({ name = '', initials, src, size = 'base', className = ''
   );
   if (src) return h('span', { className: cls }, h('img', { src, alt: '', className: 'h-full w-full object-cover' }));
   return h('span', { className: cls, 'aria-hidden': 'true', text: initials || initialsOf(name) });
-}
-
-export function photoAvatar(name, photoUrl, size = 'base', initials, className = '') {
-  const node = avatar({ name, initials, size, className });
-  if (photoUrl) {
-    api.fetchBlob(photoUrl).then(({ blob }) => {
-      const src = URL.createObjectURL(blob);
-      if (!node.isConnected) {
-        URL.revokeObjectURL(src);
-        return;
-      }
-      const img = h('img', { src, alt: '', className: 'h-full w-full object-cover' });
-      img.addEventListener('load', () => URL.revokeObjectURL(src), { once: true });
-      img.addEventListener('error', () => URL.revokeObjectURL(src), { once: true });
-      node.replaceChildren(img);
-    }).catch((err) => {
-      if (node.isConnected) console.warn('Could not load passport photo.', err);
-    });
-  }
-  return node;
 }

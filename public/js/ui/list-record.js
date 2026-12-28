@@ -8,8 +8,8 @@
  *   const view = listRecordView({ list, renderRecord, recordTitle, size })
  *     list           the listView options (onPick is taken over)
  *     renderRecord   (row) => node (or a promise of one): the record card's content
- *     recordTitle    (row, { phone }) => the dialog's title (default 'Record'; the demo uses the
- *                    officer's name on desktop and 'Officer' in the phone sheet)
+ *     recordTitle    (row, { phone }) => the dialog's title (default 'Record'; a module may use the
+ *                    record's name on desktop and its kind in the phone sheet)
  *     size           the dialog size below 1280 px (default 'md')
  *   view.el  view.list (the listView)  view.reload(opts)  view.pick(row)  view.destroy()
  *

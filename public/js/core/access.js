@@ -10,19 +10,14 @@
  *   moduleHref(m)                  the first page of the module the person may open
  *   visibleTabs(m)                 the module's tabs the person may open
  *   homeHref()                     the first page the person may open (Dashboard if allowed)
- *   hasFullAccess()                the Administrator (sees the Soon modules too)
  */
 import { AREAS, PAGES, matchPattern } from './nav.js';
 
 let granted = {};
-let fullAccess = false;
 
-export function setAccess({ privileges = {}, user = {} } = {}) {
+export function setAccess({ privileges = {} } = {}) {
   granted = privileges || {};
-  fullAccess = !!(user && user.fullAccess);
 }
-
-export const hasFullAccess = () => fullAccess;
 
 export function can(screen, action = 'view') {
   return Array.isArray(granted[screen]) && granted[screen].includes(action);
@@ -30,7 +25,6 @@ export function can(screen, action = 'view') {
 
 export function pageAllowed(page) {
   if (!page) return false;
-  if (page.screen === 'soon') return fullAccess;
   if (page.open) return true;
   return can(page.screen, page.action || 'view');
 }
@@ -42,13 +36,11 @@ export function visibleTabs(m) {
 }
 
 export function moduleVisible(m) {
-  if (m.soon) return fullAccess;
   if (m.tabs && m.tabs.length) return visibleTabs(m).length > 0;
   return pageAllowed(pageFor(m.href));
 }
 
 export function moduleHref(m) {
-  if (m.soon) return `soon/${m.key}`;
   if (m.tabs && m.tabs.length) {
     if (pageAllowed(pageFor(m.href))) return m.href;
     const first = visibleTabs(m)[0];
@@ -60,7 +52,7 @@ export function moduleHref(m) {
 export function homeHref() {
   for (const area of AREAS) {
     for (const m of area.modules) {
-      if (!m.soon && moduleVisible(m)) return moduleHref(m);
+      if (moduleVisible(m)) return moduleHref(m);
     }
   }
   return null;

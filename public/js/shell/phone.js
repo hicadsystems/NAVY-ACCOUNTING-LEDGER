@@ -1,21 +1,19 @@
 /*
  * phone chrome (760 px and below): the header (crest, or a back arrow on a
- * record; the title; search; account), the bottom bar (Home, Officers,
- * Documents, My Details, More), the More sheet of every module as tiles, and
- * the New Officer button bottom right on the officers lists.
+ * record; the title; search; account), the bottom bar (Home, Tables, Users,
+ * Audit, More) and the More sheet of every module as tiles.
  *
  *   renderPhone(info)   openMore()
- *   setPhoneTitle(text)   a record page names its officer once it has loaded
+ *   setPhoneTitle(text)   a record page names its record once it has loaded
  */
 import { AREAS, BOTTOM, PAGES, bottomKeyFor, matchPattern } from '../core/nav.js';
-import { can, pageAllowed, moduleVisible, moduleHref } from '../core/access.js';
+import { pageAllowed, moduleVisible, moduleHref } from '../core/access.js';
 import { icon } from '../core/icons.js';
 import { openSearch } from '../core/search.js';
 import { cx, h } from '../ui/html.js';
 import { openDialog } from '../ui/dialog.js';
 import { attachMenu } from '../ui/menu.js';
-import { pillClass } from '../ui/pill.js';
-import { photoAvatar } from '../ui/avatar.js';
+import { avatar } from '../ui/avatar.js';
 import { accountItems, getUser, roleLabel } from './session.js';
 
 const COLS = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4', 5: 'grid-cols-5' };
@@ -30,11 +28,10 @@ export function openMore() {
       h('div', { className: 'grid grid-cols-4 gap-2' }, a.modules.filter(moduleVisible).map((m) => h('a', {
         href: `#${moduleHref(m)}`,
         className: 'relative flex flex-col items-center gap-1.5 rounded-card p-2 text-center text-2xs font-medium hover:bg-muted',
-        'aria-label': m.soon ? `${m.label} (Soon)` : m.label,
+        'aria-label': m.label,
       }, [
-        h('span', { className: cx('flex h-12 w-12 items-center justify-center rounded-2xl', m.soon ? 'bg-muted text-muted-foreground' : 'bg-gradient-to-br from-brand-fill to-brand-deep text-on-fill shadow-md shadow-brand-fill/30') }, icon(m.icon, 'icon h-6 w-6')),
+        h('span', { className: 'flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-fill to-brand-deep text-on-fill shadow-md shadow-brand-fill/30' }, icon(m.icon, 'icon h-6 w-6')),
         m.short,
-        m.soon ? h('span', { className: cx(pillClass('neutral'), 'absolute right-0 top-0'), text: 'Soon' }) : null,
       ]))),
     ])),
   });
@@ -49,11 +46,11 @@ function renderHeader(info) {
     : h('span', { className: 'ml-1.5 flex h-9 w-9 flex-none items-center justify-center rounded-full bg-background p-0.5 ring-2 ring-sidebar-foreground/30' }, h('img', { src: '/assets/navy-logo.png', alt: '', className: 'h-8 w-8 object-contain' }));
   const search = h('button', { type: 'button', className: ROUND, 'aria-label': 'Search', onClick: () => openSearch() }, icon('search', 'icon h-5 w-5'));
   const account = h('button', { type: 'button', className: ROUND, 'aria-label': 'Account' },
-    photoAvatar(user.fullName || user.username || '', user.passportPhotoUrl, 'xs', user.initials || undefined, 'bg-sidebar-accent text-sidebar-accent-foreground shadow-none ring-0'));
+    avatar({ name: user.fullName || user.username || '', initials: user.initials, size: 'xs', className: 'bg-sidebar-accent text-sidebar-accent-foreground shadow-none ring-0' }));
   attachMenu(account, accountItems, { variant: 'account', title: user.fullName || user.username || 'Account', subtitle: `${user.username || ''} · ${roleLabel(user)}` });
   header.replaceChildren(
     lead,
-    h('span', { id: 'phone-title', className: 'min-w-0 flex-1 truncate px-1 text-base font-semibold', text: info ? info.short : 'NAVPERS' }),
+    h('span', { id: 'phone-title', className: 'min-w-0 flex-1 truncate px-1 text-base font-semibold', text: info ? info.short : 'NAVY ACCOUNTING LEDGER' }),
     search,
     account
   );
@@ -77,13 +74,6 @@ function renderBottom(info) {
       ? h('a', { href: `#${b.href}`, className: cls, 'aria-current': on ? 'page' : undefined }, inner)
       : h('button', { type: 'button', className: cls, 'aria-haspopup': 'dialog', onClick: openMore }, inner);
   }));
-
-  const fab = document.getElementById('fab');
-  if (fab) {
-    const show = info && can('officers.new', 'add') && ['officers/current', 'officers/former', 'officers/new'].includes(info.path);
-    fab.classList.toggle('hidden', !show);
-    fab.classList.toggle('flex', !!show);
-  }
 }
 
 export function setPhoneTitle(text) {

@@ -1,9 +1,9 @@
 /*
- * stepper: numbered steps of one form (New Officer's Basic Details, Contact,
- * Health, Official). Done steps show a tick; any step can be clicked.
+ * stepper: numbered steps of one long form (Member, Contributions,
+ * Review). Done steps show a tick; any step can be clicked.
  *
  *   const s = stepper({ steps, current, onStep })
- *     steps     ['Basic Details', 'Contact', ...]
+ *     steps     ['Details', 'Contact', ...]
  *     current   1-based step shown first (default 1)
  *     onStep(n) a step was clicked; call s.set(n) to move (validate first if needed)
  *   s.el  s.set(n)  s.current()

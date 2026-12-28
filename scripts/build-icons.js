@@ -15,23 +15,19 @@ const path = require('path');
 
 const ICONS = [
   // shell and navigation
-  'house', 'layout-dashboard', 'layout-grid', 'menu', 'panel-left', 'panel-left-close', 'panel-left-open',
-  'search', 'bell', 'log-out', 'log-in', 'circle-user', 'ellipsis', 'ellipsis-vertical',
+  'house', 'layout-dashboard', 'layout-grid', 'menu', 'panel-left',
+  'search', 'log-out', 'log-in', 'circle-user',
   'chevron-down', 'chevron-up', 'chevron-left', 'chevron-right', 'arrow-left',
-  // modules (sidebar)
-  'users', 'user', 'user-round', 'user-plus', 'briefcase', 'anchor', 'ship', 'trending-up', 'award',
-  'clipboard-check', 'gavel', 'door-open', 'graduation-cap',
-  // record tabs
-  'id-card', 'heart', 'baby', 'book-open', 'languages',
+  // modules (sidebar) and their tabs
+  'users', 'user', 'user-plus', 'database', 'shield-user', 'key-round', 'history', 'sliders-horizontal', 'book-open',
   // actions
-  'plus', 'pencil', 'trash-2', 'eye', 'copy', 'printer', 'download', 'wifi-off', 'upload', 'file-up', 'refresh-cw',
-  'funnel', 'sliders-horizontal', 'x', 'check',
+  'plus', 'pencil', 'trash-2', 'eye', 'copy', 'printer', 'download', 'wifi-off', 'refresh-cw', 'funnel', 'x', 'check',
   // files and documents
-  'file-text', 'file-spreadsheet', 'folder-open', 'image', 'paperclip', 'list',
+  'file-text', 'image', 'list',
   // status and feedback
-  'info', 'circle-alert', 'circle-check', 'triangle-alert', 'lock', 'shield-check', 'loader-circle', 'calendar',
-  // administration and the session lock
-  'database', 'chart-column', 'shield-user', 'key-round', 'history', 'eye-off', 'lock-keyhole', 'lock-keyhole-open', 'rotate-ccw',
+  'info', 'circle-alert', 'circle-check', 'triangle-alert', 'lock', 'loader-circle',
+  // the session lock
+  'eye-off', 'lock-keyhole', 'lock-keyhole-open', 'rotate-ccw',
   // light and dark
   'sun', 'moon',
 ];

@@ -102,7 +102,7 @@ function cellText(value) {
   return String(value).trim();
 }
 
-// "Service Number *" and "Date (YYYY-MM-DD)" match "service number" and "date"
+// "User Name *" and "Date (YYYY-MM-DD)" match "user name" and "date"
 const headerKey = (label) => String(label || '')
   .toLowerCase()
   .replace(/\*/g, '')

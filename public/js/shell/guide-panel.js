@@ -9,7 +9,6 @@
  *   toggleGuidePanel({ screen })
  *   guidePanelOpen()
  */
-import { navigate } from '../core/router.js';
 import { icon } from '../core/icons.js';
 import { cx, fill, h } from '../ui/html.js';
 import { button } from '../ui/button.js';

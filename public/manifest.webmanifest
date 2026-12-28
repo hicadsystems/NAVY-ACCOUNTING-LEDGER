@@ -1,7 +1,7 @@
 {
-  "name": "NAVPERS",
-  "short_name": "NAVPERS",
-  "description": "The Nigerian Navy officers' personnel system: personal records, appointment, promotion, career, discipline, exit and retirement, and reports.",
+  "name": "NAVY ACCOUNTING LEDGER",
+  "short_name": "Navy Ledger",
+  "description": "NAVY ACCOUNTING LEDGER: the fund accounting system of the Nigerian Navy.",
   "id": "/app.html",
   "start_url": "/app.html",
   "scope": "/",

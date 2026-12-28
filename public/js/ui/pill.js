@@ -1,5 +1,5 @@
 /*
- * pill: a small rounded status label ("Current", "Soon", a count).
+ * pill: a small rounded status label ("Active", "Inactive", a count).
  *
  *   pill(text, tone)        tone: 'success' | 'warning' | 'info' | 'error' | 'neutral'
  *   pillClass(tone)         the class string, for HTML templates

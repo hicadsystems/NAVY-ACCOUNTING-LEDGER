@@ -16,7 +16,7 @@
  */
 import { api } from '../core/api.js';
 import { icon } from '../core/icons.js';
-import { h, cx } from './html.js';
+import { h } from './html.js';
 import { openDialog } from './dialog.js';
 import { button } from './button.js';
 import { toast } from './toast.js';

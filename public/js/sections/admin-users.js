@@ -14,16 +14,15 @@
 import { api } from '../core/api.js';
 import { can } from '../core/access.js';
 import { getUser } from '../shell/session.js';
-import { h, cx } from '../ui/html.js';
+import { h } from '../ui/html.js';
 import { pageHeader } from '../ui/page-header.js';
 import { toolbar } from '../ui/toolbar.js';
 import { listView } from '../ui/list-view.js';
-import { photoAvatar } from '../ui/avatar.js';
+import { avatar } from '../ui/avatar.js';
 import { button } from '../ui/button.js';
 import { pill } from '../ui/pill.js';
 import { facts } from '../ui/facts.js';
 import { field, textInput, selectInput, setFieldErrors, clearFieldErrors } from '../ui/field.js';
-import { officerSearch } from '../ui/officer-search.js';
 import { openDialog } from '../ui/dialog.js';
 import { confirmDialog } from '../ui/confirm.js';
 import { toast } from '../ui/toast.js';
@@ -64,7 +63,7 @@ export async function mountAdminUsers(outlet, { info } = {}) {
     },
     onPick: (u) => openAccount(u),
     card: {
-      avatarNode: (u) => photoAvatar(u.fullName, u.passportPhotoUrl, 'md', u.initials || undefined),
+      avatarNode: (u) => avatar({ name: u.fullName, initials: u.initials, size: 'md' }),
       title: (u) => u.fullName,
       subtitle: (u) => `${u.username} · ${u.role}`,
       aside: (u) => statusPill(u.isActive),
@@ -80,8 +79,6 @@ export async function mountAdminUsers(outlet, { info } = {}) {
     const isSelf = u.id === me.id;
     const rows = [
       ['Role', u.role],
-      ['Officer', h('a', { href: `#officers/edit/${encodeURIComponent(u.serviceNumber)}`, className: 'font-medium text-brand underline-offset-2 hover:underline', text: u.serviceNumber })],
-      ['Specialisation', u.specialisation || 'None'],
       ['E-mail', u.email],
       ['Phone', u.phone],
       ['Last Sign In', stamp(u.lastLoginAt)],
@@ -167,34 +164,25 @@ export async function mountAdminUsers(outlet, { info } = {}) {
   // ---- Add Account (u null) and Edit
   function openForm(u) {
     const isSelf = !!u && u.id === me.id;
-    const spec = meta.specialisations
-      .filter((s) => s.active || (u && u.specialisationId === s.id))
-      .map((s) => ({ value: s.id, label: s.active ? s.name : `${s.name} (Inactive)` }));
-    // Add Account starts by finding the officer the account is for; its service number is the user name
-    const officer = officerSearch({ name: 'serviceNumber', account: 'without', ariaLabel: 'Officer', placeholder: 'Service number or name' });
-    const officerField = u
-      ? field({ label: 'Service Number (User Name)', control: h('div', { className: 'rounded-ctl border border-border bg-subtle px-3 py-2 text-sm font-semibold', text: u.serviceNumber }), hint: `The account belongs to this officer (${u.fullName}); it cannot be changed.`, className: 'col-span-2 phone:col-span-1' })
-      : field({
-        label: 'Officer *',
-        className: 'col-span-2 phone:col-span-1',
-        control: officer,
-        hint: 'Every account belongs to an officer, and its name is the officer’s. Find it by service number or name (officers that already have an account are not listed); its service number becomes the user name.',
-      });
+    // the user name is chosen once, when the account is added
+    const userName = u
+      ? field({ label: 'User Name', control: h('div', { className: 'rounded-ctl border border-border bg-subtle px-3 py-2 text-sm font-semibold', text: u.username }), hint: 'The user name cannot be changed.' })
+      : field({ label: 'User Name *', control: textInput({ name: 'username', maxlength: 50, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' }), hint: 'What the person types to sign in: letters, digits, dots, hyphens or underscores.' });
     const form = h('form', { className: 'grid grid-cols-2 gap-4 phone:grid-cols-1', novalidate: true, autocomplete: 'off' }, [
-      officerField,
+      userName,
+      field({ label: 'Full Name *', control: textInput({ name: 'fullName', value: u ? u.fullName : '', maxlength: 150, autocomplete: 'off' }) }),
       field({
         label: 'Role *',
         control: selectInput({ name: 'roleId', options: meta.roles.map((r) => ({ value: r.id, label: r.name })), value: u ? u.roleId : '', disabled: isSelf }),
         hint: isSelf ? 'You cannot change the role of your own account.' : '',
       }),
-      field({ label: 'Specialisation', optional: true, control: selectInput({ name: 'specialisationId', options: spec, value: u ? u.specialisationId || '' : '', placeholder: '-- None --' }), hint: 'An appointment officer then sees only this department’s batches and approvals.' }),
       field({ label: 'Phone', optional: true, control: textInput({ name: 'phone', type: 'tel', value: u ? u.phone || '' : '', maxlength: 30 }) }),
-      field({ label: 'E-mail', optional: true, control: textInput({ name: 'email', type: 'email', value: u ? u.email || '' : '', maxlength: 150 }) }),
+      field({ label: 'E-mail', optional: true, control: textInput({ name: 'email', type: 'email', value: u ? u.email || '' : '', maxlength: 150 }), hint: 'Forgot Password sends its code here.', className: 'col-span-2 phone:col-span-1' }),
       u ? null : h('div', { className: 'col-span-2 flex items-start gap-2 rounded-card bg-info-soft px-4 py-3 text-sm text-info phone:col-span-1', role: 'note' }, [
         'A one-time password is shown once the account is saved. The person chooses their own at first sign-in.',
       ]),
     ]);
-    const dlg = openDialog({ title: u ? 'Edit Account' : 'Add Account', size: 'lg', body: form, initialFocus: u ? undefined : 'input[name="officerSearch"]' });
+    const dlg = openDialog({ title: u ? 'Edit Account' : 'Add Account', size: 'lg', body: form, initialFocus: u ? undefined : 'input[name="username"]' });
     const save = button({ label: u ? 'Save' : 'Add Account', icon: 'check', variant: 'primary', onClick: () => submit() });
     dlg.setFooter([button({ label: 'Cancel', variant: 'outline', onClick: () => dlg.close() }), save]);
     form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
@@ -206,9 +194,9 @@ export async function mountAdminUsers(outlet, { info } = {}) {
     async function submit() {
       clearFieldErrors(form);
       const body = {
+        username: u ? u.username : val('username'),
+        fullName: val('fullName'),
         roleId: isSelf ? u.roleId : val('roleId'),
-        serviceNumber: u ? u.serviceNumber : officer.value,
-        specialisationId: val('specialisationId'),
         phone: val('phone'),
         email: val('email'),
       };

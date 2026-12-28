@@ -1,6 +1,6 @@
 /*
  * rail: the desktop sidebar. Crest and name, the areas and their modules (the
- * current one highlighted, Soon badges), and the account menu at its foot.
+ * current one highlighted), and the account menu at its foot.
  * It folds to icons (remembered per browser); folded, each item's name shows
  * in a tooltip just below the pointer. Redrawing keeps its scroll place and
  * brings the current item into view if it is not.
@@ -13,10 +13,10 @@ import { moduleVisible, moduleHref, homeHref } from '../core/access.js';
 import { icon } from '../core/icons.js';
 import { cx, h } from '../ui/html.js';
 import { attachMenu } from '../ui/menu.js';
-import { photoAvatar } from '../ui/avatar.js';
+import { avatar } from '../ui/avatar.js';
 import { accountItems, getUser, roleLabel } from './session.js';
 
-const KEY = 'navalpers.rail.folded';
+const KEY = 'ledger.rail.folded';
 let folded = false;
 try { folded = window.localStorage.getItem(KEY) === '1'; } catch (_) { folded = false; }
 let lastInfo = null;
@@ -84,15 +84,15 @@ export function renderRail(info) {
 
   rail.className = cx('flex flex-none flex-col bg-gradient-to-b from-sidebar to-sidebar-deep text-sidebar-foreground transition-all phone:hidden', c ? 'w-rail-collapsed' : 'w-rail');
 
-  const brand = h('a', { href: `#${homeHref() || 'dashboard'}`, className: cx('flex flex-none items-center gap-2.5 pb-3 pt-4', c ? 'justify-center px-0' : 'px-3.5'), 'aria-label': 'NAVPERS Home', dataset: { tip: 'Dashboard' } }, [
+  const brand = h('a', { href: `#${homeHref() || 'dashboard'}`, className: cx('flex flex-none items-center gap-2.5 pb-3 pt-4', c ? 'justify-center px-0' : 'px-3.5'), 'aria-label': 'NAVY ACCOUNTING LEDGER Home', dataset: { tip: 'Dashboard' } }, [
     h('span', { className: 'flex h-11 w-11 flex-none items-center justify-center rounded-full bg-background p-0.5 shadow-md ring-2 ring-sidebar-foreground/30' }, h('img', { src: '/assets/navy-logo.png', alt: '', className: 'h-10 w-10 object-contain' })),
     c ? null : h('span', { className: 'min-w-0 leading-tight' }, [
-      h('b', { className: 'block text-base font-bold tracking-wide', text: 'NAVPERS' }),
-      h('span', { className: 'block text-2xs text-sidebar-muted', text: 'Nigerian Navy Officers' }),
+      h('b', { className: 'block text-sm font-bold tracking-wide', text: 'NAVY ACCOUNTING LEDGER' }),
+      h('span', { className: 'block text-2xs text-sidebar-muted', text: 'Nigerian Navy' }),
     ]),
   ]);
 
-  const scroll = h('nav', { 'aria-label': 'Modules', className: 'navalpers-scroll flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2.5 pb-3', dataset: { railScroll: '' } });
+  const scroll = h('nav', { 'aria-label': 'Modules', className: 'ledger-scroll flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2.5 pb-3', dataset: { railScroll: '' } });
   AREAS.forEach((area) => {
     // only the modules the person may open (core/access.js); an area with none is left out
     const modules = area.modules.filter(moduleVisible);
@@ -104,17 +104,16 @@ export function renderRail(info) {
       scroll.appendChild(h('a', {
         href,
         'aria-current': on ? 'page' : undefined,
-        'aria-label': c ? (m.soon ? `${m.label} (Soon)` : m.label) : undefined,
-        dataset: { tip: m.soon ? `${m.label} · Soon` : m.label, module: m.key },
+        'aria-label': c ? m.label : undefined,
+        dataset: { tip: m.label, module: m.key },
         className: cx(
           'relative flex min-h-10 items-center gap-3 rounded-ctl px-2.5 py-2 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-foreground/60',
           c && 'justify-center',
-          on ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-md shadow-black/10' : m.soon ? 'text-sidebar-foreground/70 hover:bg-sidebar-hover' : 'text-sidebar-foreground hover:bg-sidebar-hover'
+          on ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-md shadow-black/10' : 'text-sidebar-foreground hover:bg-sidebar-hover'
         ),
       }, [
         icon(m.icon, 'icon h-[18px] w-[18px]'),
         c ? null : h('span', { className: 'min-w-0 flex-1 leading-snug', text: m.label }),
-        m.soon && !c ? h('span', { className: 'rounded-full bg-sidebar-hover px-2 py-0.5 text-2xs font-semibold text-sidebar-foreground', text: 'Soon' }) : null,
       ]));
     });
   });
@@ -125,7 +124,7 @@ export function renderRail(info) {
     'aria-label': c ? `Account: ${user.username || ''}` : 'Account',
     dataset: { tip: user.fullName || user.username || 'Account' },
   }, [
-    photoAvatar(user.fullName || user.username || '', user.passportPhotoUrl, 'sm', user.initials || undefined, 'bg-sidebar-accent text-sidebar-accent-foreground shadow-none ring-0'),
+    avatar({ name: user.fullName || user.username || '', initials: user.initials, size: 'sm', className: 'bg-sidebar-accent text-sidebar-accent-foreground shadow-none ring-0' }),
     c ? null : h('span', { className: 'min-w-0 flex-1 leading-tight' }, [
       h('b', { className: 'block truncate text-sm font-semibold', text: user.username || '' }),
       h('span', { className: 'block truncate text-2xs text-sidebar-muted', text: roleLabel(user) }),

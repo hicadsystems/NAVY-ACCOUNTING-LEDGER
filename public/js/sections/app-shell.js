@@ -10,7 +10,7 @@
 import '../core/pwa.js';
 import { api } from '../core/api.js';
 import { PAGES, describe } from '../core/nav.js';
-import { setAccess, pageAllowed, homeHref, can } from '../core/access.js';
+import { setAccess, pageAllowed, homeHref } from '../core/access.js';
 import { openSearch, setSearchHandler } from '../core/search.js';
 import { bindThemeButton } from '../core/theme.js';
 import { startRouter } from '../core/router.js';
@@ -29,25 +29,8 @@ import { renderPhone } from '../shell/phone.js';
 import { openPalette, closePalette } from '../shell/search-palette.js';
 import { toggleGuidePanel } from '../shell/guide-panel.js';
 import { showGuideBack } from '../shell/guide-back.js';
-import { openNewOfficer } from './officer-new.js';
-
-/** The signed-in user ({ username, fullName, role, serviceNumber }); kept for older imports. */
-export let currentSessionUser = null;
 
 let currentInfo = null;
-
-function mountSoon(outlet) {
-  const info = currentInfo;
-  const m = (info && info.module) || { icon: 'lock' };
-  outlet.replaceChildren(pageHeader({ title: info ? info.title : 'Coming Soon' }), card({
-    body: emptyState({
-      icon: m.icon,
-      title: 'Coming in a Later Release',
-      action: button({ label: 'Go to Dashboard', icon: 'house', variant: 'outline', href: `#${homeHref() || 'dashboard'}` }),
-    }),
-    padded: false,
-  }));
-}
 
 /** The not-allowed state: the page exists, but the person's role does not include it. */
 function mountNotAllowed(outlet) {
@@ -74,12 +57,10 @@ async function mountPage(page, outlet, ctx) {
     }
     return mountNotAllowed(outlet);
   }
-  if (page.screen === 'soon' || !page.view) return mountSoon(outlet);
   const { file, mount, props = {} } = page.view;
   const mod = await import(`./${file}`);
   if (typeof mod[mount] !== 'function') throw new Error(`${file} has no ${mount}().`);
-  const { infoFrom, ...rest } = props;
-  return mod[mount](outlet, { ...ctx, info: infoFrom ? describe(infoFrom) : currentInfo, ...rest });
+  return mod[mount](outlet, { ...ctx, info: currentInfo, ...props });
 }
 
 function drawChrome(path) {
@@ -92,7 +73,7 @@ function drawChrome(path) {
   renderModuleTabs(info);
   renderPhone(info);
   showGuideBack(path);
-  document.title = info ? `${info.title} · NAVPERS` : 'NAVPERS';
+  document.title = info ? `${info.title} · NAVY ACCOUNTING LEDGER` : 'NAVY ACCOUNTING LEDGER';
   const page = document.getElementById('page');
   if (page) page.scrollTop = 0;
 }
@@ -114,11 +95,6 @@ function bindChrome() {
   syncToggle();
   setSearchHandler(openPalette);
   document.getElementById('search-open')?.addEventListener('click', () => openSearch());
-  // the phone's New Officer button opens the dialog where it is
-  document.getElementById('fab')?.addEventListener('click', (e) => {
-    e.preventDefault();
-    if (can('officers.new', 'add')) openNewOfficer();
-  });
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'k') {
       e.preventDefault();
@@ -136,7 +112,6 @@ async function initAppShell() {
     window.location.replace('/index.html');
     return;
   }
-  currentSessionUser = me.user;
   setUser(me.user);
   setAccess({ privileges: me.privileges, user: me.user });
 

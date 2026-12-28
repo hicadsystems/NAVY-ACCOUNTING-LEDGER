@@ -1,8 +1,8 @@
 /*
- * admin-password (admin.password): Manage Password. An administrator finds an account by official
- * number or user name and resets its password: a random one-time password is made and shown once, the
- * person's sessions end now, and they must choose a new password at next sign-in. (The old e-mailed-code
- * reset that anyone could start is not rebuilt: a person who forgets their password asks an administrator.)
+ * admin-password (admin.password): Manage Password. An administrator finds an account by its user name
+ * and resets its password: a random one-time password is made and shown once, the person's sessions end
+ * now, and they must choose a new password at next sign-in. (A person with an e-mail address on their
+ * account can also use Forgot Password on the sign-in page.)
  *
  *   mountAdminPassword(outlet, { info })      (the page's `view` in core/nav.js)
  *
@@ -18,8 +18,7 @@ import { pageHeader } from '../ui/page-header.js';
 import { card } from '../ui/card.js';
 import { button } from '../ui/button.js';
 import { facts } from '../ui/facts.js';
-import { field, setFieldErrors, clearFieldErrors } from '../ui/field.js';
-import { officerSearch } from '../ui/officer-search.js';
+import { field, textInput, setFieldErrors, clearFieldErrors } from '../ui/field.js';
 import { confirmDialog } from '../ui/confirm.js';
 import { toast } from '../ui/toast.js';
 import { accountHead, showOneTimePassword, stamp } from './admin-common.js';
@@ -28,10 +27,11 @@ export function mountAdminPassword(outlet, { info } = {}) {
   const canReset = can('admin.password', 'edit');
   const me = getUser() || {};
 
-  // Every account belongs to an officer and its user name is the officer's service number: pick an officer that has an account
-  const input = officerSearch({ name: 'q', account: 'with', ariaLabel: 'Service Number or Name', placeholder: 'Service number or name' });
-  const form = h('form', { className: 'grid gap-4', novalidate: true, autocomplete: 'off' }, [
-    field({ label: 'Officer', control: input, hint: 'Only officers that have an account are listed.' }),
+  const input = textInput({ name: 'q', maxlength: 50, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
+  const find = button({ label: 'Find', icon: 'search', variant: 'primary', type: 'submit' });
+  const form = h('form', { className: 'flex items-start gap-2', novalidate: true, autocomplete: 'off' }, [
+    field({ label: 'User Name', control: input, className: 'min-w-0 flex-1' }),
+    h('div', { className: 'pt-6' }, find),
   ]);
   const result = h('div', { className: 'mt-5 border-t border-border/70 pt-5', dataset: { result: '' }, 'aria-live': 'polite' });
   result.hidden = true;
@@ -56,19 +56,19 @@ export function mountAdminPassword(outlet, { info } = {}) {
     ])
   );
 
-  form.addEventListener('submit', (e) => e.preventDefault());
-  input.addEventListener('change', async () => {
+  // a result belongs to the name it was asked for: typing another one puts it away
+  input.addEventListener('input', () => { result.hidden = true; clearFieldErrors(form); });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
     clearFieldErrors(form);
     result.hidden = true;
-    if (!input.value) return;
-    const wanted = input.value;
+    const wanted = input.value.trim();
     try {
       const res = await api.get(`/api/users/lookup?q=${encodeURIComponent(wanted)}`);
-      if (input.value === wanted) showAccount(res.data);
+      if (input.value.trim() === wanted) showAccount(res.data);
     } catch (err) {
-      if (input.value !== wanted) return;
-      if (err.fields) setFieldErrors(form, err.fields);
-      else setFieldErrors(form, { q: err.message || 'Could not find the account.' });
+      if (input.value.trim() !== wanted) return;
+      setFieldErrors(form, err.fields || { q: err.message || 'Could not find the account.' });
     }
   });
 
@@ -82,7 +82,6 @@ export function mountAdminPassword(outlet, { info } = {}) {
     result.replaceChildren(...[
       accountHead(u),
       h('div', { className: 'mt-4' }, facts([
-        ['Service Number', u.serviceNumber || 'None'],
         ['Role', u.role],
         ['Last Sign In', stamp(u.lastLoginAt)],
         ['Password', u.mustChangePassword ? 'Must be chosen at next sign-in' : 'Chosen by the person'],

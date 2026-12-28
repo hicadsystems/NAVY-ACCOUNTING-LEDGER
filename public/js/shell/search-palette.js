@@ -1,43 +1,33 @@
 /*
  * search palette (Ctrl K, Cmd K on a Mac; the top bar's and the phone
- * header's search buttons). Finds screens (from core/nav.js, Soon modules
- * included, and the New Officer action) and officers by Service No or name (the
- * server's top matches, as you type). Arrow keys move, Enter opens, Esc closes.
+ * header's search buttons). Finds screens (from core/nav.js) and the User
+ * Guide. Arrow keys move, Enter opens, Esc closes.
  *
  * Desktop: a dialog near the top of the window. Phones: full screen.
  *
  *   openPalette()   (registered with core/search.js setSearchHandler by the shell)
  */
-import { api } from '../core/api.js';
 import { AREAS } from '../core/nav.js';
-import { can, moduleVisible, moduleHref, visibleTabs } from '../core/access.js';
+import { moduleVisible, moduleHref, visibleTabs } from '../core/access.js';
 import { icon } from '../core/icons.js';
 import { navigate } from '../core/router.js';
 import { h, cx, fill } from '../ui/html.js';
-import { photoAvatar } from '../ui/avatar.js';
 import { emptyState } from '../ui/empty-state.js';
-import { pillClass } from '../ui/pill.js';
-import { openNewOfficer } from '../sections/officer-new.js';
-import { officerName, personName } from '../sections/officer-names.js';
 
-// the screens the person may open (core/access.js), and New Officer when they may add
+// the screens the person may open (core/access.js)
 function screens() {
   const out = [];
   AREAS.forEach((area) => area.modules.filter(moduleVisible).forEach((m) => {
     if (m.tabs && m.tabs.length) {
       visibleTabs(m).forEach((t) => out.push({ label: `${m.short} · ${t.label}`, words: `${m.label} ${t.label}`, href: t.route, icon: t.icon || m.icon }));
     } else {
-      out.push({ label: m.label, words: `${m.label} ${m.short}`, href: moduleHref(m), icon: m.icon, soon: !!m.soon });
+      out.push({ label: m.label, words: `${m.label} ${m.short}`, href: moduleHref(m), icon: m.icon });
     }
   }));
-  if (can('officers.new', 'add')) out.splice(1, 0, { label: 'New Officer', words: 'new officer add create enlist', icon: 'user-plus', run: () => openNewOfficer() });
   // the guide is for everyone
   out.push({ label: 'User Guide', words: 'user guide help manual how to instructions', href: 'guide', icon: 'book-open' });
   return out;
 }
-
-// officers are found when the person may open the lists and the record
-const findsOfficers = () => can('officers.list') && can('officers.edit');
 
 let open = null;
 
@@ -45,18 +35,15 @@ export function openPalette() {
   if (open) { open.input.focus(); return; }
   const all = screens();
   let items = [];
-  let officers = [];
   let at = 0;
-  let timer = null;
-  let token = 0;
   const lastFocus = document.activeElement;
 
   const input = h('input', {
     type: 'text',
     autocomplete: 'off',
     spellcheck: 'false',
-    placeholder: findsOfficers() ? 'Search officers and screens' : 'Search screens',
-    'aria-label': findsOfficers() ? 'Search officers and screens' : 'Search screens',
+    placeholder: 'Search screens',
+    'aria-label': 'Search screens',
     role: 'combobox',
     'aria-expanded': 'true',
     'aria-controls': 'palette-results',
@@ -87,7 +74,6 @@ export function openPalette() {
   function close() {
     if (!open) return;
     open = null;
-    clearTimeout(timer);
     overlay.remove();
     document.querySelectorAll('[data-shell]').forEach((n) => { n.inert = false; });
     document.removeEventListener('keydown', onKey, true);
@@ -97,48 +83,37 @@ export function openPalette() {
   function activate(item) {
     if (!item) return;
     close();
-    if (item.run) item.run();
-    else navigate(`#${item.href}`);
+    navigate(`#${item.href}`);
   }
 
   function draw() {
     const q = input.value.trim().toLowerCase();
-    const found = all.filter((s) => !q || `${s.label} ${s.words}`.toLowerCase().includes(q)).slice(0, q ? 8 : 6);
-    const people = officers.map((r) => ({ label: officerName(r), sub: `${r.service_number} · ${r.status === 'former' ? 'Former' : r.current_ship_name || 'Current'}`, href: `officers/edit/${encodeURIComponent(r.service_number)}`, officer: r }));
-    const groups = [['Screens', found], ['Officers', people]].filter(([, list]) => list.length);
-    items = groups.flatMap(([, list]) => list);
+    items = all.filter((s) => !q || `${s.label} ${s.words}`.toLowerCase().includes(q)).slice(0, q ? 8 : 6);
     at = Math.max(0, Math.min(at, items.length - 1));
     if (!items.length) {
-      fill(results, emptyState({ icon: 'search', title: 'Nothing Matches', text: 'Try a Service No, a surname or a screen.' }));
+      fill(results, emptyState({ icon: 'search', title: 'Nothing Matches', text: 'Try the name of a screen.' }));
       input.removeAttribute('aria-activedescendant');
       return;
     }
-    let n = -1;
-    fill(results, groups.map(([label, list]) => h('div', { role: 'group', 'aria-label': label }, [
-      h('div', { className: 'px-2 pb-1 pt-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground', text: label }),
-      ...list.map((it) => {
-        n += 1;
-        const i = n;
+    fill(results, h('div', { role: 'group', 'aria-label': 'Screens' }, [
+      h('div', { className: 'px-2 pb-1 pt-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground', text: 'Screens' }),
+      ...items.map((it, i) => {
         const on = i === at;
         return h('a', {
           id: `palette-item-${i}`,
-          href: it.href ? `#${it.href}` : '#',
+          href: `#${it.href}`,
           role: 'option',
           'aria-selected': String(on),
           className: cx('flex items-center gap-3 rounded-ctl px-2 py-2 text-sm', on ? 'bg-secondary/10' : 'hover:bg-subtle'),
           onClick: (e) => { e.preventDefault(); activate(it); },
           onMousemove: () => { if (at !== i) { at = i; paintActive(); } },
         }, [
-          it.officer ? photoAvatar(personName(it.officer), it.officer.passport_photo_url, 'xs') : h('span', { className: 'flex h-8 w-8 flex-none items-center justify-center rounded-ctl bg-muted text-muted-foreground' }, icon(it.icon)),
-          h('span', { className: 'min-w-0 flex-1' }, [
-            h('b', { className: 'block truncate font-medium', text: it.label }),
-            it.sub ? h('span', { className: 'block truncate text-xs text-muted-foreground', text: it.sub }) : null,
-          ]),
-          it.soon ? h('span', { className: pillClass('neutral'), text: 'Soon' }) : null,
+          h('span', { className: 'flex h-8 w-8 flex-none items-center justify-center rounded-ctl bg-muted text-muted-foreground' }, icon(it.icon)),
+          h('span', { className: 'min-w-0 flex-1' }, h('b', { className: 'block truncate font-medium', text: it.label })),
           h('span', { className: cx('text-muted-foreground', !on && 'invisible'), dataset: { arrow: '' } }, icon('chevron-right')),
         ]);
       }),
-    ])));
+    ]));
     paintActive();
   }
 
@@ -154,20 +129,6 @@ export function openPalette() {
     });
   }
 
-  async function findOfficers() {
-    if (!findsOfficers()) return;
-    const q = input.value.trim();
-    const mine = ++token;
-    try {
-      const res = await api.get(`/api/officers?${new URLSearchParams({ status: 'all', q, page: '1', pageSize: q ? '6' : '4', sortBy: q ? 'surname' : 'service_number' })}`);
-      if (mine !== token || !open) return;
-      officers = res.data || [];
-      draw();
-    } catch (_) {
-      if (mine === token) { officers = []; draw(); }
-    }
-  }
-
   function onKey(e) {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); if (items.length) { at = (at + 1) % items.length; paintActive(); } }
@@ -179,8 +140,6 @@ export function openPalette() {
   input.addEventListener('input', () => {
     at = 0;
     draw();
-    clearTimeout(timer);
-    timer = setTimeout(findOfficers, 200);
   });
   scrim.addEventListener('click', close);
   closeBtn.addEventListener('click', close);
@@ -192,7 +151,6 @@ export function openPalette() {
   // focus at once, so keys typed straight after Ctrl K land in the box
   input.focus();
   draw();
-  findOfficers();
 }
 
 export function closePalette() {

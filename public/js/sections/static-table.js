@@ -1,14 +1,12 @@
 /*
- * static-table: the screen of every Static Table (Branch, Ships, Training ...): one searchable
+ * static-table: the screen of every Static Table (Rank, States, Local Government ...): one searchable
  * list, 25 rows a page from the server, and Add and Edit in a dialog (a bottom sheet on a phone).
  * It draws any table from the columns the API sends (GET /api/tables/<slug>/meta, built from
  * src/modules/tables/tables.config.js), so a new table or column needs no change here.
  *
  *   mountStaticTable(outlet, { slug, info })      (the page's `view` in core/nav.js)
  *
- * A table whose list shows only some of its columns (`details` in its meta: Country) opens a row in View Details
- * (every field as label and value rows, with Edit) instead of the edit dialog. A field that may stay empty says
- * "(Optional)" in Add and Edit.
+ * A field that may stay empty says "(Optional)" in Add and Edit.
  *
  * Print List (the list as a PDF in the app's own preview, following the search) shows for anyone who may view
  * the table. Add, Edit and Delete show only with the table's own grant (`tables.<slug>` add, edit, delete);
@@ -18,63 +16,20 @@
  */
 import { api } from '../core/api.js';
 import { can } from '../core/access.js';
-import { icon } from '../core/icons.js';
 import { invalidateLookups } from '../core/lookups.js';
-import { h, cx } from '../ui/html.js';
+import { h } from '../ui/html.js';
 import { pageHeader } from '../ui/page-header.js';
 import { toolbar } from '../ui/toolbar.js';
 import { listView } from '../ui/list-view.js';
 import { button } from '../ui/button.js';
-import { pill, pillClass } from '../ui/pill.js';
+import { pill } from '../ui/pill.js';
 import { field, textInput, selectInput, setFieldErrors, clearFieldErrors } from '../ui/field.js';
-import { facts } from '../ui/facts.js';
 import { openDialog } from '../ui/dialog.js';
 import { confirmDialog } from '../ui/confirm.js';
 import { toast } from '../ui/toast.js';
 import { openPdfPreview } from '../ui/pdf-preview.js';
 
 const STATUS = [{ value: '1', label: 'Active' }, { value: '0', label: 'Inactive' }];
-
-/** A multi-pick: the picked rows as removable chips and a dropdown to add one; none picked means all. */
-function multiPick(column, rows, picked, disabled) {
-  let ids = (picked || []).map(Number);
-  const chips = h('div', { className: 'mb-2 flex flex-wrap gap-1.5', dataset: { chips: column.key } });
-  const pickName = `${column.key}__pick`;
-  const addLabel = `Add ${column.label.replace(/s$/, '')}`;
-  const pickable = () => rows.filter((r) => r.active && !ids.includes(r.id)).map((r) => ({ value: r.id, label: r.name }));
-  const picker = disabled ? null : selectInput({ name: pickName, options: pickable(), value: '', placeholder: addLabel });
-  const nameOf = (id) => (rows.find((r) => r.id === id) || { name: `#${id}` }).name;
-
-  function drawChips() {
-    chips.replaceChildren(...(ids.length
-      ? ids.map((id) => h('button', {
-        type: 'button',
-        className: cx(pillClass('info'), 'gap-1.5 py-1', disabled ? 'cursor-default' : 'hover:bg-error-soft hover:text-error'),
-        'aria-label': disabled ? nameOf(id) : `Remove ${nameOf(id)}`,
-        disabled,
-        onClick: () => { ids = ids.filter((x) => x !== id); sync(); },
-      }, [nameOf(id), disabled ? null : icon('x', 'icon h-3 w-3')]))
-      : [pill(`All ${column.label}`, 'neutral')]));
-  }
-  function sync() {
-    drawChips();
-    if (!picker) return;
-    const live = el.querySelector(`[name="${CSS.escape(pickName)}"]`);
-    if (!live) return;
-    const fresh = selectInput({ name: pickName, options: pickable(), value: '', placeholder: addLabel });
-    live.innerHTML = fresh.innerHTML;
-    live.value = '';
-  }
-  const el = h('div', { dataset: { multi: column.key } }, [chips, picker]);
-  el.addEventListener('change', (e) => {
-    const n = e.target.getAttribute && e.target.getAttribute('name');
-    if (n !== pickName || !e.target.value) return;
-    ids = [...ids, Number(e.target.value)];
-    sync();
-  });
-  drawChips();
-  return { el, get: () => ids.slice() };
-}
 
 /** The dropdown rows of a ref column: the active ones, and the row this record holds even if inactive. */
 function refOptions(rows, heldId) {
@@ -88,7 +43,7 @@ export async function mountStaticTable(outlet, { slug, info } = {}) {
   const allow = { add: can(screen, 'add'), edit: can(screen, 'edit'), del: can(screen, 'delete') };
   const base = `/api/tables/${slug}`;
   const meta = (await api.get(`${base}/meta`)).data;
-  // the list shows the demo's columns and the code, the name first
+  // the list shows the listed columns, the name first
   const listed = meta.columns.filter((c) => c.list).sort((a, b) => (b.key === 'name') - (a.key === 'name'));
   const cellOf = (c, row) => {
     if (c.type === 'ref') return row[c.name];
@@ -106,7 +61,7 @@ export async function mountStaticTable(outlet, { slug, info } = {}) {
     onClick: () => openPdfPreview({
       url: `${base}/print?q=${encodeURIComponent(tb.values().q || '')}`,
       title: `${meta.title}: List`,
-      filename: `NAVPERS_${slug}_list.pdf`,
+      filename: `NAVY-LEDGER_${slug}_list.pdf`,
     }),
   });
   const header = pageHeader({ title: info ? info.title : meta.title, subtitle: info ? info.subtitle : '', actions: addButton ? [printButton, addButton] : [printButton] });
@@ -126,16 +81,13 @@ export async function mountStaticTable(outlet, { slug, info } = {}) {
       label: '',
       headClassName: 'w-24',
       className: 'text-right',
-      render: (row) => button({ label: allow.edit ? 'Edit' : 'View', icon: allow.edit ? 'pencil' : 'eye', variant: 'ghost', ariaLabel: `${allow.edit ? 'Edit' : 'View'} ${row.name}`, onClick: () => (allow.edit || !meta.details ? openForm(row) : openDetails(row)) }),
+      render: (row) => button({ label: allow.edit ? 'Edit' : 'View', icon: allow.edit ? 'pencil' : 'eye', variant: 'ghost', ariaLabel: `${allow.edit ? 'Edit' : 'View'} ${row.name}`, onClick: () => openForm(row) }),
     },
   ];
-  // a row opens View Details (a table whose list shows only some columns) or its dialog
-  const openRow = (row) => (meta.details ? openDetails(row) : openForm(row));
-
   const lv = listView({
     columns,
     load: ({ page }) => api.get(`${base}?q=${encodeURIComponent(tb.values().q || '')}&page=${page}`),
-    onPick: (row) => openRow(row),
+    onPick: (row) => openForm(row),
     card: {
       title: (row) => row.name,
       subtitle: (row) => listed.slice(1).map((c) => cellOf(c, row)).filter((v) => v !== null && v !== undefined && v !== '').join(' · '),
@@ -146,32 +98,6 @@ export async function mountStaticTable(outlet, { slug, info } = {}) {
   });
 
   outlet.replaceChildren(header, tb.el, lv.el);
-
-  // ---- View Details: every field as label and value rows, the Status, and Edit
-  async function openDetails(row) {
-    let full;
-    try {
-      full = (await api.get(`${base}/${row.id}`)).data;
-    } catch (err) {
-      toast(err.message || 'Could not open it.', 'error');
-      return;
-    }
-    const value = (c) => {
-      if (c.type === 'ref') return full[c.name];
-      if (c.type === 'bool') return full[c.key] ? 'Yes' : 'No';
-      return full[c.key];
-    };
-    const rows = meta.columns.filter((c) => c.type !== 'multi').map((c) => [c.label, value(c)]);
-    rows.push(['Status', pill(full.is_active ? 'Active' : 'Inactive', full.is_active ? 'success' : 'neutral')]);
-    const note = full.in_use
-      ? h('p', { className: 'rounded-ctl bg-info-soft px-3 py-2 text-sm text-info', role: 'note' }, `In use: ${full.usage.map((u) => u.text).join(', ')}.`)
-      : null;
-    const dlg = openDialog({ title: `${meta.item}: ${full.name}`, size: 'md', body: h('div', { className: 'space-y-4' }, [facts(rows), note]) });
-    dlg.setFooter([
-      button({ label: 'Close', variant: 'outline', onClick: () => dlg.close() }),
-      allow.edit ? button({ label: 'Edit', icon: 'pencil', variant: 'primary', onClick: () => { dlg.close(); openForm(row); } }) : null,
-    ]);
-  }
 
   // ---- the dialog: add (row null) or edit / view
   async function openForm(row) {
@@ -185,20 +111,14 @@ export async function mountStaticTable(outlet, { slug, info } = {}) {
       }
     }
     const readOnly = row ? !allow.edit : !allow.add;
-    const multis = {};
 
     const controls = meta.columns.map((c) => {
       const raw = full ? full[c.key] : undefined;
       let control;
-      if (c.type === 'multi') {
-        multis[c.key] = multiPick(c, meta.options[c.key] || [], full ? full[c.key] : [], readOnly);
-        control = multis[c.key].el;
-      } else if (c.type === 'ref') {
+      if (c.type === 'ref') {
         control = selectInput({ name: c.key, options: refOptions(meta.options[c.key] || [], raw), value: raw ?? '', placeholder: c.blank || '-- Select --', disabled: readOnly });
       } else if (c.type === 'bool') {
         control = selectInput({ name: c.key, options: [{ value: '1', label: 'Yes' }, { value: '0', label: 'No' }], value: full ? String(raw ? 1 : 0) : '0', placeholder: null, disabled: readOnly });
-      } else if (c.type === 'virtual') {
-        return null;
       } else if (c.type === 'select') {
         control = selectInput({ name: c.key, options: c.options, value: raw ?? '', placeholder: '-- Select --', disabled: readOnly });
       } else if (c.type === 'number') {
@@ -206,7 +126,7 @@ export async function mountStaticTable(outlet, { slug, info } = {}) {
       } else {
         control = textInput({ name: c.key, value: raw ?? '', maxlength: c.max, disabled: readOnly, autocomplete: 'off', className: c.upper ? 'uppercase placeholder:normal-case' : '' });
       }
-      return field({ label: c.label, optional: !c.required && c.type !== 'bool', control, hint: c.hint, className: c.type === 'multi' || c.hint ? 'col-span-2 phone:col-span-1' : '' });
+      return field({ label: c.label, optional: !c.required && c.type !== 'bool', control, hint: c.hint, className: c.hint ? 'col-span-2 phone:col-span-1' : '' });
     });
     const status = field({ label: 'Status', control: selectInput({ name: 'is_active', options: STATUS, value: full ? String(full.is_active ? 1 : 0) : '1', placeholder: null, disabled: readOnly }) });
 
@@ -215,7 +135,7 @@ export async function mountStaticTable(outlet, { slug, info } = {}) {
         `In use: ${full.usage.map((u) => u.text).join(', ')}. It cannot be deleted; make it Inactive to take it out of the dropdowns.`)
       : null;
 
-    const form = h('form', { className: 'grid grid-cols-2 gap-4 phone:grid-cols-1', novalidate: true, autocomplete: 'off' }, [...controls.filter(Boolean), status, note]);
+    const form = h('form', { className: 'grid grid-cols-2 gap-4 phone:grid-cols-1', novalidate: true, autocomplete: 'off' }, [...controls, status, note]);
     const dlg = openDialog({
       title: row ? `${readOnly ? '' : 'Edit '}${meta.item}` : `Add ${meta.item}`,
       size: 'md',
@@ -231,8 +151,6 @@ export async function mountStaticTable(outlet, { slug, info } = {}) {
     function payload() {
       const body = {};
       meta.columns.forEach((c) => {
-        if (c.type === 'virtual') return;
-        if (c.type === 'multi') { body[c.key] = multis[c.key].get(); return; }
         const el = form.querySelector(`[name="${CSS.escape(c.key)}"]`);
         body[c.key] = el ? el.value : '';
       });

@@ -5397,7 +5397,7 @@ Object.assign(PART_ACT, {
   },
   'batch-reverse': (el) => {
     const x = batchById(el.dataset.id);
-    askReason('Reverse Payroll Month', `Every posting of ${SOURCES[x.source]}, ${className(x.cls)}, ${period.label(x.period)} is reversed in ${period.label('202612')}, the open month, once a second person approves.`, 'Send for Approval', (reason) => {
+    askReason('Reverse Payroll Month', `Every posting of ${SOURCES[x.source]}, ${className(x.cls)}, ${period.label(x.period)} is reversed in ${openMonth(fundNow())}, the open month, once a second person approves.`, 'Send for Approval', (reason) => {
       confirmIdentity(`Ask for ${SOURCES[x.source]}, ${className(x.cls)}, ${period.label(x.period)} to be reversed.`, 'Send Reversal', () => {
         x.reversal = { enteredBy: ME.username, on: TODAY, reason };
         changed('Reversal sent for approval.');

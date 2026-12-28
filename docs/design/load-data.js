@@ -1,0 +1,20 @@
+// The demo's data and books, loaded in Node exactly as the demo runs them, with the app's own money and period.
+const fs = require('node:fs');
+const path = require('node:path');
+const money = require('../../src/shared/money');
+const period = require('../../src/shared/period');
+
+const SCRIPTS = ['demo/00-data.js', 'demo/05-books.js'];
+const NAMES = [
+  'TODAY', 'USERS', 'RANKS', 'BANKS', 'CLASSES', 'SOURCES', 'rankName', 'className', 'userName', 'sum', 'buildBook', 'classifyBatch', 'postingFor', 'postBatch',
+  'postedLines', 'balances', 'balanceOf', 'totalUnder', 'trialBalance', 'history', 'surplus', 'sided', 'memberAccounts', 'statement', 'contributionMonth',
+  'discrepancies', 'monthEndChecks', 'dashboardFigures',
+];
+
+function loadData() {
+  const source = SCRIPTS.map((file) => fs.readFileSync(path.join(__dirname, file), 'utf8')).join('\n');
+  // eslint-disable-next-line no-new-func
+  return new Function('money', 'period', `${source}\nreturn { ${NAMES.join(', ')} };`)(money, period);
+}
+
+module.exports = { loadData, money, period };

@@ -51,6 +51,9 @@ into it), enter the 6-digit code, and save the ten recovery codes shown once. Ev
 | `school` | School Officer |
 | `auditor` | Auditor (view only) |
 
+Each of them has **My Profile** in the account menu: their photo, phone and e-mail, password, two-step sign-in and
+recovery codes, and the places they are signed in.
+
 ## Settings in `.env`
 
 | Setting | What it is |
@@ -61,7 +64,7 @@ into it), enter the 6-digit code, and save the ten recovery codes shown once. Ev
 | `ENCRYPTION_KEY_FILE` (or `ENCRYPTION_KEY_<n>`) | The key for two-step sign-in secrets; production does not start without it |
 | `BACKUP_KEY`, `BACKUP_DIR`, `BACKUP_KEEP_DAYS` | The nightly encrypted backup |
 | `SESSION_IDLE_MINUTES` | Minutes without use before the screen locks |
-| `UPLOAD_DIR`, `MAX_DOC_SIZE_MB`, `MAX_EXCEL_SIZE_MB` | Uploaded files |
+| `UPLOAD_DIR`, `MAX_DOC_SIZE_MB`, `MAX_EXCEL_SIZE_MB` | Uploaded files, account photos included |
 | `PDF_*` | Printouts (Chromium); see `.env.example` |
 | `SMTP_*`, `MAIL_FROM`, `MAIL_DIR` | E-mail; without `SMTP_HOST` development writes it to `storage/mail/` and production sends nothing |
 

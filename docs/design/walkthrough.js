@@ -249,6 +249,15 @@ async function flows(browser) {
   await toasted(tab, /approval/i, 'a balanced document is sent for approval');
   await view(tab, /Walkthrough transfer/, 'it is in the list');
 
+  // an amount with no account is not kept, even as a draft
+  await go(tab, 'accounts/documents', 'accountant');
+  await act(tab, 'doc-new', '[data-kind="journal"]');
+  await page.fill('[data-doc-field="ref"]', 'MEMO-2');
+  await page.fill('[data-doc-field="narration"]', 'Walkthrough draft');
+  await page.locator('#dialog [data-line-field="dr"][data-i="0"]').fill('10.00');
+  await act(tab, 'doc-save');
+  await dialog(tab, /Choose the account|at least two lines/, 'a line without an account is not saved');
+
   // a posted document is reversed, never edited
   const posted = BOOK.docs.find((d) => d.ref === 'VCH-1020' && d.fund === 'NVP').id;
   await go(tab, 'accounts/documents', 'accountant');

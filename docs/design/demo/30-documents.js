@@ -174,9 +174,11 @@ function headerProblem() {
   return '';
 }
 function storeDocument(status) {
-  const problem = headerProblem() || (status === 'waiting' ? editProblem() : editTotals().bad ? editProblem() : '');
+  // a draft may be unfinished, but never holds a line without an account or an amount that cannot be read
+  const unfit = editTotals().bad || editing.lines.some((l) => !l.acct && (l.dr || l.cr));
+  const problem = headerProblem() || (status === 'waiting' || unfit ? editProblem() : '');
   if (problem) { editing.error = problem; redrawEditor(); document.getElementById('dialog-body').scrollTop = 0; return; }
-  const lines = editing.lines.filter((l) => l.acct || l.dr || l.cr).map((l) => ({ acct: l.acct || fundNow().bank, dr: safeKobo(l.dr), cr: safeKobo(l.cr), memo: l.memo.trim() }));
+  const lines = editing.lines.filter((l) => l.acct).map((l) => ({ acct: l.acct, dr: safeKobo(l.dr), cr: safeKobo(l.cr), memo: l.memo.trim() }));
   const iso = dmyToIso(editing.date);
   const head = { ref: editing.ref.trim(), narration: editing.narration.trim(), date: iso, period: iso.slice(0, 4) + iso.slice(5, 7), lines, status, enteredBy: ME.username, enteredOn: TODAY, sentOn: status === 'waiting' ? TODAY : '', approvedBy: '', approvedOn: '', rejectedBy: '', rejectedOn: '', reason: '' };
   let d = editing.id ? docById(editing.id) : null;

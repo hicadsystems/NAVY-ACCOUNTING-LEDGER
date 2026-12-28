@@ -29,6 +29,10 @@ A tab shows only with its permission: Parent, Guardian and To Link ask for `scho
 Processing, Utility and Static Table. Where this report below says otherwise (Utility, Static Table, `school/terms`,
 `school/setup`), this table counts.
 
+A page's own tabs now move as the module's tabs do: the one that is opened comes to the middle of a row that
+overflows (the owner asked for it). The app's `js/ui/tabs.js` only brings it to the nearest edge, so it needs the same
+line as `js/shell/module-tabs.js`.
+
 The app's own menu (`nav.js`) must keep its scroll position, since an Administrator's menu is now longer than a
 900 px screen.
 

@@ -755,6 +755,13 @@ async function schoolTabPages(browser) {
       await go(tab, route, 'school');
       for (const one of to) {
         await inTab(tab, key, one);
+        const seen = await tab.page.evaluate(() => {
+          const strip = document.querySelector('#view [role="tablist"]');
+          const [row, on] = [strip, strip.querySelector('[aria-selected="true"]')].map((el) => el.getBoundingClientRect());
+          const end = strip.scrollLeft < 1 || strip.scrollLeft + strip.clientWidth > strip.scrollWidth - 1.5;
+          return on.left >= row.left - 1 && on.right <= row.right + 1 && (end || Math.abs((on.left + on.right) - (row.left + row.right)) < 4);
+        });
+        check(seen, `${route} ${one} ${width} ${theme}: the open tab is brought to the middle of its row`);
         await looksRight(tab, `${route} ${one} ${width} ${theme}`);
         if (SHOTS) await tab.page.screenshot({ path: path.join(SHOTS, `${route.replace(/\//g, '-')}-${one}-${width}-${theme}.png`) });
       }

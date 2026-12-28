@@ -11520,6 +11520,16 @@ function renderFund() {
     <div id="fund-menu" role="menu" class="absolute left-0 top-full z-40 mt-1 hidden w-72 rounded-card border border-border/70 bg-popover p-1 text-popover-foreground shadow-pop">${fundItems()}</div>`;
 }
 
+// a page's own tabs move as the module's tabs do: the open one comes to the middle of a row that overflows
+function showOpenTab() {
+  document.querySelectorAll('#view [role="tablist"]').forEach((strip) => {
+    const on = strip.querySelector('[aria-selected="true"]');
+    if (!on || strip.scrollWidth <= strip.clientWidth) return;
+    const [row, tab] = [strip, on].map((el) => el.getBoundingClientRect());
+    strip.scrollLeft += tab.left - row.left - (row.width - tab.width) / 2;
+  });
+}
+
 function render() {
   route = location.hash.replace(/^#\/?/, '') || 'dashboard';
   const view = viewFor(route);
@@ -11531,6 +11541,7 @@ function render() {
   else if (state.pageState === 'error') html = errorView(info.title);
   else html = view();
   $('#view').innerHTML = stateBanner() + html;
+  showOpenTab();
   renderRail(route);
   const detail = DETAIL.find(([re]) => re.test(route));
   renderTabs(detail ? detail[1] : route);

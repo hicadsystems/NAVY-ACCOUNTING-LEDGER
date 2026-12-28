@@ -27,6 +27,7 @@ const audit = require('../../shared/audit');
 const settings = require('../../shared/settings');
 const passwords = require('../../shared/password');
 const { initials } = require('../../shared/initials');
+const { photoUrl } = require('../../shared/account-photo');
 const authRepo = require('./auth.repo');
 const twoFactor = require('./auth.twofactor');
 const { validationError, unauthorized, forbidden, conflict, AppError } = require('../../shared/errors');
@@ -60,6 +61,7 @@ function formatUserDto(row) {
     username: row.username,
     fullName: row.full_name,
     initials: initials(row.full_name, row.username),
+    photo: photoUrl(row),
     role: row.role_name,
     roleId: row.role_id,
     fullAccess: !!row.full_access,

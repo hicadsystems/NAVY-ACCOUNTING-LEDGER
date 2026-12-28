@@ -2,6 +2,8 @@
 
 const auditRepo = require('./audit.repo');
 const { ACTIONS } = require('../../shared/audit');
+const { photoUrl } = require('../../shared/account-photo');
+const { initials } = require('../../shared/initials');
 const { validationError, notFound, badRequest } = require('../../shared/errors');
 
 const PAGE_SIZE = 25;
@@ -57,6 +59,8 @@ function toItem(r) {
     userId: r.user_id,
     username: r.username,
     fullName: r.full_name || null,
+    initials: initials(r.full_name, r.username),
+    photo: photoUrl(r),
     action: r.action,
     table: r.table_name,
     recordId: r.record_id,

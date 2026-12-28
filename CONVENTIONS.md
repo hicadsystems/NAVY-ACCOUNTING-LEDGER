@@ -162,7 +162,7 @@ A new module folder is **money code** to `npm run check` until `scripts/check.js
 
 - **Every route is guarded** with `requirePrivilege(screen, action)` or `requireAnyPrivilege(...)` after
   `requireAuth`; without the grant the answer is 403 `FORBIDDEN`. The server does not start when a module has an
-  unguarded route (only `auth` and the guide are `public` to the loader, and guard themselves).
+  unguarded route (only `auth`, `profile` and the guide are `public` to the loader, and guard themselves).
 - `requireAuth` reads the session, user, role and privileges on every request: `req.user`, `req.can(screen, action)`
   and `req.actor`, so a change of role applies at once.
 - **The screens hide what a person may not do** (`js/core/access.js`, `can(screen, action)`); the server still checks.
@@ -189,6 +189,15 @@ A new module folder is **money code** to `npm run check` until `scripts/check.js
   the account exists; it never turns two-step sign-in off. Accounts are deactivated, never deleted, and the last active Administrator is protected.
 - **The session lock** locks after `SESSION_IDLE_MINUTES` without use (default 15) or from the account menu; only the
   password unlocks it, the server answers 423 while locked, and every open tab follows.
+
+- **My Profile** (`modules/profile`) asks no privilege and acts only on the account of the session: no route takes a
+  user id, and an open session is named to the browser by a reference, never its id. A page every signed-in person
+  may open is `open: true` in `nav.js`; its guide sections go to everyone.
+- **A person's picture** is decided by `src/shared/account-photo.js` (`photoUrl(row)`), from the users row. An answer
+  that names a person sends it as `photo`; screens draw it with `avatar({ src })` or `byline()` (`js/ui`), initials
+  when there is none. A photo is a square JPEG the browser drew, checked again by content on the server
+  (`modules/profile/profile.photo.js`) and stripped of all metadata (`profile.jpeg.js`), kept under
+  `UPLOAD_DIR/photos` with a random name.
 
 ## Static Tables
 

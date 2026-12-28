@@ -4,7 +4,7 @@
  * Cutting the guide to one reader. Everything the guide, the Ctrl+H panel, the search, the pictures and the
  * PDF book send is made here, from the person's own privileges, so nobody is ever sent a part they may not
  * use:
- *   - a section about a screen goes only to someone who may open that screen;
+ *   - a section about a screen goes only to someone who may open that screen (an open page: to everyone);
  *   - a section, task, step, note, list item or table row with `needs` goes only to someone who holds every one;
  *   - steps are numbered again after the cut;
  *   - a link to a screen the reader may not open, or to a part they do not receive, becomes plain words;
@@ -18,10 +18,10 @@ const nav = require('./guide.nav');
 
 function readerOf(user) {
   const holds = (needs) => needs.every((n) => can(user, n.screen, n.action));
-  const opens = (screen) => can(user, screen, nav.openAction(screen));
+  const opens = (screen) => nav.isOpen(screen) || can(user, screen, nav.openAction(screen));
   const addressOpens = (route) => {
     const page = nav.pageFor(route);
-    return !!page && page.screen !== 'soon' && can(user, page.screen, page.action || 'view');
+    return !!page && page.screen !== 'soon' && (!!page.open || can(user, page.screen, page.action || 'view'));
   };
   return { holds, opens, addressOpens };
 }

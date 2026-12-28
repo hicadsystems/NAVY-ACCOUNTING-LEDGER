@@ -46,8 +46,9 @@ async function main() {
   try {
     const r = await backup.create({ now });
     const files = `${r.uploads} uploaded ${r.uploads === 1 ? 'file' : 'files'}`;
+    const leftOut = r.leftOut ? `; ${r.leftOut} removed while it ran ${r.leftOut === 1 ? 'was' : 'were'} left out` : '';
     const removed = r.removed.length ? `; removed ${r.removed.length} older than the keep days` : '';
-    console.log(`[navy-ledger] Backup made: ${path.basename(r.file)} (${kb(r.bytes)}; the database, ${files})${removed}.`);
+    console.log(`[navy-ledger] Backup made: ${path.basename(r.file)} (${kb(r.bytes)}; the database, ${files}${leftOut})${removed}.`);
     return 0;
   } catch (err) {
     console.error(`[navy-ledger] The nightly backup FAILED: ${err.message}`);

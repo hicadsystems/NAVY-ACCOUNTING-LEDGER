@@ -15,6 +15,7 @@ const db = require('../../db');
 const audit = require('../../shared/audit');
 const password = require('../../shared/password');
 const { initials } = require('../../shared/initials');
+const { photoUrl } = require('../../shared/account-photo');
 const usersRepo = require('./users.repo');
 const accessRepo = require('../access/access.repo');
 const accessRules = require('../access/access.rules');
@@ -36,6 +37,7 @@ function toDto(r, beyond) {
     username: r.username,
     fullName: r.full_name,
     initials: initials(r.full_name, r.username),
+    photo: photoUrl(r),
     roleId: r.role_id,
     role: r.role_name,
     fullAccess: !!r.full_access,
@@ -312,4 +314,4 @@ async function unlock(idRaw, actor) {
   return get(id, actor);
 }
 
-module.exports = { list, get, meta, lookup, create, update, setActive, resetPassword, resetTwoFactor, unlock };
+module.exports = { list, get, meta, lookup, create, update, setActive, resetPassword, resetTwoFactor, unlock, EMAIL, PHONE };

@@ -15,6 +15,8 @@ import { listView } from '../ui/list-view.js';
 import { button } from '../ui/button.js';
 import { pill } from '../ui/pill.js';
 import { facts } from '../ui/facts.js';
+import { byline } from '../ui/byline.js';
+import { avatar } from '../ui/avatar.js';
 import { field, textInput, selectInput, setFieldError, clearFieldErrors } from '../ui/field.js';
 import { openDialog } from '../ui/dialog.js';
 import { emptyState } from '../ui/empty-state.js';
@@ -23,6 +25,7 @@ import { rowTooltip, stamp } from './admin-common.js';
 
 const TONE = { INSERT: 'success', UPDATE: 'info', DELETE: 'error', 'SIGN IN': 'neutral', 'SIGN OUT': 'neutral', LOCK: 'warning', UNLOCK: 'warning' };
 const actionPill = (a) => pill(a, TONE[a] || 'neutral');
+const performer = (e) => byline({ username: e.username, name: e.fullName, initials: e.initials, photo: e.photo });
 export async function mountAdminAudit(outlet, { info } = {}) {
   const options = (await api.get('/api/audit/filters')).data;
   let applied = {};
@@ -54,7 +57,7 @@ export async function mountAdminAudit(outlet, { info } = {}) {
       { key: 'action', label: 'Action', render: (e) => actionPill(e.action) },
       { key: 'table', label: 'Table', render: (e) => (e.table ? h('span', { className: 'font-mono text-xs', text: e.table }) : '-') },
       { key: 'recordId', label: 'Record', render: (e) => e.recordId || '-', className: 'font-semibold text-foreground' },
-      { key: 'username', label: 'By' },
+      { key: 'username', label: 'By', render: performer },
     ],
     load: ({ page }) => {
       const qs = new URLSearchParams({ page: String(page), ...applied });
@@ -62,6 +65,7 @@ export async function mountAdminAudit(outlet, { info } = {}) {
     },
     onPick: (e) => openEntry(e),
     card: {
+      avatarNode: (e) => avatar({ name: e.fullName || e.username, initials: e.initials, src: e.photo, size: 'md' }),
       title: (e) => `${e.recordId || e.table || e.action}${e.table ? ` · ${e.table}` : ''}`,
       subtitle: (e) => `${stamp(e.time)} · ${e.username}`,
       aside: (e) => actionPill(e.action),
@@ -127,7 +131,7 @@ export async function mountAdminAudit(outlet, { info } = {}) {
     const body = h('div', { className: 'space-y-4' }, [
       h('div', { className: 'flex flex-wrap items-center gap-2' }, [actionPill(entry.action), h('span', { className: 'text-sm text-muted-foreground', text: stamp(entry.time) })]),
       facts([
-        ['Performed By', entry.fullName ? `${entry.username} · ${entry.fullName}` : entry.username],
+        ['Performed By', performer({ ...entry, username: entry.fullName ? `${entry.username} · ${entry.fullName}` : entry.username })],
         ['Table', entry.table],
         ['Record', entry.recordId],
         ['IP Address', entry.ip],

@@ -56,7 +56,14 @@ export async function mountAdminUsers(outlet, { info } = {}) {
   const lv = listView({
     columns: [
       { key: 'username', label: 'User Name', className: 'font-semibold text-foreground' },
-      { key: 'fullName', label: 'Name' },
+      {
+        key: 'fullName',
+        label: 'Name',
+        render: (u) => h('span', { className: 'inline-flex items-center gap-2' }, [
+          avatar({ name: u.fullName, initials: u.initials, src: u.photo, size: 'xs', className: 'shadow-none ring-0' }),
+          h('span', { text: u.fullName }),
+        ]),
+      },
       { key: 'role', label: 'Role', render: (u) => pill(u.role, u.fullAccess ? 'warning' : 'info') },
       { key: 'isActive', label: 'Status', render: (u) => statusPill(u.isActive) },
     ],
@@ -70,7 +77,7 @@ export async function mountAdminUsers(outlet, { info } = {}) {
     },
     onPick: (u) => openAccount(u),
     card: {
-      avatarNode: (u) => avatar({ name: u.fullName, initials: u.initials, size: 'md' }),
+      avatarNode: (u) => avatar({ name: u.fullName, initials: u.initials, src: u.photo, size: 'md' }),
       title: (u) => u.fullName,
       subtitle: (u) => `${u.username} · ${u.role}`,
       aside: (u) => statusPill(u.isActive),

@@ -133,12 +133,13 @@ The search finds any screen you may open, and this guide.
 
 ## The Account Menu {#getting-started-account-menu}
 
-Press the account button to open the menu. It holds what belongs to you, in three groups: your password and the lock; the look, this guide and the app; and Sign Out.
+Press the account button to open the menu. It holds what belongs to you, in three groups: your profile, password and the lock; the look, this guide and the app; and Sign Out.
 
 ![The account menu](shot:getting-started-account-menu)
 
 | Item | What it does |
 | --- | --- |
+| **My Profile** | Opens your own page: your photo, contact details and sign-in. See [Open My Profile](#my-profile-open). |
 | **Change Password** | Lets you choose a new password. |
 | **Lock Screen** | Hides your work until you type your password. |
 | **Dark Mode** | Changes the colours for dim light. The item then reads **Light Mode**. |
@@ -387,10 +388,10 @@ do:
   - wait: menuitem "Sign Out"
 crop: modal
 marks:
-  1: menuitem "Change Password" | Choose a new password
-  2: menuitem "Lock Screen" | Hide your work
-  3: menuitem "Dark Mode" | Change the colours
-  4: menuitem "User Guide" | Open this guide
+  1: menuitem "My Profile" | Your own page
+  2: menuitem "Change Password" | Choose a new password
+  3: menuitem "Lock Screen" | Hide your work
+  4: menuitem "Dark Mode" | Change the colours
   5: menuitem "Sign Out" | End your session
 ```
 

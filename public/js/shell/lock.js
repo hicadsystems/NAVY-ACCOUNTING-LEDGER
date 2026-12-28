@@ -59,10 +59,12 @@ function build() {
   const reason = h('p', { id: 'lock-reason', className: 'mt-1 text-sm text-muted-foreground', text: REASONS.idle });
   const submit = h('button', { type: 'submit', className: 'inline-flex h-control w-full items-center justify-center gap-1.5 rounded-ctl bg-gradient-to-b from-primary to-primary-hover px-3.5 text-sm font-medium text-primary-foreground shadow-btn transition-all hover:brightness-105 active:translate-y-px disabled:opacity-60 phone:h-tap' }, [icon('lock-keyhole-open'), 'Unlock']);
   const out = h('button', { type: 'button', className: 'inline-flex h-control w-full items-center justify-center gap-1.5 rounded-ctl px-3.5 text-sm font-medium text-destructive transition-colors hover:bg-error-soft phone:h-tap' }, [icon('log-out'), 'Sign Out']);
+  // filled in show(), so a photo changed since the page opened is the one on the lock
+  const face = h('span', { className: 'block' });
   const cardEl = h('div', { id: 'lock-card', className: 'animate-rise rounded-dialog border border-border/60 bg-card p-6 text-card-foreground shadow-pop' }, [
     h('div', { className: 'flex flex-col items-center text-center' }, [
       h('span', { className: 'relative' }, [
-        avatar({ name: user.fullName || user.username || '', initials: user.initials, size: '2xl', className: 'font-bold phone:font-semibold text-on-fill shadow-md ring-4 ring-background' }),
+        face,
         h('span', { className: 'absolute -bottom-1 -right-1 flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-primary to-primary-hover text-primary-foreground shadow-md ring-4 ring-card' }, icon('lock-keyhole')),
       ]),
       h('h2', { id: 'lock-title', className: 'mt-4 text-2xl font-bold tracking-tight phone:font-semibold', text: 'Session Locked' }),
@@ -111,7 +113,7 @@ function build() {
     signOut();
   });
   document.body.appendChild(root);
-  return { root, pass, err, reason, submit, card: cardEl };
+  return { root, pass, err, reason, submit, face, card: cardEl };
 }
 
 function showError(text) {
@@ -138,6 +140,8 @@ function show(reason) {
   closePalette();
   document.querySelectorAll('.custom-dropdown-list.cdd-open').forEach((l) => l._customDropdown && l._customDropdown.close());
   ui.reason.textContent = REASONS[reason] || REASONS.idle;
+  const user = getUser() || {};
+  ui.face.replaceChildren(avatar({ name: user.fullName || user.username || '', initials: user.initials, src: user.photo, size: '2xl', className: 'font-bold phone:font-semibold text-on-fill shadow-md ring-4 ring-background' }));
   ui.pass.value = '';
   ui.err.classList.add('hidden');
   ui.pass.classList.remove('border-error', 'ring-4', 'ring-error/15');
@@ -150,6 +154,8 @@ function show(reason) {
 function hide() {
   ui.root.classList.add('hidden');
   ui.root.classList.remove('flex');
+  // nothing of the person stays on the hidden card (a photo removed later must not linger)
+  ui.face.replaceChildren();
   setHidden(false);
 }
 

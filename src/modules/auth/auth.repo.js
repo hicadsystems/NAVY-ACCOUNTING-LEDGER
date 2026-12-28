@@ -2,7 +2,7 @@
 
 const db = require('../../db');
 
-const USER_COLUMNS = `u.id, u.username, u.password_hash, u.full_name, u.is_active, u.last_login_at,
+const USER_COLUMNS = `u.id, u.username, u.password_hash, u.full_name, u.photo_file, u.is_active, u.last_login_at,
        u.role_id, u.must_change_password, u.totp_enabled_at, u.failed_attempts,
        u.locked_until > NOW() AS is_locked_out, TIMESTAMPDIFF(SECOND, NOW(), u.locked_until) AS locked_seconds,
        r.name AS role_name, r.full_access`;

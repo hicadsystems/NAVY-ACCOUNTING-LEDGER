@@ -10,6 +10,7 @@ Thumbs.db
 # Runtime uploaded files (keep directory placeholders)
 storage/uploads/documents/*
 !storage/uploads/documents/.gitkeep
+storage/uploads/photos/
 
 # Development mail (written when SMTP_HOST is empty)
 storage/mail/

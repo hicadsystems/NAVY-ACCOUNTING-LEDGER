@@ -5,7 +5,7 @@ const db = require('../../db');
 const escapeLike = (s) => String(s).replace(/[\\%_]/g, (c) => `\\${c}`);
 
 // never the hash
-const COLUMNS = `u.id, u.username, u.full_name, u.email, u.phone,
+const COLUMNS = `u.id, u.username, u.full_name, u.email, u.phone, u.photo_file,
        u.role_id, r.name AS role_name, r.full_access,
        u.is_active, u.must_change_password, u.last_login_at, u.password_changed_at,
        u.totp_enabled_at, u.locked_until > NOW() AS is_locked_out, TIMESTAMPDIFF(SECOND, NOW(), u.locked_until) AS locked_seconds,

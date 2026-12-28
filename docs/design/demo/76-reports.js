@@ -3,41 +3,43 @@
  * opening the accounts behind it; and one place that lists every report of the system.
  */
 const REPORTS = [
-  ['Year-End and Statements', [
-    ['Balance Sheet', 'Assets, liabilities and funds, against the year before', 'reports/balance-sheet', 'reports.statements'],
-    ['Surplus and Deficit', 'Income and expenses by month or year', 'reports/surplus', 'reports.statements'],
-    ['Trial Balance', 'All accounts, main accounts or one main account', 'accounts/trial-balance', 'accounts.trial'],
-    ['Account History', 'One account between two months', 'accounts/history', 'accounts.history'],
-    ['Chart of Accounts', 'The accounts and balance sheet lines', 'accounts/chart', 'accounts.chart'],
-    ['Documents', 'Receipts, payments and journals, with vouchers', 'accounts/documents', 'accounts.documents'],
+  ['Trial Balance and Statements', [
+    ['Balance Sheet Report', 'Assets, liabilities and funds, against the year before', 'reports/balance-sheet', 'reports.statements'],
+    ['Surplus & Deficit Report', 'Income and expenses by month or year', 'reports/surplus', 'reports.statements'],
+    ['Trial Balance', 'Main ledger, subsidiary ledger or one main account', 'accounts/trial-balance', 'accounts.trial'],
+    ['Trial Balance Report', 'Every account of the subsidiary ledger', 'accounts/trial-balance:all', 'accounts.trial'],
+    ['Main Trial Balance Report', 'The main ledger', 'accounts/trial-balance:main', 'accounts.trial'],
+    ['Audit Trail', 'Account History: one account between two months', 'accounts/history', 'accounts.history'],
+    ['Chart of Account', 'The accounts and balance sheet lines', 'accounts/chart', 'accounts.chart'],
+    ['Document Enquiry', 'Receipts, payments and journals, with vouchers', 'accounts/documents', 'accounts.documents'],
   ]],
-  ['Members and Contributions', [
-    ['Members', 'The register and each member’s statement', 'members', 'members.register'],
-    ['Monthly Contributions', 'What each member gave against what was expected', 'contributions/monthly', 'contributions.monthly'],
-    ['Discrepancies', 'Short, over and missing contributions', 'contributions/discrepancies', 'contributions.monthly'],
-    ['Contribution Rates', 'The amount of each rank', 'contributions/rates', 'contributions.rates'],
+  ['Personnel and Contribution', [
+    ['Personnel', 'The register and each member’s statement', 'members', 'members.register'],
+    ['Contribution Generated', 'What each member gave against what was expected', 'contributions/monthly', 'contributions.monthly'],
+    ['Discrepancy', 'Short, over and missing contributions', 'contributions/discrepancies', 'contributions.monthly'],
+    ['Pay Per-Rank', 'The amount of each rank', 'contributions/rates', 'contributions.rates'],
     ['Payroll Posting Summary', 'What each payroll month posted', 'payroll/months', 'payroll.months'],
   ]],
-  ['Loans', [
+  ['Loan Processing', [
     ['Loan Register', 'Loans by status and date', 'loans/reports:register', 'loans.reports'],
-    ['Receivables', 'Principal, interest, months paid and what is owed', 'loans/reports:receivables', 'loans.reports'],
+    ['Receivable List', 'Principal, interest, months paid and what is owed', 'loans/reports:receivables', 'loans.reports'],
     ['Loan Summary', 'Each batch: expected and paid', 'loans/reports:summary', 'loans.reports'],
     ['Loans Behind', 'Months paid fewer than months due', 'loans/reports:behind', 'loans.reports'],
     ['Loan Position', 'The balance of every loan account', 'loans/reports:position', 'loans.reports'],
     ['Batch List', 'The loans of one batch', 'loans/reports:batch', 'loans.reports'],
-    ['Repayments', 'Due and received, month by month', 'loans/repayments', 'loans.repayments'],
-    ['Loan Types and Limits', 'Types, rates and limits by rank', 'loans/types', 'loans.types'],
+    ['Loan Repayment', 'Due and received, month by month', 'loans/repayments', 'loans.repayments'],
+    ['Loan Type and Loan Per Rank', 'Types, rates and limits by rank', 'loans/types', 'loans.types'],
   ]],
-  ['Claims and NAVIP', [
-    ['Claim Schedule by Date', 'Who is to be paid, by claim type', 'claims/reports:schedule', 'claims.reports'],
-    ['A Member’s Claims', 'Every claim of one member', 'claims/reports:member', 'claims.reports'],
+  ['Claim Processing and Navip', [
+    ['Claim Report By Date', 'Who is to be paid, by claim type', 'claims/reports:schedule', 'claims.reports'],
+    ['Claim Report By Personnel', 'Every claim of one member', 'claims/reports:member', 'claims.reports'],
     ['Claim Amounts by Rank', 'What each rank is paid', 'claims/types', 'claims.types'],
-    ['NAVIP Schedule', 'By batch or by date, with the working', 'navip/schedule', 'navip.records'],
-    ['NAVIP Amounts', 'By rank and effective month', 'navip/amounts', 'navip.records'],
+    ['Navip Report', 'By batch or by date, with the working', 'navip/schedule', 'navip.records'],
+    ['Navip Pay Per-Rank', 'By rank and effective month', 'navip/amounts', 'navip.records'],
   ]],
-  ['Investments', [
+  ['Investment Register', [
     ['Investment Register', 'Deposits and shares, with what is due', 'investments', 'investments.register'],
-    ['Shares', 'Companies and units held', 'investments/shares', 'investments.register'],
+    ['Stock List', 'Companies and units held', 'investments/shares', 'investments.register'],
   ]],
   ['School', [
     ['Nominal Roll', 'Students by school, class, status and parent', 'school/reports:roll', 'school.reports'],
@@ -51,8 +53,8 @@ const REPORTS = [
     ['School Fee', 'By session, term, category and type', 'school/setup:fees', 'school.setup'],
   ]],
   ['Administration', [
-    ['Static Tables', 'Ranks, states, local governments, banks, relationships', 'tables/rank', 'tables.rank'],
-    ['Audit Trail', 'Every action and change', 'admin/audit', 'admin.audit'],
+    ['Static Table', 'Ranks, states, local governments, banks, relationships', 'tables/rank', 'tables.rank'],
+    ['System Audit Trail', 'Every action and change', 'admin/audit', 'admin.audit'],
   ]],
 ];
 
@@ -65,7 +67,7 @@ function viewReports() {
     + (groups.map(([title, list_]) => `<section class="mb-5"><h2 class="mb-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">${esc(title)}</h2><div class="grid grid-cols-3 gap-3 phone:grid-cols-1">${list_.map(([name, what, href]) => {
       const [route_, tab] = href.split(':');
       const inner = `<span class="flex h-9 w-9 flex-none items-center justify-center rounded-ctl bg-brand/10 text-brand">${ic('chart-column')}</span><span class="min-w-0 flex-1"><b class="block text-sm font-semibold">${esc(name)}</b><span class="block text-xs text-muted-foreground">${esc(what)}</span></span>`;
-      return href ? `<a href="#${route_}" ${tab ? `data-act="report-go" data-tab="${tab}" data-to="${route_}"` : ''} class="${CARD} flex items-start gap-3 p-3 transition hover:shadow-pop">${inner}${ic('chevron-right', 'icon flex-none text-muted-foreground')}</a>` : `<div class="${CARD} flex items-start gap-3 p-3 opacity-60">${inner}${pill('Later', 'neutral')}</div>`;
+      return href ? `<a href="#${route_}" ${tab ? `data-act="${route_ === 'accounts/trial-balance' ? 'tb-go' : 'report-go'}" data-tab="${tab}" data-to="${route_}"` : ''} class="${CARD} flex items-start gap-3 p-3 transition hover:shadow-pop">${inner}${ic('chevron-right', 'icon flex-none text-muted-foreground')}</a>` : `<div class="${CARD} flex items-start gap-3 p-3 opacity-60">${inner}${pill('Later', 'neutral')}</div>`;
     }).join('')}</div></section>`).join('') || `<div class="${CARD}">${empty('search', 'No Report Matches')}</div>`);
 }
 
@@ -100,8 +102,8 @@ function viewBalanceSheet() {
   const zero = isEmpty() || d.groups.every((g) => !g.lines.length);
   const balanced = d.sheet.assets.every((v, i) => v === d.sheet.funded[i]);
   return backLink('reports', 'Reports')
-    + pageHeader('Balance Sheet', `${statementFundName(d.fund)} at the end of ${period.label(d.p)}, against ${period.label(yearBefore(d.p))}`, zero ? '' : b('Print', 'blue', 'data-act="bs-print"', 'printer') + b('Excel', 'outline', 'data-act="download" data-what="the balance sheet as a spreadsheet"', 'download'))
-    + filterRow(picker('bsMonth', monthOptions(statementPeriods()), d.p, 'As at the End of') + statementFundPicker())
+    + pageHeader('Balance Sheet Report', `${statementFundName(d.fund)} at the end of ${period.label(d.p)}, against ${period.label(yearBefore(d.p))}`, zero ? '' : b('Print', 'blue', 'data-act="bs-print"', 'printer') + b('Excel', 'outline', 'data-act="download" data-what="the balance sheet as a spreadsheet"', 'download'))
+    + filterRow(picker('bsMonth', monthOptions(statementPeriods()), d.p, 'Period') + statementFundPicker())
     + (zero ? `<div class="${CARD}">${empty('chart-column', 'Nothing to Show', 'No balances for this fund and month.')}</div>`
       : statementTable(d.groups, d.sheet.periods, [['Total Liabilities, Fund and Surplus', d.sheet.funded, true]], period.label)
         + `<div class="mt-3">${warnLine(balanced ? 'Assets equal liabilities, accumulated fund and surplus in both columns.' : 'The sheet does not balance.', balanced ? 'success' : 'error')}</div>`
@@ -120,8 +122,8 @@ function viewSurplus() {
   const d = surplusData();
   const zero = isEmpty() || (!d.s.income.length && !d.s.expenses.length);
   return backLink('reports', 'Reports')
-    + pageHeader('Surplus and Deficit', `${statementFundName(d.fund)}, ${d.mode === 'month' ? period.label(d.p) : `the year to ${period.label(d.p)}`}, against the year before`, zero ? '' : b('Print', 'blue', 'data-act="sp-print"', 'printer') + b('Excel', 'outline', 'data-act="download" data-what="the statement as a spreadsheet"', 'download'))
-    + filterRow(picker('spMode', [['month', 'One Month'], ['year', 'Year to Date']], d.mode, 'Show', 'w-40') + picker('spMonth', monthOptions(statementPeriods()), d.p, 'Month') + statementFundPicker())
+    + pageHeader('Surplus & Deficit Report', `${statementFundName(d.fund)}, ${d.mode === 'month' ? period.label(d.p) : `the year to ${period.label(d.p)}`}, against the year before`, zero ? '' : b('Print', 'blue', 'data-act="sp-print"', 'printer') + b('Excel', 'outline', 'data-act="download" data-what="the statement as a spreadsheet"', 'download'))
+    + filterRow(picker('spMode', [['month', 'One Month'], ['year', 'Year to Date']], d.mode, 'Show', 'w-40') + picker('spMonth', monthOptions(statementPeriods()), d.p, 'Period') + statementFundPicker())
     + (zero ? `<div class="${CARD}">${empty('chart-column', 'Nothing to Show', 'No income or expense for this fund and month.')}</div>`
       : statementTable(d.groups, d.s.periods, [['Surplus / (Deficit)', d.s.surplus, true]], d.label) + `<div class="mt-3">${waitingLine(PRIOR_NOTE)}</div>`);
 }
@@ -138,7 +140,7 @@ function figureDialog(code) {
   openDialog({
     title: line.name, size: 'lg',
     body: `<div class="space-y-3"><p class="text-sm text-muted-foreground">${esc(statementFundName(d.fund))} · the accounts that make the figure</p>${lineTable({
-      columns: [['Account', (a) => (members(a) ? `<span class="block font-medium">${esc(a.name)}</span><span class="block text-xs text-muted-foreground">${esc(a.acct)} · every member’s account</span>` : `<span class="block font-medium">${esc(a.name)}</span><span class="block font-mono text-xs text-muted-foreground">${esc(a.acct)}</span>`)], [label(periods[0]), (a) => figure(a.amounts[0]), 'num'], [label(periods[1]), (a) => figure(a.amounts[1]), 'num'], ['', (a) => (d.fund === 'ALL' ? '' : `<button type="button" data-act="fig-account" data-acct="${a.acct}" data-fund="${d.fund}" class="${btn.ghost}">${members(a) ? 'Accounts' : 'History'}</button>`)]],
+      columns: [['Description', (a) => (members(a) ? `<span class="block font-medium">${esc(a.name)}</span><span class="block text-xs text-muted-foreground">${esc(a.acct)} · every member’s account</span>` : `<span class="block font-medium">${esc(a.name)}</span><span class="block font-mono text-xs text-muted-foreground">${esc(a.acct)}</span>`)], [label(periods[0]), (a) => figure(a.amounts[0]), 'num'], [label(periods[1]), (a) => figure(a.amounts[1]), 'num'], ['', (a) => (d.fund === 'ALL' ? '' : `<button type="button" data-act="fig-account" data-acct="${a.acct}" data-fund="${d.fund}" class="${btn.ghost}">${members(a) ? 'Accounts' : 'History'}</button>`)]],
       rows: accounts, foot: ['Total', figure(line.amounts[0]), figure(line.amounts[1]), ''],
       phone: (a) => ({ title: a.name, subtitle: a.acct, amounts: [[label(periods[0]), figure(a.amounts[0])], [label(periods[1]), figure(a.amounts[1])]] }),
     })}

@@ -53,11 +53,11 @@ function scheduleData(book, l) {
 function receivablesData(book, filter) {
   const rows = receivables(book, filter);
   return ['loan-receivables', {
-    title: 'LOAN RECEIVABLES', subtitle: `Printed ${printedOn}`, orientation: 'landscape',
-    facts: [fact('Loan Type', filter.type ? loanType(filter.type).name : 'All'), fact('Batch', filter.batch || 'All'), fact('Shows', filter.outstanding ? 'Only those still owing' : 'All loans')],
+    title: 'RECEIVABLE LIST', subtitle: `Printed ${printedOn}`, orientation: 'landscape',
+    facts: [fact('Loan Type', filter.type ? loanType(filter.type).name : 'All'), fact('Batch', filter.batch || 'All'), fact('Shows', filter.outstanding ? 'Only Outstanding' : 'All loans')],
     table: {
       dense: true,
-      columns: [{ label: 'No', kind: 'index', w: '3%' }, { label: 'Service No', key: 'svc', kind: 'code', w: '8%' }, { label: 'Name', key: 'name', kind: 'name' }, { label: 'Rank', key: 'rank', w: '4%' }, moneyCol('Principal', 'principal', '9%'), moneyCol('Interest', 'interest', '7%'), moneyCol('Total', 'total', '9%'), { label: 'Months', key: 'months', kind: 'num', w: '5%' }, moneyCol('Monthly', 'monthly', '8%'), { label: 'Paid', key: 'paid', kind: 'num', w: '4%' }, moneyCol('Repaid', 'repaid', '9%'), { label: 'Left', key: 'left', kind: 'num', w: '4%' }, moneyCol('Owed', 'balance', '9%')],
+      columns: [{ label: 'S/No', kind: 'index', w: '3%' }, { label: 'Rank', key: 'rank', w: '4%' }, { label: 'Full Name', key: 'name', kind: 'name' }, { label: 'Service No', key: 'svc', kind: 'code', w: '8%' }, moneyCol('Principal', 'principal', '8%'), moneyCol('Interest', 'interest', '7%'), moneyCol('Total Loan Amount', 'total', '9%'), { label: 'Tenure', key: 'months', kind: 'num', w: '5%' }, moneyCol('Monthly Deduction', 'monthly', '8%'), { label: 'No of Month Paid', key: 'paid', kind: 'num', w: '5%' }, moneyCol('Total Loan Repayment', 'repaid', '9%'), { label: 'No of Month Outstanding', key: 'left', kind: 'num', w: '6%' }, moneyCol('Outstanding Repayment', 'balance', '9%')],
       rows: rows.map((r) => ({ svc: r.member.svc, name: memberName(r.member), rank: r.member.rank, principal: dec(r.principal), interest: dec(r.interest), total: dec(r.total), months: String(r.months), monthly: dec(r.monthly), paid: String(r.paid), repaid: dec(r.repaid), left: String(r.left), balance: dec(r.balance) })),
       totals: { name: 'Total', principal: dec(sum(rows, (r) => r.principal)), interest: dec(sum(rows, (r) => r.interest)), total: dec(sum(rows, (r) => r.total)), repaid: dec(sum(rows, (r) => r.repaid)), balance: dec(sum(rows, (r) => r.balance)) },
       empty: 'No loan fits.',
@@ -71,7 +71,7 @@ function batchData(book, batch) {
     title: 'LOAN BATCH LIST', ref: batch, subtitle: `Printed ${printedOn}`,
     facts: [fact('Batch', batch), fact('Loans', String(rows.length))],
     table: {
-      columns: [{ label: 'No', kind: 'index', w: '6%' }, { label: 'Rank', key: 'rank', w: '8%' }, { label: 'Service No', key: 'svc', kind: 'code', w: '14%' }, { label: 'Name', key: 'name', kind: 'name' }, moneyCol('Amount', 'amount', '18%'), { label: 'Status', key: 'status', w: '20%' }],
+      columns: [{ label: 'S/No', kind: 'index', w: '6%' }, { label: 'Rank', key: 'rank', w: '8%' }, { label: 'Service No', key: 'svc', kind: 'code', w: '14%' }, { label: 'Full Name', key: 'name', kind: 'name' }, moneyCol('Amount', 'amount', '18%'), { label: 'Status', key: 'status', w: '20%' }],
       rows: rows.map(({ l, m }) => ({ rank: m.rank, svc: m.svc, name: memberName(m), amount: dec(l.amount), status: LOAN_STATUS[l.status].label })),
       totals: { name: 'Total', amount: dec(sum(rows, (r) => r.l.amount)) },
     },
@@ -110,10 +110,10 @@ function claimVoucherData(book, c) {
   return ['claim-voucher', {
     title: 'CLAIM VOUCHER', ref: c.no, subtitle: `${claimType(c.type).name}  |  Printed ${printedOn}`,
     facts: claimFacts(book, c),
-    summary: [{ label: 'Claim', value: money.format(c.calc.gross) }, { label: 'Less Loans', value: money.format(c.calc.deducted) }, { label: 'Amount Due', value: money.format(c.calc.due) }],
+    summary: [{ label: claimType(c.type).basis === 'balance' ? 'Contributed Amount' : 'Claim', value: money.format(c.calc.gross) }, { label: 'Outstanding Loan', value: money.format(c.calc.deducted) }, { label: 'Amount Due', value: money.format(c.calc.due) }],
     table: {
       heading: 'Paid To', empty: 'No approved beneficiary.',
-      columns: [{ label: 'Name', key: 'name', kind: 'name' }, { label: 'Relationship', key: 'relationship', w: '16%' }, { label: 'Bank', key: 'bank', w: '9%' }, { label: 'Account No', key: 'account', kind: 'code', w: '17%' }, { label: 'Share', key: 'share', w: '8%' }, moneyCol('Amount', 'amount', '18%')],
+      columns: [{ label: 'Beneficiary', key: 'name', kind: 'name' }, { label: 'Relationship', key: 'relationship', w: '16%' }, { label: 'Bank', key: 'bank', w: '9%' }, { label: 'Account No', key: 'account', kind: 'code', w: '17%' }, { label: 'Share', key: 'share', w: '8%' }, moneyCol('Amount', 'amount', '18%')],
       rows: p.list.map((x) => ({ name: x.name, relationship: x.relationship, bank: x.bank, account: x.account, share: `${x.share}%`, amount: dec(x.amount) })),
       totals: p.list.length ? { name: 'Total', amount: dec(sum(p.list, (x) => x.amount)) } : null,
     },
@@ -137,8 +137,8 @@ function claimScheduleSheet(book, d) {
     title: 'CLAIM PAYMENT SCHEDULE', subtitle: `${claimType(d.type).name}  |  Printed ${printedOn}`,
     facts: [fact('Claim Type', claimType(d.type).name), fact('From', d.from, { kind: 'date' }), fact('To', d.to, { kind: 'date' })],
     table: {
-      columns: [{ label: 'No', kind: 'index', w: '4%' }, { label: 'Account Name', key: 'name', kind: 'name' }, { label: 'Service No', key: 'svc', kind: 'code', w: '10%' }, { label: 'Rank', key: 'rank', w: '6%' }, { label: 'Bank', key: 'bank', w: '7%' }, { label: 'Account No', key: 'account', kind: 'code', w: '13%' }, moneyCol('Amount', 'amount', '13%'), { label: 'Status', key: 'status', w: '15%' }],
-      rows: d.rows.map((r) => ({ name: r.payee.name, svc: r.member.svc, rank: r.member.rank, bank: r.payee.bank, account: r.payee.account, amount: dec(r.payee.amount), status: CLAIM_STATUS[r.claim.status].label })),
+      columns: [{ label: 'S/No', kind: 'index', w: '4%' }, { label: 'Account Name', key: 'name', kind: 'name' }, { label: 'Designation', key: 'rank', w: '8%' }, { label: 'Bank', key: 'bank', w: '7%' }, { label: 'Account Number', key: 'account', kind: 'code', w: '12%' }, moneyCol('Amount', 'amount', '12%'), { label: 'Remark', key: 'remark', w: '18%' }, { label: 'Service No', key: 'svc', kind: 'code', w: '9%' }, { label: 'Status', key: 'status', w: '11%' }],
+      rows: d.rows.map((r) => ({ name: r.payee.name, svc: r.member.svc, rank: r.member.rank, bank: r.payee.bank, account: r.payee.account, amount: dec(r.payee.amount), remark: r.claim.remark || '', status: CLAIM_STATUS[r.claim.status].label })),
       totals: { name: 'Total', amount: dec(sum(d.rows, (r) => r.payee.amount)) }, empty: 'No claim in these dates.',
     },
     signatures: [signed('Prepared By'), signed('Approved By')],
@@ -151,7 +151,7 @@ function navipData(book, d) {
     const { rec, m, s } = d.rows[0];
     return ['navip-record', {
       title: 'NAVIP SCHEDULE', ref: m.svc, subtitle: `Batch ${rec.batch}  |  Printed ${printedOn}`,
-      facts: [fact('Name', memberFull(m)), fact('Rank', rankName(m.rank)), fact('Bank', rec.bank), fact('Account No', rec.account), fact('Beneficiary', rec.beneficiary), fact('Batch', rec.batch)],
+      facts: [fact('Service Number', m.svc), fact('Name', memberFull(m)), fact('Rank', rankName(m.rank)), fact('Beneficiary', rec.beneficiary), fact('Bank Name', rec.bank), fact('Account Number', rec.account), fact('Batch', rec.batch)],
       table: {
         columns: [{ label: 'Rank', key: 'rank', kind: 'name' }, { label: 'From', key: 'from', kind: 'date', w: '13%' }, { label: 'To', key: 'to', kind: 'date', w: '13%' }, { label: 'Months', key: 'months', kind: 'num', w: '9%' }, moneyCol('Each Month', 'amount', '17%'), moneyCol('Premium', 'value', '19%')],
         rows: s.rows.map((r) => ({ rank: rankName(r.rank), from: r.from, to: r.to, months: String(r.months), amount: dec(r.amount), value: dec(r.value) })),
@@ -162,11 +162,11 @@ function navipData(book, d) {
     }];
   }
   return ['navip-schedule', {
-    title: 'NAVIP PAYMENT SCHEDULE', subtitle: `${d.by === 'batch' ? `Batch ${d.batch}` : `Entered ${dmy(d.from)} to ${dmy(d.to)}`}  |  Printed ${printedOn}`,
+    title: 'NAVIP REPORT', subtitle: `${d.by === 'batch' ? `Batch ${d.batch}` : `Entered ${dmy(d.from)} to ${dmy(d.to)}`}  |  Printed ${printedOn}`,
     facts: [fact('Schedule', d.by === 'batch' ? `Batch ${d.batch}` : 'By date entered'), fact('Records', String(d.rows.length))],
     table: {
-      columns: [{ label: 'No', kind: 'index', w: '4%' }, { label: 'Rank', key: 'rank', w: '5%' }, { label: 'Account Name', key: 'name', kind: 'name' }, { label: 'Bank', key: 'bank', w: '6%' }, { label: 'Account No', key: 'account', kind: 'code', w: '11%' }, moneyCol('Premiums', 'total', '11%'), moneyCol('12%', 'added', '9%'), moneyCol('Amount', 'grand', '12%'), { label: 'Remark', key: 'remark', w: '20%' }],
-      rows: d.rows.map(({ rec, m, s }) => ({ rank: m.rank, name: rec.beneficiary, bank: rec.bank, account: rec.account, total: dec(s.total), added: dec(s.added), grand: dec(s.grand), remark: `NAVIP Refund For ${m.rank} ${memberName(m)} ${m.svc}` })),
+      columns: [{ label: 'S/No', kind: 'index', w: '4%' }, { label: 'Rank', key: 'rank', w: '5%' }, { label: 'Account Name', key: 'name', kind: 'name' }, { label: 'Service Number', key: 'svc', kind: 'code', w: '9%' }, { label: 'Bank', key: 'bank', w: '6%' }, { label: 'Account Number', key: 'account', kind: 'code', w: '10%' }, moneyCol('Amount', 'grand', '11%'), { label: 'Remark', key: 'remark', w: '18%' }, moneyCol('Premiums', 'total', '10%'), moneyCol('12%', 'added', '8%')],
+      rows: d.rows.map(({ rec, m, s }) => ({ rank: m.rank, svc: m.svc, name: rec.beneficiary, bank: rec.bank, account: rec.account, total: dec(s.total), added: dec(s.added), grand: dec(s.grand), remark: `NAVIP Refund For ${m.rank} ${memberName(m)} ${m.svc}` })),
       totals: { name: 'Grand Total', total: dec(sum(d.rows, (r) => r.s.total)), added: dec(sum(d.rows, (r) => r.s.added)), grand: dec(sum(d.rows, (r) => r.s.grand)) },
       empty: 'No record to schedule.',
     },
@@ -177,15 +177,16 @@ function navipData(book, d) {
 const investName = (i) => (i.kind === 'shares' ? (STOCKS.find((s) => s.code === i.company) || {}).name || i.company : i.bank);
 const INVEST_STATUS = { running: 'Running', withdrawn: 'Taken Back', rolled: 'Rolled Over', waiting: 'Waiting', rejected: 'Rejected' };
 
-function registerData(book, fund) {
-  const rows = book.investments.filter((i) => (!fund || i.fund === fund) && i.status !== 'rejected').slice().sort((a, c) => a.date.localeCompare(c.date) || a.id - c.id);
+function registerData(book, fund, from = '', to = '') {
+  const rows = book.investments.filter((i) => (!fund || i.fund === fund) && i.status !== 'rejected' && (!from || i.date >= from) && (!to || i.date <= to)).slice().sort((a, c) => a.date.localeCompare(c.date) || a.id - c.id);
   const open = rows.filter((i) => i.status === 'running');
   return ['investment-register', {
     title: 'INVESTMENT REGISTER', subtitle: `${fund ? book.fund(fund).name : 'All Funds'}  |  Printed ${printedOn}`,
     facts: [fact('Fund', fund ? book.fund(fund).name : 'All'), fact('Running', counted(open.length, 'investment')), fact('Running Total', dec(sum(open, (i) => i.amount)), { kind: 'money' })],
     table: {
-      columns: [{ label: 'No', kind: 'index', w: '3%' }, { label: 'Voucher', key: 'voucher', kind: 'code', w: '9%' }, { label: 'Type', key: 'type', w: '8%' }, { label: 'Bank or Company', key: 'name', kind: 'name' }, { label: 'Fund', key: 'fund', w: '9%' }, { label: 'Placed', key: 'date', kind: 'date', w: '8%' }, { label: 'Due', key: 'due', kind: 'date', w: '8%' }, { label: 'Days', key: 'days', kind: 'num', w: '4%' }, { label: 'Rate', key: 'rate', w: '6%', nowrap: true }, moneyCol('Amount', 'amount', '11%'), moneyCol('Interest', 'interest', '9%'), { label: 'Status', key: 'status', w: '8%' }],
-      rows: rows.map((i) => ({ voucher: i.voucher, type: i.kind === 'money' ? 'Money Market' : 'Capital Market', name: investName(i), fund: book.fund(i.fund).name, date: i.date, due: i.due, days: i.days ? String(i.days) : '', rate: i.rate ? `${i.rate}%` : '', amount: dec(i.amount), interest: i.interest === null ? '' : dec(i.interest), status: INVEST_STATUS[i.status] })),
+      // the old report's eight columns first, then what is new
+      columns: [{ label: 'S/N', kind: 'index', w: '3%' }, { label: 'Investment Type', key: 'type', w: '8%' }, { label: 'Mature Date', key: 'due', kind: 'date', w: '8%' }, { label: 'Issuance Bank', key: 'name', kind: 'name' }, { label: 'Receiving Bank', key: 'receiving', w: '8%' }, moneyCol('Amount', 'amount', '11%'), moneyCol('Interest', 'interest', '9%'), { label: 'Tenure', key: 'days', kind: 'num', w: '5%' }, { label: 'Voucher', key: 'voucher', kind: 'code', w: '8%' }, { label: 'Fund', key: 'fund', w: '8%' }, { label: 'Date', key: 'date', kind: 'date', w: '8%' }, { label: 'Rate', key: 'rate', w: '5%', nowrap: true }, { label: 'Status', key: 'status', w: '7%' }],
+      rows: rows.map((i) => ({ receiving: i.receiving || '', voucher: i.voucher, type: i.kind === 'money' ? 'Money Market' : 'Capital Market', name: investName(i), fund: book.fund(i.fund).name, date: i.date, due: i.due, days: i.days ? String(i.days) : '', rate: i.rate ? `${i.rate}%` : '', amount: dec(i.amount), interest: i.interest === null ? '' : dec(i.interest), status: INVEST_STATUS[i.status] })),
       totals: { name: 'Total Running', amount: dec(sum(open, (i) => i.amount)) }, empty: 'No investment.',
     },
   }];

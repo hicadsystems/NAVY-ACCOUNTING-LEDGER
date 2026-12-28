@@ -54,25 +54,25 @@
       "heading": "NAVIP, PY20260046",
       "columns": [
         {
-          "label": "Account",
+          "label": "Account Code",
           "key": "code",
           "kind": "code",
           "w": "17%"
         },
         {
-          "label": "Name",
+          "label": "Account Name",
           "key": "name",
           "kind": "name"
         },
         {
-          "label": "Debit",
+          "label": "Debit Amount",
           "key": "dr",
           "kind": "money",
           "nowrap": true,
           "w": "15%"
         },
         {
-          "label": "Credit",
+          "label": "Credit Amount",
           "key": "cr",
           "kind": "money",
           "nowrap": true,
@@ -161,25 +161,25 @@
       "heading": "Dependant Fund, PY20260046",
       "columns": [
         {
-          "label": "Account",
+          "label": "Account Code",
           "key": "code",
           "kind": "code",
           "w": "17%"
         },
         {
-          "label": "Name",
+          "label": "Account Name",
           "key": "name",
           "kind": "name"
         },
         {
-          "label": "Debit",
+          "label": "Debit Amount",
           "key": "dr",
           "kind": "money",
           "nowrap": true,
           "w": "15%"
         },
         {
-          "label": "Credit",
+          "label": "Credit Amount",
           "key": "cr",
           "kind": "money",
           "nowrap": true,
@@ -254,25 +254,25 @@
       "heading": "Welfare Loan Fund, PY20260017",
       "columns": [
         {
-          "label": "Account",
+          "label": "Account Code",
           "key": "code",
           "kind": "code",
           "w": "17%"
         },
         {
-          "label": "Name",
+          "label": "Account Name",
           "key": "name",
           "kind": "name"
         },
         {
-          "label": "Debit",
+          "label": "Debit Amount",
           "key": "dr",
           "kind": "money",
           "nowrap": true,
           "w": "15%"
         },
         {
-          "label": "Credit",
+          "label": "Credit Amount",
           "key": "cr",
           "kind": "money",
           "nowrap": true,
@@ -328,7 +328,7 @@
     "empty": "Every line is posted.",
     "columns": [
       {
-        "label": "Service No",
+        "label": "Service Number",
         "key": "svc",
         "kind": "code",
         "w": "14%"

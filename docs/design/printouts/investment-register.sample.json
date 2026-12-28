@@ -22,54 +22,30 @@
   "table": {
     "columns": [
       {
-        "label": "No",
+        "label": "S/N",
         "kind": "index",
         "w": "3%"
       },
       {
-        "label": "Voucher",
-        "key": "voucher",
-        "kind": "code",
-        "w": "9%"
-      },
-      {
-        "label": "Type",
+        "label": "Investment Type",
         "key": "type",
         "w": "8%"
       },
       {
-        "label": "Bank or Company",
-        "key": "name",
-        "kind": "name"
-      },
-      {
-        "label": "Fund",
-        "key": "fund",
-        "w": "9%"
-      },
-      {
-        "label": "Placed",
-        "key": "date",
-        "kind": "date",
-        "w": "8%"
-      },
-      {
-        "label": "Due",
+        "label": "Mature Date",
         "key": "due",
         "kind": "date",
         "w": "8%"
       },
       {
-        "label": "Days",
-        "key": "days",
-        "kind": "num",
-        "w": "4%"
+        "label": "Issuance Bank",
+        "key": "name",
+        "kind": "name"
       },
       {
-        "label": "Rate",
-        "key": "rate",
-        "w": "6%",
-        "nowrap": true
+        "label": "Receiving Bank",
+        "key": "receiving",
+        "w": "8%"
       },
       {
         "label": "Amount",
@@ -86,13 +62,43 @@
         "w": "9%"
       },
       {
+        "label": "Tenure",
+        "key": "days",
+        "kind": "num",
+        "w": "5%"
+      },
+      {
+        "label": "Voucher",
+        "key": "voucher",
+        "kind": "code",
+        "w": "8%"
+      },
+      {
+        "label": "Fund",
+        "key": "fund",
+        "w": "8%"
+      },
+      {
+        "label": "Date",
+        "key": "date",
+        "kind": "date",
+        "w": "8%"
+      },
+      {
+        "label": "Rate",
+        "key": "rate",
+        "w": "5%",
+        "nowrap": true
+      },
+      {
         "label": "Status",
         "key": "status",
-        "w": "8%"
+        "w": "7%"
       }
     ],
     "rows": [
       {
+        "receiving": "",
         "voucher": "MM-2512",
         "type": "Money Market",
         "name": "Demo Marine Bank",
@@ -106,6 +112,7 @@
         "status": "Running"
       },
       {
+        "receiving": "",
         "voucher": "MM-2601D",
         "type": "Money Market",
         "name": "Lagoon Commercial Bank",
@@ -119,6 +126,7 @@
         "status": "Running"
       },
       {
+        "receiving": "",
         "voucher": "MM-2604",
         "type": "Money Market",
         "name": "Harbour Trust Bank",
@@ -132,6 +140,7 @@
         "status": "Running"
       },
       {
+        "receiving": "Harbour Trust Bank",
         "voucher": "MM-2604D",
         "type": "Money Market",
         "name": "Harbour Trust Bank",
@@ -145,6 +154,7 @@
         "status": "Taken Back"
       },
       {
+        "receiving": "",
         "voucher": "MM-2605D",
         "type": "Money Market",
         "name": "Anchor Savings Bank",
@@ -158,6 +168,7 @@
         "status": "Running"
       },
       {
+        "receiving": "",
         "voucher": "MM-2606",
         "type": "Money Market",
         "name": "Anchor Savings Bank",
@@ -171,6 +182,7 @@
         "status": "Running"
       },
       {
+        "receiving": "",
         "voucher": "MM-1105",
         "type": "Money Market",
         "name": "Demo Marine Bank",
@@ -184,6 +196,7 @@
         "status": "Running"
       },
       {
+        "receiving": "",
         "voucher": "SH-1203",
         "type": "Capital Market",
         "name": "Demo Cement Plc",
@@ -197,6 +210,7 @@
         "status": "Running"
       },
       {
+        "receiving": "",
         "voucher": "MM-1223",
         "type": "Money Market",
         "name": "Harbour Trust Bank",

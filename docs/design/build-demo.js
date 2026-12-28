@@ -42,7 +42,7 @@ const symbol = (name) => {
 };
 const sprite = fs.readFileSync(at('public', 'assets', 'icons.svg'), 'utf8')
   .replace('<svg xmlns="http://www.w3.org/2000/svg">', '<svg xmlns="http://www.w3.org/2000/svg" hidden>')
-  .replace('</svg>\n', `${['smartphone', 'shield-check', 'upload', 'hand-coins', 'trending-up', 'graduation-cap', 'chart-column'].map(symbol).join('')}</svg>\n`)
+  .replace('</svg>\n', `${['smartphone', 'shield-check', 'upload', 'hand-coins', 'trending-up', 'graduation-cap', 'chart-column', 'calendar-check'].map(symbol).join('')}</svg>\n`)
   .replace(/<symbol id="/g, '<symbol id="i-');
 
 const crest = `data:image/png;base64,${fs.readFileSync(at('public', 'assets', 'navy-logo.png')).toString('base64')}`;

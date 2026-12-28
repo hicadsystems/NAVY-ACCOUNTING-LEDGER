@@ -62,7 +62,7 @@ const uploadAt = (status) => school.batches.find((x) => x.status === status).id;
 const claimAt = (status) => school.claims.find((x) => x.status === status).id;
 const SCHOOL_ROUTES = [
   'school', 'school/students', studentAt((x) => x.member && x.status === 'active'), studentAt((x) => x.status === 'onclaim'), studentAt((x) => x.oldParent),
-  'school/parents', 'school/payments', `school/payments/${uploadAt('posted')}`, `school/payments/${uploadAt('waiting')}`, `school/payments/${uploadAt('draft')}`,
+  'school/payments', `school/payments/${uploadAt('posted')}`, `school/payments/${uploadAt('waiting')}`, `school/payments/${uploadAt('draft')}`,
   'school/claims', `school/claims/${claimAt('approved')}`, `school/claims/${claimAt('waiting')}`, 'school/terms', 'school/setup', 'school/reports',
 ];
 
@@ -740,6 +740,71 @@ async function benefitPrintouts(browser) {
   await tab.context.close();
 }
 
+// ---- the school's tabs, and the old menu's names ----------------------------------------------------------
+const SCHOOL_TABS = [
+  ['school/students', 'schStTab', ['current', 'former', 'claim']],
+  ['school/payments', 'schPayTab', ['schedule', 'uploads', 'diffs', 'update']],
+  ['school/claims', 'schClaimTab', ['claims', 'deductions', 'status']],
+  ['school/terms', 'schUtilTab', ['term', 'session', 'defaulters']],
+  ['school/setup', 'schSetupTab', ['schools', 'fees', 'parent', 'guardian', 'link', 'classes', 'amounts', 'accounts']],
+  ['school/reports', 'schRepTab', ['roll', 'record', 'summary']],
+];
+async function schoolTabPages(browser) {
+  for (const [width, theme] of Object.keys(WIDTHS).flatMap((w) => ['light', 'dark'].map((t) => [w, t]))) {
+    const tab = await open(browser, width, theme);
+    for (const [route, key, to] of SCHOOL_TABS) {
+      await go(tab, route, 'school');
+      for (const one of to) {
+        await inTab(tab, key, one);
+        await looksRight(tab, `${route} ${one} ${width} ${theme}`);
+        if (SHOTS) await tab.page.screenshot({ path: path.join(SHOTS, `${route.replace(/\//g, '-')}-${one}-${width}-${theme}.png`) });
+      }
+    }
+    await tab.context.close();
+  }
+}
+
+// each job of the old menu, with the page, tab and dialog it opens; the misspellings are the old system's own
+const OLD_JOBS = [
+  ['New Student', 'students', 'Existing Students', 'New Student'], ['New Student Upload', 'students', 'Existing Students', 'New Student Upload'],
+  ['Existing Students', 'students', 'Existing Students'], ['Former Students', 'students', 'Former Students'], ['Student on Claim', 'students', 'Student on Claim'],
+  ['Print Payment Schedule', 'payments', 'Print Payment Schedule'], ['Payment Upload', 'payments', 'Payment Upload', 'Payment Upload'], ['Print Discrepancy Report', 'payments', 'Print Discrepancy Report'], ['Payment Update', 'payments', 'Payment Update'],
+  ['Initiate Claim', 'claims', 'Claim Payment Proposal', 'Initiate Claim'], ['Claim Upload', 'claims', 'Claim Payment Proposal', 'Claim Upload'], ['Claim Payment Proposal', 'claims', 'Claim Payment Proposal'],
+  ['Reimbursement Upload', 'claims', 'Claim School Reimbursement', 'Reimbursement Upload'], ['Claim School Reimbursement', 'claims', 'Claim School Reimbursement', 'Claim School Reimbursement'], ['Claim Status', 'claims', 'Claim Status'],
+  ['Initiate Term', 'terms', 'Initiate Term'], ['New Session Processing', 'terms', 'New Session Processing'], ['Defaulter for the Year', 'terms', 'Defaulter for the Year'],
+  ['School', 'setup', 'School'], ['School Fee', 'setup', 'School Fee'], ['Parent', 'setup', 'Parent'], ['Guardian', 'setup', 'Guardian'],
+  ['Nominal Roll', 'reports', 'Nominal Roll'], ['Students Fin Record', 'reports', 'Students Fin Record'], ['School Summary Reports', 'reports', 'School Summary Reports'],
+];
+const OLD_SPELLINGS = [['Cliam Upload', 'Claim Upload'], ['Cliam Reimbursment', 'Reimbursement Upload'], ['Nominal Role', 'Nominal Roll'], ['Old Student List', 'Former Students'], ['Migreate', 'Initiate Term']];
+async function schoolMenu(browser) {
+  for (const width of Object.keys(WIDTHS)) {
+    const tab = await open(browser, width);
+    const { page } = tab;
+    await go(tab, 'dashboard', 'school');
+    await press(page, width === 'phone' ? '#bottom-bar a[href="#school"]' : '#rail a[href="#school"]');
+    await view(tab, /Waiting for Approval/i, `${width}: the side menu’s School opens the school’s home`);
+    const strip = await page.locator('#tabs > div:visible a').allInnerTexts();
+    check(strip.join('|') === 'Student Records|Payment Processing|Claim Processing|Utility|Static Table|Reports', `${width}: the tabs are the old menu’s headings, in its order`, strip.join('|'));
+    for (const [asked, name] of [...OLD_JOBS.map((j) => [j[0], j[0]]), ...OLD_SPELLINGS]) {
+      const [, route, onTab, dlg = ''] = OLD_JOBS.find((j) => j[0] === name);
+      await go(tab, 'dashboard', 'school');
+      await press(page, width === 'phone' ? '#phone-header [data-act="palette"]' : '[data-act="palette"]:visible');
+      await page.fill('#palette-input', asked);
+      await page.press('#palette-input', 'Enter');
+      // the page is drawn after the address changes
+      await page.locator('#view [role="tab"][aria-selected="true"]').waitFor().catch(() => {});
+      const at = await page.evaluate(() => ({
+        hash: location.hash,
+        tab: [...document.querySelectorAll('#view [role="tab"][aria-selected="true"]')].map((t) => t.firstChild.textContent)[0] || '',
+        dialog: document.getElementById('overlay').classList.contains('hidden') ? '' : document.getElementById('dialog').innerText.split('\n')[0],
+      }));
+      check(at.hash === `#school/${route}` && at.tab === onTab && at.dialog === dlg, `${width}: searching “${asked}” opens ${name}`, `${at.hash} ${at.tab} ${at.dialog}`);
+    }
+    check(tab.errors.length === 0, `${width}: no browser error in Search Screens`, tab.errors.join(' | '));
+    await tab.context.close();
+  }
+}
+
 // ---- the flows of the school ----------------------------------------------------------------------------
 const read = (tab, expression) => tab.page.evaluate(expression);
 const fill = (tab, name, value) => tab.page.fill(`#dialog [name="${name}"]`, value);
@@ -783,7 +848,7 @@ async function schoolStudents(browser) {
   await fill(tab, 'sf-phone', '08000000123');
   await act(tab, 'sch-form-save');
   await inTab(tab, 'schOneTab', 'history');
-  await view(tab, /Phone: blank to 08000000123/, 'every change is kept in the history');
+  await view(tab, /Phone Number: blank to 08000000123/, 'every change is kept in the history');
   await act(tab, 'sch-status');
   await act(tab, 'sch-status-save');
   await dialog(tab, /and a reason/, 'a status changes only with its reason');
@@ -805,8 +870,8 @@ async function schoolStudents(browser) {
   check(await students() === before + 3, 'a good file saves every row');
 
   // old parent names are linked by a person, never by themselves
-  await go(tab, 'school/parents', 'school');
-  await inTab(tab, 'schParTab', 'match');
+  await go(tab, 'school/setup', 'school');
+  await inTab(tab, 'schSetupTab', 'link');
   const nameOnly = () => read(tab, () => window.ledgerDemo.BOOK.school.students.filter((s) => s.oldParent).length);
   const old = await nameOnly();
   await act(tab, 'sch-match');
@@ -880,7 +945,7 @@ async function schoolPayments(browser) {
   await signInAgain(tab, 'approver', `school/payments/${draft}`);
   await act(tab, 'sch-batch-approve');
   await confirmIt(tab);
-  await toasted(tab, /Payments posted/, 'a second person posts it');
+  await toasted(tab, /Payment Update done/, 'a second person posts it');
   check(await docCount(tab) > before, 'the posting is in the books');
   await settled(tab, 'payments posted');
   await view(tab, /Held, Not Applied/, 'money no charge takes is held apart');
@@ -915,7 +980,8 @@ async function schoolPayments(browser) {
   await inTab(tab, 'schPayTab', 'uploads');
   await act(tab, 'sch-school-default');
   await reason(tab, 'No payment sent');
-  await inTab(tab, 'schPayTab', 'defaulters');
+  await move(tab, 'school/terms');
+  await inTab(tab, 'schUtilTab', 'defaulters');
   await press(page, '#view [data-act="sch-late"]');
   await act(tab, 'sch-late-save');
   await dialog(tab, /receipt or teller/, 'a late payment needs its receipt');
@@ -1014,9 +1080,9 @@ async function schoolTerms(browser) {
   await act(tab, 'sch-move-prepare');
   await view(tab, /Checks Before Second Term[\s\S]*Fails[\s\S]*New Charges/i, 'the preview shows the checks and what would move');
   check(await page.locator('#view [data-act="sch-move-send"]').isDisabled(), 'a term cannot move while a check fails');
-  await act(tab, 'sch-session-preview');
-  await dialog(tab, /Classes That Move[\s\S]*Graduated/i, 'a new session shows who moves up and who leaves');
-  await press(page, '#dialog button[data-act="close"]');
+  await inTab(tab, 'schUtilTab', 'session');
+  await view(tab, /only a look[\s\S]*Classes That Move[\s\S]*Graduated/i, 'New Session Processing shows who would move up and who would leave');
+  await inTab(tab, 'schUtilTab', 'term');
   // finish everything the checks ask for, as the pages would, then move
   await read(tab, () => {
     const d = window.ledgerDemo.BOOK.school;
@@ -1052,7 +1118,7 @@ async function schoolPrintouts(browser) {
     [`school/students/${onClaim}`, ['[data-act="sch-record-print"]'], /STUDENT FINANCIAL RECORD/],
     ['school/payments', ['[data-act="sch-schedule-print"]'], /PAYMENT SCHEDULE/],
     ['school/payments', [tabTo('schPayTab', 'diffs'), '[data-act="sch-diff-print"]'], /PAYMENT DISCREPANCIES/],
-    ['school/payments', [tabTo('schPayTab', 'defaulters'), '[data-act="sch-default-print"]'], /DEFAULTERS/],
+    ['school/terms', [tabTo('schUtilTab', 'defaulters'), '[data-act="sch-default-print"]'], /DEFAULTERS/],
     ['school/claims', ['[data-act="sch-claim-report"]'], /CLAIM PAYMENT REPORT/],
     [`school/claims/${claimAt('approved')}`, ['[data-act="sch-claim-summary"]'], /CLAIM SUMMARY/],
     ['school/setup', [tabTo('schSetupTab', 'fees'), '[data-act="sch-fees-print"]'], /SCHOOL FEES/],
@@ -1091,7 +1157,8 @@ const RUNS = {
   pages: ['Every page but the school’s, 1440 and 390 px, light and dark', [pages(ROUTES)]],
   'states-desktop': ['Empty, loading, error and not allowed, 1440 px', [states('desktop', ROUTES)]],
   'states-phone': ['Empty, loading, error and not allowed, 390 px', [states('phone', ROUTES)]],
-  'school-pages': ['The school: every page in both widths and themes, and its states', [pages(SCHOOL_ROUTES), states('desktop', SCHOOL_ROUTES), states('phone', SCHOOL_ROUTES)]],
+  'school-pages': ['The school: every page and tab in both widths and themes, and its states', [pages(SCHOOL_ROUTES), schoolTabPages, states('desktop', SCHOOL_ROUTES), states('phone', SCHOOL_ROUTES)]],
+  'school-menu': ['The school: the old menu’s headings and names, and Search Screens by each', [schoolMenu]],
   'flows-school': ['Flows of the school: students, parents, set-up, payments', [schoolStudents, schoolPayments]],
   'flows-school-claims': ['Flows of the school: claims, terms and printouts', [schoolClaims, schoolTerms, schoolPrintouts]],
   flows: ['Flows of the accounts, members and My Profile', [flows, people]],

@@ -4,11 +4,13 @@ const path = require('node:path');
 const money = require('../../src/shared/money');
 const period = require('../../src/shared/period');
 
-const SCRIPTS = ['demo/00-data.js', 'demo/05-books.js', 'demo/07-print-data.js'];
+const SCRIPTS = ['demo/00-data.js', 'demo/01-benefits.js', 'demo/05-books.js', 'demo/06-benefit-sums.js', 'demo/07-print-data.js'];
 const NAMES = [
   'TODAY', 'USERS', 'RANKS', 'BANKS', 'CLASSES', 'SOURCES', 'rankName', 'className', 'userName', 'sum', 'buildBook', 'classifyBatch', 'postingFor', 'postBatch',
   'postedLines', 'balances', 'balanceOf', 'totalUnder', 'trialBalance', 'history', 'surplus', 'sided', 'memberAccounts', 'statement', 'contributionMonth',
-  'discrepancies', 'monthEndChecks', 'dashboardFigures', 'voucherData', 'trialData', 'historyData', 'statementData', 'payrollData', 'discrepancyData',
+  'discrepancies', 'monthEndChecks', 'dashboardFigures', 'LOAN_TYPES', 'CLAIM_TYPES', 'loanType', 'claimType', 'rateOn', 'limitFor', 'loanTerms', 'loanSchedule', 'loanState', 'loanBalance', 'loanTests', 'loanAcct', 'applicationNo',
+  'receivables', 'loanSummary', 'loanPosition', 'claimCalc', 'claimTests', 'claimPayees', 'claimPostings', 'paymentItems', 'paymentAmount', 'paymentCover', 'postPayment', 'reversePayment', 'postReceipt', 'postInvestEvent', 'placeInvestment', 'investLines', 'running', 'dueSoon',
+  'simpleInterest', 'navipSchedule', 'balanceSheet', 'surplusStatement', 'headsAt', 'percentAsFactor', 'divideEven', 'testsFailed', 'voucherData', 'trialData', 'historyData', 'statementData', 'payrollData', 'discrepancyData',
 ];
 
 function loadData() {

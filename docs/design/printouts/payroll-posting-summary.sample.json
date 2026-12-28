@@ -34,15 +34,15 @@
   "summary": [
     {
       "label": "Lines",
-      "value": "23"
+      "value": "24"
     },
     {
       "label": "Total in Payroll",
-      "value": "₦76,000.00"
+      "value": "₦84,583.33"
     },
     {
       "label": "Posted",
-      "value": "₦48,375.00"
+      "value": "₦56,958.33"
     },
     {
       "label": "Not Posted",
@@ -284,7 +284,7 @@
           "code": "1020-0003",
           "name": "NHQ Trustee: Welfare Loan",
           "memo": "Navy Payroll Rate A",
-          "dr": "25000.00",
+          "dr": "33583.33",
           "cr": ""
         },
         {
@@ -307,12 +307,19 @@
           "memo": "",
           "dr": "",
           "cr": "7500.00"
+        },
+        {
+          "code": "1310-NN/9029",
+          "name": "Odili Emeka",
+          "memo": "",
+          "dr": "",
+          "cr": "8583.33"
         }
       ],
       "totals": {
         "name": "Total",
-        "dr": "25000.00",
-        "cr": "25000.00"
+        "dr": "33583.33",
+        "cr": "33583.33"
       }
     }
   ],

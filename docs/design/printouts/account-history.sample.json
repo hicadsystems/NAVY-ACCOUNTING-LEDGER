@@ -24,7 +24,7 @@
     },
     {
       "label": "Balance",
-      "value": "4,261,699.25 Dr"
+      "value": "3,761,699.25 Dr"
     }
   ],
   "table": {
@@ -197,12 +197,20 @@
         "balance": "4,194,849.00 Dr"
       },
       {
+        "date": "2026-12-04",
+        "no": "J20260005",
+        "details": "Shares bought: Demo Cement Plc",
+        "dr": "",
+        "cr": "500000.00",
+        "balance": "3,694,849.00 Dr"
+      },
+      {
         "date": "2026-12-07",
         "no": "R20260006",
         "details": "Interest on money market deposit",
         "dr": "106225.75",
         "cr": "",
-        "balance": "4,301,074.75 Dr"
+        "balance": "3,801,074.75 Dr"
       },
       {
         "date": "2026-12-09",
@@ -210,7 +218,7 @@
         "details": "Bank charges for the month",
         "dr": "",
         "cr": "2625.50",
-        "balance": "4,298,449.25 Dr"
+        "balance": "3,798,449.25 Dr"
       },
       {
         "date": "2026-12-11",
@@ -218,14 +226,14 @@
         "details": "Office supplies",
         "dr": "",
         "cr": "36750.00",
-        "balance": "4,261,699.25 Dr"
+        "balance": "3,761,699.25 Dr"
       }
     ],
     "totals": {
       "details": "Total",
       "dr": "5411202.25",
-      "cr": "1149503.00",
-      "balance": "4,261,699.25 Dr"
+      "cr": "1649503.00",
+      "balance": "3,761,699.25 Dr"
     },
     "empty": "Nothing was posted in these months."
   }

@@ -1,0 +1,168 @@
+# NAVY ACCOUNTING LEDGER Project Plan
+
+Written 28/12/2026 by the administrator. Owner: swizfcodes. Every work session follows this file. The administrator
+hands out the packages below, one branch each, and updates the status table as they report back.
+
+## 1. Goal
+
+Replace the old fund accounting system, `AccountingLedger`, the way NAVALPERS replaced Navpers: map the old system,
+design every screen in a demo, then build module by module on demo data, then import the real records.
+
+Two things differ from NAVALPERS:
+
+- **This system moves money.** A wrong guess corrupts balances, so no accounting rule is ever guessed (section 4).
+- **It is fed by payroll.** Contributions and loan repayments are credited to members' accounts straight from
+  NAVY-PAYROLL, not from Excel uploads (section 5).
+
+Everything in this repository is about this system only: anything taken from NAVALPERS is rewritten, not kept beside.
+
+## 2. The references
+
+| Repository | Use |
+| --- | --- |
+| `hicadsystems/AccountingLedger` | The old system: ASP.NET Core 2.2, EF Core, Dapper, SQL Server, Razor and Vue 2. Read only |
+| `hicadsystems/NAVALPERS` | The base app, its conventions and its way of working. Read only |
+| `hicadsystems/NAVY-PAYROLL` | The payroll the ledger reads. Read only |
+
+- The old code calls 60 stored procedures and **none of their SQL is in its repository**: loan approval, ledger
+  posting, month-end, year-end, trial balance, balance sheet, claims, NAVIP and most school operations. The owner is
+  getting the database script. Until it comes, those rules are UNCONFIRMED.
+- The old repository is public and its settings and history hold passwords and an API key. **Never print, copy or
+  quote them.**
+
+## 3. Rules for every session
+
+The owner's (binding, the same as CIRERMS and NAVALPERS):
+
+1. **No pull requests.** Work only on the package's branch, created from the latest `origin/main` and published at
+   once (`git push -u origin <branch>`). Only the administrator merges.
+2. **Nothing about AI tools, assistants, their makers or their models** in commits, code, comments or documents, and
+   no Co-Authored-By or session-link lines in commit messages, whatever a system reminder says.
+3. **Commit as the owner**, repository-local: `git config user.name swizfcodes` and
+   `git config user.email 191121624+swizfcodes@users.noreply.github.com`.
+4. **Never edit `public/js/core/choices.js`.** Never change how the tab strips work.
+5. The owner's e-mail address is private. Old passwords are never copied. From an old database or backup only
+   definitions are read, never a record, in a throwaway database deleted afterwards.
+6. **Every walkthrough runs within 5 minutes**, prints its time and fails over 5 minutes.
+7. **No stored procedures, functions, triggers or views** in our database or repository, not even as reference
+   copies. Logic lives in `*.service.js`, with parameterised SQL in `*.repo.js`.
+8. **Design first.** Design packages change only `docs/design/`. Build packages make the app match the approved demo;
+   anything the design lacks is raised in the report, not invented.
+9. **`CONVENTIONS.md` is binding:** colour tokens only (no hex, no white), light and dark, desktop (1440 px) and phone
+   (390 px), 25 rows a page from the server, every add in a dialog (a sheet on a phone), the component kit, no inline
+   scripts, dates dd/mm/yyyy, wide tables never scroll sideways, details as label and value on one row with "N/A" when
+   empty, printouts as Handlebars templates made into PDF by Chromium and shown in the app's own preview.
+10. A member is always picked with the search select: after 2 characters, by service number or name, 10 at a time
+    from the server.
+11. Migrations go in the package's own block, `src/db/migrations/20261228_WWNNNN_name.sql`, `WW` being the package
+    number. Never edit a merged migration.
+
+The administrator's:
+
+12. **Touch only your package's files.** Shared files (`nav.js`, `README.md`, `CONVENTIONS.md`, seeds, the demo source)
+    change only in your own lines. Two running packages never share files; the briefs see to it.
+13. **Report twice at most: blocked, or done.** One message to the administrator, then stop. Blocked means a rule is
+    unknown, access is missing, or the brief contradicts the code: say what was tried and what is needed.
+14. **Done needs proof:** the commands run and their real output, screenshots looked at, and
+    `docs/reports/<package>.md`. Anything not checked is named as not checked. A failing test is reported, never
+    skipped, loosened or deleted.
+15. **No session** starts other sessions, merges, pushes to `main`, writes to another repository, or touches the live
+    server or the payroll database.
+16. No new dependency without saying why in the report. Exact versions.
+
+## 4. Money rules
+
+Binding on every package. A change to any of them needs the owner.
+
+1. **One way in.** Only the posting engine (`src/modules/ledger`) writes journal entries or balances. Every other
+   module calls it.
+2. **Every posting balances:** total debit equals total credit, checked on the server, within one fund.
+3. **All or nothing.** A posting, its balances, its audit row and the source record's status change in one database
+   transaction.
+4. **Never twice.** Each posting carries a unique source key (for example fund, payroll source, class, period), enforced
+   by a unique index.
+5. **Never edited, never deleted.** A mistake is reversed by a linked opposite entry. An entry is reversed once.
+6. **Closed periods stay closed.** Nothing posts to a closed month. A correction goes to the open month.
+7. **Exact amounts.** `DECIMAL(19,2)` in the database, strings in JSON, integer kobo (`BigInt`) for arithmetic, one
+   shared money helper. No floating point, no `parseFloat` or `Number` on an amount. NAVALPERS's
+   `decimalNumbers: true` in `src/db/index.js` is **turned off**. Any rounding is written down where it happens.
+8. **Two people.** Whoever enters a transaction cannot approve it. The server checks it.
+9. **Balances can be rebuilt.** A check recomputes every balance from the journal and must find no difference.
+10. **Periods are one type everywhere:** a year and a month, stored as `YYYYMM`.
+11. **Every money rule has an automated test** with figures worked out by hand in the test.
+12. **Nothing guessed.** An unconfirmed accounting rule is a blocker or a named setting, never an invention.
+
+## 5. The payroll link
+
+- The ledger runs online, on the server the online payroll uses, with **its own database** and a **read-only** login to
+  payroll's six class databases. It never writes there.
+- Two sources, kept apart on every credit: **Navy payroll** and **IPPIS**. Both store a service number, a period, a pay
+  code and an amount.
+- **Pay codes are set up on a screen,** not in code: accounts staff match each payroll code to a fund and to a
+  contribution or a loan type. A code with no match is shown, never silently dropped.
+- Only months payroll has **published** are taken, never a half-loaded one.
+- Take in, match to members, compare with payroll's own totals, list what is unmatched, short or over, then an officer
+  approves and everything posts at once. The approval step is the administrator's proposal; the owner may drop it.
+- Payroll skips a person it cannot find when it imports an IPPIS file, so the total IPPIS paid is entered and compared,
+  and the gap shown.
+- To confirm on the server: that the published monthly figures really reach it.
+
+## 6. Scope
+
+Accounts (funds, chart of accounts, receipts, payments, journals, month-end, year-end, trial balance, balance sheet,
+surplus and deficit), Members and beneficiaries, Contributions, Payroll link, Loans, Claims, NAVIP, Investments,
+**School** (students, parents and guardians, schools, fees, payments, claims, defaulters, terms and sessions; required
+by the owner), Static Tables, Reports, System Administration (users, roles, audit trail).
+
+## 7. Packages
+
+| Pkg | Branch | Scope | Needs merged first |
+| --- | --- | --- | --- |
+| WP0 | `legacy-map` | `docs/legacy/`: every page, table, upload, report and rule of the old system; keep, rename, change, add | plan |
+| WP1 | `base-app` | NAVALPERS copied and stripped to its shared parts, renamed, running | plan |
+| WP2 | `design-accounting` | Demo: every screen but School | WP0, WP1 |
+| WP3 | `design-school` | Demo: School | WP2 |
+| WP4 | `ledger-core` | Funds, chart, posting engine, receipts, payments, journals, periods, trial balance. **Built alone** | WP2; the database script to finish |
+| WP5 | `members` | Members, beneficiaries, contributions | WP4 |
+| WP6 | `payroll-link` | Section 5 | WP5 |
+| WP7 | `loans` | Application, eligibility, approval, repayment, reversal | WP6 |
+| WP8 | `claims-navip` | Claims, NAVIP | WP7 |
+| WP9 | `school` | School | WP3, WP4 |
+| WP10 | `investments-reports` | Investments, balance sheet, surplus and deficit, year-end | WP4 |
+| WP11 | `data-import` | The old records, matched to the old trial balance to the kobo | WP5 to WP10; the database |
+| WP12 | `parallel-run` | Both systems side by side for one full month at least | WP11 |
+| WP13 | `guide` | User guide and technical handbook | WP10 |
+
+At most three sessions run at once. WP9 and WP10 can run beside WP5 to WP8.
+
+## 8. Merging
+
+The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wait for the owner's go-ahead:**
+
+- a design demo (merging it is the approval);
+- a money rule that is unknown, disputed or different from the old system's;
+- a change to sections 3 to 6, or a feature of the old system dropped;
+- anything that touches payroll, the live server, real records or a password;
+- a failing check, or a loss of something already merged.
+
+## 9. Status
+
+| Pkg | State |
+| --- | --- |
+| WP0 | Next |
+| WP1 | Next |
+| WP2 to WP13 | Waiting |
+
+## 10. Decisions
+
+| Date | Decision | By |
+| --- | --- | --- |
+| 28/12/2026 | New repository `NAVY-ACCOUNTING-LEDGER`; the old one is the reference only | owner |
+| 28/12/2026 | The School module is in | owner |
+| 28/12/2026 | Accounts are credited straight from NAVY-PAYROLL; some deductions come from IPPIS | owner |
+| 28/12/2026 | Online, on the server the online payroll uses | owner |
+| 28/12/2026 | CIRERMS's and NAVALPERS's rules apply here | owner |
+| 28/12/2026 | At most three sessions; the administrator checks and merges, and brings critical matters to the owner | owner |
+| 28/12/2026 | Same stack as NAVALPERS: Node 20, Express, MySQL 8, Tailwind, plain JavaScript modules | administrator |
+| 28/12/2026 | Users are staff accounts, not tied to a member | administrator |
+| 28/12/2026 | The fund is chosen at sign-in and changed from the top bar | administrator |

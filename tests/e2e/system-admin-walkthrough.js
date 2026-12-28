@@ -953,8 +953,13 @@ async function guards(browser) {
   check(second.status === 201, 'another administrator is added');
   const moved = await api(page, 'PUT', `/api/users/${second.body.data.user.id}`, { fullName: 'WT Second Admin', roleId: roleId('Auditor') });
   check(moved.status === 200, 'with another administrator active, one may be moved');
+  // the Auditor role holds more than the lesser role, so the account is still not theirs; one within their own role is
+  const asAuditor = await api(mctx.page, 'POST', `/api/users/${second.body.data.user.id}/deactivate`);
+  check(asAuditor.status === 403 && asAuditor.body.error.code === 'BEYOND_OWN_ROLE', 'a lesser role cannot deactivate an account whose role holds more than theirs', JSON.stringify(asAuditor.body));
+  const ownRole = (await api(mctx.page, 'GET', '/api/auth/me')).body.data.user.roleId;
+  await api(page, 'PUT', `/api/users/${second.body.data.user.id}`, { fullName: 'WT Second Admin', roleId: ownRole });
   const second2 = await api(mctx.page, 'POST', `/api/users/${second.body.data.user.id}/deactivate`);
-  check(second2.status === 200, 'and the lesser role may deactivate the account that is no longer an administrator');
+  check(second2.status === 200, 'and the lesser role may deactivate the account that is no longer an administrator, once its role is within theirs', JSON.stringify(second2.body));
 
   // nobody gives a role a privilege their own role lacks
   await dbExec("INSERT IGNORE INTO role_privileges (role_id, privilege_id) SELECT r.id, p.id FROM roles r JOIN privileges p ON p.screen = 'admin.roles' AND p.action IN ('view', 'add', 'edit') WHERE r.name = 'WT Manager'");

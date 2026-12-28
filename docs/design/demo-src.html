@@ -698,7 +698,7 @@
       title: 'More',
       body: AREAS.filter(([, keys]) => keys.some(mayOpen)).map(([label, keys]) => `<div class="mb-4"><div class="mb-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">${label}</div>
         <div class="grid grid-cols-4 gap-2">${keys.filter(mayOpen).map((k) => `<a href="#${hrefOf(k)}" data-act="close" aria-label="${MODULES[k].label}" class="relative flex min-w-0 flex-col items-center gap-1.5 rounded-card p-2 text-center text-2xs font-medium hover:bg-muted">
-          <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-fill to-brand-deep text-on-fill shadow-md shadow-brand-fill/30 ${MODULES[k].later ? 'opacity-50' : ''}">${ic(MODULES[k].icon, 'icon h-6 w-6')}</span>${MODULES[k].short}${MODULES[k].later ? '<span class="-mt-1 text-muted-foreground">Soon</span>' : ''}</a>`).join('')}</div></div>`).join(''),
+          <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-fill to-brand-deep text-on-fill shadow-md shadow-brand-fill/30 ${MODULES[k].later ? 'opacity-50' : ''}">${ic(MODULES[k].icon, 'icon h-6 w-6')}</span>${k === 'dashboard' ? MODULES[k].short : MODULES[k].label}${MODULES[k].later ? '<span class="-mt-1 text-muted-foreground">Soon</span>' : ''}</a>`).join('')}</div></div>`).join(''),
     });
   }
 

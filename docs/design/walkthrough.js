@@ -376,9 +376,9 @@ async function flows(browser) {
     ['members/2', ['[data-act="intab"][data-to="statement"]', '[data-act="statement-print"]'], /STATEMENT/i],
     [`payroll/batch/${december('navy', 3)}`, ['[data-act="batch-print"]'], /PAYROLL POSTING SUMMARY/i],
     ['contributions/discrepancies', ['[data-act="disc-print"]'], /DISCREPANCY/i],
-    ['accounts/chart', ['[data-act="chart-print"]'], /CHART OF ACCOUNTS/i],
-    ['accounts/funds', ['[data-act="funds-print"]'], /FUNDS/i],
-    ['contributions/monthly', ['[data-act="month-print"]'], /MONTHLY CONTRIBUTIONS/i],
+    ['accounts/chart', ['[data-act="chart-print"]'], /CHART OF ACCOUNT/i],
+    ['accounts/funds', ['[data-act="funds-print"]'], /FUND TYPE/i],
+    ['contributions/monthly', ['[data-act="month-print"]'], /CONTRIBUTION GENERATED/i],
   ];
   for (const [route, steps, title] of printouts) {
     await go(tab, route, 'accountant');
@@ -687,7 +687,7 @@ async function benefitFlows(browser) {
   await view(tab, /Surplus \/ \(Deficit\)/, 'the surplus is shown');
   await go(tab, 'reports', 'auditor');
   await press(page, '#view a[data-tab="receivables"]');
-  await view(tab, /Loan Reports[\s\S]*Receivables/, 'the list of reports opens the report');
+  await view(tab, /Loan Reports[\s\S]*Receivable List/, 'the list of reports opens the report');
   await looksRight(tab, 'benefit flows');
   await tab.context.close();
 }
@@ -700,23 +700,23 @@ async function benefitPrintouts(browser) {
     [loanAt('paid'), ['[data-act="loan-print"][data-what="approval"]'], /LOAN APPROVAL/],
     [loanAt('paid'), ['[data-act="loan-print"][data-what="schedule"]'], /REPAYMENT SCHEDULE/],
     [loanAt('paid'), ['[data-act="intab"][data-to="received"]', '[data-act="card-print"]'], /REPAYMENT CARD/],
-    ['loans', ['[data-act="loan-list-print"]'], /LOANS/],
-    ['loans/repayments', ['[data-act="repay-print"]'], /REPAYMENTS/],
-    ['loans/payments', ['[data-act="pay-open"][data-id="4"]', '#dialog [data-act="pay-print"]'], /LOAN BATCH/i],
-    ['loans/reports', ['[data-act="lr-print"]'], /LOAN RECEIVABLES/],
+    ['loans', ['[data-act="loan-list-print"]'], /LOAN REGISTER/],
+    ['loans/repayments', ['[data-act="repay-print"]'], /LOAN REPAYMENT/],
+    ['loans/payments', ['[data-act="pay-open"][data-id="4"]', '#dialog [data-act="pay-print"]'], /BATCH APPROVAL/i],
+    ['loans/reports', ['[data-act="lr-print"]'], /RECEIVABLE LIST/],
     ['loans/reports', ['[data-act="intab"][data-to="batch"]', '[data-act="lr-print"]'], /LOAN BATCH LIST/],
     ['loans/reports', ['[data-act="intab"][data-to="summary"]', '[data-act="lr-print"]'], /LOAN SUMMARY/],
     ['loans/reports', ['[data-act="intab"][data-to="position"]', '[data-act="lr-print"]'], /LOAN POSITION/],
-    ['loans/types', ['[data-act="types-print"]'], /LOAN TYPES/],
+    ['loans/types', ['[data-act="types-print"]'], /LOAN TYPE/],
     ['claims/1', ['[data-act="claim-print"][data-what="voucher"]'], /CLAIM VOUCHER/],
     ['claims/5', ['[data-act="claim-print"][data-what="calculation"]'], /CLAIM CALCULATION/],
-    ['claims', ['[data-act="claim-list-print"]'], /CLAIMS/],
+    ['claims', ['[data-act="claim-list-print"]'], /CLAIM APPLICATION/],
     ['claims/reports', ['[data-act="cr-print"]'], /CLAIM PAYMENT SCHEDULE/],
     ['claims/types', ['[data-act="ca-print"]'], /CLAIM AMOUNTS/],
     [`navip/${BOOK.navip[0].member}`, ['[data-act="nv-print-one"]'], /NAVIP SCHEDULE/],
-    ['navip/schedule', ['[data-act="nv-print"]'], /NAVIP PAYMENT SCHEDULE/],
+    ['navip/schedule', ['[data-act="nv-print"]'], /NAVIP REPORT/],
     ['investments', ['[data-act="iv-print"]'], /INVESTMENT REGISTER/],
-    ['investments/shares', ['[data-act="stock-print"]'], /SHARES/],
+    ['investments/shares', ['[data-act="stock-print"]'], /STOCK LIST/],
     ['reports/balance-sheet', ['[data-act="bs-print"]'], /BALANCE SHEET/],
     ['reports/surplus', ['[data-act="sp-print"]'], /SURPLUS AND DEFICIT/],
   ];
@@ -738,6 +738,92 @@ async function benefitPrintouts(browser) {
   await tab.context.close();
 }
 
+// ---- the old system's names and order ----------------------------------------------------------------------
+const MENU_NAMES = ['Dashboard', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Loan Processing', 'Claim Processing', 'Navip', 'Investment Register', 'School', 'Period Processing', 'Reports', 'Static Table', 'System Administration'];
+const MODULE_TABS = {
+  'accounts/documents': ['Document Enquiry', 'Chart of Account', 'Account History', 'Trial Balance', 'Fund Type'],
+  'accounts/opening': ['Open Balance', 'Month End Processing', 'Year End Processing'],
+  members: ['Personnel', 'Refresh From Payroll'],
+};
+// [what is typed, the page it opens, { tab: the tab showing } or { dialog: its title }]; old spellings among them
+const OLD_NAMES = [
+  ['Document Enquiry', 'accounts/documents'], ['Reciept Number', 'accounts/documents'], ['Document Capture', 'accounts/documents', { dialog: 'Document Capture' }],
+  ['Payment Capture', 'accounts/documents', { dialog: 'Document Capture' }], ['Document Reversal', 'accounts/documents', { tab: 'Posted' }],
+  ['Chart of Account', 'accounts/chart', { tab: 'Chart of Account' }], ['Create Chart of Account', 'accounts/chart', { dialog: 'Create Chart of Account' }],
+  ['Main Account', 'accounts/chart', { tab: 'Main Account' }], ['Create Main Account', 'accounts/chart', { dialog: 'Create Main Account' }],
+  ['Balance Sheet', 'accounts/chart', { tab: 'Balance Sheet' }], ['Create Balance Sheet', 'accounts/chart', { dialog: 'Create Balance Sheet' }],
+  ['Fund Type', 'accounts/funds'], ['Create Fund Type', 'accounts/funds', { dialog: 'Create Fund Type' }],
+  ['Open Balance', 'accounts/opening'], ['Open Balance Upload', 'accounts/opening'], ['Month End Processing', 'accounts/month-end'], ['Year End Processing', 'accounts/year-end'],
+  ['Active Personnel', 'members', { tab: 'Active Personnel' }], ['In-Active Personnel', 'members', { tab: 'In-Active Personnel' }], ['Inactive Personels', 'members', { tab: 'In-Active Personnel' }],
+  ['Refresh From Payroll', 'members/refresh'], ['Beneficiary', 'members'], ['Relationship', 'tables/relationship'],
+  ['Contribution Generated', 'contributions/monthly'], ['Contribution Upload', 'contributions/monthly', { dialog: 'Contribution Upload' }], ['Contribution Discrepancy', 'contributions/discrepancies'],
+  ['Pay Per-Rank', 'contributions/rates'], ['Payperrank List', 'contributions/rates'], ['Create Payperrank', 'contributions/rates', { dialog: 'Create Pay Per-Rank' }],
+  ['Loan Register', 'loans'], ['Loan Application', 'loans', { dialog: 'Loan Application' }], ['Loan Application Upload', 'loans', { dialog: 'Loan Application Upload' }],
+  ['Approve Loan', 'loans', { tab: 'Approve Loan' }], ['Loan Register Progressing', 'loans', { tab: 'Loan Register Progressing' }], ['Loan Enquiry', 'loans', { tab: 'Loan Enquiry' }],
+  ['Batch Approval', 'loans/payments', { dialog: 'Batch Approval' }], ['Loan Repayment', 'loans/repayments'], ['Loan Repayment Upload', 'loans/repayments', { dialog: 'Loan Repayment Upload' }],
+  ['Loan Discrepancy', 'loans/repayments', { tab: 'Loan Discrepancy' }], ['Loan Reversal', 'loans/repayments'], ['Loan Update', 'payroll/months'],
+  ['Loan Type', 'loans/types', { tab: 'Loan Type' }], ['Create Loan Type', 'loans/types', { dialog: 'Create Loan Type' }], ['Review Loan Type', 'loans/types', { tab: 'Review Loan Type' }],
+  ['LoanPerRank', 'loans/types', { tab: 'Loan Per Rank' }], ['Batch List', 'loans/reports', { tab: 'Batch List' }], ['Receiveable List', 'loans/reports', { tab: 'Receivable List' }],
+  ['Loan Summary', 'loans/reports', { tab: 'Loan Summary' }], ['Loan Position', 'loans/reports', { tab: 'Loan Position' }],
+  ['Claim Application', 'claims', { dialog: 'Claim Application' }], ['Claim Application Upload', 'claims', { dialog: 'Claim Application Upload' }], ['Cliam Approval', 'claims', { tab: 'Claim Approval' }],
+  ['Claim Reversal', 'claims'], ['Claim Application Approval', 'claims/payments'], ['Claim Type', 'claims/types'],
+  ['Claim Report By date', 'claims/reports', { tab: 'Claim Report By Date' }], ['Claim Report By Personel', 'claims/reports', { tab: 'Claim Report By Personnel' }],
+  ['Navip', 'navip'], ['Navip Report', 'navip/schedule'], ['Navip Claim Report By date', 'navip/schedule'],
+  ['Investment Register Money Market', 'investments', { dialog: 'Investment Register: Money Market' }], ['Capital Market', 'investments', { dialog: 'Investment Register: Capital Market' }],
+  ['Registra', 'investments', { dialog: 'Investment Register: Capital Market' }], ['OutStanding Investment', 'investments', { tab: 'Outstanding Investment' }], ['Stock List', 'investments/shares'],
+  ['Trial Balance Report', 'accounts/trial-balance'], ['Main Trial Balance Report', 'accounts/trial-balance'],
+  ['Balsheet Report', 'reports/balance-sheet'], ['BalanceSheet Report', 'reports/balance-sheet'], ['Surplus & Deficit Report', 'reports/surplus'], ['Suplus/Deficit Report', 'reports/surplus'],
+  ['Audit Trail', 'accounts/history'], ['Account History', 'accounts/history'],
+  ['Add User', 'admin/users', { dialog: 'Add User' }], ['Add Roles', 'admin/roles', { dialog: 'Add Role' }],
+];
+
+const search = async (tab, typed) => {
+  await go(tab, 'dashboard', 'admin');
+  await tab.page.keyboard.press('Control+k');
+  await tab.page.fill('#palette-input', typed);
+  await tab.page.locator('#palette-input').press('Enter');
+  await tab.page.waitForTimeout(150);
+};
+
+async function oldNames(browser) {
+  const tab = await open(browser, 'desktop');
+  const { page } = tab;
+  await go(tab, 'dashboard', 'admin');
+  const menu = (await page.locator('#rail nav a').allInnerTexts()).map((t) => t.split('\n')[0].trim());
+  check(menu.join('|') === MENU_NAMES.join('|'), 'the menu has the old names in the old order', menu.join(', '));
+  for (const [route, names] of Object.entries(MODULE_TABS)) {
+    await go(tab, route, 'admin');
+    const tabs = (await page.locator('#tabs a').locator('visible=true').allInnerTexts()).map((t) => t.trim());
+    check(tabs.join('|') === names.join('|'), `${route}: the module's tabs`, tabs.join(', '));
+  }
+  for (const [typed, route, want = {}] of OLD_NAMES) {
+    await search(tab, typed);
+    const at = await page.evaluate(() => {
+      const title = document.querySelector('#overlay:not(.hidden) #dialog h2');
+      const selected = document.querySelector('#view [role="tablist"] [role="tab"][aria-selected="true"]');
+      return { route: location.hash.slice(1), dialog: title ? title.textContent.trim() : '', tab: selected ? selected.firstChild.textContent.trim() : '' };
+    });
+    check(at.route === route, `Search Screens "${typed}": opens ${route}`, at.route);
+    if (want.tab) check(at.tab === want.tab, `Search Screens "${typed}": on the tab ${want.tab}`, at.tab);
+    check(at.dialog === (want.dialog || ''), `Search Screens "${typed}": ${want.dialog ? `the dialog ${want.dialog}` : 'no dialog'}`, at.dialog);
+    check(tab.errors.length === 0, `Search Screens "${typed}": no browser error`, tab.errors.join(' | '));
+    tab.errors.length = 0;
+  }
+  await tab.context.close();
+
+  // on a phone the same names are reached from the bar, and no name in the menu is cut off
+  const phone = await open(browser, 'phone');
+  await go(phone, 'dashboard', 'admin');
+  await act(phone, 'more');
+  const cut = await phone.page.evaluate(() => Array.from(document.querySelectorAll('#dialog a, #dialog a span, #bottom-bar a span')).filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent.trim()));
+  check(cut.length === 0, 'phone: no menu name is cut off', cut.join(', '));
+  // the sheet calls the Dashboard Home, as the bar does
+  const sheet = (await phone.page.locator('#dialog a').allInnerTexts()).map((t) => t.split('\n')[0].trim());
+  check(sheet.join('|') === ['Home', ...MENU_NAMES.slice(1)].join('|'), 'phone: the menu has the old names in the old order', sheet.join(', '));
+  if (SHOTS) await phone.page.screenshot({ path: path.join(SHOTS, 'menu-390.png') });
+  await phone.context.close();
+}
+
 const books = (re, not = false) => BOOKS_ROUTES.filter((r) => re.test(r) !== not);
 const ACCOUNTS = /^(accounts|contributions|payroll)/;
 // each part of the system, and who presses its buttons: one person at one width makes one run
@@ -754,6 +840,7 @@ const RUNS = {
   'states-phone': ['Empty, loading, error and not allowed, 390 px', [states('phone')]],
   flows: ['Flows of the accounts, members and My Profile', [flows, people]],
   'flows-benefits': ['Flows of loans, claims, beneficiaries, NAVIP, investments and reports', [benefitFlows, benefitPrintouts]],
+  'old-names': ['The menu, its order and the old system\'s names in Search Screens', [oldNames]],
   ...Object.fromEntries(PARTS.flatMap(([part, what, routes, who]) => who.map(([user, width]) => [`buttons-${part}-${user}${width === 'phone' ? '-phone' : ''}`, [`Every button: ${what}, as ${user}, ${width}`, [everyButton(routes, user, width)]]]))),
 };
 

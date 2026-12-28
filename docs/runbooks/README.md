@@ -9,6 +9,7 @@ For looking after a running system, and for finding where to look when something
 | [Migrations](migrations.md) | A migration is pending, failed half way, changed or missing |
 | [Database recovery](database-recovery.md) | The database is down, or data must be backed up or restored |
 | [Uploads and storage](storage-and-uploads.md) | Files on disk: what they are, how to back them up, a full disk |
+| [Keys, mail and backups](keys-mail-and-backups.md) | Making and keeping the keys, the first administrator, somebody locked out, mail, the nightly jobs, restoring a backup |
 
 ## Rules that always apply
 
@@ -35,6 +36,8 @@ For looking after a running system, and for finding where to look when something
 | Uploaded files | `UPLOAD_DIR` (default `storage/uploads/`) |
 | PDF printouts | `src/shared/printouts/`, `src/templates/printouts/` |
 | E-mail | `src/shared/mail/` |
+| Sign-in, two-step sign-in, lockout | `src/modules/auth/`, `src/middleware/auth.js`, `src/middleware/protect.js` |
+| Daily jobs, backup | `src/shared/jobs/`, `src/shared/backup/`, `scripts/cron/` |
 | Screens and routes | `public/js/core/nav.js`, `public/js/sections/` |
 
 ## Settings
@@ -43,11 +46,14 @@ Set in `.env` (see `.env.example`) or in the environment, which wins. Defaults a
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `NODE_ENV` | `development` | `production` requires a real `JWT_SECRET`, caches static files and refuses `migrate:fresh` |
+| `NODE_ENV` | `development` | Unless it is `development` or `test`, a weak `JWT_SECRET` is refused and no demo account is seeded. `production` also requires the encryption key, caches static files and refuses `migrate:fresh` |
 | `HOST`, `PORT` | `0.0.0.0`, 3000 | Where the server listens |
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | `127.0.0.1`, 3306, `root`, empty, `navy_ledger` | The database. Inside Compose the host is `db` |
 | `DB_POOL_LIMIT` | 10 | Database connections |
-| `JWT_SECRET` | a development value | Signs sessions. Changing it signs everyone out, and unused Forgot Password codes stop working |
+| `JWT_SECRET` | a development value | Signs sessions. 32 characters or more. Changing it signs everyone out, and unused Forgot Password codes stop working |
+| `ENCRYPTION_KEY_FILE` (or `ENCRYPTION_KEY_<n>`, `ENCRYPTION_KEY_CURRENT`) | empty | The key for two-step sign-in secrets ([Keys](keys-mail-and-backups.md#the-keys)) |
+| `BACKUP_KEY`, `BACKUP_DIR`, `BACKUP_KEEP_DAYS` | empty, `storage/backups`, 14 | The nightly backup |
+| `MYSQLDUMP_PATH`, `MYSQL_PATH` | empty | The database programs the backup and restore run, when not on the path |
 | `JWT_EXPIRES_IN` | `8h` | Session token lifetime |
 | `SESSION_IDLE_MINUTES` | 15 | Minutes without use before the screen locks |
 | `SESSION_SERVER_GRACE_SECONDS` | 120 | Added to the idle time before the server locks a silent session itself |

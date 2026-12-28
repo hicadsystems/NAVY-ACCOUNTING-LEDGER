@@ -13,6 +13,7 @@ function getPool() {
       user: config.db.user,
       password: config.db.password,
       database: config.db.database,
+      allowPublicKeyRetrieval: config.db.allowPublicKeyRetrieval,
       waitForConnections: true,
       connectionLimit: config.db.connectionLimit,
       queueLimit: 0,

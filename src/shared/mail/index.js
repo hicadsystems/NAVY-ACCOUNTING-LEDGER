@@ -3,8 +3,15 @@
 /*
  * Mail: the one place the app sends an e-mail.
  *
- *   send({ to, subject, text, html })   sends it, or (no SMTP_HOST, development) writes it to MAIL_DIR
- *   describe()                          one line saying where mail goes, for the start-up log
+ *   compose({ subject, title, intro, rows, code, note })   the shared layout (layout.js): { subject, text, html }
+ *   send({ to, subject, text, html, attachments })         sends it, or (no SMTP_HOST, development) writes it to
+ *                                                          MAIL_DIR; never throws
+ *   describe()                                             one line saying where mail goes, for the start-up log
+ *
+ *   await mail.send({ to, ...mail.compose({ subject, rows }) });
+ *
+ * A message never holds up money: send it only after the database transaction has committed, never inside one,
+ * and never undo or repeat a posting because a send failed (CONVENTIONS.md, E-mail).
  *
  * With no SMTP_HOST, development writes each message as an .eml file under MAIL_DIR (default
  * storage/mail/, git-ignored) so it can be read without a mail server. Production with no SMTP_HOST
@@ -15,6 +22,10 @@ const path = require('path');
 const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 const config = require('../../config');
+const { compose } = require('./layout');
+
+// a mail server that does not answer is given up on, so messages do not pile up behind it
+const TIMEOUTS = { connectionTimeout: 15000, greetingTimeout: 15000, socketTimeout: 30000 };
 
 let smtp = null;
 let filer = null;
@@ -27,6 +38,7 @@ function smtpTransport() {
       port: mail.smtpPort,
       secure: mail.smtpSecure,
       auth: mail.smtpUser ? { user: mail.smtpUser, pass: mail.smtpPassword } : undefined,
+      ...TIMEOUTS,
     });
   }
   return smtp;
@@ -50,9 +62,10 @@ function describe() {
 }
 
 /** Sends a message; resolves { sent: true } or { sent: false, reason }. Never throws on a send problem. */
-async function send({ to, subject, text, html }) {
-  const message = { from: config.mail.from, to, subject, text, html };
+async function send({ to, subject, text, html, attachments } = {}) {
+  const message = { from: config.mail.from, to, subject, text, html, attachments };
   try {
+    if (!to) return { sent: false, reason: 'no address' };
     if (configured()) {
       await smtpTransport().sendMail(message);
       return { sent: true };
@@ -74,4 +87,4 @@ async function send({ to, subject, text, html }) {
   }
 }
 
-module.exports = { send, describe, configured };
+module.exports = { compose, send, describe, configured };

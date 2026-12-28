@@ -20,10 +20,12 @@
  * As the Administrator, at 1440 and 390 px in light and dark: every action of the four screens
  * and of Change Password, through the dialogs. Then the guards (self-deactivation, the last
  * administrator, the Administrator role, a role with users, duplicate names), a new account's
- * forced first change, a reset ending the person's session, a role change applying on the next
+ * first sign-in (its own password, then two-step sign-in, to the recovery codes), a reset ending the
+ * person's session and two-step sign-in still asked after it, a role change applying on the next
  * request, the accounts without grants (no buttons, 403 from the API), and the audit trail
- * holding every write and no password. Settings (admin.settings): there are no settings yet, so the page
- * shows its empty state; the unknown group, a 403 without the grant.
+ * holding every write and no password. Settings (admin.settings): the Sign-In Security settings, the
+ * unknown group, a 403 without the grant. Every account signs in with a two-step code
+ * (scripts/dev/two-step.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -31,6 +33,8 @@ require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
 const { chromium } = require('playwright');
+const twoStep = require('../../scripts/dev/two-step');
+const usersService = require('../../src/modules/users/users.service');
 
 const BASE = process.env.BASE || 'http://localhost:3000';
 const SHOTS = process.env.SHOTS || '';
@@ -75,7 +79,9 @@ async function shot(page, name) {
 /** A browser context in one layout and theme, collecting browser errors. */
 async function open(browser, { viewport, theme }) {
   const phone = viewport.width < 700;
-  const context = await browser.newContext({ viewport, colorScheme: theme, deviceScaleFactor: 1, isMobile: phone, hasTouch: phone });
+  // no service worker: the installable walkthrough, run at the same time, moves a file's time and every open page
+  // of this checkout would offer the new version over a dialog's buttons
+  const context = await browser.newContext({ viewport, colorScheme: theme, deviceScaleFactor: 1, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' });
   const errors = [];
   // responses the walk-through provokes on purpose (401 an ended session, 403 no grant, 404 an unknown account, 409 a guard, 422 a bad value)
   const expected = new Set([401, 403, 404, 409, 422]);
@@ -94,19 +100,24 @@ async function open(browser, { viewport, theme }) {
   return { context, page, errors, phone, theme, viewport };
 }
 
-async function signIn(page, who) {
-  await page.goto(`${BASE}/index.html`);
-  await page.fill('#username', who.username);
-  await page.fill('#password', who.password);
-  await Promise.all([page.waitForURL(/app\.html/), page.click('#login-submit')]);
-  await page.waitForSelector('#app-main h1, #app-main h2', { timeout: 15000 });
+// the password, then the authenticator code (scripts/dev/two-step.js)
+const signIn = (page, who) => twoStep.signIn(page, BASE, who);
+
+/** A whole sign-in through the API, code included, on a session of its own: { first, status, body }. */
+async function fullSignIn(browser, who) {
+  const context = await browser.newContext();
+  try {
+    return await twoStep.apiSignIn(context.request, BASE, who);
+  } finally {
+    await context.close();
+  }
 }
 
 const api = (page, method, url, data) => page.evaluate(async ({ method, url, data }) => {
   const res = await fetch(url, {
     method,
     credentials: 'include',
-    headers: data ? { 'Content-Type': 'application/json' } : {},
+    headers: { 'X-Requested-With': 'navy-ledger', ...(data ? { 'Content-Type': 'application/json' } : {}) },
     body: data ? JSON.stringify(data) : undefined,
   });
   let body = null;
@@ -116,7 +127,7 @@ const api = (page, method, url, data) => page.evaluate(async ({ method, url, dat
 
 /** A request with no session, for sign-in checks. */
 const anon = (page, method, url, data) => page.evaluate(async ({ method, url, data }) => {
-  const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: data ? JSON.stringify(data) : undefined, credentials: 'omit' });
+  const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'navy-ledger' }, body: data ? JSON.stringify(data) : undefined, credentials: 'omit' });
   let body = null;
   try { body = await res.json(); } catch (_) { body = null; }
   return { status: res.status, body };
@@ -232,6 +243,7 @@ async function connect() {
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
+    allowPublicKeyRetrieval: true, // a development database on this machine
   });
 }
 
@@ -397,54 +409,71 @@ async function adminSuite(browser, viewport, theme, idx) {
   const again = await api(page, 'GET', `/api/users/${made.id}`);
   check(!JSON.stringify(again.body).includes(otp), 'the one-time password cannot be read again');
 
-  // ---- the new account's forced first change, in its own browser
+  // ---- the new account's first sign-in, in its own browser: its own password, then two-step sign-in
   const person = await open(browser, { viewport, theme });
   await person.page.goto(`${BASE}/index.html`);
   await person.page.fill('#username', newUser);
   await person.page.fill('#password', otp);
-  await Promise.all([person.page.waitForURL(/app\.html/), person.page.click('#login-submit')]);
-  let pd = dialogOf(person.page);
-  await pd.waitFor();
-  check(/Choose a New Password/.test(await pd.innerText()), 'first sign-in: the forced password change opens before anything else');
-  check((await person.page.locator('#app-main h1').count()) === 0, 'first sign-in: no screen opened behind it');
+  await person.page.click('#login-submit');
+  await person.page.waitForSelector('#password-form');
+  const sheet = () => person.page.locator('main').innerText();
+  check(/Choose Your Password/.test(await sheet()) && /Step 1 of 2/.test(await sheet()), 'first sign-in: choosing a password comes before anything else');
+  check(/index\.html/.test(person.page.url()) && (await person.page.locator('#app-main').count()) === 0, 'first sign-in: no screen of the app opened');
   const gated = await api(person.page, 'GET', '/api/tables/rank');
   check(gated.status === 403 && gated.body.error.code === 'PASSWORD_CHANGE_REQUIRED', 'first sign-in: the API refuses everything else until the password is chosen', JSON.stringify(gated.body));
   const gatedMe = await api(person.page, 'GET', '/api/auth/me');
-  check(gatedMe.status === 200 && gatedMe.body.data.user.mustChangePassword === true, 'first sign-in: /api/auth/me still answers, saying it must be changed');
+  check(gatedMe.status === 200 && gatedMe.body.data.user.mustChangePassword === true && gatedMe.body.data.user.setupStep === 'password', 'first sign-in: /api/auth/me still answers, saying it must be changed');
   const chosen = `Chosen${tag}x`;
   const fill = async (cur, nw, conf) => {
-    await pd.locator('input[name="currentPassword"]').fill(cur);
-    await pd.locator('input[name="newPassword"]').fill(nw);
-    await pd.locator('input[name="confirmPassword"]').fill(conf);
-    await pd.getByRole('button', { name: 'Set Password' }).click();
+    await person.page.fill('#setup-current', cur);
+    await person.page.fill('#setup-new', nw);
+    await person.page.fill('#setup-confirm', conf);
+    await person.page.click('#password-submit');
   };
+  const refusedWith = (re) => person.page.getByRole('alert').filter({ hasText: re }).first().waitFor();
   await shot(person.page, `change-password-forced-${phone ? 'phone' : 'desktop'}-${theme}`);
   await fill(otp, 'short1', 'short1');
-  await pd.getByRole('alert').filter({ hasText: 'at least 8 characters' }).first().waitFor();
+  await refusedWith('at least 8 characters');
   check(true, 'Change Password: fewer than 8 characters is refused');
   await fill(otp, 'longenoughbutnodigit', 'longenoughbutnodigit');
-  await pd.getByRole('alert').filter({ hasText: 'at least one number' }).first().waitFor();
+  await refusedWith('at least one number');
   check(true, 'Change Password: no digit is refused');
   await fill(otp, '1234567890', '1234567890');
-  await pd.getByRole('alert').filter({ hasText: 'at least one letter' }).first().waitFor();
+  await refusedWith('at least one letter');
   check(true, 'Change Password: no letter is refused');
   await fill(otp, chosen, `${chosen}z`);
-  await pd.getByRole('alert').filter({ hasText: 'do not match' }).first().waitFor();
+  await refusedWith('do not match');
   check(true, 'Change Password: a confirmation that differs is refused');
   await fill(otp, otp, otp);
-  await pd.getByRole('alert').filter({ hasText: 'different from the current' }).first().waitFor();
+  await refusedWith('different from the current');
   check(true, 'Change Password: the same password is refused');
   await fill('WrongOne123', chosen, chosen);
-  await pd.getByRole('alert').filter({ hasText: 'Wrong password' }).first().waitFor();
+  await refusedWith('Wrong password');
   check(true, 'Change Password: a wrong current password is refused');
   secrets.add(chosen);
   await fill(otp, chosen, chosen);
-  await person.page.waitForSelector('#app-main h1', { timeout: 15000 }).catch(() => {});
-  await pd.waitFor({ state: 'detached' }).catch(() => {});
+
+  // step 2: the authenticator app
+  await person.page.waitForSelector('#enrol-form');
+  const gated2 = await api(person.page, 'GET', '/api/tables/rank');
+  check(gated2.status === 403 && gated2.body.error.code === 'TWO_FACTOR_SETUP_REQUIRED', 'first sign-in: nothing opens before two-step sign-in is set up', JSON.stringify(gated2.body));
+  const key = (await person.page.locator('#enrol-key').innerText()).replace(/\s+/g, '');
+  secrets.add(key);
+  check(/^[A-Z2-7]{32}$/.test(key) && (await person.page.locator('#enrol-qr').count()) === 1, 'first sign-in: the key and its QR picture are shown');
+  await person.page.fill('#enrol-code', twoStep.codeFor(key));
+  await person.page.click('#enrol-submit');
+  await person.page.waitForSelector('#recovery-codes');
+  const recovery = await person.page.locator('[data-recovery-code]').allInnerTexts();
+  recovery.forEach((c) => secrets.add(c));
+  check(recovery.length === 10, 'first sign-in: ten recovery codes, shown once', `${recovery.length}`);
+  await person.page.check('#codes-saved');
+  await person.page.click('#codes-submit');
+  await person.page.waitForURL(/app\.html/);
+  await person.page.waitForSelector('#app-main h1', { timeout: 15000 });
   const afterChange = await api(person.page, 'GET', '/api/tables/rank');
-  check(afterChange.status === 200, 'after choosing a password the account works');
+  check(afterChange.status === 200, 'after choosing a password and setting up two-step sign-in the account works');
   const me2 = await api(person.page, 'GET', '/api/auth/me');
-  check(me2.body.data.user.mustChangePassword === false, 'the forced change is cleared');
+  check(me2.body.data.user.mustChangePassword === false && me2.body.data.user.setupStep === null, 'the set-up is cleared');
   const oldOtp = await anon(person.page, 'POST', '/api/auth/login', { username: newUser, password: otp });
   check(oldOtp.status === 401, 'the one-time password no longer signs in');
 
@@ -494,8 +523,8 @@ async function adminSuite(browser, viewport, theme, idx) {
   await page.locator('#overlay-root [role="dialog"]', { hasText: 'Reactivate Account' }).last().getByRole('button', { name: 'Reactivate' }).click();
   await toastText(page, /reactivated/);
   await listReady(page);
-  const back = await anon(person.page, 'POST', '/api/auth/login', { username: newUser, password: chosen });
-  check(back.status === 200, 'Reactivate: the account signs in again with its own password');
+  const back = await fullSignIn(browser, { username: newUser, password: chosen });
+  check(back.status === 200 && back.body.data.user.username === newUser, 'Reactivate: the account signs in again with its own password', JSON.stringify(back.body));
 
   // ---- Reset Password from the account's dialog: ends the session, forces a new choice
   const person2 = await open(browser, { viewport, theme });
@@ -510,9 +539,9 @@ async function adminSuite(browser, viewport, theme, idx) {
   check(endedByReset.status === 401, 'a reset ends the person’s session');
   const oldPw = await anon(person2.page, 'POST', '/api/auth/login', { username: newUser, password: chosen });
   check(oldPw.status === 401, 'a reset: the old password no longer works');
-  const viaOtp = await anon(person2.page, 'POST', '/api/auth/login', { username: newUser, password: otp2 });
-  check(viaOtp.status === 200 && viaOtp.body.data.user.mustChangePassword === true, 'a reset: the one-time password signs in and demands a new choice');
-  await anon(person2.page, 'POST', '/api/auth/logout');
+  const viaOtp = await fullSignIn(browser, { username: newUser, password: otp2 });
+  check(viaOtp.first.body.data.step === '2fa', 'a reset: the code of two-step sign-in is still asked', JSON.stringify(viaOtp.first.body));
+  check(viaOtp.status === 200 && viaOtp.body.data.user.mustChangePassword === true, 'a reset: the one-time password signs in and demands a new choice', JSON.stringify(viaOtp.body));
   check(person2.errors.length === 0, `${where}: no browser errors (the reset account's browser)`, person2.errors.join(' | '));
   await person2.context.close();
 
@@ -535,10 +564,8 @@ async function adminSuite(browser, viewport, theme, idx) {
   const otp3 = await takeOneTimePassword(page);
   check(isPlausibleOneTime(otp3) && otp3 !== otp2, 'Manage Password: a one-time password, shown once', otp3);
   check(!(await page.locator('body').innerText()).includes(otp3), 'Manage Password: the password is gone from the page once noted');
-  const login3 = await anon(page, 'POST', '/api/auth/login', { username: newUser, password: otp3 });
-  check(login3.status === 200, 'Manage Password: the new one-time password works');
-  await anon(page, 'POST', '/api/auth/logout');
-  // the old password gave way to the new one: cookies from that anon login must not leak into this page
+  const login3 = await fullSignIn(browser, { username: newUser, password: otp3 });
+  check(login3.status === 200, 'Manage Password: the new one-time password works', JSON.stringify(login3.body));
   await findAccount(page, 'admin');
   await result.getByText(ADMIN_NAME).first().waitFor();
   check(await page.getByRole('button', { name: 'Reset Password' }).isDisabled() && /your own account/.test(await result.innerText()), 'Manage Password: your own account cannot be reset here');
@@ -721,21 +748,20 @@ const dbExec = (sql, params = []) => dbConn.query(sql, params);
 /** Change Password in the account menu (desktop sidebar, phone header), and the person's other sessions. */
 async function changePasswordFromMenu(browser, viewport, theme, idx, username, startingPassword) {
   const phone = viewport.width < 700;
-  // the account is on its one-time password: choose one first (through the API), then use the menu
+  // the account is on its one-time password: choose one first (on the sign-in page), then use the menu
   const a = await open(browser, { viewport, theme });
   const first = `Menu${TAG}${idx}a`;
   secrets.add(first);
-  await a.page.goto(`${BASE}/index.html`);
-  const login = await api(a.page, 'POST', '/api/auth/login', { username, password: startingPassword });
-  check(login.status === 200, 'the menu test account signs in');
-  await a.page.goto(`${BASE}/app.html#dashboard`);
-  let dlg = dialogOf(a.page);
-  await dlg.waitFor();
-  await dlg.locator('input[name="currentPassword"]').fill(startingPassword);
-  await dlg.locator('input[name="newPassword"]').fill(first);
-  await dlg.locator('input[name="confirmPassword"]').fill(first);
-  await dlg.getByRole('button', { name: 'Set Password' }).click();
+  await twoStep.signIn(a.page, BASE, { username, password: startingPassword }, { wait: null });
+  await a.page.waitForSelector('#password-form');
+  check(true, 'the menu test account signs in, code included, and is asked for its own password');
+  await a.page.fill('#setup-current', startingPassword);
+  await a.page.fill('#setup-new', first);
+  await a.page.fill('#setup-confirm', first);
+  await a.page.click('#password-submit');
+  await a.page.waitForURL(/app\.html/);
   await a.page.waitForSelector('#app-main h1, #app-main h2', { timeout: 15000 });
+  let dlg;
 
   // a second session of the same account
   const b = await open(browser, { viewport, theme });
@@ -895,22 +921,54 @@ async function guards(browser) {
   const noView = await api(page, 'POST', '/api/access/roles', { name: `WT NoView ${TAG}`, privileges: { 'admin.settings': ['edit'] } });
   check(noView.status === 422, 'Edit without View is refused');
 
-  // the last active administrator: a person who manages users but is not an administrator
+  // only an administrator changes an administrator: a person who manages users is refused
   const mctx = await open(browser, { viewport: DESKTOP, theme: 'light' });
   await signIn(mctx.page, MANAGER);
   const adminsBefore = (await api(mctx.page, 'GET', '/api/users?active=1&pageSize=100')).body.data.filter((u) => u.fullAccess);
   check(adminsBefore.length === 1 && adminsBefore[0].username === 'admin', 'admin is the only active administrator', adminsBefore.map((u) => u.username).join(','));
-  const last = await api(mctx.page, 'POST', `/api/users/${me.id}/deactivate`);
-  check(last.status === 409 && last.body.error.code === 'LAST_ADMIN', 'the last active administrator cannot be deactivated');
-  const lastMove = await api(mctx.page, 'PUT', `/api/users/${me.id}`, { fullName: me.fullName, roleId: roleId('Auditor') });
-  check(lastMove.status === 409 && lastMove.body.error.code === 'LAST_ADMIN', 'the last active administrator cannot be moved to another role');
-  // with a second administrator, the first can be moved
+  const onlyAdmins = (r) => r.status === 403 && r.body.error.code === 'ADMINISTRATORS_ONLY';
+  check(onlyAdmins(await api(mctx.page, 'POST', `/api/users/${me.id}/deactivate`)), 'a lesser role cannot deactivate an administrator');
+  check(onlyAdmins(await api(mctx.page, 'PUT', `/api/users/${me.id}`, { fullName: me.fullName, roleId: roleId('Auditor') })), 'a lesser role cannot move an administrator to another role');
+  check(onlyAdmins(await api(mctx.page, 'PUT', `/api/users/${me.id}`, { fullName: 'Renamed', roleId: adminRole })), 'a lesser role cannot edit an administrator');
+  check(onlyAdmins(await api(mctx.page, 'POST', `/api/users/${me.id}/reset-password`)), 'a lesser role cannot reset an administrator’s password');
+  const unconfirmed = await api(mctx.page, 'POST', `/api/users/${me.id}/reset-2fa`);
+  check(unconfirmed.status === 403 && unconfirmed.body.error.code === 'REAUTH_REQUIRED', 'Reset 2FA asks the person to confirm who they are first', JSON.stringify(unconfirmed.body));
+  check((await api(mctx.page, 'POST', '/api/auth/confirm', { password: MANAGER.password })).status === 200, 'they confirm with their password');
+  check(onlyAdmins(await api(mctx.page, 'POST', `/api/users/${me.id}/reset-2fa`)), 'a lesser role cannot reset an administrator’s 2FA');
+  check(onlyAdmins(await api(mctx.page, 'POST', `/api/users/${me.id}/unlock`)), 'a lesser role cannot unlock an administrator');
+  check(onlyAdmins(await api(mctx.page, 'POST', '/api/users', { username: `wt.made.${TAG}`, fullName: 'WT Made', roleId: adminRole })), 'a lesser role cannot make an administrator');
+
+  // the last active administrator stays: no signed-in person can reach this guard now (only an administrator
+  // changes one, and never themselves), so it is tried on the service, acting as a deactivated administrator
+  const spare = await api(page, 'POST', '/api/users', { username: `wt.spare.${TAG}`, fullName: 'WT Spare Admin', roleId: adminRole });
+  check(spare.status === 201, 'a second administrator is added');
+  check((await api(page, 'POST', `/api/users/${spare.body.data.user.id}/deactivate`)).status === 200, 'and deactivated again');
+  const actor = { userId: spare.body.data.user.id, username: spare.body.data.user.username, ip: null, userAgent: 'walk-through' };
+  const refusalOf = (promise) => promise.then(() => 'allowed', (err) => err.code);
+  check(await refusalOf(usersService.setActive(me.id, false, actor)) === 'LAST_ADMIN', 'the last active administrator cannot be deactivated');
+  check(await refusalOf(usersService.update(me.id, { fullName: me.fullName, roleId: roleId('Auditor') }, actor)) === 'LAST_ADMIN', 'the last active administrator cannot be moved to another role');
+
+  // with a second administrator, one may be moved
   const second = await api(page, 'POST', '/api/users', { username: `wt.second.${TAG}`, fullName: 'WT Second Admin', roleId: adminRole });
-  check(second.status === 201, 'a second administrator is added');
-  const moved = await api(mctx.page, 'PUT', `/api/users/${second.body.data.user.id}`, { fullName: 'WT Second Admin', roleId: roleId('Auditor') });
+  check(second.status === 201, 'another administrator is added');
+  const moved = await api(page, 'PUT', `/api/users/${second.body.data.user.id}`, { fullName: 'WT Second Admin', roleId: roleId('Auditor') });
   check(moved.status === 200, 'with another administrator active, one may be moved');
+  // the Auditor role holds more than the lesser role, so the account is still not theirs; one within their own role is
+  const asAuditor = await api(mctx.page, 'POST', `/api/users/${second.body.data.user.id}/deactivate`);
+  check(asAuditor.status === 403 && asAuditor.body.error.code === 'BEYOND_OWN_ROLE', 'a lesser role cannot deactivate an account whose role holds more than theirs', JSON.stringify(asAuditor.body));
+  const ownRole = (await api(mctx.page, 'GET', '/api/auth/me')).body.data.user.roleId;
+  await api(page, 'PUT', `/api/users/${second.body.data.user.id}`, { fullName: 'WT Second Admin', roleId: ownRole });
   const second2 = await api(mctx.page, 'POST', `/api/users/${second.body.data.user.id}/deactivate`);
-  check(second2.status === 200, 'and a spare administrator can be deactivated');
+  check(second2.status === 200, 'and the lesser role may deactivate the account that is no longer an administrator, once its role is within theirs', JSON.stringify(second2.body));
+
+  // nobody gives a role a privilege their own role lacks
+  await dbExec("INSERT IGNORE INTO role_privileges (role_id, privilege_id) SELECT r.id, p.id FROM roles r JOIN privileges p ON p.screen = 'admin.roles' AND p.action IN ('view', 'add', 'edit') WHERE r.name = 'WT Manager'");
+  const beyond = await api(mctx.page, 'POST', '/api/access/roles', { name: `WT Beyond ${TAG}`, privileges: { 'admin.audit': ['view'] } });
+  check(beyond.status === 403 && beyond.body.error.code === 'BEYOND_OWN_ROLE', 'nobody gives a new role a privilege their own lacks', JSON.stringify(beyond.body));
+  const within = await api(mctx.page, 'POST', '/api/access/roles', { name: `WT Within ${TAG}`, privileges: { 'admin.users': ['view'] } });
+  check(within.status === 201, 'a role within their own privileges is made', JSON.stringify(within.body));
+  const widen = await api(mctx.page, 'PUT', `/api/access/roles/${within.body.data.id}`, { name: `WT Within ${TAG}`, privileges: { 'admin.users': ['view'], 'admin.audit': ['view'] } });
+  check(widen.status === 403 && widen.body.error.code === 'BEYOND_OWN_ROLE', 'nor adds one to a role', JSON.stringify(widen.body));
   check(mctx.errors.length === 0, 'guards: no browser errors (manager)', mctx.errors.join(' | '));
   await mctx.context.close();
 
@@ -962,6 +1020,8 @@ async function withoutGrants(browser, viewport, theme) {
     ['POST', '/api/users/2/deactivate'],
     ['POST', '/api/users/2/reactivate'],
     ['POST', '/api/users/2/reset-password'],
+    ['POST', '/api/users/2/reset-2fa'],
+    ['POST', '/api/users/2/unlock'],
     ['POST', '/api/access/roles', { name: 'WT X', privileges: { 'dashboard.home': ['view'] } }],
     ['PUT', '/api/access/roles/3', { name: 'WT X', privileges: { 'dashboard.home': ['view'] } }],
     ['DELETE', '/api/access/roles/3'],
@@ -1016,6 +1076,8 @@ async function viewOnly(browser, viewport, theme) {
     ['PUT', '/api/users/2', { fullName: 'x', roleId: 1 }],
     ['POST', '/api/users/2/deactivate'],
     ['POST', '/api/users/2/reset-password'],
+    ['POST', '/api/users/2/reset-2fa'],
+    ['POST', '/api/users/2/unlock'],
     ['POST', '/api/access/roles', { name: 'WT X', privileges: { 'dashboard.home': ['view'] } }],
     ['DELETE', '/api/access/roles/3'],
   ]) {
@@ -1074,7 +1136,7 @@ async function auditHoldsEverything(browser) {
   await ctx.context.close();
 }
 
-/** Settings: there are none yet, so the page shows its empty state. Desktop light also tries the API and Ctrl K. */
+/** Settings: the Sign-In Security card. Desktop light also changes one, tries the API and Ctrl K. */
 async function settingsSuite(browser, viewport, theme, full) {
   const phone = viewport.width < 700;
   console.log(`\nSettings, ${phone ? 'phone' : 'desktop'}, ${theme}`);
@@ -1083,11 +1145,11 @@ async function settingsSuite(browser, viewport, theme, full) {
   await signIn(page, ADMIN);
   await go(page, 'admin/settings');
   const main = page.locator('#app-main');
-  await main.getByText('No Settings Yet').waitFor();
-  check((await main.innerText()).includes('A module with a value you may change lists it here.'), 'Settings: the empty state says where settings come from');
-  check((await main.locator('[data-group]').count()) === 0 && (await main.getByRole('button', { name: /Edit/ }).count()) === 0, 'Settings: no cards and nothing to edit');
+  await main.locator('[data-group="security"]').waitFor();
+  const value = (k) => main.locator(`[data-setting="${k}"] [data-value]`).innerText();
+  check(await value('auth.lockout_attempts') === '5 attempts' && await value('auth.lockout_minutes') === '15 minutes' && await value('auth.confirm_minutes') === '5 minutes', 'Settings: Sign-In Security shows its three values');
   const groups = await api(page, 'GET', '/api/settings');
-  check(groups.status === 200 && Array.isArray(groups.body.data) && groups.body.data.length === 0, 'Settings: the API lists no groups', JSON.stringify(groups.body));
+  check(groups.status === 200 && groups.body.data.length === 1 && groups.body.data[0].key === 'security', 'Settings: the API lists the Sign-In Security group', JSON.stringify(groups.body));
   check(await noSideScroll(page), 'Settings: no sideways scroll');
   await shot(page, `settings-${phone ? 'phone' : 'desktop'}-${theme}`);
   if (full) {
@@ -1095,6 +1157,20 @@ async function settingsSuite(browser, viewport, theme, full) {
     const r = await api(page, 'PUT', '/api/settings/nothing', { values: { 'nothing.here': 12 } });
     check(r.status === 404, 'Settings: an unknown group is 404', `${r.status}`);
     check((await api(page, 'GET', '/api/audit')).body.meta.total === before, 'Settings: the refused save leaves no audit row');
+    const wide = await api(page, 'PUT', '/api/settings/security', { values: { 'auth.lockout_attempts': 1000 } });
+    check(wide.status === 422 && wide.body.error.fields['auth.lockout_attempts'], 'Settings: a value outside its range is refused', JSON.stringify(wide.body));
+    const change = async (minutes) => {
+      await main.getByRole('button', { name: 'Edit Sign-In Security settings' }).click();
+      const dlg = dialogOf(page);
+      await dlg.locator('input[name="auth.confirm_minutes"]').fill(minutes);
+      await dlg.getByRole('button', { name: 'Save' }).click();
+      await page.locator('#overlay-root [role="dialog"]', { hasText: 'Change Sign-In Security Settings?' }).last().getByRole('button', { name: 'Change' }).click();
+      await toastText(page, /settings saved/);
+    };
+    await change('6');
+    check(await value('auth.confirm_minutes') === '6 minutes', 'Settings: a value is changed through the dialog');
+    await change('5');
+    check((await api(page, 'GET', '/api/audit')).body.meta.total === before + 2, 'Settings: each change is in the audit trail');
     await page.keyboard.press('Control+k');
     await page.locator('input[aria-label^="Search"]').last().fill('Settings');
     check((await page.locator('[role="option"]', { hasText: 'Settings' }).count()) > 0, 'Settings: Ctrl K finds it');

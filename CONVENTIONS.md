@@ -9,11 +9,11 @@ MySQL database. These rules are binding on every package. The plan, the packages
 | Topic | Decision |
 |---|---|
 | Stack | HTML, Tailwind CSS v3 and plain JavaScript (SPA); Node.js 20 or later (CommonJS) with Express 4 |
-| Libraries | `mysql2` (parameterised SQL, no ORM), `bcryptjs` and `jsonwebtoken` (sign-in), `helmet`, `multer` (uploads), `exceljs` (Excel and CSV), `handlebars` with `puppeteer-core` and `@sparticuz/chromium` (printouts), `nodemailer` (mail), `dotenv`. Exact versions in `package.json`; a new dependency is explained in the package's report |
+| Libraries | `mysql2` (parameterised SQL, no ORM), `bcryptjs` and `jsonwebtoken` (sign-in), `helmet`, `multer` (uploads), `exceljs` (Excel and CSV), `handlebars` with `puppeteer-core` and `@sparticuz/chromium` (printouts), `nodemailer` (mail), `otplib` and `qrcode` (two-step sign-in), `express-rate-limit`, `dotenv`. Exact versions in `package.json`; a new dependency is explained in the package's report |
 | Database | MySQL 8. Its own database, shared with nothing. All SQL stays in `*.repo.js`. No stored procedures, functions, triggers or views: logic is code in `*.service.js` |
 | Money | See *Money* below: exact, in kobo, never a JavaScript number |
 | Organisation | Module first: one folder per menu |
-| Sign-in | A staff account in `users` (user name, full name, e-mail, phone, role, active). The session is an HttpOnly cookie, `navy_ledger_session`, naming a `user_sessions` row, so it can be signed out, locked and refused |
+| Sign-in | A staff account in `users` (user name, full name, e-mail, phone, role, active). A password, then a code from an authenticator app (every account). The session is an HttpOnly, `SameSite=Strict` cookie, `navy_ledger_session`, naming a `user_sessions` row, so it can be signed out, locked and refused. No bearer tokens |
 | Access | One role per user; a role holds privileges, each one action (view, add, edit, delete, approve) on one screen id, checked on every route |
 | Look | Teal sidebar and accents, ivory surfaces on a pale gradient, light and dark, Nigerian Navy crest, Lucide icons. `docs/design/demo.html` is the approved layout; a new screen is designed there first |
 
@@ -24,9 +24,11 @@ src/
   server.js, app.js          start-up; express: security, /api, the static app
   config/index.js            .env read into one frozen object
   db/                        index.js (pool, query, transaction), migrator.js, migrations/, seeds/
-  middleware/                auth.js (session), access.js (privileges), error.js, upload.js (documents, Excel)
+  middleware/                auth.js (session, confirmation), protect.js (proxy, headers, request header),
+                             access.js (privileges), error.js, upload.js (documents, Excel)
   shared/                    money.js, period.js, audit.js, password.js, excel.js, dates.js, initials.js, errors.js,
-                             settings/ (values the business may change), mail/, printouts/ (Handlebars to PDF)
+                             settings/ (values the business may change), crypto/, mail/, jobs/, backup/,
+                             printouts/ (Handlebars to PDF)
   templates/printouts/       the printout templates, partials, printout.css, helpers.js, fonts
   modules/                   one folder each: access, audit, auth, dashboard, guide, lookups, settings, tables, users
 public/
@@ -38,8 +40,9 @@ public/
   js/sections/               one file per screen
   css/                       input.css (the design tokens) and the built output.css
 docs/                        PLAN.md, waves/, reports/, design/, manual/ (the User Guide), development/, runbooks/
-scripts/                     check.js, build-icons.js, guide/ (the guide's pictures), docs-book/
-storage/                     uploaded documents and development mail (not in Git)
+scripts/                     check.js, checks/, build-icons.js, cron/, backup/, admin-*.js, key-generate.js,
+                             dev/ (sign-in for walkthroughs), guide/ (the guide's pictures), docs-book/
+storage/                     uploaded documents, development mail, the key file and backups (not in Git)
 tests/                       unit/ (npm test), e2e/ (walkthroughs in a browser)
 ```
 
@@ -166,10 +169,24 @@ A new module folder is **money code** to `npm run check` until `scripts/check.js
 - **Every write is audited inside its transaction:** `audit.record(tx, actor, { action, table, recordId, before,
   after })`. Passwords, codes, tokens and hashes are never kept. The trail is read only.
 - **Two people** (Money rule 8): an approval route checks on the server that the approver did not enter the record.
+- **Only a full-access role makes, edits or resets an administrator.**
+- **Nobody reaches beyond their own role** (`modules/access/access.rules`, 403 `BEYOND_OWN_ROLE`): a person who is not
+  an administrator gives no privilege their role lacks, edits or deletes no role already holding one, and does not give
+  such a role to an account or change an account that has it (edit, deactivate, reactivate, Reset Password, Reset 2FA,
+  Unlock). A new route that changes an account or a role asks the same, inside its transaction.
+- **Two-step sign-in** is asked of everyone. A new or reset account chooses its password and sets up its authenticator
+  before anything else opens; the server refuses every other route until then. A code is accepted once; recovery codes
+  are kept as hashes; the secret is encrypted with `src/shared/crypto` (use it for any other value that must be kept
+  secret). Wrong passwords and codes lock the account (Settings, Sign-In Security).
+- **Confirm It Is You.** A sensitive action takes `requireConfirmed()` after `requirePrivilege`: without a password or
+  code given in the last few minutes (a setting) the answer is 403 `REAUTH_REQUIRED`, and `js/core/api.js` asks and
+  sends the request again, so the screen does nothing. Approving, posting, reversing and closing a period take it.
+- **Changes carry the request header** `X-Requested-With: navy-ledger`, or the server refuses them. `js/core/api.js`
+  sends it; a screen never calls `fetch` for an `/api/` change itself.
 - **Passwords** go through `src/shared/password.js`: at least 8 characters with a letter and a digit. A new or reset
   account gets a one-time password, shown once, and must choose its own before anything else opens. **Forgot
   Password** e-mails a 6-digit code (10 minutes, once, 5 wrong tries, 3 an hour) and answers the same whether or not
-  the account exists. Accounts are deactivated, never deleted, and the last active Administrator is protected.
+  the account exists; it never turns two-step sign-in off. Accounts are deactivated, never deleted, and the last active Administrator is protected.
 - **The session lock** locks after `SESSION_IDLE_MINUTES` without use (default 15) or from the account menu; only the
   password unlocks it, the server answers 423 while locked, and every open tab follows.
 
@@ -212,14 +229,24 @@ seed. A table holding money or a rate is a module's own screen, not a Static Tab
 - Excel and CSV go through `src/shared/excel.js` (lists, upload templates, reading an upload). Uploaded files are
   checked and stored by `src/middleware/upload.js` under `UPLOAD_DIR`, outside `public/`, and served only through
   signed-in routes.
-- Mail goes through `src/shared/mail/`; with no `SMTP_HOST` it is written to `storage/mail/`.
+- Mail goes through `src/shared/mail/` only: `mail.send({ to, ...mail.compose({ subject, title, rows }) })`. With no
+  `SMTP_HOST`, development writes it to `storage/mail/` and production sends nothing and says so. `send` never throws
+  and never logs a body.
+- **One layout.** A module gives `compose` a title and rows; it writes no HTML of its own. A message carries no link
+  and no secret (the one exception is the Forgot Password code).
+- **Money is never held up by mail.** A message about a posting is sent only after its database transaction has
+  committed, never inside it, and a failure to send never undoes or repeats a posting.
+- **A daily job** is `src/modules/<module>/<module>.jobs.js` calling `jobs.register` (`src/shared/jobs`): it works in
+  the transaction it is given, runs once a day, and sends mail only from `afterCommit`. Nothing is scheduled inside the
+  server process.
 
 ## Checks
 
 - `npm test`: unit tests (Node's runner, `tests/unit/`). Every money rule has one.
 - `npm run check` (`scripts/check.js`) fails on a stored procedure, function, trigger or view; `parseFloat`,
   `Number(` or `toFixed` in money code, or `decimalNumbers: true`; a hex or white colour in `public/`; an inline
-  handler or script; and the names of the system this app was made from.
+  handler or script; the names of the system this app was made from; a secret in the lines a branch adds
+  (`scripts/checks/secrets.js`); and a commit message with a co-author or session line (`scripts/checks/commits.js`).
 - Walkthroughs in `tests/e2e/` drive the app in a browser (see each file's header). Each prints its time and fails
   over 5 minutes.
 - A screen change also updates the User Guide chapter and its pictures (`npm run guide:shots`, `guide:check`).

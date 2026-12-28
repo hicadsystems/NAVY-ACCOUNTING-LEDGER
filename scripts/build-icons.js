@@ -28,6 +28,8 @@ const ICONS = [
   'info', 'circle-alert', 'circle-check', 'triangle-alert', 'lock', 'loader-circle',
   // the session lock
   'eye-off', 'lock-keyhole', 'lock-keyhole-open', 'rotate-ccw',
+  // two-step sign-in
+  'shield-check', 'smartphone', 'list-checks',
   // light and dark
   'sun', 'moon',
 ];

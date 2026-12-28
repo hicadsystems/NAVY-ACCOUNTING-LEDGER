@@ -27,6 +27,7 @@ require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
 const { chromium } = require('playwright');
+const twoStep = require('../../scripts/dev/two-step');
 
 const BASE = process.env.BASE || 'http://localhost:3000';
 const SHOTS = process.env.SHOTS || '';
@@ -70,7 +71,9 @@ async function shot(page, name) {
 /** A browser context in one layout and theme, collecting browser errors. */
 async function open(browser, { viewport, theme }) {
   const phone = viewport.width < 700;
-  const context = await browser.newContext({ viewport, colorScheme: theme, deviceScaleFactor: 1, isMobile: phone, hasTouch: phone });
+  // no service worker: the installable walkthrough, run at the same time, moves a file's time and every open page
+  // of this checkout would offer the new version over a dialog's buttons
+  const context = await browser.newContext({ viewport, colorScheme: theme, deviceScaleFactor: 1, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' });
   const errors = [];
   // responses the walk-through provokes on purpose (403 without a grant, 404 a deleted row, 409 a row in use, 422 a bad value)
   const expected = new Set([403, 404, 409, 422]);
@@ -87,19 +90,14 @@ async function open(browser, { viewport, theme }) {
   return { context, page, errors, phone, theme };
 }
 
-async function signIn(page, who) {
-  await page.goto(`${BASE}/index.html`);
-  await page.fill('#username', who.username);
-  await page.fill('#password', who.password);
-  await Promise.all([page.waitForURL(/app\.html/), page.click('#login-submit')]);
-  await page.waitForSelector('#app-main h1, #app-main h2', { timeout: 15000 });
-}
+// the password, then the authenticator code (scripts/dev/two-step.js)
+const signIn = (page, who) => twoStep.signIn(page, BASE, who);
 
 const api = (page, method, url, data) => page.evaluate(async ({ method, url, data }) => {
   const res = await fetch(url, {
     method,
     credentials: 'include',
-    headers: data ? { 'Content-Type': 'application/json' } : {},
+    headers: { 'X-Requested-With': 'navy-ledger', ...(data ? { 'Content-Type': 'application/json' } : {}) },
     body: data ? JSON.stringify(data) : undefined,
   });
   let body = null;
@@ -359,6 +357,7 @@ async function connect() {
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
+    allowPublicKeyRetrieval: true, // a development database on this machine
   });
 }
 

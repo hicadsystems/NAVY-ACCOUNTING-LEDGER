@@ -1,11 +1,9 @@
 /*
- * password: Change Password. Reached from the account menu (desktop and phone), and shown on its own,
- * before anything else opens, when the account must choose a password: a new account after its first
- * sign-in, or an account whose password an administrator reset.
+ * password: Change Password, from the account menu (desktop and phone). The first password of a new or reset account
+ * is chosen on the sign-in page (sections/auth.js), before two-step sign-in is set up.
  *
- *   openChangePassword({ forced })   a dialog (a bottom sheet on a phone): current, new and confirm
- *                                    password; resolves true once the password is changed.
- *                                    forced: it cannot be dismissed; only Sign Out leaves it.
+ *   openChangePassword()   a dialog (a bottom sheet on a phone): current, new and confirm password; resolves true
+ *                          once the password is changed.
  *
  * The rules (checked here as the person types, and again by the server): at least 8 characters with a
  * letter and a digit, different from the current password. The person's other sessions are signed out.
@@ -41,7 +39,7 @@ function passwordField(label, name, autocomplete) {
   return field({ label, control: h('span', { className: 'relative block' }, [input, eye]) });
 }
 
-export function openChangePassword({ forced = false } = {}) {
+export function openChangePassword() {
   const current = passwordField('Current Password', 'currentPassword', 'current-password');
   const fresh = passwordField('New Password', 'newPassword', 'new-password');
   const again = passwordField('Confirm New Password', 'confirmPassword', 'new-password');
@@ -53,19 +51,15 @@ export function openChangePassword({ forced = false } = {}) {
   }, [h('span', { className: 'flex h-5 w-5 flex-none items-center justify-center rounded-full bg-muted' }, icon('check', 'icon h-3 w-3')), r.text])));
   const match = h('p', { className: 'hidden text-xs font-medium text-error', role: 'status', text: 'The passwords do not match.' });
 
-  const intro = forced
-    ? h('p', { className: 'rounded-card bg-info-soft px-4 py-3 text-sm text-info', role: 'note', text: 'Choose your own password to continue. The one you were given works once.' })
-    : null;
-  const form = h('form', { className: 'grid gap-4', novalidate: true, autocomplete: 'off' }, [intro, current, fresh, rules, again, match]);
+  const form = h('form', { className: 'grid gap-4', novalidate: true, autocomplete: 'off' }, [current, fresh, rules, again, match]);
 
   let done = false;
   let resolveDone;
   const finished = new Promise((r) => { resolveDone = r; });
   const dlg = openDialog({
-    title: forced ? 'Choose a New Password' : 'Change Password',
+    title: 'Change Password',
     size: 'md',
     body: form,
-    dismissible: !forced,
     initialFocus: 'input[name="currentPassword"]',
     onClose: () => { if (!done) resolveDone(false); },
   });
@@ -83,12 +77,8 @@ export function openChangePassword({ forced = false } = {}) {
   }
   form.addEventListener('input', sync);
 
-  const save = button({ label: forced ? 'Set Password' : 'Change Password', icon: 'key-round', variant: 'primary', onClick: () => submit() });
-  const leave = forced ? button({ label: 'Sign Out', icon: 'log-out', variant: 'outline', onClick: async () => {
-    try { await api.post('/api/auth/logout', undefined, { skipAuthRedirect: true }); } catch (_) { /* ends on this side anyway */ }
-    window.location.href = '/index.html';
-  } }) : button({ label: 'Cancel', variant: 'outline', onClick: () => dlg.close() });
-  dlg.setFooter([leave, save]);
+  const save = button({ label: 'Change Password', icon: 'key-round', variant: 'primary', onClick: () => submit() });
+  dlg.setFooter([button({ label: 'Cancel', variant: 'outline', onClick: () => dlg.close() }), save]);
   form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
 
   async function submit() {

@@ -27,7 +27,13 @@
     "printouts:render": "node docs/design/printouts/render.js",
     "guide:shots": "node scripts/guide/shoot.js",
     "guide:check": "node scripts/guide/check.js",
-    "docs:book": "node scripts/docs-book/build.js"
+    "docs:book": "node scripts/docs-book/build.js",
+    "admin:create": "node scripts/admin-create.js",
+    "admin:unlock": "node scripts/admin-unlock.js",
+    "key:generate": "node scripts/key-generate.js",
+    "cron:daily": "node scripts/cron/daily.js",
+    "cron:backup": "node scripts/cron/backup.js",
+    "backup:restore": "node scripts/backup/restore.js"
   },
   "dependencies": {
     "@sparticuz/chromium": "153.0.0",
@@ -35,14 +41,17 @@
     "dotenv": "16.6.1",
     "exceljs": "4.4.0",
     "express": "4.22.3",
+    "express-rate-limit": "8.7.6",
     "handlebars": "4.7.10",
     "helmet": "7.2.0",
     "jsonwebtoken": "9.0.3",
     "multer": "2.5.0",
-    "mysql2": "3.24.6",
+    "mysql2": "3.27.0",
     "nodemailer": "10.6.1",
+    "otplib": "13.6.0",
     "pdfjs-dist": "4.10.38",
-    "puppeteer-core": "25.18.1"
+    "puppeteer-core": "25.18.1",
+    "qrcode": "1.5.4"
   },
   "devDependencies": {
     "docx": "9.5.1",

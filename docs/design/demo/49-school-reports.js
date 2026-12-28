@@ -6,7 +6,7 @@ function viewSchoolReports() {
   const tabs = [['roll', 'Nominal Roll'], ['record', 'Financial Record'], ['summary', 'School Summary']];
   const tab = tabNow('schRepTab', tabs);
   const actions = tab === 'roll' ? b('Print Nominal Roll', 'blue', 'data-act="sch-roll-print"', 'printer') + b('Excel', 'outline', 'data-act="sch-roll-excel"', 'download')
-    : tab === 'summary' ? b('Print School Summary', 'blue', 'data-act="sch-summary-print"', 'printer') : '';
+    : tab === 'summary' ? b('Print School Summary', 'blue', 'data-act="sch-summary-print"', 'printer') + b('Excel', 'outline', 'data-act="sch-summary-excel"', 'download') : '';
   const body = { roll: reportRoll, record: reportRecord, summary: reportSummary }[tab]();
   const more = [['Payment Schedule', 'school/payments', 'schedule'], ['Discrepancies', 'school/payments', 'diffs'], ['Defaulters', 'school/payments', 'defaulters'], ['Claim Payment Report', 'school/claims', 'claims'], ['Claim Summary', 'school/claims', 'status'], ['School Fees', 'school/setup', 'fees']]
     .map(([label, route_, key]) => tabLink(`${route_}:${key}`, label, btn.outline)).join('');
@@ -65,5 +65,6 @@ function reportSummary() {
 Object.assign(PART_ACT, {
   'sch-roll-print': () => printIt('Nominal Roll', nominalRollData(BOOK, rollFilters())),
   'sch-roll-excel': () => excelNote('Nominal Roll', ['Reg_Number', 'Full_Name', 'Sex', 'Age', 'School', 'Class', 'Parent_Name', 'Parent_Status', 'Term', 'Session']),
+  'sch-summary-excel': () => excelNote('School Summary', ['School', 'Level', 'Strength', 'Students_On_Insurance', 'On_Claim', 'Session']),
   'sch-record-of': (el) => { state.ui.schRecordOf = Number(el.value.slice(2)); render(); },
 });

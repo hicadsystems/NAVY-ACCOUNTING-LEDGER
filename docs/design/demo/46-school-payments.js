@@ -110,6 +110,7 @@ function viewPaymentBatch(id) {
     + `<div class="mb-4 grid grid-cols-2 items-start gap-4 phone:grid-cols-1">
       ${panel('The Upload', facts([['Status', { html: uploadPill(x) }], ['File', x.file], ['Term', termLabel(x)], ['Rows', String(x.rows.length)], ['Entered By', signedAt(x.enteredBy, x.enteredOn)], ['Approved By', signedAt(x.approvedBy, x.approvedOn)], ['Documents', doc.length ? { html: doc.map((d) => `<button type="button" data-act="doc-open" data-id="${d.id}" class="font-semibold text-secondary underline underline-offset-2">${esc(d.no)}</button>`).join(', ') } : '']]))}
       ${panel('The Money', facts([['Total in the File', naira(f.control)], ['Paying Charges', naira(f.applied)], ['Held, Not Applied', naira(f.held)], ['Differences', String(f.differences.length)], ['Not Settled', String(f.open.length)]]))}</div>`
+    + (x.status === 'waiting' ? `<div class="mb-4">${postingBlock(batchPosting(BOOK, x))}</div>` : '')
     + inTabs('schBatchTab', tabs)
     + linesTable(x, tab === 'diffs' ? f.differences : f.lines.filter((l) => l.state === 'matched'), tab === 'diffs' ? 'The file agrees with the schedule.' : 'No row agrees.')
     + `<div class="mt-4 space-y-2">${openRule('S5', 'A difference is recorded as a defaulter for the whole charge, as the old system does. Money received that no charge takes (a part payment, an extra, an unknown student) is held apart until it is decided what happens to it.')}</div>`;

@@ -55,6 +55,7 @@ function viewSchoolClaim(id) {
   return backLink('school/claims', 'Claims')
     + pageHeader(c.no, `${studentName(s)} · ${school_(c.school).name}`, actions)
     + box
+    + (c.status === 'waiting' ? `<div class="mb-4">${postingBlock(claimPosting(BOOK, c))}</div>` : '')
     + (['rejected', 'reversed'].includes(c.status) ? `<div class="mb-4">${warnLine(`${CLAIM_STATE[c.status][0]}: ${c.reason}`, 'error')}</div>` : '')
     + `<div class="grid grid-cols-2 items-start gap-4 phone:grid-cols-1">
       ${panel('The Claim', facts([['Student', { html: studentLink(s) }], ['Registration Number', s.reg], ['School', school_(c.school).name], ['Class', gradeName(c.cls)], ['Session', c.session], ['Term', c.term], ['Claim Amount', naira(c.amount)], ['Why', c.reason], ['Status', { html: claimStatePill(c) }], ['Entered By', signedAt(c.enteredBy, c.enteredOn)], ['Approved By', signedAt(c.approvedBy, c.approvedOn)], ['Document', doc ? { html: `<button type="button" data-act="doc-open" data-id="${doc.id}" class="font-semibold text-secondary underline underline-offset-2">${esc(doc.no)}</button>` } : c.status === 'approved' ? 'Brought in with the opening balances' : '']]))}
@@ -157,7 +158,7 @@ function deductionDialog(d) {
   const doc = d.docs.map((id) => BOOK.docs.find((x) => x.id === id));
   openDialog({
     title: `${d.voucher} · ${d.kind === 'voucher' ? school_(d.school).name : 'Reimbursement Upload'}`, size: 'lg',
-    body: `<div class="space-y-3">${box}${facts([['Voucher Number', d.voucher], ['For', d.kind === 'voucher' ? `${school_(d.school).name}, ${termLabel(d)}` : d.file], ['Status', { html: dedPill(d) }], ['Entered By', signedAt(d.enteredBy, d.enteredOn)], ['Approved By', signedAt(d.approvedBy, d.approvedOn)], ['Documents', doc.length ? doc.map((x) => x.no).join(', ') : ''], ['Reason', d.reason || '']])}${rowsTable(d.rows, true)}</div>`,
+    body: `<div class="space-y-3">${box}${facts([['Voucher Number', d.voucher], ['For', d.kind === 'voucher' ? `${school_(d.school).name}, ${termLabel(d)}` : d.file], ['Status', { html: dedPill(d) }], ['Entered By', signedAt(d.enteredBy, d.enteredOn)], ['Approved By', signedAt(d.approvedBy, d.approvedOn)], ['Documents', doc.length ? doc.map((x) => x.no).join(', ') : ''], ['Reason', d.reason || '']])}${rowsTable(d.rows, true)}${d.status === 'waiting' ? postingBlock(deductionPosting(BOOK, d)) : ''}</div>`,
     foot: cancel('Close') + (d.status === 'posted' && !d.reversal ? bIf('school.claims', 'add', 'Reverse', 'outline', `data-act="sch-ded-reverse" data-id="${d.id}"`, 'refresh-cw') : ''),
   });
 }

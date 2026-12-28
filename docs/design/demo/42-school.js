@@ -39,6 +39,19 @@ function waitingBox(screen, title, x, studentIds, approve, reject, label) {
     <p class="text-sm text-warning">Entered by ${esc(userName(x.enteredBy))}${x.enteredOn ? ` on ${dmy(x.enteredOn)}` : ''}.${x.enteredBy === ME.username ? ` ${OWN_TEXT}` : aboutChild(studentIds) ? ` ${CHILD_TEXT}` : ''}${x.reason && x.status === 'posted' ? ` Reason: ${esc(x.reason)}` : ''}</p>
     <div class="flex flex-wrap justify-end gap-2">${schoolDecide(screen, x, studentIds, approve, reject, label)}</div></div>`;
 }
+// the posting an approval would make, shown before it is made
+function postingTable(lines) {
+  const rows = lines.filter((l) => l.dr || l.cr);
+  const name = (l) => `${BOOK.acctCode(l.acct)} · ${BOOK.acctName(l.acct)}`;
+  return lineTable({
+    columns: [['Account', (l) => esc(name(l)), 'break-words'], ['Debit (₦)', (l) => amount(l.dr) || '-', 'num'], ['Credit (₦)', (l) => amount(l.cr) || '-', 'num']],
+    rows, none: 'Nothing would be posted.',
+    phone: (l) => ({ title: name(l), amounts: [[l.dr ? 'Debit' : 'Credit', amount(l.dr || l.cr)]] }),
+    foot: rows.length ? ['Total', amount(sum(rows, (l) => l.dr)), amount(sum(rows, (l) => l.cr))] : null,
+  });
+}
+const postingBlock = (lines) => `<div><h3 class="mb-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">The Posting on Approval</h3>${postingTable(lines)}</div>`;
+
 // entering a reversal: the reason now, a second person after
 function askReversal(what, record) {
   askReason(`Reverse ${what}`, 'A second person approves the reversal. The opposite posting is then made; nothing is deleted.', 'Send for Approval', (reason) => {

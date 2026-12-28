@@ -740,7 +740,7 @@
       && (!state.roleFilter || u.role === state.roleFilter) && (!state.activeFilter || (state.activeFilter === 'Active') === u.active))
       .slice().sort((a, b2) => a.fullName.localeCompare(b2.fullName)).map((u) => ({ ...u, id: u.username }));
     const filters = `<div class="w-52 phone:hidden">${select('role-filter', roleNames(), state.roleFilter, 'All Roles', 'aria-label="Role"')}</div><div class="w-44 phone:hidden">${select('active-filter', ['Active', 'Inactive'], state.activeFilter, 'All Accounts', 'aria-label="Status"')}</div>`;
-    return pageHeader('Manage Users', 'Accounts that can sign in', b('Add Account', 'primary', 'data-act="user-add"', 'user-plus'))
+    return pageHeader('Manage Users', 'Accounts that can sign in', b('Add User', 'primary', 'data-act="user-add"', 'user-plus'))
       + toolbar('users', 'Search accounts', rows.length, ['account', 'accounts'], filters)
       + list('users', {
         rows,
@@ -756,7 +756,7 @@
     const acts = self ? '' : `<button type="button" data-act="deactivate" data-id="${u.username}" class="${btn.outline} text-destructive">${ic('lock-keyhole')}Deactivate</button>${b('Reset Password', 'blue', `data-act="reset" data-id="${u.username}"`, 'key-round')}`;
     openDialog({
       title: 'Account',
-      body: `<div class="space-y-4">${accountHead(u)}${facts([['Role', u.role], ['Member', u.member ? { html: `<a href="#members/${u.member}" data-act="close" class="font-semibold text-secondary underline underline-offset-2">${esc(`${BOOK.member(u.member).svc} · ${memberName(BOOK.member(u.member))}`)}</a>` } : 'None'], ['E-mail', u.email], ['Phone', u.phone], ['Last Sign In', u.username === 'admin' ? '28/12/2026 10:12' : ''], ['Password', 'Chosen by the person'], ['Created', '26/12/2026']])}${self ? note('This is your own account: you cannot deactivate it or change its role.') : ''}</div>`,
+      body: `<div class="space-y-4">${accountHead(u)}${facts([['Role', u.role], ['Personnel', u.member ? { html: `<a href="#members/${u.member}" data-act="close" class="font-semibold text-secondary underline underline-offset-2">${esc(`${BOOK.member(u.member).svc} · ${memberName(BOOK.member(u.member))}`)}</a>` } : 'None'], ['E-mail', u.email], ['Phone', u.phone], ['Last Sign In', u.username === 'admin' ? '28/12/2026 10:12' : ''], ['Password', 'Chosen by the person'], ['Created', '26/12/2026']])}${self ? note('This is your own account: you cannot deactivate it or change its role.') : ''}</div>`,
       foot: acts + b('Edit', 'primary', `data-act="user-edit" data-id="${u.username}"`, 'pencil'),
     });
   }
@@ -775,10 +775,10 @@
     const full = m ? field('Full Name', `<div class="flex items-center gap-2 rounded-ctl border border-border bg-subtle px-3 py-1.5 text-sm">${avatar(memberName(m), 'h-6 w-6 text-2xs', 'ring-0', m.photo)}<span class="min-w-0 truncate font-semibold">${esc(`${m.first} ${m.surname}`)}</span></div>`, { hint: 'Name and photo come from the member’s record.' })
       : field('Full Name *', input('fullName', v.fullName));
     openDialog({
-      title: was ? 'Edit Account' : 'Add Account', size: 'lg',
+      title: was ? 'Edit User' : 'Add User', size: 'lg',
       body: `<form class="grid grid-cols-2 gap-4 phone:grid-cols-1" novalidate>${error ? `<div class="col-span-2 phone:col-span-1">${warnLine(error, 'error')}</div>` : ''}${name}${full}${member}${field('Role *', select('role', roleNames(), v.role, '-- Select --', self ? 'disabled' : ''), { hint: self ? 'You cannot change the role of your own account.' : '' })}${field('Phone', input('phone', v.phone, 'type="tel"'), { optional: true })}${field('E-mail', input('email', v.email, 'type="email"'), { optional: true, hint: 'Forgot Password sends its code here.', cls: 'col-span-2 phone:col-span-1' })}
         ${was ? '' : '<div class="col-span-2 rounded-card bg-info-soft px-4 py-3 text-sm text-info phone:col-span-1" role="note">A one-time password is shown once the account is saved. The person chooses their own at first sign-in.</div>'}</form>`,
-      foot: cancel() + b(was ? 'Save' : 'Add Account', 'primary', 'data-act="user-save"', 'check'),
+      foot: cancel() + b(was ? 'Save' : 'Add User', 'primary', 'data-act="user-save"', 'check'),
     });
   }
   function readAccount() {
@@ -1037,18 +1037,20 @@
     ...['accounts', 'contributions', 'payroll', 'loans', 'claims', 'navip', 'investments', 'tables', 'admin'].flatMap((k) => tabsFor(k).map(([href, tab]) => [`${MODULES[k].short === 'Tables' ? 'Tables' : MODULES[k].label === 'System Administration' ? 'Admin' : MODULES[k].label} · ${tab}`, href, MODULES[k].icon])),
     ['Reports', 'reports', 'chart-column'], ...(can('reports.statements') ? [['Reports · Balance Sheet', 'reports/balance-sheet', 'chart-column'], ['Reports · Surplus and Deficit', 'reports/surplus', 'chart-column']] : []),
     ['User Guide', 'guide', 'book-open']];
-  const found = () => { const q = $('#palette-input').value.trim().toLowerCase(); return screens().filter(([l]) => !q || l.toLowerCase().includes(q)).slice(0, q ? 8 : 6); };
+  // with something typed, the old system's names are searched with the screens (demo/77-old-names.js)
+  const found = () => { const q = $('#palette-input').value.trim(); return q ? searchFound(q).slice(0, 8) : screens().slice(0, 6).map(([l, href, icon]) => [SEARCH_AS[l] || l, href, icon]); };
   function renderPalette() {
     const items = found();
     at = Math.max(0, Math.min(at, items.length - 1));
     $('#palette-results').innerHTML = items.length
       ? `<div class="px-2 pb-1 pt-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">Screens</div>${items.map(([label, href, icon], i) => `<a href="#${href}" role="option" aria-selected="${i === at}" data-act="go" data-href="${href}" class="flex items-center gap-3 rounded-ctl px-2 py-2 text-sm ${i === at ? 'bg-secondary/10' : 'hover:bg-subtle'}"><span class="flex h-8 w-8 flex-none items-center justify-center rounded-ctl bg-muted text-muted-foreground">${ic(icon)}</span><span class="min-w-0 flex-1"><b class="block truncate font-medium">${esc(label)}</b></span>${i === at ? ic('chevron-right', 'icon text-muted-foreground') : ''}</a>`).join('')}`
-      : empty('search', 'Nothing Matches', 'Try the name of a screen.');
+      : empty('search', 'Nothing Matches', 'Try the name of a screen or of a job.');
   }
   function openPalette() { $('#palette').classList.remove('hidden'); const i = $('#palette-input'); i.value = ''; at = 0; renderPalette(); setTimeout(() => i.focus(), 0); }
   function closePalette() { $('#palette').classList.add('hidden'); }
   function go(href) {
     closePalette();
+    if (href.startsWith('job:')) { openJob(Number(href.slice(4))); return; }
     if (href === 'guide') { toast('The User Guide is part of the app, not of this layout demo.', 'info'); return; }
     location.hash = `#${href}`;
   }

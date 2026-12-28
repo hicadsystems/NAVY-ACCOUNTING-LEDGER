@@ -17,17 +17,17 @@ function viewLoans() {
   const type = state.ui.lnType || '';
   const mine = rowsOr(BOOK.loans.filter((l) => (!fund || l.fund === fund) && (!type || l.type === type)));
   const groups = { open: ['waiting', 'failed', 'approved', 'paying'], paid: ['paid'], repaid: ['repaid'], closed: ['rejected', 'reversed'] };
-  const tabs = [['open', 'Applications'], ['paid', 'Being Repaid'], ['repaid', 'Repaid'], ['closed', 'Rejected or Reversed'], ['all', 'All']].map(([k, t]) => [k, t, k === 'all' ? 0 : mine.filter((l) => groups[k].includes(l.status)).length]);
+  const tabs = [['open', 'Approve Loan'], ['paid', 'Loan Register Progressing'], ['repaid', 'Repaid'], ['closed', 'Rejected or Reversed'], ['all', 'Loan Enquiry']].map(([k, t]) => [k, t, k === 'all' ? 0 : mine.filter((l) => groups[k].includes(l.status)).length]);
   const tab = tabNow('lnTab', tabs);
   const rows = mine.filter((l) => (tab === 'all' || groups[tab].includes(l.status)))
     .map((l) => ({ id: String(l.id), l, m: BOOK.member(l.member), no: applicationNo(BOOK, l), balance: loanBalance(BOOK, l) }))
     .filter((r) => matches('loans', r.no, r.m.svc, memberFull(r.m), r.l.batch))
     .sort((a, c) => c.l.applied.localeCompare(a.l.applied) || c.l.id - a.l.id);
   const owed = sum(mine.filter((l) => l.status === 'paid'), (l) => loanBalance(BOOK, l));
-  const actions = bIf('loans.register', 'add', 'New Application', 'primary', 'data-act="loan-new"', 'plus')
-    + bIf('loans.register', 'add', 'Upload Applications', 'outline', 'data-act="loan-upload"', 'upload')
+  const actions = bIf('loans.register', 'add', 'Loan Application', 'primary', 'data-act="loan-new"', 'plus')
+    + bIf('loans.register', 'add', 'Loan Application Upload', 'outline', 'data-act="loan-upload"', 'upload')
     + (mine.length ? b('Print List', 'blue', 'data-act="loan-list-print"', 'printer') : '');
-  return pageHeader('Loans', 'Applications and every loan, from the first entry to the last repayment', actions)
+  return pageHeader('Loan Register', 'Applications and every loan, from the first entry to the last repayment', actions)
     + (mine.length ? tiles([
       tile('Waiting for Approval', String(mine.filter((l) => ['waiting', 'failed'].includes(l.status)).length), { icon: 'users', sub: 'Applications' }),
       tile('Approved, Not Paid', String(mine.filter((l) => ['approved', 'paying'].includes(l.status)).length), { icon: 'hand-coins', tone: 'blue', sub: naira(sum(mine.filter((l) => ['approved', 'paying'].includes(l.status)), (l) => l.amount)), href: 'loans/payments' }),
@@ -39,30 +39,32 @@ function viewLoans() {
     + toolbar('loans', 'Search name, number or batch', rows.length, ['loan', 'loans'])
     + list('loans', {
       rows, act: 'loan-open', emptyIcon: 'hand-coins', emptyTitle: 'No Loans', emptyText: tab === 'open' ? 'No application is open.' : 'Nothing with this status here.',
-      columns: [['Application', (r) => mono(r.no)], ['Member', (r) => two(memberName(r.m), `${r.m.svc} · ${rankName(r.m.rank)}`)], ['Loan', (r) => two(loanType(r.l.type).name, r.l.batch ? `Batch ${r.l.batch}` : `Entered ${dmy(r.l.applied)}`)], ['Amount (₦)', (r) => amount(r.l.amount), NUM], ['Monthly (₦)', (r) => amount(r.l.monthly), NUM], ['Balance (₦)', (r) => amount(r.balance), NUM], ['Status', (r) => loanPill(r.l)]],
+      columns: [['Service Number', (r) => mono(r.m.svc)], ['Full Name', (r) => two(memberName(r.m), rankName(r.m.rank))], ['Loan Type', (r) => two(loanType(r.l.type).name, r.l.batch ? `Batch ${r.l.batch}` : r.no)], ['Tenure (Months)', (r) => String(r.l.months), NUM], ['Amount (₦)', (r) => amount(r.l.amount), NUM], ['Remarks', (r) => `<span class="block max-w-[8rem] truncate">${esc(r.l.remarks || 'N/A')}</span>`], ['Status and Date', (r) => `${loanPill(r.l)}<span class="mt-1 block text-xs text-muted-foreground">${dmy(statusDate(r.l))}</span>`], ['Monthly (₦)', (r) => amount(r.l.monthly), NUM], ['Balance (₦)', (r) => amount(r.balance), NUM]],
       card: (r) => ({ title: memberName(r.m), subtitle: `${loanType(r.l.type).name} · ${naira(r.l.amount)}${r.balance ? ` · owes ${naira(r.balance)}` : ''}`, aside: loanPill(r.l) }),
     });
 }
 
+const statusDate = (l) => (l.status === 'rejected' ? l.rejectedOn : ['paid', 'repaid', 'reversed'].includes(l.status) ? l.paidOn : l.approvedOn) || l.applied;
+
 // ---- one loan -------------------------------------------------------------------------------------------
 function loanActions(l) {
   const print = (what, label) => b(label, 'outline', `data-act="loan-print" data-id="${l.id}" data-what="${what}"`, 'printer');
-  let acts = print('application', 'Application') + (l.status === 'waiting' || l.status === 'failed' || l.status === 'rejected' ? '' : print('approval', 'Approval')) + print('schedule', 'Schedule');
-  if (l.status === 'waiting' || l.status === 'failed') acts += decide('loans.register', l, aboutLoan(l), `data-act="loan-approve" data-id="${l.id}"`, `data-act="loan-reject" data-id="${l.id}"`);
-  if (l.status === 'approved') acts += bIf('loans.payments', 'add', 'Prepare Payment', 'primary', `data-act="loan-pay" data-id="${l.id}"`, 'hand-coins');
+  let acts = print('application', 'Loan Application') + (l.status === 'waiting' || l.status === 'failed' || l.status === 'rejected' ? '' : print('approval', 'Approval')) + print('schedule', 'Loan Schedule');
+  if (l.status === 'waiting' || l.status === 'failed') acts += decide('loans.register', l, aboutLoan(l), `data-act="loan-approve" data-id="${l.id}"`, `data-act="loan-reject" data-id="${l.id}"`, 'Approve Loan');
+  if (l.status === 'approved') acts += bIf('loans.payments', 'add', 'Batch Approval', 'primary', `data-act="loan-pay" data-id="${l.id}"`, 'hand-coins');
   if (l.status === 'paid') acts += bIf('loans.repayments', 'add', 'Record a Repayment', 'primary', `data-act="receipt-new" data-id="${l.id}"`, 'plus');
   return acts;
 }
 function viewLoan(id) {
   const l = loanById(id);
-  if (!l) return pageHeader('Loan') + `<div class="${CARD}">${empty('hand-coins', 'No Such Loan')}</div>`;
+  if (!l) return pageHeader('Loan Enquiry') + `<div class="${CARD}">${empty('hand-coins', 'No Such Loan')}</div>`;
   const m = BOOK.member(l.member);
   const t = loanType(l.type);
   const s = loanState(BOOK, l);
   const terms = loanTerms(BOOK, l.type, l.amount, l.effective, l.months);
   const tests = loanTests(BOOK, l);
   const pay = BOOK.payments.filter((p) => p.kind === 'loan' && p.items.includes(l.id)).slice(-1)[0];
-  const tabs = [['summary', 'Application'], ['schedule', 'Repayment Plan'], ['received', 'Repayments', s.received.length], ['history', 'History']];
+  const tabs = [['summary', 'Loan Application'], ['schedule', 'Loan Schedule'], ['received', 'Loan Repayment', s.received.length], ['history', 'History']];
   const tab = tabNow('loanTab', tabs);
   const notes = [
     l.status === 'failed' ? warnLine('A test was not passed. It may still be approved, as in the old system, until that is answered (LN6).') : '',
@@ -74,14 +76,14 @@ function viewLoan(id) {
   let body = '';
   if (tab === 'summary') {
     body = `<div class="grid grid-cols-2 items-start gap-4 phone:grid-cols-1">
-      <div class="min-w-0 space-y-4">${panel('The Loan', facts([['Member', { html: memberLink(m) }], ['Service No', m.svc], ['Rank', rankName(m.rank)], ['Loan Type', t.name], ['Fund', fundName(l.fund)], ['Application No', applicationNo(BOOK, l)], ['Batch', l.batch], ['Entered By', signedAt(l.enteredBy, l.enteredOn)], ['Effective Date', dmy(l.effective)], ['Approved By', signedAt(l.approvedBy, l.approvedOn)], ['Paid Out', l.paidOn && ['paid', 'repaid', 'reversed'].includes(l.status) ? dmy(l.paidOn) : '']]))}
+      <div class="min-w-0 space-y-4">${panel('The Loan', facts([['Service Number', m.svc], ['Full Name', { html: memberLink(m) }], ['Loan Type', t.name], ['Tenure (Months)', String(l.months)], ['Batch No', l.batch], ['Remarks', l.remarks], ['Rank', rankName(m.rank)], ['Fund', fundName(l.fund)], ['Application Number', applicationNo(BOOK, l)], ['Entered By', signedAt(l.enteredBy, l.enteredOn)], ['Effective Date', dmy(l.effective)], ['Approved By', signedAt(l.approvedBy, l.approvedOn)], ['Paid Out', l.paidOn && ['paid', 'repaid', 'reversed'].includes(l.status) ? dmy(l.paidOn) : '']]))}
       ${panel('Tests', testLines(tests))}</div>
-      <div class="min-w-0 space-y-4">${panel('The Money', facts([['Amount Lent', naira(l.amount)], ['Rate', l.rate === '0' ? '0%' : rateText(l.rate)], ['Interest', naira(l.interest)], ['To Be Repaid', naira(l.total)], ['Months', String(l.months)], ['Each Month', naira(l.monthly)], ['Repaid', ['paid', 'repaid'].includes(l.status) ? naira(s.repaid) : ''], ['Still Owed', ['paid', 'repaid'].includes(l.status) ? naira(s.balance) : '']]))}
+      <div class="min-w-0 space-y-4">${panel('The Money', facts([['Amount Lent', naira(l.amount)], ['Rate', l.rate === '0' ? '0%' : rateText(l.rate)], ['Interest', naira(l.interest)], ['To Be Repaid', naira(l.total)], ['Tenure (Months)', String(l.months)], ['Each Month', naira(l.monthly)], ['Repaid', ['paid', 'repaid'].includes(l.status) ? naira(s.repaid) : ''], ['Still Owed', ['paid', 'repaid'].includes(l.status) ? naira(s.balance) : '']]))}
       ${openRule('LN2, LN3', `Interest is charged once on the whole amount, at the rate in force on the effective date (${terms.rateFrom ? `from ${dmy(terms.rateFrom)}` : 'none set'}).`)}
       ${terms.leftOver ? openRule('LN4', `Each month is the total divided by ${l.months}, a half kobo to the even kobo. ${naira(terms.leftOver < 0n ? -terms.leftOver : terms.leftOver)} is ${terms.leftOver > 0n ? 'left over after' : 'taken too much by'} the last month: the old system leaves it.`) : openRule('LN4', `Each month is the total divided by ${l.months}; here it divides exactly.`)}</div></div>`;
   } else if (tab === 'schedule') {
     const rows = loanSchedule(l);
-    body = panel('Repayment Plan', `${l.from ? '' : `<p class="mb-3 text-sm text-muted-foreground">The months are set when the loan is paid: the first deduction is the month after.</p>`}${lineTable({
+    body = panel('Loan Schedule', `${l.from ? '' : `<p class="mb-3 text-sm text-muted-foreground">The months are set when the loan is paid: the first deduction is the month after.</p>`}${lineTable({
       columns: [['Month', (r) => (r.month ? period.label(r.month) : `Month ${r.n}`)], ['Owed Before (₦)', (r) => amount(r.opening), 'num'], ['Principal (₦)', (r) => amount(r.principal), 'num'], ['Interest (₦)', (r) => amount(r.interest) || '0.00', 'num'], ['Deducted (₦)', (r) => amount(r.deduction), 'num'], ['Owed After (₦)', (r) => amount(r.outstanding) || '0.00', 'num']],
       rows, phone: (r) => ({ title: r.month ? period.label(r.month) : `Month ${r.n}`, amounts: [['Deducted', amount(r.deduction)], ['Owed After', amount(r.outstanding) || '0.00']] }),
     })}`, { actions: b('Excel', 'ghost', 'data-act="download" data-what="the schedule as a spreadsheet"', 'download') + b('Print', 'ghost', `data-act="loan-print" data-id="${l.id}" data-what="schedule"`, 'printer') });
@@ -94,7 +96,7 @@ function viewLoan(id) {
     ${panel('Money Received', s.received.length ? s.received.map((x) => {
       const rev = x.amount > 0n ? reversalFor(x) : null;
       const can_ = x.amount > 0n && !rev && can('loans.repayments', 'add');
-      return `<div class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-2.5 last:border-0"><span class="min-w-0 flex-1 basis-48"><b class="block text-sm font-semibold">${naira(x.amount < 0n ? -x.amount : x.amount)}${x.amount < 0n ? ' reversed' : ''}</b><span class="block text-xs text-muted-foreground">${dmy(x.date)} · ${esc(x.doc.no)} · ${esc(x.doc.kind === 'payroll' ? `Payroll, ${period.label(x.period)}` : x.doc.narration)}</span></span>${rev ? pill(rev.status === 'waiting' ? 'Reversal Waiting' : 'Reversed', 'warning') : ''}${can_ ? b('Reverse', 'ghost', `data-act="repay-reverse" data-id="${l.id}" data-doc="${x.doc.id}"`, 'rotate-ccw') : ''}</div>`;
+      return `<div class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-2.5 last:border-0"><span class="min-w-0 flex-1 basis-48"><b class="block text-sm font-semibold">${naira(x.amount < 0n ? -x.amount : x.amount)}${x.amount < 0n ? ' reversed' : ''}</b><span class="block text-xs text-muted-foreground">${dmy(x.date)} · ${esc(x.doc.no)} · ${esc(x.doc.kind === 'payroll' ? `Payroll, ${period.label(x.period)}` : x.doc.narration)}</span></span>${rev ? pill(rev.status === 'waiting' ? 'Reversal Waiting' : 'Reversed', 'warning') : ''}${can_ ? b('Loan Reversal', 'ghost', `data-act="repay-reverse" data-id="${l.id}" data-doc="${x.doc.id}"`, 'rotate-ccw') : ''}</div>`;
     }).join('') : empty('database', 'Nothing Received Yet', 'Payroll deductions and counter payments show here.'), { pad: false, actions: s.received.length ? b('Repayment Card', 'ghost', `data-act="card-print" data-id="${l.id}"`, 'printer') : '' })}
     ${waitingBanner(BOOK.receipts.filter((r) => r.loan === l.id && r.status === 'waiting'))}
     ${openRule('LN9', 'A short month is not added to the next one, and money received goes to this loan’s instalment first. Whether part of a payment goes to interest first is not known.')}</div>`;
@@ -114,7 +116,7 @@ function viewLoan(id) {
       ${panel('Postings', docs.map((d) => rowLink(rowText(`${d.no} · ${d.narration}`, `${dmy(d.date)} · ${KINDS[d.kind]}`, naira(sum(d.lines, (x) => x.dr))), { act: 'doc-open', id: d.id })).join('') || empty('file-text', 'Nothing Posted', 'An application posts nothing until it is paid.'), { pad: false })}</div>`;
   }
   const reversible = l.status === 'paid' && !s.received.length && pay && pay.status === 'posted' && !pay.reversal;
-  return backLink('loans', 'Loans')
+  return backLink('loans', 'Loan Register')
     + pageHeader(`${t.name} · ${memberName(m)}`, `${m.svc} · ${rankName(m.rank)} · ${naira(l.amount)}`, loanActions(l) + (reversible ? bIf('loans.payments', 'add', 'Reverse Payment', 'outline', `data-act="pay-reverse" data-id="${pay.id}"`, 'rotate-ccw') : ''))
     + `<div class="mb-4 flex flex-wrap items-center gap-2">${loanPill(l)}${l.batch ? pill(`Batch ${l.batch}`, 'neutral') : ''}</div>`
     + (notes ? `<div class="mb-4 space-y-2">${notes}</div>` : '')
@@ -154,7 +156,7 @@ function paymentsList(kind, key, screen) {
 }
 function viewLoanPayments() {
   const approved = rowsOr(BOOK.loans.filter((l) => l.status === 'approved'));
-  const head = pageHeader('Loan Payments', 'Cheques and batches paying out approved loans: approving one posts it at once', approved.length ? bIf('loans.payments', 'add', 'Prepare Payment', 'primary', 'data-act="loan-pay"', 'hand-coins') : '');
+  const head = pageHeader('Batch Approval', 'Cheques and batches paying out approved loans: approving one posts it at once', approved.length ? bIf('loans.payments', 'add', 'Batch Approval', 'primary', 'data-act="loan-pay"', 'hand-coins') : '');
   const toPay = approved.length ? panel('Approved and Not Yet Paid', approved.map((l) => { const m = BOOK.member(l.member); return rowLink(rowText(`${memberName(m)} · ${loanType(l.type).name}`, `${m.svc} · approved ${dmy(l.approvedOn)}`, naira(l.amount)), { act: 'loan-open', id: l.id }); }).join(''), { pad: false, cls: 'mb-4' }) : '';
   return head + toPay + paymentsList('loan', 'lnPays', 'loans.payments');
 }
@@ -186,7 +188,7 @@ function paymentDialog(p) {
     body: `<div class="space-y-4"><div class="flex flex-wrap items-center gap-2">${payPill(p)}<span class="text-sm text-muted-foreground">${esc(payFunds(p).map(fundName).join(' and '))}</span></div>${notes}
       <div class="grid grid-cols-2 gap-x-6 phone:grid-cols-1">${facts([['Date', dmy(p.date)], ['Bank Account', bankOf ? bankOf.name : ''], ['Cheque No', p.cheque], ['Cheque Date', dmy(p.chequeDate)]])}${facts([['Entered By', signedAt(p.enteredBy, p.enteredOn)], [p.status === 'rejected' ? 'Rejected By' : 'Approved By', signedAt(p.approvedBy, p.approvedOn)], ['Amount', naira(paymentAmount(BOOK, p))]])}</div>
       ${lineTable({
-        columns: [['Member', (r) => two(memberName(r.m), r.m.svc)], ['What', (r) => esc(p.kind === 'loan' ? `${loanType(r.x.type).name}, ${r.x.months} months` : claimType(r.x.type).name)], [p.kind === 'loan' ? 'Lent (₦)' : 'Paid (₦)', (r) => amount(p.kind === 'loan' ? r.x.amount : r.x.calc.due), 'num'], ...(p.kind === 'loan' ? [['Interest (₦)', (r) => amount(r.x.interest) || '0.00', 'num']] : [])],
+        columns: [['Full Name', (r) => two(memberName(r.m), r.m.svc)], ['What', (r) => esc(p.kind === 'loan' ? `${loanType(r.x.type).name}, ${r.x.months} months` : claimType(r.x.type).name)], [p.kind === 'loan' ? 'Lent (₦)' : 'Paid (₦)', (r) => amount(p.kind === 'loan' ? r.x.amount : r.x.calc.due), 'num'], ...(p.kind === 'loan' ? [['Interest (₦)', (r) => amount(r.x.interest) || '0.00', 'num']] : [])],
         rows, phone: (r) => ({ title: memberName(r.m), subtitle: r.m.svc, amounts: [[p.kind === 'loan' ? 'Lent' : 'Paid', amount(p.kind === 'loan' ? r.x.amount : r.x.calc.due)]] }),
       })}
       <div class="space-y-3"><h3 class="text-sm font-semibold">${docs.length ? 'Posted' : 'What Approval Posts'}</h3>${docs.length
@@ -205,15 +207,15 @@ function payForm(ids = [], error = '') {
   const chosen = ids.length ? ids : list_.map((l) => l.id);
   const f = BOOK.fund(fund);
   openDialog({
-    title: 'Prepare a Loan Payment', size: 'lg',
+    title: 'Batch Approval', size: 'lg',
     body: `<form class="space-y-4" novalidate><div id="pay-error">${error ? warnLine(error, 'error') : ''}</div>
       <p class="text-sm">${esc(f.name)}. One cheque pays the loans ticked. A second person approves it, and it is posted then.</p>
       <ul class="divide-y divide-border rounded-card border border-border/70">${list_.map((l) => { const m = BOOK.member(l.member); return `<li><label class="flex items-center gap-3 px-3 py-2.5 phone:min-h-12"><input type="checkbox" data-pay-item value="${l.id}" ${chosen.includes(l.id) ? 'checked' : ''} class="h-4 w-4" /><span class="min-w-0 flex-1"><b class="block truncate text-sm font-semibold">${esc(memberName(m))} · ${esc(loanType(l.type).name)}</b><span class="block text-xs text-muted-foreground">${esc(m.svc)}</span></span><span class="text-sm font-medium tabular-nums">${naira(l.amount)}</span></label></li>`; }).join('')}</ul>
       <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">
-        ${field('Batch', input('pay-batch', `${fund === 'CRF' ? 'CR' : 'WL'}-2612B`), { hint: 'Leave as it is for a single loan.' })}
+        ${field('Batch No', input('pay-batch', `${fund === 'CRF' ? 'CR' : 'WL'}-2612B`), { hint: 'Leave as it is for a single loan.' })}
+        ${field('Bank', `<input class="${INPUT}" value="${esc(BOOK.acctName(f.bank))}" disabled />`)}
         ${field('Cheque No *', input('pay-cheque', '', 'inputmode="numeric"'))}
         ${field('Cheque Date *', input('pay-date', dmy(TODAY), 'placeholder="dd/mm/yyyy"'))}
-        ${field('Bank Account', `<input class="${INPUT}" value="${esc(BOOK.acctName(f.bank))}" disabled />`)}
       </div></form>`,
     foot: cancel() + b('Send for Approval', 'primary', 'data-act="pay-save"', 'check'),
   });
@@ -231,17 +233,17 @@ function loanForm(error = '') {
   const tests = draft ? loanTests(BOOK, draft) : [];
   const failed = testsFailed(tests);
   openDialog({
-    title: 'New Loan Application', size: 'lg',
+    title: 'Loan Application', size: 'lg',
     body: `<form id="loan-form" class="space-y-4" novalidate>${error ? warnLine(error, 'error') : ''}
       <p class="text-sm text-muted-foreground">An application changes no balance. It is approved by a second person, then paid.</p>
-      ${field('Member *', searchSelect('la-member', 'member', a.member ? `m:${a.member}` : '', { then: 'loan-check' }))}
+      ${field('Service Number *', searchSelect('la-member', 'member', a.member ? `m:${a.member}` : '', { then: 'loan-check' }))}
       <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">
         ${field('Loan Type *', optionsSelect('la-type', LOAN_TYPES.filter((x) => x.active).map((x) => [x.code, `${x.name} (${fundName(x.fund)})`]), a.type, '-- Select --', 'data-then="loan-check"'))}
+        ${field('Tenure (Months) *', input('la-months', a.months || (t ? String(t.months) : ''), 'inputmode="numeric"'), { hint: t ? `${t.name} runs ${t.months} months.` : '' })}
         ${field('Amount (₦) *', input('la-amount', a.amount, 'inputmode="decimal"'))}
-        ${field('Months *', input('la-months', a.months || (t ? String(t.months) : ''), 'inputmode="numeric"'), { hint: t ? `${t.name} runs ${t.months} months.` : '' })}
-        ${field('Effective Date *', input('la-effective', a.effective, 'placeholder="dd/mm/yyyy"'), { hint: 'The rate in force on this date applies.' })}
-        ${field('Batch', input('la-batch', a.batch), { optional: true })}
+        ${field('Batch No', input('la-batch', a.batch), { optional: true })}
         ${field('Remarks', input('la-remarks', a.remarks), { optional: true })}
+        ${field('Effective Date *', input('la-effective', a.effective, 'placeholder="dd/mm/yyyy"'), { hint: 'The rate in force on this date applies.' })}
       </div>
       <div>${b('Check the Application', 'outline', 'data-act="loan-check"', 'check')}</div>
       ${draft ? `<div class="space-y-3 rounded-card bg-subtle/70 p-3"><div class="grid grid-cols-4 gap-3 phone:grid-cols-2">${[['Rate', rateText(terms.rate)], ['Interest', naira(terms.interest)], ['To Be Repaid', naira(terms.total)], ['Each Month', naira(terms.monthly)]].map(([k, v]) => `<div class="min-w-0"><div class="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">${k}</div><div class="break-words text-base font-bold tabular-nums">${v}</div></div>`).join('')}</div>${testLines(tests)}${failed.length ? warnLine('It does not pass every test. It can still be sent, marked as not passed, as the old system does (LN6).') : ''}</div>` : ''}</form>`,
@@ -290,12 +292,12 @@ function loanUploadDialog(result = null) {
     : `<p class="text-sm"><b>${esc(result.name)}</b> · ${plural(result.rows.length, 'row')}</p>
       ${result.bad.length ? warnLine(`${plural(result.bad.length, 'row')} with mistakes. Nothing is saved: correct the file and choose it again.`, 'error') : warnLine('No mistakes. Every row will be saved, or none.', 'success')}
       ${lineTable({
-        columns: [['Row', (r) => String(r.line)], ['Member', (r) => two(r.name || r.svc, r.name ? r.svc : 'Not found')], ['Loan', (r) => two(r.typeName, `Batch ${r.batch}`)], ['Amount (₦)', (r) => (safeKobo(r.amountText) > 0n ? amount(safeKobo(r.amountText)) : ''), 'num'], ['Result', (r) => (r.errors.length ? `<span class="text-error">${esc(r.errors.join(' '))}</span>` : testsFailed(r.tests).length ? `${pill('Will Not Pass', 'warning')} <span class="block text-xs text-muted-foreground">${esc(testsFailed(r.tests).map((t) => t.title).join('; '))}</span>` : pill('Ready', 'success'))]],
+        columns: [['Row', (r) => String(r.line)], ['Full Name', (r) => two(r.name || r.svc, r.name ? r.svc : 'Not found')], ['Loan', (r) => two(r.typeName, `Batch ${r.batch}`)], ['Amount (₦)', (r) => (safeKobo(r.amountText) > 0n ? amount(safeKobo(r.amountText)) : ''), 'num'], ['Result', (r) => (r.errors.length ? `<span class="text-error">${esc(r.errors.join(' '))}</span>` : testsFailed(r.tests).length ? `${pill('Will Not Pass', 'warning')} <span class="block text-xs text-muted-foreground">${esc(testsFailed(r.tests).map((t) => t.title).join('; '))}</span>` : pill('Ready', 'success'))]],
         rows: result.rows, phone: (r) => ({ title: `Row ${r.line} · ${r.name || r.svc}`, subtitle: r.errors.length ? r.errors.join(' ') : testsFailed(r.tests).length ? 'Will not pass a test' : 'Ready', amounts: [['Amount', safeKobo(r.amountText) > 0n ? amount(safeKobo(r.amountText)) : '']] }),
       })}
       ${result.bad.length ? openRule('LN12', 'The old upload adds a person it cannot find, with name and rank only. Members come from payroll, so here the row is listed instead.') : ''}`;
   openDialog({
-    title: 'Upload Loan Applications', size: result ? '2xl' : 'md',
+    title: 'Loan Application Upload', size: result ? '2xl' : 'md',
     body: `<div class="space-y-4">${body}</div>`,
     foot: result ? b('Choose Another File', 'outline', 'data-act="loan-upload"', 'upload') + (result.bad.length ? '' : b(`Save ${plural(result.rows.length, 'Application')}`, 'primary', `data-act="loan-load" data-file="${result.key}"`, 'check')) : cancel(),
   });
@@ -313,16 +315,18 @@ function viewRepayments() {
   const fund = fundChoice('lnFund', funds);
   const p = state.ui.lnMonth || '202612';
   const all = rowsOr(repaymentRows(p, fund));
-  const tabs = [['all', 'All'], ['short', 'Short'], ['missed', 'Missed'], ['over', 'Over'], ['matched', 'Matched'], ['not-yet', 'Not Taken Yet']].map(([k, t]) => [k, t, k === 'all' || k === 'matched' ? 0 : all.filter((r) => r.state === k).length]);
+  // the old Loan Discrepancy: every loan the month did not take exactly
+  const inTab = (r, k) => k === 'all' || (k === 'discrepancy' ? ['short', 'missed', 'over'].includes(r.state) : r.state === k);
+  const tabs = [['all', 'All'], ['discrepancy', 'Loan Discrepancy'], ['short', 'Short'], ['missed', 'Missed'], ['over', 'Over'], ['matched', 'Matched'], ['not-yet', 'Not Taken Yet']].map(([k, t]) => [k, t, k === 'all' || k === 'matched' ? 0 : all.filter((r) => inTab(r, k)).length]);
   const tab = tabNow('rpTab', tabs);
-  const rows = all.filter((r) => (tab === 'all' || r.state === tab) && matches('repay', r.m.svc, memberFull(r.m)));
+  const rows = all.filter((r) => inTab(r, tab) && matches('repay', r.m.svc, memberFull(r.m)));
   const taken = all.filter((r) => r.state !== 'not-yet');
   const actions = bIf('loans.repayments', 'add', 'Record a Repayment', 'primary', 'data-act="receipt-new"', 'plus')
-    + bIf('loans.repayments', 'add', 'Upload Repayments', 'outline', 'data-act="receipt-upload"', 'upload')
+    + bIf('loans.repayments', 'add', 'Loan Repayment Upload', 'outline', 'data-act="receipt-upload"', 'upload')
     + (all.length ? b('Print List', 'blue', `data-act="repay-print" data-period="${p}"`, 'printer') : '');
   const waiting = isEmpty() ? [] : BOOK.receipts.filter((r) => r.status === 'waiting' && (!fund || loanById(r.loan).fund === fund));
-  return pageHeader('Repayments', 'What payroll brought against each loan, month by month', actions)
-    + filterRow(picker('lnMonth', monthOptions([...MONTHS].reverse()), p, 'Month') + fundPicker('lnFund', funds, fund, 'All Loan Funds'))
+  return pageHeader('Loan Repayment', 'What payroll brought against each loan: approving a payroll month updates the loans', actions)
+    + filterRow(picker('lnMonth', monthOptions([...MONTHS].reverse()), p, 'Period') + fundPicker('lnFund', funds, fund, 'All Loan Funds'))
     + (all.length ? tiles([
       tile('Due', naira(sum(taken, (r) => r.due)), { icon: 'sliders-horizontal', sub: `${taken.length} of ${all.length} loans taken in` }),
       tile('Received', naira(sum(taken, (r) => r.received)), { icon: 'download', tone: 'blue', sub: 'Payroll and counter' }),
@@ -333,7 +337,7 @@ function viewRepayments() {
     + toolbar('repay', 'Search name or number', rows.length, ['loan', 'loans'])
     + list('repay', {
       rows, act: 'loan-repayments', emptyIcon: 'database', emptyTitle: 'Nothing Here', emptyText: 'No loan has this status for the month.',
-      columns: [['Service No', (r) => mono(r.m.svc)], ['Member', (r) => two(memberName(r.m), loanType(r.l.type).name)], ['Payroll', (r) => (r.batch ? `<span class="text-xs">${esc(SOURCES[r.batch.source])}</span>` : 'N/A')], ['Due (₦)', (r) => amount(r.due), NUM], ['Received (₦)', (r) => (r.state === 'not-yet' ? '-' : amount(r.received) || '0.00'), NUM], ['Status', (r) => monthStatePill(r.state)]],
+      columns: [['Service Number', (r) => mono(r.m.svc)], ['Full Name', (r) => esc(memberName(r.m))], ['Loan Type', (r) => esc(loanType(r.l.type).name)], ['Payroll', (r) => (r.batch ? `<span class="text-xs">${esc(SOURCES[r.batch.source])}</span>` : 'N/A')], ['Due (₦)', (r) => amount(r.due), NUM], ['Received (₦)', (r) => (r.state === 'not-yet' ? '-' : amount(r.received) || '0.00'), NUM], ['Status', (r) => monthStatePill(r.state)]],
       card: (r) => ({ title: memberName(r.m), subtitle: `${r.m.svc} · due ${amount(r.due)}${r.state === 'not-yet' ? '' : ` · received ${amount(r.received) || '0.00'}`}`, aside: monthStatePill(r.state) }),
     })
     + `<div class="mt-4">${openRule('LN8', 'The old system also adds a repayment row by hand, loads outside figures from a file, and lists variances and differences. Here the payroll link brings the deductions; counter payments are recorded or uploaded; short, over and missed show above.')}</div>`;
@@ -345,7 +349,7 @@ function receiptForm(id = 0, error = '') {
   openDialog({
     title: 'Record a Repayment', size: 'md',
     body: `<form class="space-y-4" novalidate><div id="rc-error">${error ? warnLine(error, 'error') : ''}</div>
-      ${field('Loan *', optionsSelect('rc-loan', open.map((l) => { const m = BOOK.member(l.member); return [String(l.id), `${m.svc} ${memberName(m)} · ${loanType(l.type).name} · owes ${naira(loanBalance(BOOK, l))}`]; }), String(id || ''), '-- Select --'))}
+      ${field('Service Number and Loan *', optionsSelect('rc-loan', open.map((l) => { const m = BOOK.member(l.member); return [String(l.id), `${m.svc} ${memberName(m)} · ${loanType(l.type).name} · owes ${naira(loanBalance(BOOK, l))}`]; }), String(id || ''), '-- Select --'))}
       <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${field('Amount (₦) *', input('rc-amount', '', 'inputmode="decimal"'))}${field('Teller or Receipt No *', input('rc-ref'))}</div>
       ${field('Note', input('rc-note'), { optional: true })}
       <p class="text-xs text-muted-foreground">It posts to the books when a second person approves it.</p></form>`,
@@ -366,10 +370,10 @@ function receiptUpload(key = '') {
   }) : null;
   const bad = result && result.some((r) => r.error);
   openDialog({
-    title: 'Upload Repayments', size: result ? 'lg' : 'md',
+    title: 'Loan Repayment Upload', size: result ? 'lg' : 'md',
     body: `<div class="space-y-4">${!result ? `<p class="text-sm text-muted-foreground">Money received outside payroll, as the old file has it: service number and amount.</p>${dropZone('Excel file, sheet Sheet1')}${demoFiles('receipt-file', [['good', RECEIPT_FILES.good[0], '2 repayments'], ['bad', RECEIPT_FILES.bad[0], '4 rows with mistakes']])}`
       : `${bad ? warnLine('Some rows cannot be taken. Nothing is saved until the whole file is right.', 'error') : warnLine('No mistakes. Each goes to the member’s loan, waiting for approval.', 'success')}
-        ${lineTable({ columns: [['Row', (r) => String(r.line)], ['Member', (r) => two(r.name || r.svc, r.name ? r.svc : 'Not found')], ['Amount (₦)', (r) => (r.value > 0n ? amount(r.value) : ''), 'num'], ['Result', (r) => (r.error ? `<span class="text-error">${esc(r.error)}</span>` : pill('Ready', 'success'))]], rows: result, phone: (r) => ({ title: `Row ${r.line} · ${r.name || r.svc}`, subtitle: r.error || 'Ready', amounts: [['Amount', r.value > 0n ? amount(r.value) : '']] }) })}`}</div>`,
+        ${lineTable({ columns: [['Row', (r) => String(r.line)], ['Full Name', (r) => two(r.name || r.svc, r.name ? r.svc : 'Not found')], ['Amount (₦)', (r) => (r.value > 0n ? amount(r.value) : ''), 'num'], ['Result', (r) => (r.error ? `<span class="text-error">${esc(r.error)}</span>` : pill('Ready', 'success'))]], rows: result, phone: (r) => ({ title: `Row ${r.line} · ${r.name || r.svc}`, subtitle: r.error || 'Ready', amounts: [['Amount', r.value > 0n ? amount(r.value) : '']] }) })}`}</div>`,
     foot: result ? b('Choose Another File', 'outline', 'data-act="receipt-upload"', 'upload') + (bad ? '' : b('Send for Approval', 'primary', `data-act="receipt-load" data-file="${key}"`, 'check')) : cancel(),
   });
 }
@@ -393,15 +397,15 @@ Object.assign(PART_ACT, {
       { label: 'To Be Repaid', value: naira(l.total) }, ...(l.opening !== null ? [{ label: 'Owed at 30/06/2026', value: naira(l.opening) }] : []), { label: 'Still Owed', value: naira(s.balance) },
     ]);
   },
-  'loan-list-print': () => printList('Loans', [['Application', 'code'], ['Service No', 'code'], ['Name'], ['Loan'], ['Amount', 'num'], ['Balance', 'num'], ['Status']], BOOK.loans.map((l) => { const m = BOOK.member(l.member); return [applicationNo(BOOK, l), m.svc, memberName(m), loanType(l.type).name, amount(l.amount), amount(loanBalance(BOOK, l)), LOAN_STATUS[l.status].label]; })),
+  'loan-list-print': () => printList('Loan Register', [['Service No', 'code'], ['Full Name'], ['Loan Type'], ['Tenure', 'num'], ['Amount', 'num'], ['Remarks'], ['Status']], BOOK.loans.map((l) => { const m = BOOK.member(l.member); return [m.svc, memberName(m), loanType(l.type).name, String(l.months), amount(l.amount), l.remarks, LOAN_STATUS[l.status].label]; })),
   'repay-print': (el) => {
     const p = el.dataset.period;
-    printList(`Repayments, ${period.label(p)}`, [['Service No', 'code'], ['Name'], ['Loan'], ['Due', 'num'], ['Received', 'num'], ['Status']], repaymentRows(p, fundChoice('lnFund', lendingFunds())).map((r) => [r.m.svc, memberName(r.m), loanType(r.l.type).name, amount(r.due), r.state === 'not-yet' ? '-' : amount(r.received) || '0.00', MONTH_STATE[r.state][0]]), [{ label: 'Month', value: period.label(p) }]);
+    printList(`Loan Repayment, ${period.label(p)}`, [['Service No', 'code'], ['Full Name'], ['Loan Type'], ['Due', 'num'], ['Received', 'num'], ['Status']], repaymentRows(p, fundChoice('lnFund', lendingFunds())).map((r) => [r.m.svc, memberName(r.m), loanType(r.l.type).name, amount(r.due), r.state === 'not-yet' ? '-' : amount(r.received) || '0.00', MONTH_STATE[r.state][0]]), [{ label: 'Month', value: period.label(p) }]);
   },
   'pay-print': (el) => {
     const p = BOOK.payments.find((x) => x.id === Number(el.dataset.id));
     const items = payItems(p);
-    printList(`Loan ${p.label}`, [['Service No', 'code'], ['Name'], ['Loan'], ['Amount', 'num']], items.map((l) => { const m = BOOK.member(l.member); return [m.svc, memberName(m), loanType(l.type).name, amount(l.amount)]; }), [{ label: 'Payment', value: p.label }, { label: 'Cheque No', value: p.cheque }, { label: 'Cheque Date', value: dmy(p.chequeDate) }, { label: 'Total', value: naira(paymentAmount(BOOK, p)) }]);
+    printList(`Batch Approval, ${p.label}`, [['Service No', 'code'], ['Full Name'], ['Loan Type'], ['Amount', 'num']], items.map((l) => { const m = BOOK.member(l.member); return [m.svc, memberName(m), loanType(l.type).name, amount(l.amount)]; }), [{ label: 'Payment', value: p.label }, { label: 'Cheque No', value: p.cheque }, { label: 'Cheque Date', value: dmy(p.chequeDate) }, { label: 'Total', value: naira(paymentAmount(BOOK, p)) }]);
   },
   'loan-open': (el) => { delete state.ui.loanTab; closeDialog(); location.hash = `#loans/${el.dataset.id}`; },
   'loan-repayments': (el) => { state.ui.loanTab = 'received'; location.hash = `#loans/${el.dataset.id}`; },
@@ -423,7 +427,7 @@ Object.assign(PART_ACT, {
     const t = a.type && loanType(a.type);
     const value = safeKobo(a.amount);
     const months = /^\d{1,3}$/.test(a.months) ? Number.parseInt(a.months, 10) : 0;
-    const error = !a.member ? 'Choose the member.' : !t ? 'Choose the loan type.' : !(value > 0n) ? 'Give an amount above zero.' : !months ? 'Give the number of months.' : !dmyToIso(a.effective) ? 'Give the effective date as dd/mm/yyyy.' : '';
+    const error = !a.member ? 'Choose the member.' : !t ? 'Choose the loan type.' : !(value > 0n) ? 'Give an amount above zero.' : !months ? 'Give the tenure in months.' : !dmyToIso(a.effective) ? 'Give the effective date as dd/mm/yyyy.' : '';
     if (error) { loanForm(error); return; }
     // a change since the last check is checked again before it is sent
     if (JSON.stringify(applying) !== before) { loanForm(); return; }
@@ -489,7 +493,7 @@ Object.assign(PART_ACT, {
   },
   'pay-reverse': (el) => {
     const p = BOOK.payments.find((x) => x.id === Number(el.dataset.id));
-    askReason('Reverse Payment', 'A posting of exactly the opposite lines is made once a second person approves. The first stays in the books.', 'Send for Approval', (reason) => {
+    askReason(p.kind === 'claim' ? 'Claim Reversal' : 'Reverse Payment', 'A posting of exactly the opposite lines is made once a second person approves. The first stays in the books.', 'Send for Approval', (reason) => {
       p.reversal = { enteredBy: ME.username, enteredOn: TODAY, reason };
       changed('Reversal sent for approval.');
     }, { variant: 'primary', icon: 'rotate-ccw' });
@@ -531,7 +535,7 @@ Object.assign(PART_ACT, {
   'repay-reverse': (el) => {
     const l = loanById(el.dataset.id);
     const x = loanState(BOOK, l).received.find((r) => r.doc.id === Number(el.dataset.doc));
-    askReason('Reverse a Repayment', `${naira(x.amount)} received on ${dmy(x.date)} (${x.doc.no}). The opposite line is posted once a second person approves, and only once.`, 'Send for Approval', (reason) => {
+    askReason('Loan Reversal', `${naira(x.amount)} received on ${dmy(x.date)} (${x.doc.no}). The opposite line is posted once a second person approves, and only once.`, 'Send for Approval', (reason) => {
       addReceipt({ kind: 'reversal', loan: l.id, amount: x.amount, ref: `REV-${x.doc.no}-${l.id}`, against: x.doc.id, payroll: x.doc.kind === 'payroll', reason });
       changed('Reversal sent for approval.');
     }, { variant: 'primary', icon: 'rotate-ccw' });

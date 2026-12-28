@@ -7,6 +7,10 @@
   "subtitle": "Batch NAV-2026-01  |  Printed 28/12/2026",
   "facts": [
     {
+      "label": "Service Number",
+      "value": "NN/9014"
+    },
+    {
       "label": "Name",
       "value": "Eze Umaru"
     },
@@ -15,16 +19,16 @@
       "value": "Warrant Officer"
     },
     {
-      "label": "Bank",
+      "label": "Beneficiary",
+      "value": "Eze Umaru"
+    },
+    {
+      "label": "Bank Name",
       "value": "Harbour Trust Bank"
     },
     {
-      "label": "Account No",
+      "label": "Account Number",
       "value": "1000102947"
-    },
-    {
-      "label": "Beneficiary",
-      "value": "Eze Umaru"
     },
     {
       "label": "Batch",

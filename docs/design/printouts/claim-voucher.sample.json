@@ -48,7 +48,7 @@
       "value": "₦150,000.00"
     },
     {
-      "label": "Less Loans",
+      "label": "Outstanding Loan",
       "value": "₦0.00"
     },
     {
@@ -61,7 +61,7 @@
     "empty": "No approved beneficiary.",
     "columns": [
       {
-        "label": "Name",
+        "label": "Beneficiary",
         "key": "name",
         "kind": "name"
       },

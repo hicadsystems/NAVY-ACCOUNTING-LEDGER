@@ -62,6 +62,7 @@ function viewTrial() {
 Object.assign(PART_ACT, {
   'hist-account': (hidden) => { state.ui.histAcct = hidden.value; state.page.history = 1; render(); },
   'history-print': (el) => { const [from, to] = defaultRange(); showPdf('Account History', ...historyData(BOOK, fundNow().id, el.dataset.id, from, to)); },
+  'tb-go': (el) => { state.ui.tbMode = el.dataset.tab; state.page.trial = 1; if (location.hash === '#accounts/trial-balance') render(); },
   'trial-main': (el) => { state.ui.tbMode = 'one'; state.ui.tbMain = el.dataset.id; state.page.trial = 1; render(); },
   'trial-account': (el) => { state.ui.histAcct = el.dataset.id; state.ui.histTo = trialChoice().upTo; location.hash = '#accounts/history'; },
   'trial-print': () => { const c = trialChoice(); showPdf('Trial Balance', ...trialData(BOOK, c.f.id, c.upTo, c.mode, c.main)); },

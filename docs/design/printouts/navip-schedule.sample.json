@@ -2,7 +2,7 @@
   "generatedBy": "Adaeze Nwankwo",
   "generatedAt": "2026-12-28T09:30:00Z",
   "orientation": "portrait",
-  "title": "NAVIP PAYMENT SCHEDULE",
+  "title": "NAVIP REPORT",
   "subtitle": "Batch NAV-2026-01  |  Printed 28/12/2026",
   "facts": [
     {
@@ -17,7 +17,7 @@
   "table": {
     "columns": [
       {
-        "label": "No",
+        "label": "S/No",
         "kind": "index",
         "w": "4%"
       },
@@ -32,46 +32,53 @@
         "kind": "name"
       },
       {
+        "label": "Service Number",
+        "key": "svc",
+        "kind": "code",
+        "w": "9%"
+      },
+      {
         "label": "Bank",
         "key": "bank",
         "w": "6%"
       },
       {
-        "label": "Account No",
+        "label": "Account Number",
         "key": "account",
         "kind": "code",
-        "w": "11%"
-      },
-      {
-        "label": "Premiums",
-        "key": "total",
-        "kind": "money",
-        "nowrap": true,
-        "w": "11%"
-      },
-      {
-        "label": "12%",
-        "key": "added",
-        "kind": "money",
-        "nowrap": true,
-        "w": "9%"
+        "w": "10%"
       },
       {
         "label": "Amount",
         "key": "grand",
         "kind": "money",
         "nowrap": true,
-        "w": "12%"
+        "w": "11%"
       },
       {
         "label": "Remark",
         "key": "remark",
-        "w": "20%"
+        "w": "18%"
+      },
+      {
+        "label": "Premiums",
+        "key": "total",
+        "kind": "money",
+        "nowrap": true,
+        "w": "10%"
+      },
+      {
+        "label": "12%",
+        "key": "added",
+        "kind": "money",
+        "nowrap": true,
+        "w": "8%"
       }
     ],
     "rows": [
       {
         "rank": "WO",
+        "svc": "NN/9014",
         "name": "Eze Umaru",
         "bank": "Harbour Trust Bank",
         "account": "1000102947",
@@ -82,6 +89,7 @@
       },
       {
         "rank": "WO",
+        "svc": "NN/9018",
         "name": "Idowu Zainab",
         "bank": "Harbour Trust Bank",
         "account": "1000134623",
@@ -92,6 +100,7 @@
       },
       {
         "rank": "PO",
+        "svc": "NN/9019",
         "name": "Igwe Grace",
         "bank": "Anchor Savings Bank",
         "account": "1000142542",

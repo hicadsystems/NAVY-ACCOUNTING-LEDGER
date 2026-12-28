@@ -16,6 +16,7 @@ const invPill = (i) => {
   return pill(i.kind === 'shares' ? 'Held' : 'Running', 'success');
 };
 const dueText = (i) => (i.kind === 'shares' || !i.due ? '' : i.status !== 'running' ? dmy(i.due) : `${dmy(i.due)} (${daysTo(i.due) < 0 ? `${-daysTo(i.due)} days past` : `${daysTo(i.due)} days`})`);
+const wrap = (text, w) => `<span class="block ${w} whitespace-normal">${esc(text)}</span>`;
 const openEvent = (i) => BOOK.investEvents.find((e) => e.investment === i.id && e.status === 'waiting');
 const investFunds = () => BOOK.funds.filter((f) => BOOK.investments.some((i) => i.fund === f.id));
 
@@ -24,17 +25,17 @@ function viewInvestments() {
   const fund = fundChoice('ivFund', funds);
   const mine = rowsOr(BOOK.investments.filter((i) => !fund || i.fund === fund));
   const groups = { running: (i) => i.status === 'running', soon: (i) => dueSoon(BOOK, fund).includes(i), waiting: (i) => i.status === 'waiting' || !!openEvent(i), closed: (i) => ['withdrawn', 'rolled', 'rejected'].includes(i.status) };
-  const tabs = [['running', 'Running'], ['soon', 'Due Soon'], ['waiting', 'Waiting for Approval'], ['closed', 'Closed'], ['all', 'All']].map(([k, t]) => [k, t, k === 'soon' || k === 'waiting' ? mine.filter(groups[k]).length : 0]);
+  const tabs = [['running', 'Outstanding Investment'], ['soon', 'Due Soon'], ['waiting', 'Waiting for Approval'], ['closed', 'Closed'], ['all', 'All']].map(([k, t]) => [k, t, k === 'soon' || k === 'waiting' ? mine.filter(groups[k]).length : 0]);
   const tab = tabNow('ivTab', tabs);
   const rows = mine.filter((i) => tab === 'all' || groups[tab](i)).filter((i) => matches('invest', i.voucher, invName(i), i.remark))
     .sort((a, c) => (a.due || '9999').localeCompare(c.due || '9999') || a.id - c.id).map((i) => ({ id: String(i.id), i }));
   const open = mine.filter((i) => i.status === 'running');
   const soon = isEmpty() ? [] : dueSoon(BOOK, fund);
   const interest = sum(BOOK.docs.filter((d) => d.status === 'posted' && (!fund || d.fund === fund)).flatMap((d) => d.lines).filter((l) => l.acct.startsWith('4010')), (l) => l.cr - l.dr);
-  const actions = bIf('investments.register', 'add', 'New Placement', 'primary', 'data-act="iv-new" data-kind="money"', 'plus') + bIf('investments.register', 'add', 'Buy Shares', 'blue', 'data-act="iv-new" data-kind="shares"', 'plus')
+  const actions = bIf('investments.register', 'add', 'Money Market', 'primary', 'data-act="iv-new" data-kind="money"', 'plus') + bIf('investments.register', 'add', 'Capital Market', 'blue', 'data-act="iv-new" data-kind="shares"', 'plus')
     + (mine.length ? b('Register', 'outline', 'data-act="iv-print"', 'printer') : '');
   const waiting = isEmpty() ? [] : BOOK.investEvents.filter((e) => e.status === 'waiting' && (!fund || invById(e.investment).fund === fund));
-  return pageHeader('Investments', 'Money-market deposits and shares, and what they bring in', actions)
+  return pageHeader('Investment Register', 'Money Market deposits and Capital Market shares, and what they bring in', actions)
     + filterRow(fundPicker('ivFund', funds, fund))
     + (mine.length ? tiles([
       tile('On Deposit', naira(sum(open.filter((i) => i.kind === 'money'), (i) => i.amount)), { icon: 'database', sub: plural(open.filter((i) => i.kind === 'money').length, 'deposit') }),
@@ -47,7 +48,8 @@ function viewInvestments() {
     + toolbar('invest', 'Search voucher, bank or company', rows.length, ['investment', 'investments'])
     + list('invest', {
       rows, act: 'iv-open', emptyIcon: 'trending-up', emptyTitle: 'No Investments', emptyText: tab === 'soon' ? 'Nothing falls due in the next 30 days.' : 'Nothing with this status.',
-      columns: [['Voucher', (r) => mono(r.i.voucher)], ['Bank or Company', (r) => two(invName(r.i), r.i.remark)], ['Placed', (r) => dmy(r.i.date)], ['Due', (r) => dueText(r.i) || 'N/A'], ['Rate', (r) => (r.i.rate ? `${r.i.rate}%` : 'N/A'), NUM], ['Amount (₦)', (r) => amount(r.i.amount), NUM], ['Status', (r) => invPill(r.i)]],
+      // the old list: Issuance Bank, Voucher, Description, Amount, Date, Due Date, Investment Type, Matured Amount and Date, Interest, Tenure
+      columns: [['Issuance Bank', (r) => wrap(invName(r.i), 'w-24')], ['Voucher', (r) => mono(r.i.voucher)], ['Description', (r) => wrap(r.i.kind === 'shares' ? `${r.i.remark}, ${r.i.units} units` : r.i.remark, 'w-24')], ['Amount (₦)', (r) => amount(r.i.amount), NUM], ['Date / Due Date', (r) => two(dmy(r.i.date), r.i.due ? dmy(r.i.due) : 'N/A')], ['Investment Type', (r) => wrap(r.i.kind === 'money' ? 'Money Market' : 'Capital Market', 'w-20')], ['Matured Amount / Date', (r) => two(r.i.matured !== null ? amount(r.i.matured) : 'N/A', r.i.matured !== null ? dmy(r.i.closedOn) : ''), NUM], ['Interest (₦)', (r) => (r.i.interest !== null ? amount(r.i.interest) : 'N/A'), NUM], ['Tenure (Days)', (r) => (r.i.days ? String(r.i.days) : 'N/A'), NUM], ['Status', (r) => `<span class="block w-20 [&>span]:whitespace-normal">${invPill(r.i)}</span>`]],
       card: (r) => ({ title: invName(r.i), subtitle: `${naira(r.i.amount)}${r.i.due ? ` · due ${dmy(r.i.due)}` : ''}`, aside: invPill(r.i) }),
     });
 }
@@ -73,8 +75,8 @@ function investDialog(i) {
     body: `<div class="space-y-4"><div class="flex flex-wrap items-center gap-2">${invPill(i)}<span class="text-sm text-muted-foreground">${i.kind === 'money' ? 'Money Market' : 'Capital Market'} · ${esc(fundName(i.fund))}</span></div>
       ${i.status === 'waiting' ? decideNote('investments.register', i, false) : ''}
       ${e ? `<div class="rounded-card border border-warning/40 bg-warning-soft">${eventRow(e)}</div>` : ''}
-      ${facts(i.kind === 'money' ? [['Deposit Bank', i.bank], ['Amount', naira(i.amount)], ['Date', dmy(i.date)], ['Tenure', `${i.days} days`], ['Interest Rate', `${i.rate}% a year`], ['Due', dmy(i.due)], ['Cheque No', i.cheque], ['Interest Received', i.interest !== null ? naira(i.interest) : ''], ['Matured Amount', i.matured !== null ? naira(i.matured) : ''], ['Receiving Bank', i.receiving], ['Remarks', i.remark], ['Entered By', signedAt(i.enteredBy, i.enteredOn)], ['Approved By', signedAt(i.approvedBy, i.approvedOn)]]
-        : [['Company', companyName(i.company)], ['Registrar', i.registrar], ['Units', String(i.units)], ['Cost', naira(i.amount)], ['Date', dmy(i.date)], ['Cheque No', i.cheque], ['Remarks', i.remark], ['Entered By', signedAt(i.enteredBy, i.enteredOn)], ['Approved By', signedAt(i.approvedBy, i.approvedOn)]])}
+      ${facts(i.kind === 'money' ? [['Date', dmy(i.date)], ['Deposit Bank', i.bank], ['Voucher', i.voucher], ['Remarks', i.remark], ['Amount', naira(i.amount)], ['Due Date', dmy(i.due)], ['Tenure', `${i.days} days`], ['Interest Rate', `${i.rate}% a year`], ['Cheque No', i.cheque], ['Matured Amount', i.matured !== null ? naira(i.matured) : ''], ['Receiving Bank', i.receiving], ['Interest Received', i.interest !== null ? naira(i.interest) : ''], ['Entered By', signedAt(i.enteredBy, i.enteredOn)], ['Approved By', signedAt(i.approvedBy, i.approvedOn)]]
+        : [['Date', dmy(i.date)], ['Company', companyName(i.company)], ['Registrar', i.registrar], ['Voucher', i.voucher], ['Remarks', i.remark], ['Amount', naira(i.amount)], ['Unit', String(i.units)], ['Cheque No', i.cheque], ['Entered By', signedAt(i.enteredBy, i.enteredOn)], ['Approved By', signedAt(i.approvedBy, i.approvedOn)]])}
       ${check !== null ? openRule('C15', `The old system types the interest, the due date and the matured amount; it works none of them out. For comparison only: ${i.rate}% simple interest for ${i.days} days of a 365-day year is ${naira(check)}.`) : openRule('C17', 'The old register keeps the company, registrar, amount and units. Price, market value and dividends per unit are not kept.')}
       ${docs.length ? `<div>${docs.map((d) => rowLink(rowText(`${d.no} · ${d.narration}`, `${dmy(d.date)} · ${DOC_STATUS[d.status][0]}`, naira(sum(d.lines, (x) => x.dr))), { act: 'doc-open', id: d.id })).join('')}</div>` : ''}
       ${i.opening ? waitingLine('Brought in with the opening balances at 30/06/2026: the placement itself is in the old books.') : ''}</div>`,
@@ -85,18 +87,19 @@ function investDialog(i) {
 function placeForm(kind, error = '', v = {}) {
   const fund = v.fund || (investFunds().some((f) => f.id === state.fund) ? state.fund : 'NVP');
   openDialog({
-    title: kind === 'money' ? 'New Money-Market Placement' : 'Buy Shares', size: 'lg',
+    title: `Investment Register: ${kind === 'money' ? 'Money Market' : 'Capital Market'}`, size: 'lg',
     body: `<form class="space-y-4" novalidate>${error ? warnLine(error, 'error') : ''}
       <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">
-        ${field('Fund *', optionsSelect('iv-fund', BOOK.funds.map((f) => [f.id, f.name]), fund, null))}
+        ${field('Date', `<input class="${INPUT}" value="${dmy(TODAY)}" disabled />`)}
         ${kind === 'money' ? field('Deposit Bank *', optionsSelect('iv-bank', BANKS.map((x) => [x[0], x[0]]), v.bank || '')) : field('Company *', optionsSelect('iv-company', STOCKS.filter((s) => s.active).map((s) => [s.code, s.name]), v.company || ''))}
         ${kind === 'shares' ? field('Registrar', optionsSelect('iv-registrar', BANKS.map((x) => [x[0], x[0]]), v.registrar || '')) : ''}
-        ${field('Amount (₦) *', input('iv-amount', v.amount || '', 'inputmode="decimal"'))}
-        ${kind === 'money' ? field('Tenure in Days *', input('iv-days', v.days || '90', 'inputmode="numeric"')) : field('Units *', input('iv-units', v.units || '', 'inputmode="numeric"'))}
-        ${kind === 'money' ? field('Interest Rate, Per Cent a Year *', input('iv-rate', v.rate || '', 'inputmode="decimal"')) : ''}
-        ${field('Voucher No *', input('iv-voucher', v.voucher || ''))}
-        ${field('Cheque No', input('iv-cheque', v.cheque || '', 'inputmode="numeric"'), { optional: true })}
+        ${field('Voucher *', input('iv-voucher', v.voucher || ''))}
         ${field('Remarks', input('iv-remark', v.remark || ''), { optional: true })}
+        ${field('Amount (₦) *', input('iv-amount', v.amount || '', 'inputmode="decimal"'))}
+        ${kind === 'money' ? field('Tenure in Days *', input('iv-days', v.days || '90', 'inputmode="numeric"'), { hint: 'The due date follows from it.' }) : field('Unit *', input('iv-units', v.units || '', 'inputmode="numeric"'))}
+        ${kind === 'money' ? field('Interest Rate, Per Cent a Year *', input('iv-rate', v.rate || '', 'inputmode="decimal"')) : ''}
+        ${field('Cheque No', input('iv-cheque', v.cheque || '', 'inputmode="numeric"'), { optional: true })}
+        ${field('Fund *', optionsSelect('iv-fund', BOOK.funds.map((f) => [f.id, f.name]), fund, null))}
       </div>
       <p class="text-xs text-muted-foreground">The money leaves the fund’s bank account when a second person approves it.</p></form>`,
     foot: cancel() + b('Send for Approval', 'primary', `data-act="iv-save" data-kind="${kind}"`, 'check'),
@@ -125,13 +128,13 @@ function viewStocks() {
     const held = BOOK.investments.filter((i) => i.company === s.code && i.status === 'running');
     return { id: s.code, s, units: held.reduce((n, i) => n + i.units, 0), cost: sum(held, (i) => i.amount) };
   });
-  return pageHeader('Shares', 'The companies whose shares are bought, and what is held of each', bIf('investments.register', 'add', 'New Company', 'primary', 'data-act="stock-edit"', 'plus') + (rows.length ? b('Print List', 'blue', 'data-act="stock-print"', 'printer') : ''))
+  return pageHeader('Stock List', 'The companies whose shares are bought, and what is held of each', bIf('investments.register', 'add', 'Create Stock', 'primary', 'data-act="stock-edit"', 'plus') + (rows.length ? b('Print List', 'blue', 'data-act="stock-print"', 'printer') : ''))
     + list('stocks', {
       rows, act: 'stock-edit', emptyIcon: 'trending-up', emptyTitle: 'No Companies',
-      columns: [['Code', (r) => mono(r.s.code)], ['Company', (r) => esc(r.s.name)], ['Units Held', (r) => String(r.units), NUM], ['Cost (₦)', (r) => amount(r.cost) || '0.00', NUM], ['Status', (r) => statusPill(r.s.active)]],
+      columns: [['Code', (r) => mono(r.s.code)], ['Description', (r) => esc(r.s.name)], ['Units Held', (r) => String(r.units), NUM], ['Cost (₦)', (r) => amount(r.cost) || '0.00', NUM], ['Status', (r) => statusPill(r.s.active)]],
       card: (r) => ({ title: r.s.name, subtitle: `${r.s.code} · ${r.units} units · ${naira(r.cost)}`, aside: statusPill(r.s.active) }),
     })
-    + `<div class="mt-4">${waitingLine('The old system also keeps an interest rate and period for each fund. It is shown under Accounts, Funds; nothing uses it (C18).')}</div>`;
+    + `<div class="mt-4">${waitingLine('The old system also keeps an interest rate and period for each fund. It is shown under Document Processing, Fund Type; nothing uses it (C18).')}</div>`;
 }
 
 Object.assign(PART_ACT, {
@@ -172,16 +175,16 @@ Object.assign(PART_ACT, {
   'iv-print': () => showPdf('Investment Register', ...registerData(BOOK, fundChoice('ivFund', investFunds()))),
   'stock-edit': (el) => {
     const s = STOCKS.find((x) => x.code === el.dataset.id);
-    if (!can('investments.register', s ? 'edit' : 'add')) { openDialog({ title: s.name, size: 'sm', body: facts([['Code', s.code], ['Company', s.name], ['In Use', s.active ? 'Yes' : 'No']]), foot: cancel('Close') }); return; }
-    openDialog({ title: s ? 'Edit Company' : 'New Company', size: 'sm', body: `<form class="space-y-3" novalidate><div id="st-error"></div>${field('Code *', input('st-code', s ? s.code : '', s ? 'disabled' : 'maxlength="10"'))}${field('Company *', input('st-name', s ? s.name : ''))}</form>`, foot: cancel() + b('Save', 'primary', `data-act="stock-save" data-id="${s ? s.code : ''}"`, 'check') });
+    if (!can('investments.register', s ? 'edit' : 'add')) { openDialog({ title: s.name, size: 'sm', body: facts([['Code', s.code], ['Description', s.name], ['In Use', s.active ? 'Yes' : 'No']]), foot: cancel('Close') }); return; }
+    openDialog({ title: s ? 'Edit Stock' : 'Create Stock', size: 'sm', body: `<form class="space-y-3" novalidate><div id="st-error"></div>${field('Code *', input('st-code', s ? s.code : '', s ? 'disabled' : 'maxlength="10"'))}${field('Description *', input('st-name', s ? s.name : ''))}</form>`, foot: cancel() + b('Save', 'primary', `data-act="stock-save" data-id="${s ? s.code : ''}"`, 'check') });
   },
   'stock-save': (el) => {
     const code = el.dataset.id || dlgValue('st-code').toUpperCase();
     const name = dlgValue('st-name');
-    const error = !code ? 'Give the code.' : !el.dataset.id && STOCKS.some((s) => s.code === code) ? 'That code is already used.' : !name ? 'Give the company.' : '';
+    const error = !code ? 'Give the code.' : !el.dataset.id && STOCKS.some((s) => s.code === code) ? 'That code is already used.' : !name ? 'Give the description.' : '';
     if (error) { dialogError('st-error', error); return; }
     if (el.dataset.id) STOCKS.find((s) => s.code === code).name = name; else STOCKS.push({ code, name, active: true });
-    changed('Company saved.');
+    changed('Stock saved.');
   },
-  'stock-print': () => printList('Shares', [['Code', 'code'], ['Company'], ['Units Held', 'num'], ['Cost', 'num']], STOCKS.map((s) => { const held = BOOK.investments.filter((i) => i.company === s.code && i.status === 'running'); return [s.code, s.name, String(held.reduce((n, i) => n + i.units, 0)), amount(sum(held, (i) => i.amount)) || '0.00']; })),
+  'stock-print': () => printList('Stock List', [['Code', 'code'], ['Description'], ['Units Held', 'num'], ['Cost', 'num']], STOCKS.map((s) => { const held = BOOK.investments.filter((i) => i.company === s.code && i.status === 'running'); return [s.code, s.name, String(held.reduce((n, i) => n + i.units, 0)), amount(sum(held, (i) => i.amount)) || '0.00']; })),
 });

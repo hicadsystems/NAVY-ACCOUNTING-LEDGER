@@ -14,8 +14,8 @@
       "value": "December 2026"
     },
     {
-      "label": "Shows",
-      "value": "All Accounts"
+      "label": "Indicator",
+      "value": "Subsidiary Ledger"
     }
   ],
   "table": {
@@ -27,19 +27,19 @@
         "w": "18%"
       },
       {
-        "label": "Account",
+        "label": "Description",
         "key": "name",
         "kind": "name"
       },
       {
-        "label": "Debit",
+        "label": "Debit Balance",
         "key": "debit",
         "kind": "money",
         "nowrap": true,
         "w": "18%"
       },
       {
-        "label": "Credit",
+        "label": "Credit Balance",
         "key": "credit",
         "kind": "money",
         "nowrap": true,

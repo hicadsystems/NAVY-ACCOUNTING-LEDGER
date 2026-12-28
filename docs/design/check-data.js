@@ -24,7 +24,9 @@ book.docs.forEach((d) => {
   if (d.status !== 'draft') check(debit === credit && debit > 0n, `${d.fund} ${d.no}: debit ${show(debit)}, credit ${show(credit)}`);
   d.lines.forEach((l) => {
     check(l.dr >= 0n && l.cr >= 0n && (l.dr === 0n) !== (l.cr === 0n), `${d.fund} ${d.no}: a line needs one side, above zero`);
-    const known = book.isMemberAcct(l.acct) ? book.mains.some((m) => m.code === book.mainOf(l.acct)) && !!book.member(l.acct.split('~')[1]) : book.accounts.some((a) => a.code === l.acct);
+    const known = book.isMemberAcct(l.acct) ? book.mains.some((m) => m.code === book.mainOf(l.acct)) && !!book.member(l.acct.split('~')[1])
+      : l.acct.includes('#') ? book.mainOf(l.acct) === '2310' && !!D.studentById(book, l.acct.split('#')[1])
+        : book.accounts.some((a) => a.code === l.acct);
     check(known, `${d.fund} ${d.no}: unknown account ${l.acct}`);
   });
   check(!numbers.has(`${d.fund}/${d.no}`), `${d.fund} ${d.no}: number used twice`);
@@ -166,6 +168,94 @@ function moduleBooks(b, when) {
   });
 }
 moduleBooks(book, 'as the demo opens');
+
+// ---- the School ------------------------------------------------------------------------------------------
+// what must hold whatever has been posted there
+function schoolBooks(b, when) {
+  const at = (message) => `${when}: ${message}`;
+  const tb = D.trialBalance(b, D.SCHOOL_FUND, '202612', 'all');
+  check(tb.debit === tb.credit, at('SCH: trial balance does not balance'));
+  const all = D.balances(b, D.SCHOOL_FUND);
+  const bal = (acct) => all[acct] || 0n;
+  const data = b.school;
+
+  // charges due less received is what is owed: school by school against the ledger, and in all
+  data.schools.forEach((school) => {
+    const f = D.chargeFigures(b, { school: school.id });
+    check(f.due - f.received === f.owed, at(`${school.name}: due less received is not what is owed`));
+    check(bal(school.account) === f.owed, at(`${school.name}: the charges owe ${show(f.owed)}, the ledger ${show(bal(school.account))}`));
+  });
+  const total = D.chargeFigures(b);
+  check(total.due - total.received === total.owed, at('School: due less received is not what is owed in all'));
+  check(sum(data.schools, (x) => bal(x.account)) === total.owed, at('School: the premiums due accounts differ from the charges'));
+  data.charges.forEach((c) => check(c.paid >= 0n && c.paid <= c.amount, at(`charge ${c.id}: paid more than charged`)));
+  const once = new Set(data.charges.map((c) => `${c.student}|${c.session}|${c.term}`));
+  check(once.size === data.charges.length, at('a student is charged twice for one term'));
+
+  // money received and not applied is kept apart
+  check(-bal(D.SCH_ACCT.held) === D.heldTotal(b), at(`money held ${show(D.heldTotal(b))}, the ledger ${show(-bal(D.SCH_ACCT.held))}`));
+  data.batches.filter((x) => x.status === 'posted').forEach((x) => {
+    const f = D.batchFigures(b, x);
+    check(!f.open.length, at(`${x.no}: posted with a difference not settled`));
+    const doc = x.docs.length ? b.docs.find((d) => d.id === x.docs[0]) : null;
+    check((doc ? sum(doc.lines.filter((l) => l.acct === D.SCH_ACCT.bank), (l) => l.dr) : 0n) === f.applied + f.held, at(`${x.no}: the bank does not have what was applied and held`));
+  });
+
+  // each claim's sum less the fees paid from it is what is left, and the ledger holds the same
+  const left = {};
+  data.claims.forEach((c) => {
+    check(c.status !== 'approved' || (D.claimLeft(b, c) >= 0n && c.amount - D.claimPaidOut(b, c) === D.claimLeft(b, c)), at(`${c.no}: more is paid than was claimed`));
+    check(D.claimFree(b, c) >= 0n, at(`${c.no}: what waits would take more than is left`));
+    left[c.student] = (left[c.student] || 0n) + D.claimLeft(b, c);
+  });
+  data.students.forEach((s) => check(-bal(D.claimAcct(s.id)) === (left[s.id] || 0n), at(`${s.reg}: claims leave ${show(left[s.id] || 0n)}, the ledger ${show(-bal(D.claimAcct(s.id)))}`)));
+  const inUse = data.claims.filter((c) => !['rejected', 'reversed'].includes(c.status)).map((c) => c.student);
+  check(new Set(inUse).size === inUse.length, at('a student has two claims'));
+  data.students.filter((s) => s.status === 'onclaim').forEach((s) => check(data.claims.some((c) => c.student === s.id && c.status === 'approved'), at(`${s.reg} is on claim without a claim`)));
+}
+schoolBooks(book, 'as the demo opens');
+
+// settle and approve everything that waits, start the next term, then reverse: the same must still hold
+{
+  const b = D.buildBook();
+  const by = 'approver';
+  const on = '2026-12-28';
+  b.school.batches.filter((x) => ['draft', 'waiting'].includes(x.status)).forEach((x) => {
+    D.batchFigures(b, x).open.forEach((l) => { x.actions[l.key] = { kind: l.state === 'over' || l.state === 'unknown' ? 'hold' : 'defaulter', reason: 'check', by: 'school', on }; });
+    D.approveBatch(b, x, by, on);
+  });
+  b.school.claims.filter((c) => c.status === 'waiting').forEach((c) => D.approveClaim(b, c, by, on));
+  b.school.deductions.filter((d) => d.status === 'waiting').forEach((d) => D.approveDeduction(b, d, by, on));
+  schoolBooks(b, 'School, after approving all that waits');
+  D.chargesWhere(b, { session: '2026/2027', term: 'First Term' }).filter((c) => D.owedOn(c) > 0n && !c.defaulter).forEach((c) => { c.defaulter = { on, batch: 0, reason: 'check', by: 'school' }; });
+  const plan = D.movePlan(b, '2027-01-11');
+  check(plan.checks.every((c) => c.ok), `School: the move to the next term is stopped: ${plan.checks.filter((c) => !c.ok).map((c) => c.title).join('; ')}`);
+  const move = () => ({ kind: plan.to.kind, session: plan.to.session, term: plan.to.term, starts: '2027-01-11', enteredBy: 'school', enteredOn: on });
+  b.school.move = move();
+  check(D.approveMove(b, by, on) === true && D.currentTerm(b).term === 'Second Term', 'School: the next term starts');
+  // the same move sent again does nothing
+  b.school.move = move();
+  const charges = b.school.charges.length;
+  check(D.approveMove(b, by, on) === false && b.school.charges.length === charges, 'School: a term can be started twice');
+  b.school.move = null;
+  const second = D.chargesWhere(b, { session: '2026/2027', term: 'Second Term' });
+  check(second.length === b.school.students.filter((s) => s.status === 'active').length, 'School: every active student is charged for the new term');
+  schoolBooks(b, 'School, after the new term');
+  b.school.deductions.filter((d) => d.status === 'posted').forEach((d) => { d.reversal = { enteredBy: 'school', reason: 'check' }; D.reverseDeduction(b, d, by, on); });
+  b.school.batches.filter((x) => x.status === 'posted').forEach((x) => { x.reversal = { enteredBy: 'school', reason: 'check' }; D.reverseUpload(b, x, by, on); });
+  const granted = b.school.claims.find((c) => c.doc);
+  granted.reversal = { enteredBy: 'school', reason: 'check' };
+  D.reverseClaim(b, granted, by, on);
+  schoolBooks(b, 'School, after reversing');
+  moduleBooks(b, 'School, after reversing');
+}
+
+// a rank on a NAVIP record cannot start before the member joined
+book.navip.forEach((r) => {
+  const m = book.member(r.member);
+  if (!m.joined) return;
+  Object.entries(r.dates).filter(([, date]) => date).forEach(([rank, date]) => check(date >= m.joined, `NAVIP ${m.svc}: ${rank} starts ${date}, before the member joined on ${m.joined}`));
+});
 
 // the plan of repayment takes what it says it takes
 book.loans.forEach((l) => {

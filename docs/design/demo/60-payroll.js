@@ -70,7 +70,7 @@ function takeIn(x) {
 }
 
 // ---- one month taken in ---------------------------------------------------------------------------------
-const lineCols = () => [['Service No', (l) => `<span class="font-mono text-xs">${esc(l.svc)}</span>${l.former ? ` ${pill('Former Number', 'info')}` : ''}`], ['Name in Payroll', (l) => `<span class="block max-w-[16rem] truncate">${esc(l.name)}</span>`], ['Pay Code', (l) => `<span class="font-mono text-xs">${l.code}</span> ${esc((BOOK.payCodes.find((c) => c.code === l.code) || {}).desc || '')}`], ['Amount (₦)', (l) => amount(l.amount), NUM]];
+const lineCols = () => [['Service Number', (l) => `<span class="font-mono text-xs">${esc(l.svc)}</span>${l.former ? ` ${pill('Former Number', 'info')}` : ''}`], ['Name in Payroll', (l) => `<span class="block max-w-[16rem] truncate">${esc(l.name)}</span>`], ['Pay Code', (l) => `<span class="font-mono text-xs">${l.code}</span> ${esc((BOOK.payCodes.find((c) => c.code === l.code) || {}).desc || '')}`], ['Amount (₦)', (l) => amount(l.amount), NUM]];
 const lineRows = (lines, x) => lines.filter((l) => matches('batch', l.svc, l.name, l.code, l.member ? memberFull(l.member) : '')).map((l) => ({ ...l, id: `${x.id}-${l.n}` }));
 const lineCard = (aside) => (l) => ({ title: `${l.svc} · ${l.name}`, subtitle: `${l.code} ${(BOOK.payCodes.find((c) => c.code === l.code) || {}).desc || ''} · ${amount(l.amount)}`, aside: aside ? aside(l) : '' });
 
@@ -84,7 +84,7 @@ function batchList(x, t, tab) {
   if (tab === 'unmatched') {
     const rows = lineRows(t.unmatched, x);
     return `<p class="mb-3 text-sm text-muted-foreground">Payroll lines whose service number is no member’s. ${open ? 'Match each to a member, or leave it: a line left unmatched is not posted.' : 'A line left unmatched is not posted.'}</p>${tool(rows)}`
-      + list('batch', { rows, act: 'line-open', emptyIcon: 'circle-check', emptyTitle: 'Every Line Has a Member', columns: [...lineCols(), ['', () => (open ? `<span class="${btn.ghost}">${ic('user')}Match</span>` : ''), 'text-right']], card: lineCard(() => pill('No Member', 'error')) })
+      + list('batch', { rows, act: 'line-open', emptyIcon: 'circle-check', emptyTitle: 'Every Line Is Matched', columns: [...lineCols(), ['', () => (open ? `<span class="${btn.ghost}">${ic('user')}Match</span>` : ''), 'text-right']], card: lineCard(() => pill('No Member', 'error')) })
       + `<div class="mt-3">${waitingLine('Waiting for an answer: what happens to money payroll deducted for someone who is not a member.')}</div>`;
   }
   if (tab === 'codes') {
@@ -96,7 +96,7 @@ function batchList(x, t, tab) {
     const rows = t[tab].filter((d) => matches('batch', d.member.svc, memberFull(d.member), d.code)).map((d, i) => ({ ...d, id: String(d.member.id), i }));
     return `<p class="mb-3 text-sm text-muted-foreground">${tab === 'short' ? 'Members payroll took less from than expected, or nothing.' : 'Members payroll took more from than expected.'} What was taken is what posts.</p>`
       + toolbar('batch', 'Search number, name or code', rows.length, ['member', 'members'])
-      + list('batch', { rows, act: 'contrib-member', emptyIcon: 'circle-check', emptyTitle: tab === 'short' ? 'Nothing Is Short' : 'Nothing Is Over', columns: [['Service No', (d) => `<span class="font-mono text-xs">${esc(d.member.svc)}</span>`], ['Member', (d) => esc(memberName(d.member))], ['Pay Code', (d) => `<span class="font-mono text-xs">${d.code}</span>`], ['Expected (₦)', (d) => amount(d.expected), NUM], ['Received (₦)', (d) => amount(d.received) || '0.00', NUM], [tab === 'short' ? 'Short By (₦)' : 'Over By (₦)', (d) => amount(d.difference < 0n ? -d.difference : d.difference), NUM]], card: (d) => ({ title: memberName(d.member), subtitle: `${d.member.svc} · ${d.code} · expected ${amount(d.expected)}, received ${amount(d.received) || '0.00'}`, aside: `<span class="whitespace-nowrap text-sm font-semibold tabular-nums">${amount(d.difference < 0n ? -d.difference : d.difference)}</span>` }) })
+      + list('batch', { rows, act: 'contrib-member', emptyIcon: 'circle-check', emptyTitle: tab === 'short' ? 'Nothing Is Short' : 'Nothing Is Over', columns: [['Service Number', (d) => `<span class="font-mono text-xs">${esc(d.member.svc)}</span>`], ['Full Name', (d) => esc(memberName(d.member))], ['Pay Code', (d) => `<span class="font-mono text-xs">${d.code}</span>`], ['Expected (₦)', (d) => amount(d.expected), NUM], ['Received (₦)', (d) => amount(d.received) || '0.00', NUM], [tab === 'short' ? 'Short By (₦)' : 'Over By (₦)', (d) => amount(d.difference < 0n ? -d.difference : d.difference), NUM]], card: (d) => ({ title: memberName(d.member), subtitle: `${d.member.svc} · ${d.code} · expected ${amount(d.expected)}, received ${amount(d.received) || '0.00'}`, aside: `<span class="whitespace-nowrap text-sm font-semibold tabular-nums">${amount(d.difference < 0n ? -d.difference : d.difference)}</span>` }) })
       + `<div class="mt-3">${waitingLine('Waiting for an answer: whether an amount that is short or over is made good in a later month.')}</div>`;
   }
   if (tab === 'left') {
@@ -132,7 +132,7 @@ function changePanel(x) {
   let body = '';
   if (x.correction) {
     body = `${warnLine(`Payroll changed this month on ${dmy(x.correction.on)}, after it was posted. The books still show what was posted.`, 'error')}<div class="mt-3">${lineTable({
-      columns: [['Service No', (c) => `<span class="font-mono text-xs">${c.svc}</span>`], ['Name', (c) => esc(c.name)], ['Code', (c) => `<span class="font-mono text-xs">${c.code}</span>`], ['Posted (₦)', (c) => amount(c.was), 'num'], ['Now in Payroll (₦)', (c) => amount(c.now) || '0.00', 'num']],
+      columns: [['Service Number', (c) => `<span class="font-mono text-xs">${c.svc}</span>`], ['Full Name', (c) => esc(c.name)], ['Code', (c) => `<span class="font-mono text-xs">${c.code}</span>`], ['Posted (₦)', (c) => amount(c.was), 'num'], ['Now in Payroll (₦)', (c) => amount(c.now) || '0.00', 'num']],
       rows: x.correction.changes, phone: (c) => ({ title: `${c.svc} · ${c.name}`, subtitle: c.code, amounts: [['Posted', amount(c.was)], ['Now in Payroll', amount(c.now) || '0.00']] }),
     })}</div>`;
   } else if (x.withdrawn) {
@@ -188,10 +188,10 @@ function lineDialog(x, l) {
   const goes = l.state === 'matched' ? `${BOOK.fund(l.map.fund).name}, ${l.map.type === 'loan' ? 'loan repayment' : 'contribution'}` : l.state === 'ignored' ? 'Not for the ledger' : 'Not posted';
   openDialog({
     title: 'Payroll Line', size: 'md',
-    body: `<div class="space-y-4">${facts([['Service Number in Payroll', l.svc], ['Name in Payroll', l.name], ['Pay Code', `${l.code} ${code.desc || ''}`], ['Amount', naira(l.amount)], ['Member', l.member ? `${l.member.svc} · ${memberName(l.member)}` : ''], ['Goes To', goes]])}
+    body: `<div class="space-y-4">${facts([['Service Number in Payroll', l.svc], ['Name in Payroll', l.name], ['Pay Code', `${l.code} ${code.desc || ''}`], ['Amount', naira(l.amount)], ['Personnel', l.member ? `${l.member.svc} · ${memberName(l.member)}` : ''], ['Goes To', goes]])}
       ${l.former ? warnLine(`Payroll used a former number. It matched ${l.member.svc}.`, 'success') : ''}
       ${l.manual ? `<p class="text-sm text-muted-foreground">Matched by hand by ${esc(userName(l.manual.by))}.</p>` : ''}
-      ${open && l.state === 'member' ? field('Match to Member', searchSelect('line-member', 'member', ''), { hint: 'This line only. To change the number for good, use Change Number on the member.' }) : ''}</div>`,
+      ${open && l.state === 'member' ? field('Match to Personnel', searchSelect('line-member', 'member', ''), { hint: 'This line only. To change the number for good, use Change Number on the member.' }) : ''}</div>`,
     foot: open ? (l.manual ? cancel('Close') + b('Undo the Match', 'primary', `data-act="line-unmatch" data-id="${x.id}" data-n="${l.n}"`, 'rotate-ccw') : cancel() + b('Match', 'primary', `data-act="line-match" data-id="${x.id}" data-n="${l.n}"`, 'check')) : cancel('Close'),
   });
 }

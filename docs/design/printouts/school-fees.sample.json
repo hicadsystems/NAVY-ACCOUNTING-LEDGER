@@ -1,0 +1,320 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "portrait",
+  "title": "SCHOOL FEES",
+  "subtitle": "Welfare Schools Insurance Scheme  |  Session 2026/2027  |  Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "Session",
+      "value": "2026/2027"
+    },
+    {
+      "label": "Entries",
+      "value": "24"
+    }
+  ],
+  "table": {
+    "columns": [
+      {
+        "label": "Session",
+        "key": "session",
+        "w": "14%"
+      },
+      {
+        "label": "Term",
+        "key": "term",
+        "w": "16%"
+      },
+      {
+        "label": "Parent Status",
+        "key": "parentStatus",
+        "w": "16%"
+      },
+      {
+        "label": "Type",
+        "key": "boarding",
+        "w": "13%"
+      },
+      {
+        "label": "Category",
+        "key": "category",
+        "kind": "name"
+      },
+      {
+        "label": "Amount",
+        "key": "amount",
+        "kind": "money",
+        "nowrap": true,
+        "w": "18%"
+      }
+    ],
+    "rows": [
+      {
+        "id": 1,
+        "session": "2026/2027",
+        "term": "First Term",
+        "category": "Primary",
+        "parentStatus": "Ratings",
+        "boarding": "Day",
+        "amount": "25000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-08-18"
+      },
+      {
+        "id": 2,
+        "session": "2026/2027",
+        "term": "First Term",
+        "category": "Primary",
+        "parentStatus": "Ratings",
+        "boarding": "Boarding",
+        "amount": "62000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-08-18"
+      },
+      {
+        "id": 3,
+        "session": "2026/2027",
+        "term": "First Term",
+        "category": "Primary",
+        "parentStatus": "Officers",
+        "boarding": "Day",
+        "amount": "30000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-08-18"
+      },
+      {
+        "id": 4,
+        "session": "2026/2027",
+        "term": "First Term",
+        "category": "Primary",
+        "parentStatus": "Officers",
+        "boarding": "Boarding",
+        "amount": "75000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-08-18"
+      },
+      {
+        "id": 5,
+        "session": "2026/2027",
+        "term": "First Term",
+        "category": "Primary",
+        "parentStatus": "Civilians",
+        "boarding": "Day",
+        "amount": "42000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-08-18"
+      },
+      {
+        "id": 6,
+        "session": "2026/2027",
+        "term": "First Term",
+        "category": "Primary",
+        "parentStatus": "Civilians",
+        "boarding": "Boarding",
+        "amount": "98000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-08-18"
+      },
+      {
+        "id": 7,
+        "session": "2026/2027",
+        "term": "First Term",
+        "category": "Secondary",
+        "parentStatus": "Ratings",
+        "boarding": "Day",
+        "amount": "35000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-08-18"
+      },
+      {
+        "id": 8,
+        "session": "2026/2027",
+        "term": "First Term",
+        "category": "Secondary",
+        "parentStatus": "Ratings",
+        "boarding": "Boarding",
+        "amount": "90000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-08-18"
+      },
+      {
+        "id": 9,
+        "session": "2026/2027",
+        "term": "First Term",
+        "category": "Secondary",
+        "parentStatus": "Officers",
+        "boarding": "Day",
+        "amount": "45000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-08-18"
+      },
+      {
+        "id": 10,
+        "session": "2026/2027",
+        "term": "First Term",
+        "category": "Secondary",
+        "parentStatus": "Officers",
+        "boarding": "Boarding",
+        "amount": "110000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-08-18"
+      },
+      {
+        "id": 11,
+        "session": "2026/2027",
+        "term": "First Term",
+        "category": "Secondary",
+        "parentStatus": "Civilians",
+        "boarding": "Day",
+        "amount": "62000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-08-18"
+      },
+      {
+        "id": 12,
+        "session": "2026/2027",
+        "term": "First Term",
+        "category": "Secondary",
+        "parentStatus": "Civilians",
+        "boarding": "Boarding",
+        "amount": "140000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-08-18"
+      },
+      {
+        "id": 13,
+        "session": "2026/2027",
+        "term": "Second Term",
+        "category": "Primary",
+        "parentStatus": "Ratings",
+        "boarding": "Day",
+        "amount": "25000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-12-10"
+      },
+      {
+        "id": 14,
+        "session": "2026/2027",
+        "term": "Second Term",
+        "category": "Primary",
+        "parentStatus": "Ratings",
+        "boarding": "Boarding",
+        "amount": "62000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-12-10"
+      },
+      {
+        "id": 15,
+        "session": "2026/2027",
+        "term": "Second Term",
+        "category": "Primary",
+        "parentStatus": "Officers",
+        "boarding": "Day",
+        "amount": "30000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-12-10"
+      },
+      {
+        "id": 16,
+        "session": "2026/2027",
+        "term": "Second Term",
+        "category": "Primary",
+        "parentStatus": "Officers",
+        "boarding": "Boarding",
+        "amount": "75000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-12-10"
+      },
+      {
+        "id": 17,
+        "session": "2026/2027",
+        "term": "Second Term",
+        "category": "Primary",
+        "parentStatus": "Civilians",
+        "boarding": "Day",
+        "amount": "42000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-12-10"
+      },
+      {
+        "id": 18,
+        "session": "2026/2027",
+        "term": "Second Term",
+        "category": "Primary",
+        "parentStatus": "Civilians",
+        "boarding": "Boarding",
+        "amount": "98000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-12-10"
+      },
+      {
+        "id": 19,
+        "session": "2026/2027",
+        "term": "Second Term",
+        "category": "Secondary",
+        "parentStatus": "Ratings",
+        "boarding": "Day",
+        "amount": "35000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-12-10"
+      },
+      {
+        "id": 20,
+        "session": "2026/2027",
+        "term": "Second Term",
+        "category": "Secondary",
+        "parentStatus": "Ratings",
+        "boarding": "Boarding",
+        "amount": "90000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-12-10"
+      },
+      {
+        "id": 21,
+        "session": "2026/2027",
+        "term": "Second Term",
+        "category": "Secondary",
+        "parentStatus": "Officers",
+        "boarding": "Day",
+        "amount": "45000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-12-10"
+      },
+      {
+        "id": 22,
+        "session": "2026/2027",
+        "term": "Second Term",
+        "category": "Secondary",
+        "parentStatus": "Officers",
+        "boarding": "Boarding",
+        "amount": "110000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-12-10"
+      },
+      {
+        "id": 23,
+        "session": "2026/2027",
+        "term": "Second Term",
+        "category": "Secondary",
+        "parentStatus": "Civilians",
+        "boarding": "Day",
+        "amount": "62000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-12-10"
+      },
+      {
+        "id": 24,
+        "session": "2026/2027",
+        "term": "Second Term",
+        "category": "Secondary",
+        "parentStatus": "Civilians",
+        "boarding": "Boarding",
+        "amount": "140000.00",
+        "enteredBy": "school",
+        "enteredOn": "2026-12-10"
+      }
+    ],
+    "empty": "No fee is entered for this session."
+  }
+}

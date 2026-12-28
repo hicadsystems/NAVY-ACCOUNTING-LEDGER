@@ -7,6 +7,10 @@
   "subtitle": "Batch NAV-2026-01  |  Printed 28/12/2026",
   "facts": [
     {
+      "label": "Service Number",
+      "value": "NN/9014"
+    },
+    {
       "label": "Name",
       "value": "Eze Umaru"
     },
@@ -15,16 +19,16 @@
       "value": "Warrant Officer"
     },
     {
-      "label": "Bank",
+      "label": "Beneficiary",
+      "value": "Eze Umaru"
+    },
+    {
+      "label": "Bank Name",
       "value": "Harbour Trust Bank"
     },
     {
-      "label": "Account No",
+      "label": "Account Number",
       "value": "1000102947"
-    },
-    {
-      "label": "Beneficiary",
-      "value": "Eze Umaru"
     },
     {
       "label": "Batch",
@@ -74,11 +78,11 @@
     "rows": [
       {
         "rank": "Ordinary Seaman",
-        "from": "2006-02-01",
+        "from": "2007-06-01",
         "to": "2008-03-01",
-        "months": "25",
+        "months": "9",
         "amount": "1000.00",
-        "value": "25000.00"
+        "value": "9000.00"
       },
       {
         "rank": "Seaman",
@@ -123,22 +127,22 @@
     ],
     "totals": {
       "rank": "Premiums",
-      "months": "250",
-      "value": "468000.00"
+      "months": "234",
+      "value": "452000.00"
     }
   },
   "summary": [
     {
       "label": "Premiums",
-      "value": "₦468,000.00"
+      "value": "₦452,000.00"
     },
     {
       "label": "12% Added",
-      "value": "₦56,160.00"
+      "value": "₦54,240.00"
     },
     {
       "label": "Schedule Amount",
-      "value": "₦524,160.00"
+      "value": "₦506,240.00"
     }
   ],
   "note": "The premium of each rank is a stand-in (months held times the monthly amount now) until the rule is given."

@@ -1,0 +1,119 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "landscape",
+  "title": "DEFAULTERS",
+  "subtitle": "Welfare Schools Insurance Scheme  |  All sessions  |  Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "Session",
+      "value": "All"
+    },
+    {
+      "label": "Students",
+      "value": "6"
+    },
+    {
+      "label": "Total Owed",
+      "value": "4000.00",
+      "kind": "money"
+    }
+  ],
+  "table": {
+    "columns": [
+      {
+        "label": "No",
+        "kind": "index",
+        "w": "5%"
+      },
+      {
+        "label": "Reg No",
+        "key": "reg",
+        "kind": "code",
+        "w": "11%"
+      },
+      {
+        "label": "Name",
+        "key": "name",
+        "kind": "name"
+      },
+      {
+        "label": "School",
+        "key": "school",
+        "w": "20%"
+      },
+      {
+        "label": "Session",
+        "key": "session",
+        "w": "9%"
+      },
+      {
+        "label": "Term",
+        "key": "term",
+        "w": "10%"
+      },
+      {
+        "label": "Owed",
+        "key": "amount",
+        "kind": "money",
+        "nowrap": true,
+        "w": "12%"
+      }
+    ],
+    "rows": [
+      {
+        "reg": "SWS-1051",
+        "name": "Chukwu Ikechukwu",
+        "school": "NNPS Mobil Road",
+        "session": "2025/2026",
+        "term": "Third Term",
+        "amount": "500.00"
+      },
+      {
+        "reg": "SWS-1063",
+        "name": "Tarfa Chisom",
+        "school": "NNPS Onne",
+        "session": "2025/2026",
+        "term": "Third Term",
+        "amount": "500.00"
+      },
+      {
+        "reg": "SWS-1014",
+        "name": "Dike Simi",
+        "school": "NNSS Abeokuta",
+        "session": "2025/2026",
+        "term": "Third Term",
+        "amount": "1000.00"
+      },
+      {
+        "reg": "SWS-1050",
+        "name": "Danladi Chidi",
+        "school": "NNPS Mobil Road",
+        "session": "2026/2027",
+        "term": "First Term",
+        "amount": "500.00"
+      },
+      {
+        "reg": "SWS-1046",
+        "name": "Agbaje Halima",
+        "school": "NNPS Ojo",
+        "session": "2026/2027",
+        "term": "First Term",
+        "amount": "500.00"
+      },
+      {
+        "reg": "SWS-1006",
+        "name": "Aliyu Damilola",
+        "school": "NNSS Ojo",
+        "session": "2026/2027",
+        "term": "First Term",
+        "amount": "1000.00"
+      }
+    ],
+    "totals": {
+      "name": "Total",
+      "amount": "4000.00"
+    },
+    "empty": "No defaulter."
+  }
+}

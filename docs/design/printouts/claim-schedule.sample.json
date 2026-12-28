@@ -23,7 +23,7 @@
   "table": {
     "columns": [
       {
-        "label": "No",
+        "label": "S/No",
         "kind": "index",
         "w": "4%"
       },
@@ -33,15 +33,9 @@
         "kind": "name"
       },
       {
-        "label": "Service No",
-        "key": "svc",
-        "kind": "code",
-        "w": "10%"
-      },
-      {
-        "label": "Rank",
+        "label": "Designation",
         "key": "rank",
-        "w": "6%"
+        "w": "8%"
       },
       {
         "label": "Bank",
@@ -49,22 +43,33 @@
         "w": "7%"
       },
       {
-        "label": "Account No",
+        "label": "Account Number",
         "key": "account",
         "kind": "code",
-        "w": "13%"
+        "w": "12%"
       },
       {
         "label": "Amount",
         "key": "amount",
         "kind": "money",
         "nowrap": true,
-        "w": "13%"
+        "w": "12%"
+      },
+      {
+        "label": "Remark",
+        "key": "remark",
+        "w": "18%"
+      },
+      {
+        "label": "Service No",
+        "key": "svc",
+        "kind": "code",
+        "w": "9%"
       },
       {
         "label": "Status",
         "key": "status",
-        "w": "15%"
+        "w": "11%"
       }
     ],
     "rows": [
@@ -75,6 +80,7 @@
         "bank": "Harbour Trust Bank",
         "account": "1000102947",
         "amount": "150000.00",
+        "remark": "",
         "status": "Paid"
       },
       {
@@ -84,6 +90,7 @@
         "bank": "",
         "account": "",
         "amount": "36000.00",
+        "remark": "",
         "status": "Approved, Not Paid"
       },
       {
@@ -93,6 +100,7 @@
         "bank": "",
         "account": "",
         "amount": "24000.00",
+        "remark": "",
         "status": "Approved, Not Paid"
       }
     ],

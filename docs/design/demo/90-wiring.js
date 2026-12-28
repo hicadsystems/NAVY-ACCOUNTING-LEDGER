@@ -10,9 +10,8 @@ const VIEWS = {
   navip: viewNavip, 'navip/schedule': viewNavipSchedule, 'navip/amounts': viewNavipAmounts,
   investments: viewInvestments, 'investments/shares': viewStocks,
   reports: viewReports, 'reports/balance-sheet': viewBalanceSheet, 'reports/surplus': viewSurplus,
+  school: viewSchool, 'school/students': viewStudents, 'school/payments': viewSchoolPayments, 'school/claims': viewSchoolClaims, 'school/admin': viewSchoolAdmin, 'school/reports': viewSchoolReports,
 };
-const viewLater = (key) => pageHeader(MODULES[key].label) + `<div class="${CARD} overflow-hidden">${empty(MODULES[key].icon, 'Coming Later', MODULES[key].later)}${key === 'school' && can('school.students', 'add') ? `<div class="flex justify-center pb-8">${b('Try Choosing a Student’s Parent', 'outline', 'data-act="parent-picker"', 'users')}</div>` : ''}</div>`;
-
 function viewFor(r) {
   if (r.startsWith('tables/') && TABLES[r.slice(7)]) return () => viewTable(r.slice(7));
   const member = /^members\/(\d+)$/.exec(r);
@@ -21,7 +20,8 @@ function viewFor(r) {
   if (batch) return () => viewBatch(batch[1]);
   const record = /^(loans|claims|navip)\/(\d+)$/.exec(r);
   if (record) return () => ({ loans: viewLoan, claims: viewClaim, navip: viewNavipRecord }[record[1]])(record[2]);
-  if (MODULES[r] && MODULES[r].later) return () => viewLater(r);
+  const school = /^school\/(students|payments|claims)\/(\d+)$/.exec(r);
+  if (school) return () => ({ students: viewStudent, payments: viewPaymentBatch, claims: viewSchoolClaim }[school[1]])(school[2]);
   return VIEWS[r] || null;
 }
 
@@ -35,6 +35,16 @@ function renderFund() {
     <div id="fund-menu" role="menu" class="absolute left-0 top-full z-40 mt-1 hidden w-72 rounded-card border border-border/70 bg-popover p-1 text-popover-foreground shadow-pop">${fundItems()}</div>`;
 }
 
+// a page's own tabs move as the module's tabs do: the open one comes to the middle of a row that overflows
+function showOpenTab() {
+  document.querySelectorAll('#view [role="tablist"]').forEach((strip) => {
+    const on = strip.querySelector('[aria-selected="true"]');
+    if (!on || strip.scrollWidth <= strip.clientWidth) return;
+    const [row, tab] = [strip, on].map((el) => el.getBoundingClientRect());
+    strip.scrollLeft += tab.left - row.left - (row.width - tab.width) / 2;
+  });
+}
+
 function render() {
   route = location.hash.replace(/^#\/?/, '') || 'dashboard';
   const view = viewFor(route);
@@ -46,6 +56,7 @@ function render() {
   else if (state.pageState === 'error') html = errorView(info.title);
   else html = view();
   $('#view').innerHTML = stateBanner() + html;
+  showOpenTab();
   renderRail(route);
   const detail = DETAIL.find(([re]) => re.test(route));
   renderTabs(detail ? detail[1] : route);
@@ -127,7 +138,7 @@ document.addEventListener('submit', (e) => { if (e.target.id === 'confirm-form')
 
 function start() {
   // the walkthrough reads the books through this, to prove what an action did and did not post
-  window.ledgerDemo = { BOOK, trialBalance, loanBalance };
+  window.ledgerDemo = { BOOK, trialBalance, loanBalance, chargeFigures, claimLeft };
   const q = new URLSearchParams(location.search);
   if (q.get('user')) signInAs(q.get('user'));
   if (BOOK.fund(q.get('fund'))) state.fund = q.get('fund');

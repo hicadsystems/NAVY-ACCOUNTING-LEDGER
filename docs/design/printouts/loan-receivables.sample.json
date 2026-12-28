@@ -2,7 +2,7 @@
   "generatedBy": "Adaeze Nwankwo",
   "generatedAt": "2026-12-28T09:30:00Z",
   "orientation": "landscape",
-  "title": "LOAN RECEIVABLES",
+  "title": "RECEIVABLE LIST",
   "subtitle": "Printed 28/12/2026",
   "facts": [
     {
@@ -22,9 +22,19 @@
     "dense": true,
     "columns": [
       {
-        "label": "No",
+        "label": "S/No",
         "kind": "index",
         "w": "3%"
+      },
+      {
+        "label": "Rank",
+        "key": "rank",
+        "w": "4%"
+      },
+      {
+        "label": "Full Name",
+        "key": "name",
+        "kind": "name"
       },
       {
         "label": "Service No",
@@ -33,21 +43,11 @@
         "w": "8%"
       },
       {
-        "label": "Name",
-        "key": "name",
-        "kind": "name"
-      },
-      {
-        "label": "Rank",
-        "key": "rank",
-        "w": "4%"
-      },
-      {
         "label": "Principal",
         "key": "principal",
         "kind": "money",
         "nowrap": true,
-        "w": "9%"
+        "w": "8%"
       },
       {
         "label": "Interest",
@@ -57,46 +57,46 @@
         "w": "7%"
       },
       {
-        "label": "Total",
+        "label": "Total Loan Amount",
         "key": "total",
         "kind": "money",
         "nowrap": true,
         "w": "9%"
       },
       {
-        "label": "Months",
+        "label": "Tenure",
         "key": "months",
         "kind": "num",
         "w": "5%"
       },
       {
-        "label": "Monthly",
+        "label": "Monthly Deduction",
         "key": "monthly",
         "kind": "money",
         "nowrap": true,
         "w": "8%"
       },
       {
-        "label": "Paid",
+        "label": "No of Month Paid",
         "key": "paid",
         "kind": "num",
-        "w": "4%"
+        "w": "5%"
       },
       {
-        "label": "Repaid",
+        "label": "Total Loan Repayment",
         "key": "repaid",
         "kind": "money",
         "nowrap": true,
         "w": "9%"
       },
       {
-        "label": "Left",
+        "label": "No of Month Outstanding",
         "key": "left",
         "kind": "num",
-        "w": "4%"
+        "w": "6%"
       },
       {
-        "label": "Owed",
+        "label": "Outstanding Repayment",
         "key": "balance",
         "kind": "money",
         "nowrap": true,

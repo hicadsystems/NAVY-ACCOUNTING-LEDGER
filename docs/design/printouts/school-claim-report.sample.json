@@ -1,0 +1,180 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "landscape",
+  "title": "CLAIM PAYMENT REPORT",
+  "subtitle": "Welfare Schools Insurance Scheme  |  First Term 2026/2027  |  Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "Term",
+      "value": "First Term 2026/2027"
+    },
+    {
+      "label": "Students on Claim",
+      "value": "7"
+    },
+    {
+      "label": "Left of Claims",
+      "value": "1329000.00",
+      "kind": "money"
+    }
+  ],
+  "table": {
+    "columns": [
+      {
+        "label": "Reg No",
+        "key": "reg",
+        "kind": "code",
+        "w": "11%"
+      },
+      {
+        "label": "Name",
+        "key": "name",
+        "kind": "name"
+      },
+      {
+        "label": "Sex",
+        "key": "sex",
+        "w": "6%"
+      },
+      {
+        "label": "Age",
+        "key": "age",
+        "kind": "num",
+        "w": "4%"
+      },
+      {
+        "label": "Type",
+        "key": "type",
+        "w": "8%"
+      },
+      {
+        "label": "Class",
+        "key": "cls",
+        "w": "9%"
+      },
+      {
+        "label": "Claim Amount",
+        "key": "claim",
+        "kind": "money",
+        "nowrap": true,
+        "w": "12%"
+      },
+      {
+        "label": "School Fee",
+        "key": "fee",
+        "kind": "money",
+        "nowrap": true,
+        "w": "11%"
+      },
+      {
+        "label": "Left",
+        "key": "left",
+        "kind": "money",
+        "nowrap": true,
+        "w": "11%"
+      }
+    ],
+    "rows": [
+      {
+        "group": "NNPS Calabar"
+      },
+      {
+        "reg": "SWS-1059",
+        "name": "Lawal Obinna",
+        "sex": "Male",
+        "age": "9",
+        "type": "Primary",
+        "cls": "Primary 4",
+        "claim": "200000.00",
+        "fee": "25000.00",
+        "left": "150000.00"
+      },
+      {
+        "group": "NNPS Ojo"
+      },
+      {
+        "reg": "SWS-1043",
+        "name": "Wakili Ibrahim",
+        "sex": "Male",
+        "age": "11",
+        "type": "Primary",
+        "cls": "Primary 6",
+        "claim": "200000.00",
+        "fee": "42000.00",
+        "left": "83000.00"
+      },
+      {
+        "group": "NNSS Calabar"
+      },
+      {
+        "reg": "SWS-1023",
+        "name": "Bello Obinna",
+        "sex": "Male",
+        "age": "12",
+        "type": "Secondary",
+        "cls": "JSS 2",
+        "claim": "400000.00",
+        "fee": "140000.00",
+        "left": "12000.00"
+      },
+      {
+        "reg": "SWS-1024",
+        "name": "Ogbu Ronke",
+        "sex": "Female",
+        "age": "12",
+        "type": "Secondary",
+        "cls": "JSS 2",
+        "claim": "400000.00",
+        "fee": "62000.00",
+        "left": "400000.00"
+      },
+      {
+        "group": "NNSS Ojo"
+      },
+      {
+        "reg": "SWS-1007",
+        "name": "Agbaje Amara",
+        "sex": "Female",
+        "age": "11",
+        "type": "Secondary",
+        "cls": "JSS 1",
+        "claim": "400000.00",
+        "fee": "45000.00",
+        "left": "285000.00"
+      },
+      {
+        "reg": "SWS-1008",
+        "name": "Ayodele Emeka",
+        "sex": "Male",
+        "age": "16",
+        "type": "Secondary",
+        "cls": "SS 3",
+        "claim": "400000.00",
+        "fee": "110000.00",
+        "left": "104000.00"
+      },
+      {
+        "group": "NNSS Port Harcourt"
+      },
+      {
+        "reg": "SWS-1020",
+        "name": "Ikpe Grace",
+        "sex": "Female",
+        "age": "12",
+        "type": "Secondary",
+        "cls": "JSS 2",
+        "claim": "400000.00",
+        "fee": "35000.00",
+        "left": "295000.00"
+      }
+    ],
+    "totals": {
+      "name": "Total",
+      "claim": "2400000.00",
+      "fee": "459000.00",
+      "left": "1329000.00"
+    },
+    "empty": "No student is on claim."
+  }
+}

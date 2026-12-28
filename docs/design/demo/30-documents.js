@@ -25,24 +25,24 @@ function viewDocuments() {
   const actions = bIf('accounts.documents', 'add', 'Receipt', 'primary', 'data-act="doc-new" data-kind="receipt"', 'plus')
     + bIf('accounts.documents', 'add', 'Payment', 'primary', 'data-act="doc-new" data-kind="payment"', 'plus')
     + bIf('accounts.documents', 'add', 'Journal', 'blue', 'data-act="doc-new" data-kind="journal"', 'plus');
-  return pageHeader('Documents', `Receipts, payments and journals of ${f.name}`, actions)
+  return pageHeader('Document Enquiry', `Receipts, payments and journals of ${f.name}`, actions)
     + inTabs('docTab', tabs)
-    + filterRow(picker('docMonth', [['', 'All Months of 2026'], ...monthOptions([...MONTHS].reverse())], month, 'Month') + picker('docType', [['', 'All Types'], ...Object.entries(KINDS)], type, 'Type'))
-    + toolbar('docs', 'Search number, reference or account', rows.length, ['document', 'documents'])
+    + filterRow(picker('docMonth', [['', 'All Months of 2026'], ...monthOptions([...MONTHS].reverse())], month, 'Month') + picker('docType', [['', 'All Types'], ...Object.entries(KINDS)], type, 'Document Type'))
+    + toolbar('docs', 'Search document number, reference or account', rows.length, ['document', 'documents'])
     + list('docs', {
       rows,
       act: 'doc-open',
       emptyIcon: 'file-text', emptyTitle: 'No Documents', emptyText: tab === 'all' ? `Nothing has been entered for ${month ? period.label(month) : '2026'} in ${f.name}.` : 'None with this status. Choose another month or tab.',
-      columns: [['Number', (d) => `<span class="font-mono text-xs">${d.no}</span>`], ['Date', (d) => dmy(d.date)], ['Type', (d) => KINDS[d.kind]], ['Narration', (d) => `<span class="block max-w-[22rem] truncate">${esc(d.narration)}</span>`], ['Amount (₦)', (d) => amount(docTotal(d)), NUM], ['Status', docPill]],
+      columns: [['Document Type', (d) => KINDS[d.kind]], ['Document No', (d) => `<span class="font-mono text-xs">${d.no}</span>`], ['Reference No', (d) => `<span class="block max-w-[9rem] truncate">${esc(d.ref)}</span>`], ['Document Date', (d) => dmy(d.date)], ['Narration', (d) => `<span class="block max-w-[22rem] truncate">${esc(d.narration)}</span>`], ['Amount (₦)', (d) => amount(docTotal(d)), NUM], ['Status', docPill]],
       card: (d) => ({ title: d.narration, subtitle: `${d.no} · ${dmy(d.date)} · ${naira(docTotal(d))}`, aside: docPill(d) }),
     });
 }
 
 // ---- one document ---------------------------------------------------------------------------------------
 const docLines = (lines) => lineTable({
-  columns: [['Account', (l) => `<span class="block font-medium">${esc(BOOK.acctName(l.acct))}</span><span class="block font-mono text-xs text-muted-foreground">${esc(BOOK.acctCode(l.acct))}</span>`], ['Remarks', (l) => esc(l.memo), 'max-w-[12rem] break-words'], ['Debit (₦)', (l) => amount(l.dr), 'num'], ['Credit (₦)', (l) => amount(l.cr), 'num']],
+  columns: [['Account Code', (l) => `<span class="whitespace-nowrap font-mono text-xs">${esc(BOOK.acctCode(l.acct))}</span>`], ['Account Name', (l) => `<span class="font-medium">${esc(BOOK.acctName(l.acct))}</span>`], ['Debit Amount (₦)', (l) => amount(l.dr), 'num'], ['Credit Amount (₦)', (l) => amount(l.cr), 'num'], ['Remarks', (l) => esc(l.memo), 'max-w-[12rem] break-words']],
   rows: lines,
-  foot: ['Total', '', amount(sum(lines, (l) => l.dr)) || '0.00', amount(sum(lines, (l) => l.cr)) || '0.00'],
+  foot: ['Total', '', amount(sum(lines, (l) => l.dr)) || '0.00', amount(sum(lines, (l) => l.cr)) || '0.00', ''],
   phone: (l) => ({ title: BOOK.acctName(l.acct), subtitle: [BOOK.acctCode(l.acct), l.memo].filter(Boolean).join(' · '), amounts: [['Debit', amount(l.dr)], ['Credit', amount(l.cr)]] }),
 });
 const differenceLine = (lines) => {
@@ -56,7 +56,7 @@ function docDialog(d) {
   const batchRow = d.batch ? BOOK.batches.find((x) => x.id === d.batch) : null;
   const link = (x, label) => `<button type="button" data-act="doc-open" data-id="${x.id}" class="font-semibold text-secondary underline underline-offset-2">${esc(label)}</button>`;
   const head = `<div class="flex flex-wrap items-center gap-2">${docPill(d)}<span class="text-sm text-muted-foreground">${KINDS[d.kind]} · ${esc(BOOK.fund(d.fund).name)}</span></div>`;
-  const info = facts([['Number', d.no], ['Date', dmy(d.date)], ['Month', period.label(d.period)], ['Reference', d.ref], ['Narration', d.narration]]);
+  const info = facts([['Document Type', KINDS[d.kind]], ['Document No', d.no], ['Reference No', d.ref], ['Document Date', dmy(d.date)], ['Month', period.label(d.period)], ['Narration', d.narration]]);
   const trail = facts([['Entered By', signedAt(d.enteredBy, d.enteredOn)], ['Sent for Approval', d.sentOn ? dmy(d.sentOn) : ''], d.status === 'rejected' ? ['Rejected By', signedAt(d.rejectedBy, d.rejectedOn)] : ['Approved and Posted By', signedAt(d.approvedBy, d.approvedOn)]]);
   const notes = [
     d.status === 'rejected' ? warnLine(`Rejected: ${d.reason}`, 'error') : '',
@@ -82,7 +82,7 @@ function docDialog(d) {
       acts += `<button type="button" data-act="doc-reject" data-id="${d.id}" class="${btn.outline} text-destructive">${ic('x')}Reject</button>` + b('Approve and Post', 'primary', `data-act="doc-approve" data-id="${d.id}"`, 'shield-check');
     }
   } else if (d.status === 'posted' && !reversal && !d.reversalOf && d.kind !== 'payroll' && d.kind !== 'opening' && !d.module) {
-    acts += bIf('accounts.documents', 'add', 'Reverse', 'outline', `data-act="doc-reverse" data-id="${d.id}"`, 'rotate-ccw');
+    acts += bIf('accounts.documents', 'add', 'Document Reversal', 'outline', `data-act="doc-reverse" data-id="${d.id}"`, 'rotate-ccw');
   }
   openDialog({
     title: `${KINDS[d.kind]} ${d.no}`, size: '2xl',
@@ -136,25 +136,27 @@ function drawEditor() {
   const COLS = 'grid grid-cols-[minmax(0,3fr)_minmax(0,1.2fr)_minmax(0,1.2fr)_minmax(0,1.6fr)_2.5rem] gap-2 phone:grid-cols-2';
   const small = (text) => `<span class="${LABEL} desk:sr-only">${text}</span>`;
   const lines = e.lines.map((l, i) => `<div class="${COLS} items-start rounded-card phone:border phone:border-border/70 phone:p-3" data-line="${i}">
-      <label class="min-w-0 phone:col-span-2">${small(`Account, Line ${i + 1}`)}${searchSelect(`acct-${i}`, 'account', l.acct, { then: 'line-account', attrs: `data-i="${i}"` })}</label>
-      <label class="min-w-0">${small('Debit (₦)')}<input data-line-field="dr" data-i="${i}" value="${esc(l.dr)}" inputmode="decimal" class="${INPUT} text-right tabular-nums" placeholder="0.00" autocomplete="off" /></label>
-      <label class="min-w-0">${small('Credit (₦)')}<input data-line-field="cr" data-i="${i}" value="${esc(l.cr)}" inputmode="decimal" class="${INPUT} text-right tabular-nums" placeholder="0.00" autocomplete="off" /></label>
+      <label class="min-w-0 phone:col-span-2">${small(`Account Code, Line ${i + 1}`)}${searchSelect(`acct-${i}`, 'account', l.acct, { then: 'line-account', attrs: `data-i="${i}"` })}</label>
+      <label class="min-w-0">${small('Debit Amount (₦)')}<input data-line-field="dr" data-i="${i}" value="${esc(l.dr)}" inputmode="decimal" class="${INPUT} text-right tabular-nums" placeholder="0.00" autocomplete="off" /></label>
+      <label class="min-w-0">${small('Credit Amount (₦)')}<input data-line-field="cr" data-i="${i}" value="${esc(l.cr)}" inputmode="decimal" class="${INPUT} text-right tabular-nums" placeholder="0.00" autocomplete="off" /></label>
       <label class="min-w-0 phone:col-span-2">${small('Remarks')}<input data-line-field="memo" data-i="${i}" value="${esc(l.memo)}" class="${INPUT}" placeholder="Remarks" autocomplete="off" /></label>
       <button type="button" data-act="line-remove" data-i="${i}" class="inline-flex h-control w-10 items-center justify-center rounded-ctl text-muted-foreground hover:bg-error-soft hover:text-destructive phone:col-span-2 phone:h-tap phone:w-full phone:gap-1.5" aria-label="Remove Line ${i + 1}">${ic('trash-2')}<span class="text-sm desk:hidden">Remove Line</span></button>
     </div>`).join('');
   const help = { receipt: 'Money received: the bank account is debited.', payment: 'Money paid out: the bank account is credited.', journal: 'Moves amounts between accounts.' }[e.kind];
   openDialog({
-    title: `${e.id ? 'Edit' : 'New'} ${KINDS[e.kind]}`, size: '2xl',
+    title: 'Document Capture', size: '2xl',
     body: `<form class="space-y-4" novalidate>
       <p class="text-sm text-muted-foreground">${esc(fundNow().name)} · ${esc(openMonth())} is open. ${help}</p>
       ${e.error ? warnLine(e.error, 'error') : ''}
       <div class="grid grid-cols-4 gap-3 phone:grid-cols-1">
-        ${field('Date *', `<input data-doc-field="date" value="${esc(e.date)}" placeholder="dd/mm/yyyy" inputmode="numeric" class="${INPUT}" autocomplete="off" />`)}
-        ${field(e.kind === 'payment' ? 'Voucher or Cheque Reference *' : 'Reference *', `<input data-doc-field="ref" value="${esc(e.ref)}" class="${INPUT}" autocomplete="off" />`)}
-        ${field('Narration *', `<input data-doc-field="narration" value="${esc(e.narration)}" class="${INPUT}" autocomplete="off" />`, { cls: 'col-span-2 phone:col-span-1' })}
+        ${field('Document Type', `<input class="${INPUT}" value="${KINDS[e.kind]}" disabled />`)}
+        ${field('Document No', `<input class="${INPUT}" value="${esc(e.id ? docById(e.id).no : 'Given on saving')}" disabled />`)}
+        ${field('Reference No *', `<input data-doc-field="ref" value="${esc(e.ref)}" class="${INPUT}" autocomplete="off" />`, { hint: e.kind === 'payment' ? 'The voucher or cheque number.' : '' })}
+        ${field('Document Date *', `<input data-doc-field="date" value="${esc(e.date)}" placeholder="dd/mm/yyyy" inputmode="numeric" class="${INPUT}" autocomplete="off" />`)}
+        ${field('Narration *', `<input data-doc-field="narration" value="${esc(e.narration)}" class="${INPUT}" autocomplete="off" />`, { cls: 'col-span-4 phone:col-span-1' })}
       </div>
-      <div class="space-y-2"><div class="${COLS} phone:hidden">${['Account', 'Debit (₦)', 'Credit (₦)', 'Remarks', ''].map((t) => `<div class="${LABEL}">${t}</div>`).join('')}</div>${lines}</div>
-      <div>${b('Add Line', 'outline', 'data-act="line-add"', 'plus')}</div>
+      <div class="space-y-2"><div class="${COLS} phone:hidden">${['Account Code', 'Debit Amount (₦)', 'Credit Amount (₦)', 'Remarks', ''].map((t) => `<div class="${LABEL}">${t}</div>`).join('')}</div>${lines}</div>
+      <div>${b('Add Item', 'outline', 'data-act="line-add"', 'plus')}</div>
       <div id="doc-totals">${totalsBar()}</div></form>`,
     foot: cancel() + b('Save as Draft', 'outline', 'data-act="doc-save"', 'check') + b('Send for Approval', 'primary', `data-act="doc-submit" id="doc-submit" ${editProblem() ? 'disabled' : ''}`, 'check'),
   });
@@ -174,7 +176,7 @@ function headerProblem() {
   if (!iso) return 'Give the date as dd/mm/yyyy.';
   const open = fundNow().openPeriod;
   if (iso.slice(0, 4) + iso.slice(5, 7) !== open) return `${period.label(open)} is the open month: the date must be in it. A closed month cannot be posted to.`;
-  if (!editing.ref.trim()) return 'Give the reference.';
+  if (!editing.ref.trim()) return 'Give the reference number.';
   if (!editing.narration.trim()) return 'Give the narration.';
   return '';
 }
@@ -197,10 +199,10 @@ function storeDocument(status) {
 function reverseDialog(d, error = '', reason = '') {
   const lines = d.lines.map((l) => ({ ...l, dr: l.cr, cr: l.dr }));
   openDialog({
-    title: `Reverse ${d.no}`, size: '2xl',
+    title: 'Document Reversal', size: '2xl',
     body: `<form class="space-y-4" novalidate><p class="text-sm">A new journal with exactly the opposite lines is made and sent for approval. ${esc(d.no)} is not changed; both stay in the books.</p>
       ${error ? warnLine(error, 'error') : ''}
-      <div class="grid grid-cols-3 gap-3 phone:grid-cols-1">${field('Date of the Reversal *', input('rev-date', dmy(TODAY), 'placeholder="dd/mm/yyyy"'), { hint: `In the open month, ${openMonth()}.` })}${field('Reason *', input('rev-reason', reason), { cls: 'col-span-2 phone:col-span-1' })}</div>
+      <div class="grid grid-cols-4 gap-3 phone:grid-cols-1">${field('Receipt Number', `<input class="${INPUT}" value="${esc(d.no)}" disabled />`)}${field('Date of the Reversal *', input('rev-date', dmy(TODAY), 'placeholder="dd/mm/yyyy"'), { hint: `In the open month, ${openMonth()}.` })}${field('Reason *', input('rev-reason', reason), { cls: 'col-span-2 phone:col-span-1' })}</div>
       ${docLines(lines)}</form>`,
     foot: cancel() + b('Send Reversal for Approval', 'primary', `data-act="doc-reverse-go" data-id="${d.id}"`, 'rotate-ccw'),
   });

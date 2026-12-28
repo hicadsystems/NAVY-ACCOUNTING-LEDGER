@@ -7,7 +7,7 @@ const contribMonth = () => state.ui.conMonth || '202612';
 
 function viewMonthly() {
   const f = fundNow();
-  if (!f.contribution) return noContribution('Monthly Contributions');
+  if (!f.contribution) return noContribution('Contribution Generated');
   const p = contribMonth();
   const month = contributionMonth(BOOK, f.id, p);
   const all = rowsOr(month.rows);
@@ -15,8 +15,8 @@ function viewMonthly() {
   const tab = tabNow('conTab', tabs);
   const rows = all.filter((r) => (tab === 'all' || r.status === tab) && matches('contrib', r.member.svc, memberFull(r.member))).map((r) => ({ ...r, id: String(r.member.id) }));
   const taken = all.filter((r) => r.status !== 'not-taken');
-  const actions = bIf('contributions.monthly', 'add', 'Upload Amounts', 'outline', 'data-act="contrib-upload"', 'upload') + (all.length ? b('Print List', 'outline', `data-act="month-print" data-period="${p}"`, 'printer') + b('Print Discrepancies', 'blue', `data-act="disc-print" data-period="${p}"`, 'printer') : '');
-  return pageHeader('Monthly Contributions', `${f.name}: what each member should give and what payroll brought`, actions)
+  const actions = bIf('contributions.monthly', 'add', 'Contribution Upload', 'outline', 'data-act="contrib-upload"', 'upload') + (all.length ? b('Print List', 'outline', `data-act="month-print" data-period="${p}"`, 'printer') + b('Print Discrepancy Report', 'blue', `data-act="disc-print" data-period="${p}"`, 'printer') : '');
+  return pageHeader('Contribution Generated', `${f.name}: what each member should give and what payroll brought`, actions)
     + filterRow(picker('conMonth', monthOptions([...MONTHS].reverse()), p, 'Month'))
     + (all.length ? tiles([
       tile('Expected', naira(sum(taken, (r) => r.expected)), { icon: 'sliders-horizontal', sub: `${taken.length} of ${all.length} members taken in` }),
@@ -28,22 +28,22 @@ function viewMonthly() {
     + toolbar('contrib', 'Search name or number', rows.length, ['member', 'members'])
     + list('contrib', {
       rows, act: 'contrib-member', emptyIcon: 'users', emptyTitle: 'Nothing Here', emptyText: all.length ? 'No member with this status.' : 'Nothing is expected for this month.',
-      columns: [['Service No', (r) => `<span class="font-mono text-xs">${esc(r.member.svc)}</span>`], ['Name', (r) => `<span class="block max-w-[14rem] truncate">${esc(memberName(r.member))}</span>`], ['Rank', (r) => esc(r.member.rank)], ['Expected (₦)', (r) => amount(r.expected), NUM], ['Received (₦)', (r) => (r.status === 'not-taken' ? '-' : amount(r.received) || '0.00'), NUM], ['Difference (₦)', (r) => amount(r.difference), NUM], ['Last Month (₦)', (r) => amount(r.previous), NUM], ['Status', (r) => monthPill(r.status)]],
+      columns: [['Service Number', (r) => `<span class="font-mono text-xs">${esc(r.member.svc)}</span>`], ['Name', (r) => `<span class="block max-w-[14rem] truncate">${esc(memberName(r.member))}</span>`], ['Rank', (r) => esc(r.member.rank)], ['Expected (₦)', (r) => amount(r.expected), NUM], ['Received (₦)', (r) => (r.status === 'not-taken' ? '-' : amount(r.received) || '0.00'), NUM], ['Difference (₦)', (r) => amount(r.difference), NUM], ['Last Month (₦)', (r) => amount(r.previous), NUM], ['Status', (r) => monthPill(r.status)]],
       card: (r) => ({ title: memberName(r.member), subtitle: `${r.member.svc} · expected ${amount(r.expected)}${r.status === 'not-taken' ? '' : ` · received ${amount(r.received) || '0.00'}`}`, aside: monthPill(r.status) }),
     });
 }
 
 function viewDiscrepancies() {
   const f = fundNow();
-  if (!f.contribution) return noContribution('Discrepancies');
+  if (!f.contribution) return noContribution('Discrepancy');
   const p = contribMonth();
   const rows = rowsOr(discrepancies(BOOK, f.id, p)).filter((r) => matches('disc', r.member.svc, memberFull(r.member))).map((r) => ({ ...r, id: String(r.member.id) }));
-  return pageHeader('Discrepancies', `${f.name}, ${period.label(p)}: what does not agree, or changed since the month before`, rows.length ? b('Print List', 'blue', `data-act="disc-print" data-period="${p}"`, 'printer') : '')
+  return pageHeader('Discrepancy', `${f.name}, ${period.label(p)}: what does not agree, or changed since the month before`, rows.length ? b('Print List', 'blue', `data-act="disc-print" data-period="${p}"`, 'printer') : '')
     + filterRow(picker('conMonth', monthOptions([...MONTHS].reverse()), p, 'Month'))
     + toolbar('disc', 'Search name or number', rows.length, ['member', 'members'])
     + list('disc', {
       rows, act: 'contrib-member', emptyIcon: 'circle-check', emptyTitle: 'Nothing to Look At', emptyText: 'Everything taken in for this month agrees, or nothing has been taken in yet.',
-      columns: [['Service No', (r) => `<span class="font-mono text-xs">${esc(r.member.svc)}</span>`], ['Name', (r) => `<span class="block max-w-[14rem] truncate">${esc(memberName(r.member))}</span>`], ['Expected (₦)', (r) => amount(r.expected), NUM], ['Received (₦)', (r) => amount(r.received) || '0.00', NUM], ['Last Month (₦)', (r) => amount(r.previous), NUM], ['What Is Different', (r) => esc(discNote(r))], ['Status', (r) => monthPill(r.status)]],
+      columns: [['Service Number', (r) => `<span class="font-mono text-xs">${esc(r.member.svc)}</span>`], ['Name', (r) => `<span class="block max-w-[14rem] truncate">${esc(memberName(r.member))}</span>`], ['Expected (₦)', (r) => amount(r.expected), NUM], ['Received (₦)', (r) => amount(r.received) || '0.00', NUM], ['Last Month (₦)', (r) => amount(r.previous), NUM], ['What Is Different', (r) => esc(discNote(r))], ['Status', (r) => monthPill(r.status)]],
       card: (r) => ({ title: memberName(r.member), subtitle: `${r.member.svc} · ${discNote(r)}`, aside: monthPill(r.status) }),
     });
 }
@@ -54,7 +54,7 @@ const currentSet = (f) => fundRateSets(f.id).find((r) => r.status === 'approved'
 const setState = (s, f) => (s.status === 'waiting' ? pill('Waiting for Approval', 'warning') : s.status === 'rejected' ? pill('Rejected', 'error') : s === currentSet(f) ? pill('In Force', 'success') : s.from > f.openPeriod ? pill('To Come', 'info') : pill('Past', 'neutral'));
 function viewRates() {
   const f = fundNow();
-  if (!f.contribution) return noContribution('Contribution Rates');
+  if (!f.contribution) return noContribution('Pay Per-Rank');
   const sets = rowsOr(fundRateSets(f.id));
   const waiting = sets.find((s) => s.status === 'waiting');
   const now = isEmpty() ? null : currentSet(f);
@@ -65,8 +65,8 @@ function viewRates() {
       : can('contributions.rates', 'approve') ? `<button type="button" data-act="rates-reject" data-id="${waiting.id}" class="${btn.outline} text-destructive">${ic('x')}Reject</button>${b('Approve', 'primary', `data-act="rates-approve" data-id="${waiting.id}"`, 'shield-check')}` : '';
     banner = `<div class="mb-4 space-y-2 rounded-card border border-warning/40 bg-warning-soft p-4"><p class="text-sm font-semibold text-warning">New amounts from ${esc(period.label(waiting.from))} are waiting for approval</p><p class="text-sm text-warning">Entered by ${esc(userName(waiting.enteredBy))} on ${dmy(waiting.enteredOn)}.${ownEntry(waiting) ? ` ${OWN_TEXT}` : ''}</p><div class="flex flex-wrap justify-end gap-2">${b('See Them', 'outline', `data-act="rates-open" data-id="${waiting.id}"`, 'eye')}${acts}</div></div>`;
   }
-  const actions = (waiting ? '' : bIf('contributions.rates', 'add', 'New Amounts', 'primary', 'data-act="rates-new"', 'plus')) + (now ? b('Print', 'blue', `data-act="rates-print" data-id="${now.id}"`, 'printer') : '');
-  return pageHeader('Contribution Rates', `${f.name}: the monthly amount of each rank`, actions) + banner
+  const actions = (waiting ? '' : bIf('contributions.rates', 'add', 'Create Pay Per-Rank', 'primary', 'data-act="rates-new"', 'plus')) + (now ? b('Print', 'blue', `data-act="rates-print" data-id="${now.id}"`, 'printer') : '');
+  return pageHeader('Pay Per-Rank', `${f.name}: the monthly amount of each rank`, actions) + banner
     + `<div class="grid grid-cols-5 items-start gap-4 phone:grid-cols-1"><div class="col-span-3 min-w-0 phone:col-span-1">${panel(now ? `In Force from ${period.label(now.from)}` : 'In Force', lineTable({
       columns: [['Rank', (r) => esc(r[0])], ['Code', (r) => `<span class="font-mono text-xs">${r[1]}</span>`], ['Each Month (₦)', (r) => amount(now.amounts[r[1]]), 'num']],
       rows: ranks, none: 'No amounts are in force.', phone: (r) => ({ title: r[0], amounts: [['Each Month', naira(now.amounts[r[1]])]] }),
@@ -87,26 +87,27 @@ function ratesForm(error = '', values = null, from = '202701') {
   const f = fundNow();
   const now = currentSet(f);
   openDialog({
-    title: 'New Contribution Amounts', size: 'lg',
-    body: `<form class="space-y-4" novalidate>${error ? warnLine(error, 'error') : ''}<p class="text-sm">${esc(f.name)}. The amounts take effect from the month chosen, once a second person approves them.</p>
-      ${field('Takes Effect From *', optionsSelect('from', monthOptions(['202612', '202701', '202702', '202703', '202704']), from, null), { cls: 'max-w-xs' })}
+    title: 'Create Pay Per-Rank', size: 'lg',
+    body: `<form class="space-y-4" novalidate>${error ? warnLine(error, 'error') : ''}<p class="text-sm">The amounts take effect from the month chosen, once a second person approves them.</p>
+      <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${field('Fund Type', `<input class="${INPUT}" value="${esc(f.name)}" disabled />`)}
+      ${field('Takes Effect From *', optionsSelect('from', monthOptions(['202612', '202701', '202702', '202703', '202704']), from, null))}</div>
       <div class="grid grid-cols-3 gap-3 phone:grid-cols-2">${RANKS.filter((r) => now.amounts[r[1]] !== undefined).map((r) => field(r[0], input(`r-${r[1]}`, values ? values[r[1]] : money.toDecimal(now.amounts[r[1]]), 'inputmode="decimal" data-rate'))).join('')}</div></form>`,
     foot: cancel() + b('Send for Approval', 'primary', 'data-act="rates-save"', 'check'),
   });
 }
 function rateListData(s) {
   return ['static-table-list', {
-    title: 'CONTRIBUTION RATES', subtitle: `${BOOK.fund(s.fund).name}  |  from ${period.label(s.from)}`,
+    title: 'CONTRIBUTION PAYABLE AND ACCRUING', subtitle: `${BOOK.fund(s.fund).name}  |  from ${period.label(s.from)}`,
     facts: [{ label: 'Fund', value: BOOK.fund(s.fund).name }, { label: 'Takes Effect', value: period.label(s.from) }, { label: 'Approved By', value: userName(s.approvedBy) }],
-    table: { columns: [{ label: 'No', kind: 'index', w: '6%' }, { label: 'Rank', key: 'rank', kind: 'name' }, { label: 'Code', key: 'code', kind: 'code' }, { label: 'Each Month', key: 'amount', kind: 'money' }], rows: RANKS.filter((r) => s.amounts[r[1]] !== undefined).map((r) => ({ rank: r[0], code: r[1], amount: money.toDecimal(s.amounts[r[1]]) })) },
+    table: { columns: [{ label: 'No', kind: 'index', w: '6%' }, { label: 'Rank/Rate', key: 'rank', kind: 'name' }, { label: `Monthly Contributor ${s.from.slice(0, 4)}`, key: 'amount', kind: 'money' }, { label: 'Code', key: 'code', kind: 'code' }], rows: RANKS.filter((r) => s.amounts[r[1]] !== undefined).map((r) => ({ rank: r[0], code: r[1], amount: money.toDecimal(s.amounts[r[1]]) })) },
   }];
 }
 
 Object.assign(PART_ACT, {
   'contrib-member': (el) => { state.ui.mTab = 'contributions'; state.ui.mcFund = state.fund; location.hash = `#members/${el.dataset.id}`; },
-  'disc-print': (el) => showPdf('Discrepancy List', ...discrepancyData(BOOK, fundNow().id, el.dataset.period)),
+  'disc-print': (el) => showPdf('Discrepancy Report', ...discrepancyData(BOOK, fundNow().id, el.dataset.period)),
   'contrib-upload': () => openDialog({
-    title: 'Upload Contribution Amounts', size: 'lg',
+    title: 'Contribution Upload', size: 'lg',
     body: `<div class="space-y-4">${waitingLine('Waiting for an answer: whether contributions still come in as a file now that payroll is linked, and what the file changes. Nothing is loaded here yet.')}${dropZone('Excel file: service number and amount')}</div>`,
     foot: cancel('Close'),
   }),
@@ -131,7 +132,7 @@ Object.assign(PART_ACT, {
     });
   },
   'rates-reject': (el) => { const s = BOOK.rates.find((r) => r.id === Number(el.dataset.id)); askReason('Reject Amounts', 'The amounts in force stay.', 'Reject', (reason) => { Object.assign(s, { status: 'rejected', reason }); changed('Amounts rejected.', 'info'); }); },
-  'rates-print': (el) => showPdf('Contribution Rates', ...rateListData(BOOK.rates.find((r) => r.id === Number(el.dataset.id)))),
+  'rates-print': (el) => showPdf('Pay Per-Rank', ...rateListData(BOOK.rates.find((r) => r.id === Number(el.dataset.id)))),
 });
 
 // everyone's month on paper, as the screen has it
@@ -139,7 +140,8 @@ PART_ACT['month-print'] = (el) => {
   const f = fundNow();
   const { rows } = contributionMonth(BOOK, f.id, el.dataset.period);
   const text = { matched: 'Matched', short: 'Short', over: 'Over', missing: 'Missing', 'not-taken': 'Not Taken Yet' };
-  printList('Monthly Contributions', [['Service No', 'code'], ['Name'], ['Rank'], ['Expected', 'num'], ['Received', 'num'], ['Status']],
-    rows.map((r) => [r.member.svc, memberName(r.member), r.member.rank, amount(r.expected), r.status === 'not-taken' ? '-' : amount(r.received) || '0.00', text[r.status]]),
+  // the old list's columns first: Account, Name, Amount
+  printList('Contribution Generated', [['Account', 'code'], ['Name'], ['Amount', 'num'], ['Service No', 'code'], ['Rank'], ['Amount Received', 'num'], ['Status']],
+    rows.map((r) => [BOOK.acctCode(BOOK.memberAcct(f.contribution, r.member.id)), memberName(r.member), amount(r.expected), r.member.svc, r.member.rank, r.status === 'not-taken' ? '-' : amount(r.received) || '0.00', text[r.status]]),
     [{ label: 'Fund', value: f.name }, { label: 'Month', value: period.label(el.dataset.period) }]);
 };

@@ -2,7 +2,7 @@
   "generatedBy": "Adaeze Nwankwo",
   "generatedAt": "2026-12-28T09:30:00Z",
   "orientation": "portrait",
-  "title": "ACCOUNT HISTORY",
+  "title": "AUDIT TRAIL: ACCOUNT HISTORY",
   "ref": "1010-0001",
   "subtitle": "NAVIP  |  Printed 28/12/2026",
   "facts": [
@@ -36,13 +36,13 @@
         "w": "11%"
       },
       {
-        "label": "Document",
+        "label": "Document No",
         "key": "no",
         "kind": "code",
         "w": "12%"
       },
       {
-        "label": "Details",
+        "label": "Remark",
         "key": "details"
       },
       {

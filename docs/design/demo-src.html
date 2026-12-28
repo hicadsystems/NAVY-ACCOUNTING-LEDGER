@@ -298,21 +298,15 @@
   document.addEventListener('click', (e) => { if (e.target.closest('[data-theme-toggle]')) toggleTheme(); });
   syncThemeButtons();
 
-  // ---- sign-in sea (as js/sections/login-canvas.js): day in light mode, night with stars in dark; every colour a --login-* token ----
+  // ---- sign-in sea chart (js/sections/login-canvas.js takes it once approved): the sun by day, stars by night; every colour a --login-* token ----
   const sea = (() => {
     const canvas = $('#login-canvas');
     const ctx = canvas.getContext('2d');
     const token = (name) => { const [rgb, alpha] = getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).split('/'); return { rgb: rgb.trim().split(/\s+/).join(', '), a: alpha === undefined ? 1 : parseFloat(alpha) }; };
     const rgba = (c, k = 1) => `rgba(${c.rgb}, ${c.a * k})`;
-    const WAVES = [
-      { level: 0.70, height: 0.022, length: 0.0042, speed: 0.00018, crest: 0.60 },
-      { level: 0.76, height: 0.028, length: 0.0034, speed: -0.00024, crest: 0.73 },
-      { level: 0.83, height: 0.034, length: 0.0027, speed: 0.00031, crest: 0.87 },
-      { level: 0.90, height: 0.040, length: 0.0021, speed: -0.00038, crest: 1 },
-    ];
     const still = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let paint = null; let width = 0; let height = 0; let stars = []; let frame = null;
-    const readPaint = () => { paint = { sky: ['login-from', 'login-via', 'login-to'].map(token), waves: WAVES.map((_, i) => token(`login-wave-${i + 1}`)), crest: token('login-crest'), glow: token('login-glow'), star: token('login-star') }; };
+    let paint = null; let chart = null; let width = 0; let height = 0; let stars = []; let frame = null;
+    const readPaint = () => { paint = { sky: ['login-from', 'login-via', 'login-to'].map(token), glow: token('login-glow'), star: token('login-star') }; paint.night = paint.star.a > 0; paint.ink = token(paint.night ? 'login-dot' : 'login-link'); };
     function resize() {
       const ratio = window.devicePixelRatio || 1;
       width = window.innerWidth; height = window.innerHeight;
@@ -320,8 +314,42 @@
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       const count = Math.max(50, Math.min(160, Math.round((width * height * 0.68) / 9000)));
       stars = Array.from({ length: count }, () => ({ x: Math.random() * width, y: Math.random() * height * 0.68, size: Math.random() * 1.2 + 0.3, base: Math.random() * 0.45 + 0.15, phase: Math.random() * Math.PI * 2, rank: Math.random() * 0.0015 + 0.0005 }));
+      drawChart();
     }
-    const waveY = (w, x, t) => { const base = height * w.level; const amp = height * w.height; return base + Math.sin(x * w.length + t * w.speed) * amp + Math.sin(x * w.length * 2.3 - t * w.speed * 1.7 + 1.3) * amp * 0.35; };
+    // the sea chart, very faint: depth lines, a compass behind the crest and plotted courses. It is drawn once and
+    // stands still, so that nothing swims behind the words; only the three ships on the courses move, slowly.
+    const COURSES = [[0.02, 0.86, 0.35, 0.98, 0.62, 0.70, 0.99, 0.93, 0], [0.42, 1.02, 0.50, 0.60, 0.55, 0.35, 0.99, 0.30, 0.45], [0.0, 0.16, 0.2, 0.02, 0.5, 0.20, 0.62, 0.98, 0.7]];
+    const FAINT = { day: 0.14, night: 0.18 }; // the strength of the whole chart
+    const ink = (a) => `rgba(${paint.ink.rgb}, ${a})`;
+    // a point of a course, u from 0 to 1
+    const along = (r, u) => { const m = 1 - u; const z = (o) => m * m * m * r[o] + 3 * m * m * u * r[o + 2] + 3 * m * u * u * r[o + 4] + u * u * u * r[o + 6]; return [z(0) * width, z(1) * height]; };
+    function drawChart() {
+      const ratio = window.devicePixelRatio || 1;
+      chart = document.createElement('canvas'); chart.width = canvas.width; chart.height = canvas.height;
+      const c = chart.getContext('2d'); c.setTransform(ratio, 0, 0, ratio, 0, 0);
+      // depth lines, from a smooth made-up sea bed
+      const step = 14; const cols = Math.ceil(width / step) + 1; const rows = Math.ceil(height / step) + 1; const depth = new Float32Array(cols * rows);
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { const x = i * step * 0.0036; const y = j * step * 0.0046; depth[j * cols + i] = Math.sin(x * 1.3 + Math.sin(y * 1.1)) + Math.sin(y * 1.9 + Math.sin(x * 0.9) * 1.3) + 0.6 * Math.sin((x + y) * 2.2); }
+      for (let n = 0; n < 8; n++) {
+        const level = -2.1 + n * 0.58; c.beginPath();
+        for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) {
+          const [p, q, r, s] = [depth[j * cols + i], depth[j * cols + i + 1], depth[(j + 1) * cols + i + 1], depth[(j + 1) * cols + i]].map((d) => d - level); const x = i * step; const y = j * step; const cut = [];
+          if (p * q < 0) cut.push(x + step * p / (p - q), y); if (q * r < 0) cut.push(x + step, y + step * q / (q - r)); if (r * s < 0) cut.push(x + step * s / (s - r), y + step); if (s * p < 0) cut.push(x, y + step * p / (p - s));
+          for (let k = 0; k + 3 < cut.length; k += 4) { c.moveTo(cut[k], cut[k + 1]); c.lineTo(cut[k + 2], cut[k + 3]); }
+        }
+        c.strokeStyle = ink(n % 4 === 0 ? 0.55 : 0.35); c.lineWidth = 1; c.stroke();
+      }
+      // the compass
+      const phone = width < 760; const R = phone ? 88 : Math.min(width * 0.19, height * 0.33);
+      c.save(); c.translate(phone ? width / 2 : width * 0.25, phone ? 96 : height * 0.5); c.strokeStyle = ink(0.6); c.lineWidth = 1.2;
+      [1.02, 1.12].forEach((k) => { c.beginPath(); c.arc(0, 0, R * k, 0, 7); c.stroke(); });
+      c.beginPath(); for (let i = 0; i < 72; i++) { const a = i * Math.PI / 36; const from = R * (i % 6 === 0 ? 1.02 : 1.08); c.moveTo(Math.cos(a) * from, Math.sin(a) * from); c.lineTo(Math.cos(a) * R * 1.12, Math.sin(a) * R * 1.12); } c.stroke();
+      for (let i = 0; i < 8; i++) { c.save(); c.rotate(i * Math.PI / 4); const l = R * (i % 2 ? 1.1 : 1.18); const w = R * (i % 2 ? 0.1 : 0.15); [[w, 0.5], [-w, 0.22]].forEach(([side, a]) => { c.fillStyle = ink(a); c.beginPath(); c.moveTo(0, -l); c.lineTo(side, -w * 2); c.lineTo(0, 0); c.fill(); }); c.restore(); }
+      c.fillStyle = ink(0.75); c.font = `700 ${Math.round(R * 0.11)}px Inter, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      ['N', 'E', 'S', 'W'].forEach((s, i) => { const a = i * Math.PI / 2; c.fillText(s, Math.sin(a) * R * 1.24, -Math.cos(a) * R * 1.24); }); c.restore();
+      c.setLineDash([3, 8]); c.strokeStyle = ink(0.8); c.lineWidth = 1.3;
+      COURSES.forEach((r) => { c.beginPath(); for (let i = 0; i <= 60; i++) c.lineTo(...along(r, i / 60)); c.stroke(); });
+    }
     function draw(t) {
       const sky = ctx.createLinearGradient(0, 0, 0, height);
       sky.addColorStop(0, rgba(paint.sky[0])); sky.addColorStop(0.55, rgba(paint.sky[1])); sky.addColorStop(1, rgba(paint.sky[2]));
@@ -336,22 +364,20 @@
           ctx.beginPath(); ctx.arc(s.x, s.y, s.size, 0, Math.PI * 2); ctx.fill();
         }
       }
-      const step = 8;
-      WAVES.forEach((w, i) => {
-        ctx.beginPath(); ctx.moveTo(0, height);
-        for (let x = 0; x <= width + step; x += step) ctx.lineTo(x, waveY(w, x, t));
-        ctx.lineTo(width, height); ctx.closePath();
-        ctx.fillStyle = rgba(paint.waves[i]); ctx.fill();
-        ctx.beginPath();
-        for (let x = 0; x <= width + step; x += step) { const y = waveY(w, x, t); if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
-        ctx.strokeStyle = rgba(paint.crest, w.crest); ctx.lineWidth = 1.2; ctx.stroke();
+      const faint = paint.night ? FAINT.night : FAINT.day;
+      ctx.globalAlpha = faint; ctx.drawImage(chart, 0, 0, width, height); ctx.globalAlpha = Math.min(1, faint * 1.5);
+      COURSES.forEach((r) => {
+        const u = (t * 0.000012 + r[8]) % 1; const [x, y] = along(r, u); const [x2, y2] = along(r, Math.min(1, u + 0.01));
+        ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(y2 - y, x2 - x)); ctx.fillStyle = ink(1);
+        ctx.beginPath(); ctx.moveTo(11, 0); ctx.quadraticCurveTo(3, -5, -9, -4); ctx.lineTo(-9, 4); ctx.quadraticCurveTo(3, 5, 11, 0); ctx.fill(); ctx.restore();
       });
+      ctx.globalAlpha = 1;
     }
     const loop = (t) => { draw(t); frame = window.requestAnimationFrame(loop); };
     function stop() { if (frame !== null) window.cancelAnimationFrame(frame); frame = null; }
     function start() { stop(); readPaint(); resize(); if (still.matches) draw(0); else frame = window.requestAnimationFrame(loop); }
     window.addEventListener('resize', () => { if (frame === null && $('#login').classList.contains('hidden')) return; resize(); if (still.matches) draw(0); });
-    themeListeners.push(() => { if ($('#login').classList.contains('hidden')) return; readPaint(); if (still.matches) draw(0); });
+    themeListeners.push(() => { if ($('#login').classList.contains('hidden')) return; readPaint(); drawChart(); if (still.matches) draw(0); });
     return { start, stop };
   })();
 
@@ -367,21 +393,23 @@
   const TABLE_TABS = [['rank', 'Rank', 'Ranks', 'Rank'], ['states', 'States', 'States', 'State'], ['local-government', 'Local Government', 'Local Governments', 'Local Government'], ['relationship', 'Relationship', 'Relationships', 'Relationship'], ['bank', 'Bank', 'Banks', 'Bank']];
   // the accounts screens: [screen, name, actions]
   const BOOKS_CATALOGUE = [
-    ['Accounts', [['accounts.documents', 'Documents', ['view', 'add', 'edit', 'delete', 'approve']], ['accounts.chart', 'Chart of Accounts', ['view', 'add', 'edit', 'delete']], ['accounts.history', 'Account History', ['view']], ['accounts.trial', 'Trial Balance', ['view']], ['accounts.opening', 'Opening Balances', ['view', 'add', 'approve']], ['accounts.monthend', 'Month-End', ['view', 'add', 'approve']], ['accounts.yearend', 'Year-End', ['view', 'add', 'approve']], ['accounts.funds', 'Funds', ['view', 'add', 'edit']]]],
-    ['Members', [['members.register', 'Members', ['view']], ['members.refresh', 'Refresh From Payroll', ['view', 'add', 'approve']], ['members.beneficiaries', 'Beneficiaries', ['view', 'add', 'edit', 'approve']]]],
-    ['Contributions', [['contributions.monthly', 'Monthly Contributions', ['view', 'add']], ['contributions.rates', 'Contribution Rates', ['view', 'add', 'approve']]]],
+    ['Document Processing', [['accounts.documents', 'Document Enquiry', ['view', 'add', 'edit', 'delete', 'approve']], ['accounts.chart', 'Chart of Account', ['view', 'add', 'edit', 'delete']], ['accounts.history', 'Account History', ['view']], ['accounts.trial', 'Trial Balance', ['view']], ['accounts.funds', 'Fund Type', ['view', 'add', 'edit']]]],
+    ['Personnel', [['members.register', 'Personnel', ['view']], ['members.refresh', 'Refresh From Payroll', ['view', 'add', 'approve']], ['members.beneficiaries', 'Beneficiaries', ['view', 'add', 'edit', 'approve']]]],
+    ['Contribution', [['contributions.monthly', 'Contribution Generated', ['view', 'add']], ['contributions.rates', 'Pay Per-Rank', ['view', 'add', 'approve']]]],
     ['Payroll', [['payroll.months', 'Payroll Months', ['view', 'add', 'approve']], ['payroll.codes', 'Pay Codes', ['view', 'edit']]]],
-    ['Loans', [['loans.register', 'Applications and Loans', ['view', 'add', 'approve']], ['loans.payments', 'Loan Payments', ['view', 'add', 'approve']], ['loans.repayments', 'Repayments', ['view', 'add', 'approve']], ['loans.types', 'Loan Types, Rates and Limits', ['view', 'add', 'edit', 'approve']], ['loans.reports', 'Loan Reports', ['view']]]],
-    ['Claims', [['claims.register', 'Claims', ['view', 'add', 'approve']], ['claims.payments', 'Claim Payments', ['view', 'add', 'approve']], ['claims.types', 'Claim Types and Amounts', ['view', 'add', 'approve']], ['claims.reports', 'Claim Reports', ['view']]]],
-    ['NAVIP', [['navip.records', 'NAVIP Records and Schedule', ['view', 'add', 'edit']]]],
-    ['Investments', [['investments.register', 'Investments and Shares', ['view', 'add', 'edit', 'approve']]]],
+    ['Loan Processing', [['loans.register', 'Loan Register', ['view', 'add', 'approve']], ['loans.payments', 'Batch Approval', ['view', 'add', 'approve']], ['loans.repayments', 'Loan Repayment', ['view', 'add', 'approve']], ['loans.types', 'Loan Type and Loan Per Rank', ['view', 'add', 'edit', 'approve']], ['loans.reports', 'Loan Reports', ['view']]]],
+    ['Claim Processing', [['claims.register', 'Claim Application', ['view', 'add', 'approve']], ['claims.payments', 'Claim Application Approval', ['view', 'add', 'approve']], ['claims.types', 'Claim Type', ['view', 'add', 'approve']], ['claims.reports', 'Claim Report', ['view']]]],
+    ['Navip', [['navip.records', 'Navip', ['view', 'add', 'edit']]]],
+    ['Investment Register', [['investments.register', 'Investment Register and Stock List', ['view', 'add', 'edit', 'approve']]]],
+    ['Period Processing', [['accounts.opening', 'Open Balance', ['view', 'add', 'approve']], ['accounts.monthend', 'Month End Processing', ['view', 'add', 'approve']], ['accounts.yearend', 'Year End Processing', ['view', 'add', 'approve']]]],
     ['Reports', [['reports.statements', 'Balance Sheet, Surplus and Deficit', ['view']]]],
   ];
+  const SCHOOL_CATALOGUE = [['school.home', 'Overview', ['view']], ['school.students', 'Student Records', ['view', 'add', 'edit']], ['school.parents', 'Parents and Guardians', ['view', 'add', 'edit']], ['school.payments', 'Payment Processing', ['view', 'add', 'approve']], ['school.claims', 'Student Claims', ['view', 'add', 'approve']], ['school.terms', 'School Administration: Terms', ['view', 'add', 'approve']], ['school.setup', 'School Administration: Tables', ['view', 'add', 'edit', 'approve']], ['school.reports', 'School Reports', ['view']]];
   const CATALOGUE = [
     ['Dashboard', [['dashboard.home', 'Dashboard', ['view']]]],
     ...BOOKS_CATALOGUE,
-    ['School', [['school.students', 'Students', ['view', 'add']]]],
-    ['Static Tables', TABLE_TABS.map(([slug, tab]) => [`tables.${slug}`, tab, ['view', 'add', 'edit', 'delete']])],
+    ['School', SCHOOL_CATALOGUE],
+    ['Static Table', TABLE_TABS.map(([slug, tab]) => [`tables.${slug}`, tab, ['view', 'add', 'edit', 'delete']])],
     ['System Administration', [
       ['admin.roles', 'Manage Roles', ['view', 'add', 'edit', 'delete']],
       ['admin.users', 'Manage Users', ['view', 'add', 'edit']],
@@ -394,13 +422,14 @@
   const VIEW_TABLES = TABLE_TABS.map(([slug]) => `tables.${slug}:view`);
   const BASIC = ['dashboard.home:view', ...VIEW_TABLES];
   const bookGrants = (...actions) => BOOKS_CATALOGUE.flatMap(([, screens]) => screens.flatMap(([s, , has]) => has.filter((a) => actions.includes(a)).map((a) => `${s}:${a}`)));
+  const schoolGrants = (...actions) => SCHOOL_CATALOGUE.flatMap(([s, , has]) => has.filter((a) => actions.includes(a)).map((a) => `${s}:${a}`));
   const ROLES = [
     ['Administrator', 'Full access to every module and screen', ALL, true],
     ['Accountant', 'Enters and checks the accounts', [...BASIC, ...bookGrants('view', 'add', 'edit', 'delete'), ...TABLE_TABS.flatMap(([s]) => ['add', 'edit', 'delete'].map((a) => `tables.${s}:${a}`))]],
-    ['Approving Officer', 'Approves what another person entered', [...BASIC, ...bookGrants('view', 'approve')]],
+    ['Approving Officer', 'Approves what another person entered', [...BASIC, ...bookGrants('view', 'approve'), ...schoolGrants('view', 'approve')]],
     ['Auditor', 'Views everything; changes nothing', ALL.filter((p) => p.endsWith(':view'))],
     ['Loans Officer', "Handles members' loans", [...BASIC, 'members.register:view', ...['loans.register:view', 'loans.register:add', 'loans.payments:view', 'loans.payments:add', 'loans.repayments:view', 'loans.repayments:add', 'loans.types:view', 'loans.reports:view']]],
-    ['School Officer', 'Handles the school scheme', [...BASIC, 'members.register:view', 'school.students:view', 'school.students:add']],
+    ['School Officer', 'Handles the school scheme', [...BASIC, 'members.register:view', ...schoolGrants('view', 'add', 'edit')]],
   ].map(([name, description, grants, fullAccess]) => ({ name, description, grants: new Set(grants), fullAccess: !!fullAccess }));
 
   const STATE_LIST = ['Abia|AB', 'Adamawa|AD', 'Akwa Ibom|AK', 'Anambra|AN', 'Bauchi|BA', 'Bayelsa|BY', 'Benue|BE', 'Borno|BO', 'Cross River|CR', 'Delta|DE', 'Ebonyi|EB', 'Edo|ED', 'Ekiti|EK', 'Enugu|EN', 'FCT - Abuja|FC', 'Gombe|GO', 'Imo|IM', 'Jigawa|JI', 'Kaduna|KD', 'Kano|KN', 'Katsina|KT', 'Kebbi|KE', 'Kogi|KO', 'Kwara|KW', 'Lagos|LA', 'Nasarawa|NA', 'Niger|NI', 'Ogun|OG', 'Ondo|ON', 'Osun|OS', 'Oyo|OY', 'Plateau|PL', 'Rivers|RI', 'Sokoto|SO', 'Taraba|TA', 'Yobe|YO', 'Zamfara|ZA'].map((x) => x.split('|'));
@@ -548,42 +577,85 @@
   const ADMIN_TABS = [['admin/users', 'Manage Users', 'Users', 'Accounts that can sign in'], ['admin/roles', 'Manage Roles', 'Roles', 'What each role may open and change'], ['admin/password', 'Manage Password', 'Password', 'Reset a password for someone who cannot sign in'], ['admin/audit', 'Audit Trail', 'Audit', 'Every action and change, newest first'], ['admin/settings', 'Settings', 'Settings', 'Values the business may change']];
   // [route, tab label, screen]
   const tabsOf = (list_) => list_.map(([route_, label, screen]) => [route_, label, screen]);
-  const later = (label, short, icon, key, when) => ({ label, short, icon, href: key, tabs: [], later: when });
   const MODULES = {
-    dashboard: { label: 'Dashboard', short: 'Home', icon: 'layout-dashboard', href: 'dashboard', tabs: [] },
-    accounts: { label: 'Accounts', short: 'Accounts', icon: 'book-open', href: 'accounts/documents', tabs: tabsOf([['accounts/documents', 'Documents', 'accounts.documents'], ['accounts/chart', 'Chart of Accounts', 'accounts.chart'], ['accounts/history', 'Account History', 'accounts.history'], ['accounts/trial-balance', 'Trial Balance', 'accounts.trial'], ['accounts/opening', 'Opening Balances', 'accounts.opening'], ['accounts/month-end', 'Month-End', 'accounts.monthend'], ['accounts/year-end', 'Year-End', 'accounts.yearend'], ['accounts/funds', 'Funds', 'accounts.funds']]) },
-    members: { label: 'Members', short: 'Members', icon: 'users', href: 'members', tabs: tabsOf([['members', 'Register', 'members.register'], ['members/refresh', 'Refresh From Payroll', 'members.refresh']]), screen: 'members.register' },
+    dashboard: { icon: 'layout-dashboard', href: 'dashboard', tabs: [] },
+    accounts: { icon: 'book-open', href: 'accounts/documents' },
+    period: { icon: 'calendar-check', href: 'accounts/opening' },
+    members: { icon: 'users', href: 'members', screen: 'members.register' },
     profile: { label: 'My Profile', short: 'Profile', icon: 'circle-user', href: 'profile', tabs: [] },
-    contributions: { label: 'Contributions', short: 'Contrib.', icon: 'database', href: 'contributions/monthly', tabs: tabsOf([['contributions/monthly', 'Monthly', 'contributions.monthly'], ['contributions/discrepancies', 'Discrepancies', 'contributions.monthly'], ['contributions/rates', 'Rates', 'contributions.rates']]) },
-    payroll: { label: 'Payroll', short: 'Payroll', icon: 'refresh-cw', href: 'payroll/months', tabs: tabsOf([['payroll/months', 'Months', 'payroll.months'], ['payroll/codes', 'Pay Codes', 'payroll.codes']]) },
-    loans: { label: 'Loans', short: 'Loans', icon: 'hand-coins', href: 'loans', tabs: tabsOf([['loans', 'Register', 'loans.register'], ['loans/payments', 'Payments', 'loans.payments'], ['loans/repayments', 'Repayments', 'loans.repayments'], ['loans/types', 'Types, Rates and Limits', 'loans.types'], ['loans/reports', 'Reports', 'loans.reports']]) },
-    claims: { label: 'Claims', short: 'Claims', icon: 'file-text', href: 'claims', tabs: tabsOf([['claims', 'Register', 'claims.register'], ['claims/payments', 'Payments', 'claims.payments'], ['claims/types', 'Types and Amounts', 'claims.types'], ['claims/reports', 'Reports', 'claims.reports']]) },
-    navip: { label: 'NAVIP', short: 'NAVIP', icon: 'shield-user', href: 'navip', tabs: tabsOf([['navip', 'Records', 'navip.records'], ['navip/schedule', 'Schedule', 'navip.records'], ['navip/amounts', 'Amounts', 'navip.records']]) },
+    contributions: { icon: 'database', href: 'contributions/monthly' },
+    payroll: { icon: 'refresh-cw', href: 'payroll/months' },
+    loans: { icon: 'hand-coins', href: 'loans' },
+    claims: { icon: 'file-text', href: 'claims' },
+    navip: { icon: 'shield-user', href: 'navip' },
     investments: { label: 'Investments', short: 'Invest.', icon: 'trending-up', href: 'investments', tabs: tabsOf([['investments', 'Register', 'investments.register'], ['investments/shares', 'Shares', 'investments.register']]) },
-    school: later('School', 'School', 'graduation-cap', 'school', 'The school scheme.'),
+    // the school's pages are lines of the side menu; `own` is the route each one keeps, its records included
+    school: { icon: 'school', href: 'school', screen: ['school.home'], tabs: [] },
+    schStudents: { icon: 'graduation-cap', href: 'school/students', own: 'school/students', screen: ['school.students'], tabs: [] },
+    schPayments: { icon: 'banknote', href: 'school/payments', own: 'school/payments', screen: ['school.payments'], tabs: [] },
+    schClaims: { icon: 'file-text', href: 'school/claims', own: 'school/claims', screen: ['school.claims'], tabs: [] },
+    schAdmin: { icon: 'sliders-horizontal', href: 'school/admin', own: 'school/admin', screen: ['school.terms', 'school.setup'], tabs: [] },
+    schReports: { icon: 'chart-column', href: 'school/reports', own: 'school/reports', screen: ['school.reports'], tabs: [] },
     reports: { label: 'Reports', short: 'Reports', icon: 'chart-column', href: 'reports', tabs: [] },
-    tables: { label: 'Static Tables', short: 'Tables', icon: 'database', href: 'tables/rank', tabs: TABLE_TABS.map(([slug, tab]) => [`tables/${slug}`, tab, `tables.${slug}`]) },
-    admin: { label: 'System Administration', short: 'Admin', icon: 'shield-user', href: 'admin/users', tabs: ADMIN_TABS.map(([route_, tab]) => [route_, tab, `admin.${route_.split('/')[1]}`]) },
+    tables: { icon: 'database', href: 'tables/rank' },
+    admin: { icon: 'shield-user', href: 'admin/users' },
   };
-  const AREAS = [['Overview', ['dashboard']], ['Accounting', ['accounts', 'members', 'contributions', 'payroll']], ['Benefits', ['loans', 'claims', 'navip', 'investments']], ['School', ['school']], ['Records', ['reports']], ['Administration', ['tables', 'admin']]];
-  const moduleOf = (r) => (MODULES[r.split('/')[0]] ? r.split('/')[0] : 'dashboard');
+
+  // --------------------------------------------------------------------------
+  // The menu, in one list: the groups, the modules and their tabs, by name and in order. The names are the old
+  // system's. Its own side menu is rows in the old database and has not been seen: when it has, names, order
+  // and grouping change here and nowhere else. A name here wins over one in MODULES above; routes and
+  // privilege ids are not names and do not move.
+  // --------------------------------------------------------------------------
+  // [group, [[module, name, name on a phone's bar, tabs as [route, name, screen]]]]
+  const MENU = [
+    ['Overview', [['dashboard', 'Dashboard', 'Home']]],
+    ['Accounting', [
+      ['accounts', 'Document Processing', 'Documents', [['accounts/documents', 'Document Enquiry', 'accounts.documents'], ['accounts/chart', 'Chart of Account', 'accounts.chart'], ['accounts/history', 'Account History', 'accounts.history'], ['accounts/trial-balance', 'Trial Balance', 'accounts.trial'], ['accounts/funds', 'Fund Type', 'accounts.funds']]],
+      ['members', 'Personnel', 'Personnel', [['members', 'Personnel', 'members.register'], ['members/refresh', 'Refresh From Payroll', 'members.refresh']]],
+      ['contributions', 'Contribution', 'Contribution', [['contributions/monthly', 'Contribution Generated', 'contributions.monthly'], ['contributions/discrepancies', 'Discrepancy', 'contributions.monthly'], ['contributions/rates', 'Pay Per-Rank', 'contributions.rates']]],
+      ['payroll', 'Payroll', 'Payroll', [['payroll/months', 'Months', 'payroll.months'], ['payroll/codes', 'Pay Codes', 'payroll.codes']]],
+    ]],
+    ['Benefits', [
+      ['loans', 'Loan Processing', 'Loans', [['loans', 'Loan Register', 'loans.register'], ['loans/payments', 'Batch Approval', 'loans.payments'], ['loans/repayments', 'Loan Repayment', 'loans.repayments'], ['loans/types', 'Loan Type', 'loans.types'], ['loans/reports', 'Reports', 'loans.reports']]],
+      ['claims', 'Claim Processing', 'Claims', [['claims', 'Claim Application', 'claims.register'], ['claims/payments', 'Claim Application Approval', 'claims.payments'], ['claims/types', 'Claim Type', 'claims.types'], ['claims/reports', 'Claim Report', 'claims.reports']]],
+      ['navip', 'Navip', 'Navip', [['navip', 'Navip', 'navip.records'], ['navip/schedule', 'Navip Report', 'navip.records'], ['navip/amounts', 'Pay Per-Rank', 'navip.records']]],
+      ['investments', 'Investment Register', 'Investment', [['investments', 'Investment Register', 'investments.register'], ['investments/shares', 'Stock List', 'investments.register']]],
+    ]],
+    ['School', [
+      ['school', 'Overview', 'School'], ['schStudents', 'Student Records', 'Students'], ['schPayments', 'Payment Processing', 'Payments'],
+      ['schClaims', 'Student Claims', 'Claims'], ['schAdmin', 'School Administration', 'School Admin'], ['schReports', 'School Reports', 'Reports'],
+    ]],
+    ['Period and Reports', [
+      ['period', 'Period Processing', 'Periods', [['accounts/opening', 'Open Balance', 'accounts.opening'], ['accounts/month-end', 'Month End Processing', 'accounts.monthend'], ['accounts/year-end', 'Year End Processing', 'accounts.yearend']]],
+      ['reports', 'Reports', 'Reports'],
+    ]],
+    ['Administration', [
+      ['tables', 'Static Table', 'Tables', TABLE_TABS.map(([slug, tab]) => [`tables/${slug}`, tab, `tables.${slug}`])],
+      ['admin', 'System Administration', 'Admin', ADMIN_TABS.map(([route_, tab]) => [route_, tab, `admin.${route_.split('/')[1]}`])],
+    ]],
+  ];
+  MENU.forEach(([, modules]) => modules.forEach(([key, label, short, tabs]) => Object.assign(MODULES[key], { label, short }, tabs ? { tabs } : {})));
+  const AREAS = MENU.map(([group, modules]) => [group, modules.map(([key]) => key)]);
+  const moduleOf = (r) => Object.keys(MODULES).find((key) => (MODULES[key].tabs || []).some(([t]) => t === r)) || Object.keys(MODULES).find((key) => MODULES[key].own && r.startsWith(MODULES[key].own)) || (MODULES[r.split('/')[0]] ? r.split('/')[0] : 'dashboard');
   // what of a module this person may open
   const tabsFor = (key) => MODULES[key].tabs.filter(([, , screen]) => can(screen));
-  const mayOpen = (key) => { const m = MODULES[key]; if (key === 'dashboard' || key === 'reports' || m.later) return true; return m.screen ? can(m.screen) : tabsFor(key).length > 0; };
-  const hrefOf = (key) => (MODULES[key].tabs.length && tabsFor(key)[0] ? tabsFor(key)[0][0] : MODULES[key].href);
+  const mayOpen = (key) => { const m = MODULES[key]; if (key === 'dashboard' || key === 'reports') return true; return m.screen ? [].concat(m.screen).some((x) => can(x)) : tabsFor(key).length > 0; };
+  const hrefOf = (key) => (MODULES[key].home && can(MODULES[key].home) ? MODULES[key].href : MODULES[key].tabs.length && tabsFor(key)[0] ? tabsFor(key)[0][0] : MODULES[key].href);
   const PAGES = {
-    dashboard: ['Dashboard', 'Home', 'dashboard.home'], members: ['Members', 'Members', 'members.register'], 'members/refresh': ['Refresh From Payroll', 'Refresh', 'members.refresh'], profile: ['My Profile', 'Profile', null],
-    'accounts/documents': ['Documents', 'Documents', 'accounts.documents'], 'accounts/chart': ['Chart of Accounts', 'Chart', 'accounts.chart'], 'accounts/history': ['Account History', 'History', 'accounts.history'], 'accounts/trial-balance': ['Trial Balance', 'Trial Balance', 'accounts.trial'], 'accounts/opening': ['Opening Balances', 'Opening', 'accounts.opening'], 'accounts/month-end': ['Month-End', 'Month-End', 'accounts.monthend'], 'accounts/year-end': ['Year-End', 'Year-End', 'accounts.yearend'], 'accounts/funds': ['Funds', 'Funds', 'accounts.funds'],
-    'contributions/monthly': ['Monthly Contributions', 'Monthly', 'contributions.monthly'], 'contributions/discrepancies': ['Discrepancies', 'Discrepancies', 'contributions.monthly'], 'contributions/rates': ['Contribution Rates', 'Rates', 'contributions.rates'],
+    dashboard: ['Dashboard', 'Home', 'dashboard.home'], members: ['Personnel', 'Personnel', 'members.register'], 'members/refresh': ['Refresh From Payroll', 'Refresh', 'members.refresh'], profile: ['My Profile', 'Profile', null],
+    'accounts/documents': ['Document Enquiry', 'Documents', 'accounts.documents'], 'accounts/chart': ['Chart of Account', 'Chart', 'accounts.chart'], 'accounts/history': ['Account History', 'History', 'accounts.history'], 'accounts/trial-balance': ['Trial Balance', 'Trial Balance', 'accounts.trial'], 'accounts/opening': ['Open Balance', 'Open Balance', 'accounts.opening'], 'accounts/month-end': ['Month End Processing', 'Month End', 'accounts.monthend'], 'accounts/year-end': ['Year End Processing', 'Year End', 'accounts.yearend'], 'accounts/funds': ['Fund Type', 'Fund Type', 'accounts.funds'],
+    'contributions/monthly': ['Contribution Generated', 'Contribution', 'contributions.monthly'], 'contributions/discrepancies': ['Discrepancy', 'Discrepancy', 'contributions.monthly'], 'contributions/rates': ['Pay Per-Rank', 'Pay Per-Rank', 'contributions.rates'],
     'payroll/months': ['Payroll Months', 'Payroll', 'payroll.months'], 'payroll/codes': ['Pay Codes', 'Pay Codes', 'payroll.codes'],
-    loans: ['Loans', 'Loans', 'loans.register'], 'loans/payments': ['Loan Payments', 'Payments', 'loans.payments'], 'loans/repayments': ['Repayments', 'Repayments', 'loans.repayments'], 'loans/types': ['Loan Types', 'Loan Types', 'loans.types'], 'loans/reports': ['Loan Reports', 'Reports', 'loans.reports'],
-    claims: ['Claims', 'Claims', 'claims.register'], 'claims/payments': ['Claim Payments', 'Payments', 'claims.payments'], 'claims/types': ['Claim Types', 'Types', 'claims.types'], 'claims/reports': ['Claim Reports', 'Reports', 'claims.reports'],
-    navip: ['NAVIP', 'NAVIP', 'navip.records'], 'navip/schedule': ['NAVIP Schedule', 'Schedule', 'navip.records'], 'navip/amounts': ['NAVIP Amounts', 'Amounts', 'navip.records'],
-    investments: ['Investments', 'Invest.', 'investments.register'], 'investments/shares': ['Shares', 'Shares', 'investments.register'],
+    loans: ['Loan Register', 'Loan Register', 'loans.register'], 'loans/payments': ['Batch Approval', 'Batch Approval', 'loans.payments'], 'loans/repayments': ['Loan Repayment', 'Repayment', 'loans.repayments'], 'loans/types': ['Loan Type', 'Loan Type', 'loans.types'], 'loans/reports': ['Loan Reports', 'Reports', 'loans.reports'],
+    claims: ['Claim Application', 'Claims', 'claims.register'], 'claims/payments': ['Claim Application Approval', 'Approval', 'claims.payments'], 'claims/types': ['Claim Type', 'Claim Type', 'claims.types'], 'claims/reports': ['Claim Report', 'Claim Report', 'claims.reports'],
+    navip: ['Navip', 'Navip', 'navip.records'], 'navip/schedule': ['Navip Report', 'Navip Report', 'navip.records'], 'navip/amounts': ['Navip Pay Per-Rank', 'Pay Per-Rank', 'navip.records'],
+    investments: ['Investment Register', 'Investment', 'investments.register'], 'investments/shares': ['Stock List', 'Stock List', 'investments.register'],
+    school: ['School Overview', 'School', 'school.home'], 'school/students': ['Student Records', 'Student Records', 'school.students'], 'school/payments': ['Payment Processing', 'Payment Processing', 'school.payments'], 'school/claims': ['Student Claims', 'Student Claims', 'school.claims'], 'school/admin': ['School Administration', 'School Admin', 'school.terms'], 'school/reports': ['School Reports', 'School Reports', 'school.reports'],
     reports: ['Reports', 'Reports', null], 'reports/balance-sheet': ['Balance Sheet', 'Balance Sheet', 'reports.statements'], 'reports/surplus': ['Surplus and Deficit', 'Surplus', 'reports.statements'],
   };
   // one record of a module has no tab of its own: it sits under the tab it was opened from
-  const DETAIL = [[/^members\/\d+$/, 'members', 'Member', 'members.register'], [/^payroll\/batch\/\d+$/, 'payroll/months', 'Payroll Month', 'payroll.months'], [/^loans\/\d+$/, 'loans', 'Loan', 'loans.register'], [/^claims\/\d+$/, 'claims', 'Claim', 'claims.register'], [/^navip\/\d+$/, 'navip', 'NAVIP Record', 'navip.records']];
+  const DETAIL = [[/^members\/\d+$/, 'members', 'Personnel', 'members.register'], [/^payroll\/batch\/\d+$/, 'payroll/months', 'Payroll Month', 'payroll.months'], [/^loans\/\d+$/, 'loans', 'Loan', 'loans.register'], [/^claims\/\d+$/, 'claims', 'Claim', 'claims.register'], [/^navip\/\d+$/, 'navip', 'Navip Record', 'navip.records'], [/^school\/students\/\d+$/, 'school/students', 'Student', 'school.students'], [/^school\/payments\/\d+$/, 'school/payments', 'Payment Upload', 'school.payments'], [/^school\/claims\/\d+$/, 'school/claims', 'Claim', 'school.claims']];
   const pageInfo = (r) => {
     const t = TABLE_TABS.find(([slug]) => `tables/${slug}` === r);
     if (t) return { title: t[2], short: t[1], screen: `tables.${t[0]}` };
@@ -591,9 +663,9 @@
     if (a) return { title: a[1], short: a[2], subtitle: a[3], screen: `admin.${r.split('/')[1]}` };
     const d = DETAIL.find(([re]) => re.test(r));
     if (d) return { title: d[2], short: d[2] === 'Payroll Month' ? 'Payroll' : d[2], screen: d[3] };
-    if (MODULES[r] && MODULES[r].later) return { title: MODULES[r].label, short: MODULES[r].label, screen: null };
     const p = PAGES[r] || PAGES.dashboard;
-    return { title: p[0], short: p[1], screen: p[2] };
+    // School Administration opens for whoever may see either half of it
+    return { title: p[0], short: p[1], screen: r === 'school/admin' && !can('school.terms') ? 'school.setup' : p[2] };
   };
 
   const themeLabel = () => (currentTheme() === 'dark' ? `${ic('sun')}Light Mode` : `${ic('moon')}Dark Mode`);
@@ -612,6 +684,7 @@
     const c = state.folded;
     const current = moduleOf(route);
     const rail = $('#rail');
+    const scrolled = rail.querySelector('nav') ? rail.querySelector('nav').scrollTop : 0;
     rail.className = `flex flex-none flex-col bg-gradient-to-b from-sidebar to-sidebar-deep text-sidebar-foreground transition-all phone:hidden ${c ? 'w-rail-collapsed' : 'w-rail'}`;
     rail.innerHTML = `<a href="#dashboard" class="flex flex-none items-center gap-2.5 pb-3 pt-4 ${c ? 'justify-center px-0' : 'px-3.5'}" aria-label="NAVY ACCOUNTING LEDGER Home">
         <span class="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-background p-0.5 shadow-md ring-2 ring-sidebar-foreground/30"><img src="__CREST__" alt="" class="h-10 w-10 object-contain" /></span>
@@ -619,7 +692,7 @@
       </a>
       <nav aria-label="Modules" class="ledger-scroll flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2.5 pb-3">${AREAS.filter(([, keys]) => keys.some(mayOpen)).map(([label, keys]) => `
         <div class="flex-none text-2xs font-semibold uppercase tracking-widest text-sidebar-muted ${c ? 'mx-2 mb-1 mt-2 h-px bg-sidebar-border' : 'px-2 pb-1 pt-3'}">${c ? '' : label}</div>
-        ${keys.filter(mayOpen).map((k) => { const m = MODULES[k]; const on = k === current; return `<a href="#${hrefOf(k)}" ${on ? 'aria-current="page"' : ''} title="${c ? m.label : ''}" class="relative flex min-h-9 items-center gap-3 rounded-ctl px-2.5 py-2 text-sm transition-colors ${c ? 'justify-center' : ''} ${on ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-md shadow-black/10' : 'text-sidebar-foreground hover:bg-sidebar-hover'}">${ic(m.icon, 'icon h-[18px] w-[18px]')}${c ? '' : `<span class="min-w-0 flex-1 leading-snug">${m.label}</span>${m.later ? '<span class="rounded-full border border-sidebar-border px-1.5 text-2xs text-sidebar-muted">Soon</span>' : ''}`}</a>`; }).join('')}`).join('')}
+        ${keys.filter(mayOpen).map((k) => { const m = MODULES[k]; const on = k === current; return `<a href="#${hrefOf(k)}" ${on ? 'aria-current="page"' : ''} title="${c ? m.label : ''}" class="relative flex min-h-9 items-center gap-3 rounded-ctl px-2.5 py-2 text-sm transition-colors ${c ? 'justify-center' : ''} ${on ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-md shadow-black/10' : 'text-sidebar-foreground hover:bg-sidebar-hover'}">${ic(m.icon, 'icon h-[18px] w-[18px]')}${c ? '' : `<span class="min-w-0 flex-1 leading-snug">${m.label}</span>`}</a>`; }).join('')}`).join('')}
       </nav>
       <div class="relative flex-none border-t border-sidebar-border p-2.5">
         <button type="button" data-act="account" aria-haspopup="menu" aria-label="Account" class="flex w-full items-center gap-2.5 rounded-ctl p-1 text-left hover:bg-sidebar-hover ${c ? 'justify-center' : ''}">
@@ -628,6 +701,10 @@
         </button>
         <div id="account-menu" role="menu" class="absolute bottom-full left-2.5 z-40 mb-1 hidden w-56 rounded-card border border-border/70 bg-popover p-1 text-popover-foreground shadow-pop">${accountItems()}</div>
       </div>`;
+    const nav = rail.querySelector('nav');
+    const line = nav.querySelector('[aria-current="page"]');
+    nav.scrollTop = scrolled;
+    if (line && (line.offsetTop < nav.scrollTop || line.offsetTop + line.offsetHeight > nav.scrollTop + nav.clientHeight)) nav.scrollTop = line.offsetTop - nav.clientHeight / 2;
   }
   function renderTabs(route) {
     const nav = $('#tabs');
@@ -646,7 +723,8 @@
       <button type="button" data-act="account-sheet" class="${round}" aria-label="Account">${avatar(ME.fullName, 'h-8 w-8 text-2xs', 'bg-none bg-sidebar-accent text-sidebar-accent-foreground shadow-none ring-0', ME.photo)}</button>`;
   }
   // the bar holds the four screens used most; More holds every module
-  const barItems = () => [['dashboard', 'Home', 'house'], ...['accounts', 'members', 'payroll', 'tables'].filter(mayOpen).slice(0, 3).map((k) => [k, MODULES[k].short, MODULES[k].icon])];
+  const barFor = () => (can('school.students', 'add') && !can('accounts.documents') ? ['school', 'schStudents', 'schPayments'] : ['accounts', 'members', 'payroll', 'school', 'tables']);
+  const barItems = () => [['dashboard', 'Home', 'house'], ...barFor().filter(mayOpen).slice(0, 3).map((k) => [k, MODULES[k].short, MODULES[k].icon])];
   function renderBottomBar(route) {
     const items = barItems();
     const cur = items.some(([k]) => k === moduleOf(route)) ? moduleOf(route) : 'more';
@@ -663,19 +741,21 @@
       title: 'More',
       body: AREAS.filter(([, keys]) => keys.some(mayOpen)).map(([label, keys]) => `<div class="mb-4"><div class="mb-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">${label}</div>
         <div class="grid grid-cols-4 gap-2">${keys.filter(mayOpen).map((k) => `<a href="#${hrefOf(k)}" data-act="close" aria-label="${MODULES[k].label}" class="relative flex min-w-0 flex-col items-center gap-1.5 rounded-card p-2 text-center text-2xs font-medium hover:bg-muted">
-          <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-fill to-brand-deep text-on-fill shadow-md shadow-brand-fill/30 ${MODULES[k].later ? 'opacity-50' : ''}">${ic(MODULES[k].icon, 'icon h-6 w-6')}</span>${MODULES[k].short}${MODULES[k].later ? '<span class="-mt-1 text-muted-foreground">Soon</span>' : ''}</a>`).join('')}</div></div>`).join(''),
+          <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-fill to-brand-deep text-on-fill shadow-md shadow-brand-fill/30">${ic(MODULES[k].icon, 'icon h-6 w-6')}</span>${k === 'dashboard' ? MODULES[k].short : MODULES[k].label}</a>`).join('')}</div></div>`).join(''),
     });
   }
 
   // ==========================================================================
   // Pages
   // ==========================================================================
+  // the old system says Create Relationship
+  const addWord = (slug) => (slug === 'relationship' ? 'Create' : 'Add');
   function viewTable(slug) {
     const [, , title, item] = TABLE_TABS.find(([s]) => s === slug);
     const t = TABLES[slug];
     const rows = rowsOr(t.rows.map((r, i) => ({ id: String(i), r }))).filter(({ r }) => matches(slug, ...r));
     const active = statusPill(true);
-    return pageHeader(title, 'Reference values the other screens pick from', b('Print List', 'blue', 'data-act="print"', 'printer') + b(`Add ${item}`, 'primary', 'data-act="row-add"', 'plus'))
+    return pageHeader(title, 'Reference values the other screens pick from', b('Print List', 'blue', 'data-act="print"', 'printer') + b(`${addWord(slug)} ${item}`, 'primary', 'data-act="row-add"', 'plus'))
       + toolbar(slug, `Search ${title.toLowerCase()}`, rows.length, ['entry', 'entries'])
       + list(slug, {
         rows,
@@ -692,7 +772,7 @@
     const fields = t.cols.map((c, j) => field(c, t.choices && t.choices[c] ? select(c, t.choices[c], r[j] || '') : input(c, r[j] || ''), { optional: (t.optional || []).includes(c), hint: (t.hints || {})[c] || '', cls: (t.hints || {})[c] ? 'col-span-2 phone:col-span-1' : '' })).join('')
       + field('Status', select('Status', ['Active', 'Inactive'], 'Active', null));
     openDialog({
-      title: i === null ? `Add ${item}` : `Edit ${item}`,
+      title: i === null ? `${addWord(slug)} ${item}` : `Edit ${item}`,
       body: `<form class="grid grid-cols-2 gap-4 phone:grid-cols-1">${fields}</form>`,
       foot: `${i === null ? '' : `<button type="button" data-act="row-delete" data-name="${esc(r[0])}" data-item="${esc(item)}" class="${btn.outline} text-destructive desk:mr-auto">${ic('trash-2')}Delete</button>`}${cancel()}${b('Save', 'primary', `data-act="done" data-msg="${esc(`${item} ${i === null ? 'added' : 'updated'}.`)} Demo only: nothing was saved."`, 'check')}`,
     });
@@ -705,7 +785,7 @@
       && (!state.roleFilter || u.role === state.roleFilter) && (!state.activeFilter || (state.activeFilter === 'Active') === u.active))
       .slice().sort((a, b2) => a.fullName.localeCompare(b2.fullName)).map((u) => ({ ...u, id: u.username }));
     const filters = `<div class="w-52 phone:hidden">${select('role-filter', roleNames(), state.roleFilter, 'All Roles', 'aria-label="Role"')}</div><div class="w-44 phone:hidden">${select('active-filter', ['Active', 'Inactive'], state.activeFilter, 'All Accounts', 'aria-label="Status"')}</div>`;
-    return pageHeader('Manage Users', 'Accounts that can sign in', b('Add Account', 'primary', 'data-act="user-add"', 'user-plus'))
+    return pageHeader('Manage Users', 'Accounts that can sign in', b('Add User', 'primary', 'data-act="user-add"', 'user-plus'))
       + toolbar('users', 'Search accounts', rows.length, ['account', 'accounts'], filters)
       + list('users', {
         rows,
@@ -721,7 +801,7 @@
     const acts = self ? '' : `<button type="button" data-act="deactivate" data-id="${u.username}" class="${btn.outline} text-destructive">${ic('lock-keyhole')}Deactivate</button>${b('Reset Password', 'blue', `data-act="reset" data-id="${u.username}"`, 'key-round')}`;
     openDialog({
       title: 'Account',
-      body: `<div class="space-y-4">${accountHead(u)}${facts([['Role', u.role], ['Member', u.member ? { html: `<a href="#members/${u.member}" data-act="close" class="font-semibold text-secondary underline underline-offset-2">${esc(`${BOOK.member(u.member).svc} · ${memberName(BOOK.member(u.member))}`)}</a>` } : 'None'], ['E-mail', u.email], ['Phone', u.phone], ['Last Sign In', u.username === 'admin' ? '28/12/2026 10:12' : ''], ['Password', 'Chosen by the person'], ['Created', '26/12/2026']])}${self ? note('This is your own account: you cannot deactivate it or change its role.') : ''}</div>`,
+      body: `<div class="space-y-4">${accountHead(u)}${facts([['Role', u.role], ['Personnel', u.member ? { html: `<a href="#members/${u.member}" data-act="close" class="font-semibold text-secondary underline underline-offset-2">${esc(`${BOOK.member(u.member).svc} · ${memberName(BOOK.member(u.member))}`)}</a>` } : 'None'], ['Email', u.email], ['Phone', u.phone], ['Last Sign In', u.username === 'admin' ? '28/12/2026 10:12' : ''], ['Password', 'Chosen by the person'], ['Created', '26/12/2026']])}${self ? note('This is your own account: you cannot deactivate it or change its role.') : ''}</div>`,
       foot: acts + b('Edit', 'primary', `data-act="user-edit" data-id="${u.username}"`, 'pencil'),
     });
   }
@@ -734,16 +814,16 @@
     const m = v.member ? BOOK.member(v.member) : null;
     const name = was ? field('User Name', `<div class="rounded-ctl border border-border bg-subtle px-3 py-2 text-sm font-semibold">${esc(was.username)}</div>`, { hint: 'The user name cannot be changed.' })
       : field('User Name *', input('username', v.username, 'autocapitalize="none" spellcheck="false"'), { hint: 'What the person types to sign in: letters, digits, dots, hyphens or underscores.' });
-    const member = `<div class="col-span-2 min-w-0 phone:col-span-1"><label class="${LABEL}">Member<span class="font-normal"> (Optional)</span></label>
+    const member = `<div class="col-span-2 min-w-0 phone:col-span-1"><label class="${LABEL}">Personnel<span class="font-normal"> (Optional)</span></label>
       <div class="flex gap-2"><div class="min-w-0 flex-1">${searchSelect('member', 'member', m ? `m:${m.id}` : '', { then: 'user-member' })}</div>${m ? b('Remove', 'outline', 'data-act="user-unlink"', 'x') : ''}</div>
       <p class="mt-1 text-xs text-muted-foreground">For a person who is also a member. One member has one account. A civilian or contractor has none.</p></div>`;
     const full = m ? field('Full Name', `<div class="flex items-center gap-2 rounded-ctl border border-border bg-subtle px-3 py-1.5 text-sm">${avatar(memberName(m), 'h-6 w-6 text-2xs', 'ring-0', m.photo)}<span class="min-w-0 truncate font-semibold">${esc(`${m.first} ${m.surname}`)}</span></div>`, { hint: 'Name and photo come from the member’s record.' })
       : field('Full Name *', input('fullName', v.fullName));
     openDialog({
-      title: was ? 'Edit Account' : 'Add Account', size: 'lg',
-      body: `<form class="grid grid-cols-2 gap-4 phone:grid-cols-1" novalidate>${error ? `<div class="col-span-2 phone:col-span-1">${warnLine(error, 'error')}</div>` : ''}${name}${full}${member}${field('Role *', select('role', roleNames(), v.role, '-- Select --', self ? 'disabled' : ''), { hint: self ? 'You cannot change the role of your own account.' : '' })}${field('Phone', input('phone', v.phone, 'type="tel"'), { optional: true })}${field('E-mail', input('email', v.email, 'type="email"'), { optional: true, hint: 'Forgot Password sends its code here.', cls: 'col-span-2 phone:col-span-1' })}
+      title: was ? 'Edit User' : 'Add User', size: 'lg',
+      body: `<form class="grid grid-cols-2 gap-4 phone:grid-cols-1" novalidate>${error ? `<div class="col-span-2 phone:col-span-1">${warnLine(error, 'error')}</div>` : ''}${field('Email', input('email', v.email, 'type="email"'), { optional: true })}${name}${full}${member}${field('Role *', select('role', roleNames(), v.role, '-- Select --', self ? 'disabled' : ''), { hint: self ? 'You cannot change the role of your own account.' : '' })}${field('Phone', input('phone', v.phone, 'type="tel"'), { optional: true })}
         ${was ? '' : '<div class="col-span-2 rounded-card bg-info-soft px-4 py-3 text-sm text-info phone:col-span-1" role="note">A one-time password is shown once the account is saved. The person chooses their own at first sign-in.</div>'}</form>`,
-      foot: cancel() + b(was ? 'Save' : 'Add Account', 'primary', 'data-act="user-save"', 'check'),
+      foot: cancel() + b(was ? 'Save' : 'Add User', 'primary', 'data-act="user-save"', 'check'),
     });
   }
   function readAccount() {
@@ -803,7 +883,7 @@
     editingGrants = new Set(r ? r.grants : []);
     openDialog({
       title: r ? (locked ? r.name : 'Edit Role') : 'Add Role', size: '2xl',
-      body: `<form class="space-y-4"><div class="grid grid-cols-2 gap-4 phone:grid-cols-1">${field('Role Name *', input('name', r ? r.name : '', locked ? 'disabled' : ''))}${field('Description', input('description', r ? r.description : '', locked ? 'disabled' : ''), { optional: true })}</div>
+      body: `<form class="space-y-4"><div class="grid grid-cols-2 gap-4 phone:grid-cols-1">${field('Name *', input('name', r ? r.name : '', locked ? 'disabled' : ''))}${field('Description', input('description', r ? r.description : '', locked ? 'disabled' : ''), { optional: true })}</div>
         ${locked ? `<p class="flex items-start gap-2 rounded-card bg-warning-soft px-4 py-3 text-sm text-warning" role="note">${ic('lock-keyhole', 'icon mt-0.5 flex-none')}The Administrator role has full access to every screen and action, including any added later. It cannot be edited or deleted.</p>` : ''}
         <div id="grid" class="space-y-3" data-readonly="${locked}">${gridHtml(locked)}</div></form>`,
       foot: locked ? cancel('Close') : `${r ? `<button type="button" data-act="role-delete" data-id="${esc(r.name)}" class="${btn.outline} text-destructive desk:mr-auto">${ic('trash-2')}Delete</button>` : ''}${cancel()}${b(r ? 'Save' : 'Add Role', 'primary', `data-act="done" data-msg="${r ? 'Role updated. It applies from the users’ next request.' : 'Role added.'} Demo only: nothing was saved."`, 'check')}`,
@@ -1001,19 +1081,23 @@
     ...(can('members.register') ? [['Members', 'members', 'users']] : []),
     ...['accounts', 'contributions', 'payroll', 'loans', 'claims', 'navip', 'investments', 'tables', 'admin'].flatMap((k) => tabsFor(k).map(([href, tab]) => [`${MODULES[k].short === 'Tables' ? 'Tables' : MODULES[k].label === 'System Administration' ? 'Admin' : MODULES[k].label} · ${tab}`, href, MODULES[k].icon])),
     ['Reports', 'reports', 'chart-column'], ...(can('reports.statements') ? [['Reports · Balance Sheet', 'reports/balance-sheet', 'chart-column'], ['Reports · Surplus and Deficit', 'reports/surplus', 'chart-column']] : []),
+    ...MENU.find(([g]) => g === 'School')[1].filter(([k]) => mayOpen(k)).map(([k, label]) => [`School · ${label}`, MODULES[k].href, MODULES[k].icon]),
     ['User Guide', 'guide', 'book-open']];
-  const found = () => { const q = $('#palette-input').value.trim().toLowerCase(); return screens().filter(([l]) => !q || l.toLowerCase().includes(q)).slice(0, q ? 8 : 6); };
+  // with something typed, the old system's names are searched with the screens (demo/77-old-names.js)
+  const found = () => { const q = $('#palette-input').value.trim(); return q ? searchFound(q).slice(0, 8) : screens().slice(0, 6).map(([l, href, icon]) => [SEARCH_AS[l] || l, href, icon]); };
   function renderPalette() {
     const items = found();
     at = Math.max(0, Math.min(at, items.length - 1));
     $('#palette-results').innerHTML = items.length
       ? `<div class="px-2 pb-1 pt-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">Screens</div>${items.map(([label, href, icon], i) => `<a href="#${href}" role="option" aria-selected="${i === at}" data-act="go" data-href="${href}" class="flex items-center gap-3 rounded-ctl px-2 py-2 text-sm ${i === at ? 'bg-secondary/10' : 'hover:bg-subtle'}"><span class="flex h-8 w-8 flex-none items-center justify-center rounded-ctl bg-muted text-muted-foreground">${ic(icon)}</span><span class="min-w-0 flex-1"><b class="block truncate font-medium">${esc(label)}</b></span>${i === at ? ic('chevron-right', 'icon text-muted-foreground') : ''}</a>`).join('')}`
-      : empty('search', 'Nothing Matches', 'Try the name of a screen.');
+      : empty('search', 'Nothing Matches', 'Try the name of a screen or of a job.');
   }
   function openPalette() { $('#palette').classList.remove('hidden'); const i = $('#palette-input'); i.value = ''; at = 0; renderPalette(); setTimeout(() => i.focus(), 0); }
   function closePalette() { $('#palette').classList.add('hidden'); }
   function go(href) {
     closePalette();
+    if (/^job:\d+$/.test(href)) { openJob(Number(href.slice(4))); return; }
+    if (href.startsWith('job:')) { schoolJob(href.slice(4)); return; }
     if (href === 'guide') { toast('The User Guide is part of the app, not of this layout demo.', 'info'); return; }
     location.hash = `#${href}`;
   }

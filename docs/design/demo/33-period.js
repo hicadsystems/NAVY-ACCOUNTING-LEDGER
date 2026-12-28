@@ -29,7 +29,7 @@ function viewMonthEnd() {
     : me.blocking.length ? warnLine(`${period.label(me.period)} cannot be closed yet: ${plural(me.blocking.length, 'check stops', 'checks stop')} it.`, 'error')
       : warnLine(`Nothing stops ${period.label(me.period)} from being closed.`, 'success');
   const checks = isEmpty() ? empty('list', 'Nothing to Check', 'The checks appear once the fund has an open month with postings.') : me.checks.map(checkRow).join('');
-  return pageHeader(`Month-End, ${period.label(me.period)}`, `${f.name}: close the open month and move to ${period.label(period.next(me.period))}`, actions)
+  return pageHeader(`Month End Processing, ${period.label(me.period)}`, `${f.name}: close the open month and move to ${period.label(period.next(me.period))}`, actions)
     + `<div class="space-y-4">${isEmpty() ? '' : banner}${panel('Before the Month Is Closed', checks, { pad: false })}
       ${waitingLine('Waiting for an answer: exactly which checks stop a month from closing, what closing posts, and whether a closed month can be opened again.')}
       <h2 class="pt-2 text-sm font-semibold">Closed Months</h2>${list('closed', {
@@ -51,8 +51,8 @@ function viewYearEnd() {
     { title: 'Months of 2026 still open', count: f.openPeriod <= '202612' ? 1 : 0, blocks: true, detail: `${period.label(f.openPeriod)} is still open (${plural(closedCount, 'month')} closed).`, href: 'accounts/month-end' },
     { title: 'Documents not yet posted', count: docs.length, blocks: true, detail: 'Post or discard them.', href: 'accounts/documents' },
   ];
-  if (isEmpty()) return pageHeader('Year-End, 2026', f.name) + `<div class="${CARD}">${empty('list', 'Nothing to Close', 'The year-end figures appear once the fund has postings.')}</div>`;
-  return pageHeader('Year-End, 2026', `${f.name}: the year's surplus and the close of the year`, can('accounts.yearend', 'add') ? b('Close the Year', 'primary', 'disabled', 'lock') : '')
+  if (isEmpty()) return pageHeader('Year End Processing, 2026', f.name) + `<div class="${CARD}">${empty('list', 'Nothing to Close', 'The year-end figures appear once the fund has postings.')}</div>`;
+  return pageHeader('Year End Processing, 2026', `${f.name}: the year's surplus and the close of the year`, can('accounts.yearend', 'add') ? b('Update Year', 'primary', 'disabled', 'lock') : '')
     + tiles([tile('Income, 2026', naira(s.income), { icon: 'plus' }), tile('Expenses, 2026', naira(s.expense), { icon: 'check', tone: 'blue' }), tile('Surplus', naira(s.surplus), { icon: 'database', tone: 'primary', sub: 'Income less expenses, to date' })], 'grid-cols-3')
     + `<div class="space-y-4">${waitingLine('The entries year-end makes are still to be confirmed, so the year cannot be closed from this design yet.')}
       ${panel('Before the Year Is Closed', checks.map(checkRow).join(''), { pad: false })}

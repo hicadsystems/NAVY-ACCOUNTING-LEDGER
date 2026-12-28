@@ -1,0 +1,91 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "portrait",
+  "title": "CLAIM SUMMARY",
+  "ref": "SWS-1007",
+  "subtitle": "Welfare Schools Insurance Scheme  |  SCL-0001  |  Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "Name",
+      "value": "Agbaje Amara"
+    },
+    {
+      "label": "School",
+      "value": "NNSS Ojo"
+    },
+    {
+      "label": "Class",
+      "value": "JSS 1"
+    },
+    {
+      "label": "Claim Amount",
+      "value": "400000.00",
+      "kind": "money"
+    },
+    {
+      "label": "Paid to Date",
+      "value": "115000.00",
+      "kind": "money"
+    },
+    {
+      "label": "Left",
+      "value": "285000.00",
+      "kind": "money"
+    }
+  ],
+  "table": {
+    "columns": [
+      {
+        "label": "Date",
+        "key": "date",
+        "kind": "date",
+        "w": "13%"
+      },
+      {
+        "label": "Voucher No",
+        "key": "voucher",
+        "kind": "code",
+        "w": "20%"
+      },
+      {
+        "label": "Session",
+        "key": "session",
+        "w": "14%"
+      },
+      {
+        "label": "Term",
+        "key": "term",
+        "kind": "name"
+      },
+      {
+        "label": "Amount",
+        "key": "amount",
+        "kind": "money",
+        "nowrap": true,
+        "w": "18%"
+      }
+    ],
+    "rows": [
+      {
+        "date": "2026-07-01",
+        "voucher": "Brought in",
+        "session": "",
+        "term": "Before 01/07/2026",
+        "amount": "70000.00"
+      },
+      {
+        "date": "2026-10-20",
+        "voucher": "SWS-PV-0001",
+        "session": "2026/2027",
+        "term": "First Term",
+        "amount": "45000.00"
+      }
+    ],
+    "totals": {
+      "term": "Total",
+      "amount": "115000.00"
+    },
+    "empty": "No school fee has been paid from the claim."
+  }
+}

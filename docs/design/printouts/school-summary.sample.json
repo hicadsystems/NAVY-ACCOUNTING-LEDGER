@@ -1,0 +1,172 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "portrait",
+  "title": "SCHOOL SUMMARY",
+  "subtitle": "Welfare Schools Insurance Scheme  |  Session 2026/2027  |  Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "Analysis Of",
+      "value": "Nigerian Navy Welfare Schools Insurance Scheme"
+    },
+    {
+      "label": "Academic Session",
+      "value": "2026/2027"
+    }
+  ],
+  "groups": [
+    {
+      "heading": "NNSS (Secondary)",
+      "columns": [
+        {
+          "label": "SN",
+          "kind": "index",
+          "w": "7%"
+        },
+        {
+          "label": "School",
+          "key": "name",
+          "kind": "name"
+        },
+        {
+          "label": "Strength",
+          "key": "strength",
+          "kind": "num",
+          "w": "18%"
+        },
+        {
+          "label": "No of Students on Insurance",
+          "key": "insured",
+          "kind": "num",
+          "w": "30%"
+        }
+      ],
+      "rows": [
+        {
+          "name": "NNSS Abeokuta",
+          "strength": "610",
+          "insured": "5"
+        },
+        {
+          "name": "NNSS Calabar",
+          "strength": "540",
+          "insured": "5"
+        },
+        {
+          "name": "NNSS Imeri",
+          "strength": "310",
+          "insured": "5"
+        },
+        {
+          "name": "NNSS Kuje",
+          "strength": "290",
+          "insured": "3"
+        },
+        {
+          "name": "NNSS Ogbomoso",
+          "strength": "420",
+          "insured": "4"
+        },
+        {
+          "name": "NNSS Ojo",
+          "strength": "1240",
+          "insured": "10"
+        },
+        {
+          "name": "NNSS Okura",
+          "strength": "260",
+          "insured": "3"
+        },
+        {
+          "name": "NNSS Port Harcourt",
+          "strength": "780",
+          "insured": "5"
+        }
+      ],
+      "totals": {
+        "name": "Total",
+        "strength": "4450",
+        "insured": "40"
+      }
+    },
+    {
+      "heading": "NNPS (Primary)",
+      "columns": [
+        {
+          "label": "SN",
+          "kind": "index",
+          "w": "7%"
+        },
+        {
+          "label": "School",
+          "key": "name",
+          "kind": "name"
+        },
+        {
+          "label": "Strength",
+          "key": "strength",
+          "kind": "num",
+          "w": "18%"
+        },
+        {
+          "label": "No of Students on Insurance",
+          "key": "insured",
+          "kind": "num",
+          "w": "30%"
+        }
+      ],
+      "rows": [
+        {
+          "name": "NNPS Borikiri",
+          "strength": "330",
+          "insured": "3"
+        },
+        {
+          "name": "NNPS Calabar",
+          "strength": "380",
+          "insured": "4"
+        },
+        {
+          "name": "NNPS Kuje",
+          "strength": "220",
+          "insured": "2"
+        },
+        {
+          "name": "NNPS Mobil Road",
+          "strength": "460",
+          "insured": "4"
+        },
+        {
+          "name": "NNPS Oghara",
+          "strength": "180",
+          "insured": "2"
+        },
+        {
+          "name": "NNPS Ojo",
+          "strength": "980",
+          "insured": "9"
+        },
+        {
+          "name": "NNPS Okokomaiko",
+          "strength": "520",
+          "insured": "6"
+        },
+        {
+          "name": "NNPS Onne",
+          "strength": "240",
+          "insured": "3"
+        },
+        {
+          "name": "NNPS Pathfinder",
+          "strength": "210",
+          "insured": "3"
+        }
+      ],
+      "totals": {
+        "name": "Total",
+        "strength": "3520",
+        "insured": "36"
+      }
+    }
+  ]
+}

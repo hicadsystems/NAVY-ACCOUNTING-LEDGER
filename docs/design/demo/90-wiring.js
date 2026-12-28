@@ -126,6 +126,8 @@ document.addEventListener('change', (e) => {
 document.addEventListener('submit', (e) => { if (e.target.id === 'confirm-form') { e.preventDefault(); confirmGo(); } });
 
 function start() {
+  // the walkthrough reads the books through this, to prove what an action did and did not post
+  window.ledgerDemo = { BOOK, trialBalance, loanBalance };
   const q = new URLSearchParams(location.search);
   if (q.get('user')) signInAs(q.get('user'));
   if (BOOK.fund(q.get('fund'))) state.fund = q.get('fund');

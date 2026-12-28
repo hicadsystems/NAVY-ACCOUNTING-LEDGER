@@ -2,7 +2,7 @@
  * What the printouts of loans, claims, NAVIP, investments and the statements are given: [template, data].
  * Pure, like 07-print-data.js, and used by the screens and by printouts/make-samples.js alike.
  */
-const count = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
+const counted = (n, one) => `${n} ${n === 1 ? one : `${one}s`}`;
 const moneyCol = (label, key, w) => ({ label, key, kind: 'money', nowrap: true, w });
 const nil = (v) => (v ? money.toDecimal(v) : '');
 const signed = (role, name = '') => ({ role, name });
@@ -31,7 +31,7 @@ function loanApprovalData(book, l) {
   return ['loan-approval', {
     title: 'LOAN APPROVAL', ref: applicationNo(book, l), subtitle: `${book.fund(l.fund).name}  |  Printed ${printedOn}`,
     facts: [...loanFacts(book, l), fact('Approved On', l.approvedOn, { kind: 'date' }), fact('Paid Out', ['paid', 'repaid', 'reversed'].includes(l.status) ? l.paidOn : '', { kind: 'date' })],
-    text: `A ${loanType(l.type).name} of ${naira(l.amount)} to ${memberFull(m)}, ${m.svc}, is approved. ${naira(l.total)} is to be repaid in ${count(l.months, 'month')} of ${naira(l.monthly)}, taken from pay from the month after the loan is paid.`,
+    text: `${/^[AEIOU]/.test(loanType(l.type).name) ? 'An' : 'A'} ${loanType(l.type).name} of ${naira(l.amount)} to ${memberFull(m)}, ${m.svc}, is approved. ${naira(l.total)} is to be repaid in ${counted(l.months, 'month')} of ${naira(l.monthly)}, taken from pay from the month after the loan is paid.`,
     signatures: [signed('Entered By', userName(l.enteredBy)), signed('Approved By', userName(l.approvedBy)), signed('Received By')],
   }];
 }
@@ -46,15 +46,17 @@ function scheduleData(book, l) {
       rows: rows.map((r) => ({ month: r.month ? period.label(r.month) : `Month ${r.n}`, opening: dec(r.opening), principal: dec(r.principal), interest: dec(r.interest), deduction: dec(r.deduction), outstanding: dec(r.outstanding) })),
       totals: { month: 'Total', principal: dec(sum(rows, (r) => r.principal)), interest: dec(sum(rows, (r) => r.interest)), deduction: dec(sum(rows, (r) => r.deduction)) },
     },
+    note: l.total === l.monthly * BigInt(l.months) ? '' : `The total does not divide exactly by ${l.months}: ${naira(rows[rows.length - 1].outstanding)} is left after the last month, as in the old system. How it is collected waits for an answer.`,
   }];
 }
 
 function receivablesData(book, filter) {
   const rows = receivables(book, filter);
   return ['loan-receivables', {
-    title: 'LOAN RECEIVABLES', subtitle: `Printed ${printedOn}`,
+    title: 'LOAN RECEIVABLES', subtitle: `Printed ${printedOn}`, orientation: 'landscape',
     facts: [fact('Loan Type', filter.type ? loanType(filter.type).name : 'All'), fact('Batch', filter.batch || 'All'), fact('Shows', filter.outstanding ? 'Only those still owing' : 'All loans')],
     table: {
+      dense: true,
       columns: [{ label: 'No', kind: 'index', w: '3%' }, { label: 'Service No', key: 'svc', kind: 'code', w: '8%' }, { label: 'Name', key: 'name', kind: 'name' }, { label: 'Rank', key: 'rank', w: '4%' }, moneyCol('Principal', 'principal', '9%'), moneyCol('Interest', 'interest', '7%'), moneyCol('Total', 'total', '9%'), { label: 'Months', key: 'months', kind: 'num', w: '5%' }, moneyCol('Monthly', 'monthly', '8%'), { label: 'Paid', key: 'paid', kind: 'num', w: '4%' }, moneyCol('Repaid', 'repaid', '9%'), { label: 'Left', key: 'left', kind: 'num', w: '4%' }, moneyCol('Owed', 'balance', '9%')],
       rows: rows.map((r) => ({ svc: r.member.svc, name: memberName(r.member), rank: r.member.rank, principal: dec(r.principal), interest: dec(r.interest), total: dec(r.total), months: String(r.months), monthly: dec(r.monthly), paid: String(r.paid), repaid: dec(r.repaid), left: String(r.left), balance: dec(r.balance) })),
       totals: { name: 'Total', principal: dec(sum(rows, (r) => r.principal)), interest: dec(sum(rows, (r) => r.interest)), total: dec(sum(rows, (r) => r.total)), repaid: dec(sum(rows, (r) => r.repaid)), balance: dec(sum(rows, (r) => r.balance)) },
@@ -180,9 +182,9 @@ function registerData(book, fund) {
   const open = rows.filter((i) => i.status === 'running');
   return ['investment-register', {
     title: 'INVESTMENT REGISTER', subtitle: `${fund ? book.fund(fund).name : 'All Funds'}  |  Printed ${printedOn}`,
-    facts: [fact('Fund', fund ? book.fund(fund).name : 'All'), fact('Running', count(open.length, 'investment')), fact('Running Total', dec(sum(open, (i) => i.amount)), { kind: 'money' })],
+    facts: [fact('Fund', fund ? book.fund(fund).name : 'All'), fact('Running', counted(open.length, 'investment')), fact('Running Total', dec(sum(open, (i) => i.amount)), { kind: 'money' })],
     table: {
-      columns: [{ label: 'No', kind: 'index', w: '3%' }, { label: 'Voucher', key: 'voucher', kind: 'code', w: '9%' }, { label: 'Type', key: 'type', w: '8%' }, { label: 'Bank or Company', key: 'name', kind: 'name' }, { label: 'Fund', key: 'fund', w: '9%' }, { label: 'Placed', key: 'date', kind: 'date', w: '8%' }, { label: 'Due', key: 'due', kind: 'date', w: '8%' }, { label: 'Days', key: 'days', kind: 'num', w: '4%' }, { label: 'Rate', key: 'rate', w: '5%' }, moneyCol('Amount', 'amount', '11%'), moneyCol('Interest', 'interest', '9%'), { label: 'Status', key: 'status', w: '8%' }],
+      columns: [{ label: 'No', kind: 'index', w: '3%' }, { label: 'Voucher', key: 'voucher', kind: 'code', w: '9%' }, { label: 'Type', key: 'type', w: '8%' }, { label: 'Bank or Company', key: 'name', kind: 'name' }, { label: 'Fund', key: 'fund', w: '9%' }, { label: 'Placed', key: 'date', kind: 'date', w: '8%' }, { label: 'Due', key: 'due', kind: 'date', w: '8%' }, { label: 'Days', key: 'days', kind: 'num', w: '4%' }, { label: 'Rate', key: 'rate', w: '6%', nowrap: true }, moneyCol('Amount', 'amount', '11%'), moneyCol('Interest', 'interest', '9%'), { label: 'Status', key: 'status', w: '8%' }],
       rows: rows.map((i) => ({ voucher: i.voucher, type: i.kind === 'money' ? 'Money Market' : 'Capital Market', name: investName(i), fund: book.fund(i.fund).name, date: i.date, due: i.due, days: i.days ? String(i.days) : '', rate: i.rate ? `${i.rate}%` : '', amount: dec(i.amount), interest: i.interest === null ? '' : dec(i.interest), status: INVEST_STATUS[i.status] })),
       totals: { name: 'Total Running', amount: dec(sum(open, (i) => i.amount)) }, empty: 'No investment.',
     },

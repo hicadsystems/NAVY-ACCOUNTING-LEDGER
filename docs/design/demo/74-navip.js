@@ -25,7 +25,7 @@ function viewNavip() {
 function viewNavipRecord(id) {
   const rec = navipRec(id);
   const m = BOOK.member(id);
-  if (!rec || !m) return backLink('navip', 'NAVIP') + `<div class="${CARD}">${empty('shield-user', 'No NAVIP Record', 'This member has none yet.')}<div class="flex justify-center pb-8">${m ? bIf('navip.records', 'add', 'Enter the Dates', 'primary', `data-act="nv-edit" data-id="${m.id}"`, 'plus') : ''}</div></div>`;
+  if (!rec || !m) return backLink('navip', 'NAVIP') + pageHeader(m ? `NAVIP · ${memberName(m)}` : 'NAVIP Record') + `<div class="${CARD}">${empty('shield-user', 'No NAVIP Record', 'This member has none yet.')}<div class="flex justify-center pb-8">${m ? bIf('navip.records', 'add', 'Enter the Dates', 'primary', `data-act="nv-edit" data-id="${m.id}"`, 'plus') : ''}</div></div>`;
   const s = navipSchedule(BOOK, rec);
   const byRank = claimCalc(BOOK, { type: 'NVP', member: m.id, date: TODAY });
   const claimed = BOOK.claims.find((c) => c.member === m.id && c.type === 'NVP' && !['rejected', 'reversed'].includes(c.status));

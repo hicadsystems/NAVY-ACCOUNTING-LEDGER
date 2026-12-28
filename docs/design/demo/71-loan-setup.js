@@ -144,7 +144,7 @@ function viewLoanReports() {
       + `<div class="w-36 min-w-0 phone:w-full"><label class="${LABEL}">From</label><input data-ui="lrFrom" name="ui-lrFrom" value="${esc(state.ui.lrFrom || '01/01/2025')}" class="${INPUT}" placeholder="dd/mm/yyyy" /></div><div class="w-36 min-w-0 phone:w-full"><label class="${LABEL}">To</label><input data-ui="lrTo" name="ui-lrTo" value="${esc(state.ui.lrTo || dmy(TODAY))}" class="${INPUT}" placeholder="dd/mm/yyyy" /></div>` : '',
   ].join('');
   const nt = LOAN_REPORT_NOTE[d.tab];
-  return pageHeader('Loan Reports', 'Receivables, summary, position, batch and register reports', d.rows.length ? b('Print', 'blue', 'data-act="lr-print"', 'printer') : '')
+  return pageHeader('Loan Reports', 'Receivables, summary, position, batch and register reports', d.rows.length ? b('Print', 'blue', 'data-act="lr-print"', 'printer') + b('Excel', 'outline', 'data-act="download" data-what="the report as a spreadsheet"', 'download') : '')
     + inTabs('lrTab', LOAN_REPORTS)
     + filterRow(filters)
     + list('loanReport', {

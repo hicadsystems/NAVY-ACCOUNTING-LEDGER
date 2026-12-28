@@ -91,13 +91,13 @@ function viewClaim(id) {
     + `<div class="mb-4 flex flex-wrap items-center gap-2">${claimPill(c)}${c.batch ? pill(`Batch ${c.batch}`, 'neutral') : ''}</div>`
     + (notes ? `<div class="mb-4 space-y-2">${notes}</div>` : '')
     + `<div class="grid grid-cols-5 items-start gap-4 phone:grid-cols-1">
-      <div class="col-span-3 min-w-0 space-y-4 phone:col-span-1">${panel('How the Amount Is Worked Out', calcView(c))}</div>
+      <div class="col-span-3 min-w-0 space-y-4 phone:col-span-1">${panel('How the Amount Is Worked Out', calcView(c))}
+      ${docs.length ? panel('Postings', docs.map((d) => rowLink(rowText(`${d.no} · ${fundName(d.fund)}`, `${dmy(d.date)} · ${DOC_STATUS[d.status][0]}`, naira(sum(d.lines, (x) => x.dr))), { act: 'doc-open', id: d.id })).join(''), { pad: false })
+    : c.status === 'rejected' || c.calc.due <= 0n ? '' : panel('What Paying It Posts', claimPostings(BOOK, c).map((p) => `<p class="mb-1 text-xs font-semibold text-muted-foreground">${esc(fundName(p.fund))}</p>${docLines(p.lines)}`).join('<div class="h-3"></div>'))}</div>
       <div class="col-span-2 min-w-0 space-y-4 phone:col-span-1">
         ${panel('The Claim', facts([['Member', { html: memberLink(m) }], ['Type', t.name], ['Reason', c.reason], ['Date', dmy(c.date)], ['Remarks', c.remark], ['Entered By', signedAt(c.enteredBy, c.enteredOn)], ['Approved By', signedAt(c.approvedBy, c.approvedOn)], ['Paid On', dmy(c.paidOn)]]))}
         ${panel('Tests', testLines(tests))}
         ${panel('Paid To', payeeView(c), { pad: false })}
-        ${docs.length ? panel('Postings', docs.map((d) => rowLink(rowText(`${d.no} · ${fundName(d.fund)}`, `${dmy(d.date)} · ${DOC_STATUS[d.status][0]}`, naira(sum(d.lines, (x) => x.dr))), { act: 'doc-open', id: d.id })).join(''), { pad: false })
-    : c.status === 'rejected' || c.calc.due <= 0n ? '' : panel('What Paying It Posts', claimPostings(BOOK, c).map((p) => `<p class="mb-1 text-xs font-semibold text-muted-foreground">${esc(fundName(p.fund))}</p>${docLines(p.lines)}`).join('<div class="h-3"></div>'))}
       </div></div>`;
 }
 

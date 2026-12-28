@@ -84,7 +84,7 @@ function viewLoan(id) {
     body = panel('Repayment Plan', `${l.from ? '' : `<p class="mb-3 text-sm text-muted-foreground">The months are set when the loan is paid: the first deduction is the month after.</p>`}${lineTable({
       columns: [['Month', (r) => (r.month ? period.label(r.month) : `Month ${r.n}`)], ['Owed Before (₦)', (r) => amount(r.opening), 'num'], ['Principal (₦)', (r) => amount(r.principal), 'num'], ['Interest (₦)', (r) => amount(r.interest) || '0.00', 'num'], ['Deducted (₦)', (r) => amount(r.deduction), 'num'], ['Owed After (₦)', (r) => amount(r.outstanding) || '0.00', 'num']],
       rows, phone: (r) => ({ title: r.month ? period.label(r.month) : `Month ${r.n}`, amounts: [['Deducted', amount(r.deduction)], ['Owed After', amount(r.outstanding) || '0.00']] }),
-    })}`, { actions: b('Print', 'ghost', `data-act="loan-print" data-id="${l.id}" data-what="schedule"`, 'printer') });
+    })}`, { actions: b('Excel', 'ghost', 'data-act="download" data-what="the schedule as a spreadsheet"', 'download') + b('Print', 'ghost', `data-act="loan-print" data-id="${l.id}" data-what="schedule"`, 'printer') });
   } else if (tab === 'received') {
     const reversalFor = (x) => BOOK.receipts.find((r) => r.kind === 'reversal' && r.loan === l.id && r.against === x.doc.id && r.status !== 'rejected');
     body = `<div class="space-y-4">${panel('Month by Month Since July 2026', lineTable({
@@ -95,7 +95,7 @@ function viewLoan(id) {
       const rev = x.amount > 0n ? reversalFor(x) : null;
       const can_ = x.amount > 0n && !rev && can('loans.repayments', 'add');
       return `<div class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-2.5 last:border-0"><span class="min-w-0 flex-1"><b class="block text-sm font-semibold">${naira(x.amount < 0n ? -x.amount : x.amount)}${x.amount < 0n ? ' reversed' : ''}</b><span class="block text-xs text-muted-foreground">${dmy(x.date)} · ${esc(x.doc.no)} · ${esc(x.doc.kind === 'payroll' ? `Payroll, ${period.label(x.period)}` : x.doc.narration)}</span></span>${rev ? pill(rev.status === 'waiting' ? 'Reversal Waiting' : 'Reversed', 'warning') : ''}${can_ ? b('Reverse', 'ghost', `data-act="repay-reverse" data-id="${l.id}" data-doc="${x.doc.id}"`, 'rotate-ccw') : ''}</div>`;
-    }).join('') : empty('database', 'Nothing Received Yet', 'Payroll deductions and counter payments show here.'), { pad: false })}
+    }).join('') : empty('database', 'Nothing Received Yet', 'Payroll deductions and counter payments show here.'), { pad: false, actions: s.received.length ? b('Repayment Card', 'ghost', `data-act="card-print" data-id="${l.id}"`, 'printer') : '' })}
     ${waitingBanner(BOOK.receipts.filter((r) => r.loan === l.id && r.status === 'waiting'))}
     ${openRule('LN9', 'A short month is not added to the next one, and money received goes to this loan’s instalment first. Whether part of a payment goes to interest first is not known.')}</div>`;
   } else {
@@ -380,6 +380,18 @@ Object.assign(PART_ACT, {
     const l = loanById(el.dataset.id);
     const [title, data] = { application: ['Loan Application', loanApplicationData], approval: ['Loan Approval', loanApprovalData], schedule: ['Repayment Schedule', scheduleData] }[el.dataset.what];
     showPdf(title, ...data(BOOK, l));
+  },
+  // the old repayment card listed rows of the schedule; this one lists what was received
+  'card-print': (el) => {
+    const l = loanById(el.dataset.id);
+    const m = BOOK.member(l.member);
+    const s = loanState(BOOK, l);
+    let owed = l.opening !== null ? l.opening : l.total;
+    const rows = s.received.map((x) => { owed -= x.amount; return [dmy(x.date), period.label(x.period), x.doc.no, amount(x.amount), amount(owed) || '0.00']; });
+    printList('Repayment Card', [['Date'], ['Month'], ['Document', 'code'], ['Received', 'num'], ['Owed After', 'num']], rows, [
+      { label: 'Name', value: memberFull(m) }, { label: 'Service Number', value: m.svc }, { label: 'Loan Type', value: loanType(l.type).name }, { label: 'Application', value: applicationNo(BOOK, l) },
+      { label: 'To Be Repaid', value: naira(l.total) }, ...(l.opening !== null ? [{ label: 'Owed at 30/06/2026', value: naira(l.opening) }] : []), { label: 'Still Owed', value: naira(s.balance) },
+    ]);
   },
   'loan-list-print': () => printList('Loans', [['Application', 'code'], ['Service No', 'code'], ['Name'], ['Loan'], ['Amount', 'num'], ['Balance', 'num'], ['Status']], BOOK.loans.map((l) => { const m = BOOK.member(l.member); return [applicationNo(BOOK, l), m.svc, memberName(m), loanType(l.type).name, amount(l.amount), amount(loanBalance(BOOK, l)), LOAN_STATUS[l.status].label]; })),
   'repay-print': (el) => {

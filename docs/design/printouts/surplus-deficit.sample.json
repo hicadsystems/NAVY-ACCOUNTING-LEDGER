@@ -1,0 +1,126 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "portrait",
+  "title": "SURPLUS AND DEFICIT",
+  "subtitle": "NAVIP  |  Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "Fund",
+      "value": "NAVIP"
+    },
+    {
+      "label": "Shows",
+      "value": "Year to date"
+    },
+    {
+      "label": "Month",
+      "value": "December 2026"
+    }
+  ],
+  "groups": [
+    {
+      "heading": "Income",
+      "columns": [
+        {
+          "label": "Line",
+          "key": "name",
+          "kind": "name"
+        },
+        {
+          "label": "To December 2026",
+          "key": "now",
+          "kind": "money",
+          "nowrap": true,
+          "w": "22%"
+        },
+        {
+          "label": "To December 2025",
+          "key": "before",
+          "kind": "money",
+          "nowrap": true,
+          "w": "22%"
+        }
+      ],
+      "rows": [
+        {
+          "name": "Investment Income",
+          "now": "612702.25",
+          "before": "1098000.00"
+        }
+      ],
+      "totals": {
+        "name": "Total Income",
+        "now": "612702.25",
+        "before": "1098000.00"
+      },
+      "empty": "Nothing."
+    },
+    {
+      "heading": "Expenses",
+      "columns": [
+        {
+          "label": "Line",
+          "key": "name",
+          "kind": "name"
+        },
+        {
+          "label": "To December 2026",
+          "key": "now",
+          "kind": "money",
+          "nowrap": true,
+          "w": "22%"
+        },
+        {
+          "label": "To December 2025",
+          "key": "before",
+          "kind": "money",
+          "nowrap": true,
+          "w": "22%"
+        }
+      ],
+      "rows": [
+        {
+          "name": "Bank Charges",
+          "now": "15753.00",
+          "before": "30000.00"
+        },
+        {
+          "name": "Administrative Expenses",
+          "now": "85250.00",
+          "before": "100800.00"
+        }
+      ],
+      "totals": {
+        "name": "Total Expenses",
+        "now": "101003.00",
+        "before": "130800.00"
+      },
+      "empty": "Nothing."
+    }
+  ],
+  "summary": [
+    {
+      "label": "Surplus or Deficit, To December 2026",
+      "value": "₦511,699.25"
+    },
+    {
+      "label": "Surplus or Deficit, To December 2025",
+      "value": "₦967,200.00"
+    }
+  ],
+  "signatures": [
+    {
+      "role": "Prepared By",
+      "name": ""
+    },
+    {
+      "role": "Checked By",
+      "name": ""
+    },
+    {
+      "role": "Approved By",
+      "name": ""
+    }
+  ]
+}

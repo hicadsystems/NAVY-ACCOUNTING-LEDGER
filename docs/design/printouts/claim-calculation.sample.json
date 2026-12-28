@@ -1,0 +1,122 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "portrait",
+  "title": "CLAIM CALCULATION",
+  "ref": "CLM-2612-0002",
+  "subtitle": "NAVIP Claim  |  Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "Name",
+      "value": "Odili Emeka"
+    },
+    {
+      "label": "Service Number",
+      "value": "NN/9029"
+    },
+    {
+      "label": "Rank",
+      "value": "Leading Seaman"
+    },
+    {
+      "label": "Claim Type",
+      "value": "NAVIP Claim"
+    },
+    {
+      "label": "Reason",
+      "value": "Leaving the service"
+    },
+    {
+      "label": "Date",
+      "value": "2026-12-21",
+      "kind": "date"
+    },
+    {
+      "label": "Status",
+      "value": "Waiting for Approval"
+    },
+    {
+      "label": "Amount Due",
+      "value": "111666.67",
+      "kind": "money",
+      "nowrap": true
+    }
+  ],
+  "table": {
+    "columns": [
+      {
+        "label": "Item",
+        "key": "item",
+        "kind": "name",
+        "w": "38%"
+      },
+      {
+        "label": "How",
+        "key": "detail"
+      },
+      {
+        "label": "Amount",
+        "key": "amount",
+        "kind": "money",
+        "nowrap": true,
+        "w": "18%"
+      }
+    ],
+    "rows": [
+      {
+        "group": "1. Amount for Leading Seaman"
+      },
+      {
+        "item": "NAVIP Claim, amounts from January 2026",
+        "detail": "",
+        "amount": "180000.00"
+      },
+      {
+        "item": "Amount",
+        "detail": "",
+        "amount": "180000.00"
+      },
+      {
+        "group": "2. Add 10%"
+      },
+      {
+        "item": "10% of ₦180,000.00",
+        "detail": "",
+        "amount": "18000.00"
+      },
+      {
+        "item": "Claim",
+        "detail": "",
+        "amount": "198000.00"
+      },
+      {
+        "group": "3. Less the Member’s Own Loans"
+      },
+      {
+        "item": "Emergency Loan · NN9029EL202610",
+        "detail": "Interest ₦3,000.00 + 10 of 12 months not paid. The ledger shows ₦85,833.34.",
+        "amount": "86333.33"
+      },
+      {
+        "item": "Loans",
+        "detail": "",
+        "amount": "86333.33"
+      }
+    ],
+    "totals": {
+      "item": "Amount Due",
+      "amount": "111666.67"
+    }
+  },
+  "note": "The rules used here wait for the accountants’ confirmation.",
+  "signatures": [
+    {
+      "role": "Prepared By",
+      "name": "Chinedu Okeke"
+    },
+    {
+      "role": "Checked By",
+      "name": ""
+    }
+  ]
+}

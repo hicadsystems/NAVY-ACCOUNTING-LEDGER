@@ -1,0 +1,85 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "portrait",
+  "title": "LOAN BATCH LIST",
+  "ref": "WL-2612",
+  "subtitle": "Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "Batch",
+      "value": "WL-2612"
+    },
+    {
+      "label": "Loans",
+      "value": "2"
+    }
+  ],
+  "table": {
+    "columns": [
+      {
+        "label": "No",
+        "kind": "index",
+        "w": "6%"
+      },
+      {
+        "label": "Rank",
+        "key": "rank",
+        "w": "8%"
+      },
+      {
+        "label": "Service No",
+        "key": "svc",
+        "kind": "code",
+        "w": "14%"
+      },
+      {
+        "label": "Name",
+        "key": "name",
+        "kind": "name"
+      },
+      {
+        "label": "Amount",
+        "key": "amount",
+        "kind": "money",
+        "nowrap": true,
+        "w": "18%"
+      },
+      {
+        "label": "Status",
+        "key": "status",
+        "w": "20%"
+      }
+    ],
+    "rows": [
+      {
+        "rank": "LCDR",
+        "svc": "NN/9007",
+        "name": "Anyanwu Tola",
+        "amount": "500000.00",
+        "status": "Payment Waiting"
+      },
+      {
+        "rank": "LS",
+        "svc": "NN/9034",
+        "name": "Olatunji Peter",
+        "amount": "150000.00",
+        "status": "Payment Waiting"
+      }
+    ],
+    "totals": {
+      "name": "Total",
+      "amount": "650000.00"
+    }
+  },
+  "signatures": [
+    {
+      "role": "Prepared By",
+      "name": ""
+    },
+    {
+      "role": "Approved By",
+      "name": ""
+    }
+  ]
+}

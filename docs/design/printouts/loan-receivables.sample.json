@@ -1,0 +1,258 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "landscape",
+  "title": "LOAN RECEIVABLES",
+  "subtitle": "Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "Loan Type",
+      "value": "All"
+    },
+    {
+      "label": "Batch",
+      "value": "All"
+    },
+    {
+      "label": "Shows",
+      "value": "All loans"
+    }
+  ],
+  "table": {
+    "dense": true,
+    "columns": [
+      {
+        "label": "No",
+        "kind": "index",
+        "w": "3%"
+      },
+      {
+        "label": "Service No",
+        "key": "svc",
+        "kind": "code",
+        "w": "8%"
+      },
+      {
+        "label": "Name",
+        "key": "name",
+        "kind": "name"
+      },
+      {
+        "label": "Rank",
+        "key": "rank",
+        "w": "4%"
+      },
+      {
+        "label": "Principal",
+        "key": "principal",
+        "kind": "money",
+        "nowrap": true,
+        "w": "9%"
+      },
+      {
+        "label": "Interest",
+        "key": "interest",
+        "kind": "money",
+        "nowrap": true,
+        "w": "7%"
+      },
+      {
+        "label": "Total",
+        "key": "total",
+        "kind": "money",
+        "nowrap": true,
+        "w": "9%"
+      },
+      {
+        "label": "Months",
+        "key": "months",
+        "kind": "num",
+        "w": "5%"
+      },
+      {
+        "label": "Monthly",
+        "key": "monthly",
+        "kind": "money",
+        "nowrap": true,
+        "w": "8%"
+      },
+      {
+        "label": "Paid",
+        "key": "paid",
+        "kind": "num",
+        "w": "4%"
+      },
+      {
+        "label": "Repaid",
+        "key": "repaid",
+        "kind": "money",
+        "nowrap": true,
+        "w": "9%"
+      },
+      {
+        "label": "Left",
+        "key": "left",
+        "kind": "num",
+        "w": "4%"
+      },
+      {
+        "label": "Owed",
+        "key": "balance",
+        "kind": "money",
+        "nowrap": true,
+        "w": "9%"
+      }
+    ],
+    "rows": [
+      {
+        "svc": "NN/9002",
+        "name": "Adewale Halima",
+        "rank": "SLT",
+        "principal": "600000.00",
+        "interest": "0.00",
+        "total": "600000.00",
+        "months": "24",
+        "monthly": "25000.00",
+        "paid": "15",
+        "repaid": "375000.00",
+        "left": "9",
+        "balance": "225000.00"
+      },
+      {
+        "svc": "NN/9006",
+        "name": "Adebayo Funmilayo",
+        "rank": "LCDR",
+        "principal": "480000.00",
+        "interest": "0.00",
+        "total": "480000.00",
+        "months": "24",
+        "monthly": "20000.00",
+        "paid": "11",
+        "repaid": "220000.00",
+        "left": "13",
+        "balance": "260000.00"
+      },
+      {
+        "svc": "NN/9014",
+        "name": "Eze Umaru",
+        "rank": "WO",
+        "principal": "360000.00",
+        "interest": "0.00",
+        "total": "360000.00",
+        "months": "24",
+        "monthly": "15000.00",
+        "paid": "10",
+        "repaid": "150000.00",
+        "left": "14",
+        "balance": "210000.00"
+      },
+      {
+        "svc": "NN/9020",
+        "name": "Ikpe Nkem",
+        "rank": "PO",
+        "principal": "240000.00",
+        "interest": "0.00",
+        "total": "240000.00",
+        "months": "24",
+        "monthly": "10000.00",
+        "paid": "13",
+        "repaid": "137500.00",
+        "left": "11",
+        "balance": "102500.00"
+      },
+      {
+        "svc": "NN/9023",
+        "name": "Lawal Kemi",
+        "rank": "LS",
+        "principal": "240000.00",
+        "interest": "0.00",
+        "total": "240000.00",
+        "months": "24",
+        "monthly": "10000.00",
+        "paid": "9",
+        "repaid": "95000.00",
+        "left": "15",
+        "balance": "145000.00"
+      },
+      {
+        "svc": "NN/9027",
+        "name": "Nwosu Ola",
+        "rank": "PO",
+        "principal": "180000.00",
+        "interest": "0.00",
+        "total": "180000.00",
+        "months": "24",
+        "monthly": "7500.00",
+        "paid": "13",
+        "repaid": "97500.00",
+        "left": "11",
+        "balance": "82500.00"
+      },
+      {
+        "svc": "NN/9032",
+        "name": "Okafor Bitrus",
+        "rank": "AB",
+        "principal": "120000.00",
+        "interest": "0.00",
+        "total": "120000.00",
+        "months": "24",
+        "monthly": "5000.00",
+        "paid": "1",
+        "repaid": "5000.00",
+        "left": "23",
+        "balance": "115000.00"
+      },
+      {
+        "svc": "NN/9036",
+        "name": "Oshodi Fatima",
+        "rank": "AB",
+        "principal": "96000.00",
+        "interest": "0.00",
+        "total": "96000.00",
+        "months": "24",
+        "monthly": "4000.00",
+        "paid": "1",
+        "repaid": "4000.00",
+        "left": "23",
+        "balance": "92000.00"
+      },
+      {
+        "svc": "NN/9029",
+        "name": "Odili Emeka",
+        "rank": "LS",
+        "principal": "100000.00",
+        "interest": "3000.00",
+        "total": "103000.00",
+        "months": "12",
+        "monthly": "8583.33",
+        "paid": "2",
+        "repaid": "17166.66",
+        "left": "10",
+        "balance": "85833.34"
+      },
+      {
+        "svc": "NN/9013",
+        "name": "Ekanem Mohammed",
+        "rank": "WO",
+        "principal": "60000.00",
+        "interest": "0.00",
+        "total": "60000.00",
+        "months": "12",
+        "monthly": "5000.00",
+        "paid": "12",
+        "repaid": "60000.00",
+        "left": "0",
+        "balance": "0.00"
+      }
+    ],
+    "totals": {
+      "name": "Total",
+      "principal": "2476000.00",
+      "interest": "3000.00",
+      "total": "2479000.00",
+      "repaid": "1161166.66",
+      "balance": "1317833.34"
+    },
+    "empty": "No loan fits."
+  }
+}

@@ -5,8 +5,10 @@
  * Walks through the design demo (demo.html, opened from the disk) with the Playwright installed on the machine:
  *
  *   npm run demo:build
- *   NODE_PATH=$(npm root -g) node docs/design/walkthrough.js            (1, 2 and 4 below)
- *   NODE_PATH=$(npm root -g) node docs/design/walkthrough.js buttons    (3: every button)
+ *   NODE_PATH=$(npm root -g) node docs/design/walkthrough.js <run>
+ *
+ * The runs are listed by running it with no name. Each drives one browser tab and takes under two minutes
+ * alone; "all" runs every one of them, as many at a time as the machine has cores.
  *
  * 1. Every page at 1440 and 390 px, light and dark: a heading, nothing scrolling sideways, nothing half filled in.
  * 2. Every page in its empty, loading, error and not-allowed states.
@@ -15,10 +17,12 @@
  *    drawn.
  * 4. The flows that carry the rules: the second person, Confirm It Is You, reversal, taking a payroll month in,
  *    the uploads, the printouts.
- * Any browser error fails it. SHOTS=<dir> saves a picture of each page. It is in two runs so that each one
- * finishes within five minutes.
+ * Any browser error fails it. SHOTS=<dir> saves a picture of each page. Every run prints its time and fails
+ * over five minutes.
  */
+const { execFile } = require('child_process');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const { chromium } = require('playwright');
@@ -34,18 +38,23 @@ const STATES = ['empty', 'loading', 'error', 'denied'];
 
 const batch = (pick) => BOOK.batches.find(pick).id;
 const december = (source, cls) => batch((x) => x.period === '202612' && x.source === source && x.cls === cls);
-const ROUTES = [
+const BOOKS_ROUTES = [
   'dashboard',
   ...['documents', 'chart', 'history', 'trial-balance', 'opening', 'month-end', 'year-end', 'funds'].map((s) => `accounts/${s}`),
-  'members', 'members/1', 'members/2', 'members/18', 'members/refresh', 'profile',
+  'members', 'members/1', 'members/2', 'members/5', 'members/18', 'members/refresh', 'profile',
   ...['monthly', 'discrepancies', 'rates'].map((s) => `contributions/${s}`),
   'payroll/months', 'payroll/codes',
   `payroll/batch/${december('navy', 1)}`, `payroll/batch/${december('navy', 2)}`, `payroll/batch/${december('navy', 3)}`, `payroll/batch/${december('ippis', 3)}`,
   `payroll/batch/${batch((x) => x.correction)}`, `payroll/batch/${batch((x) => x.withdrawn)}`,
-  'loans', 'claims', 'navip', 'investments', 'school', 'reports',
-  'tables/rank', 'tables/bank', 'tables/states',
+  'school', 'tables/rank', 'tables/bank', 'tables/states',
   'admin/users', 'admin/roles', 'admin/password', 'admin/audit', 'admin/settings',
 ];
+// one loan of each kind of status, one claim of each kind, one NAVIP record
+const loanAt = (status) => `loans/${BOOK.loans.find((l) => l.status === status).id}`;
+const LOAN_ROUTES = ['loans', 'loans/payments', 'loans/repayments', 'loans/types', 'loans/reports', ...['paid', 'waiting', 'failed', 'approved', 'paying', 'rejected', 'repaid'].map(loanAt)];
+const CLAIM_ROUTES = ['claims', 'claims/payments', 'claims/types', 'claims/reports', ...BOOK.claims.map((c) => `claims/${c.id}`), 'navip', 'navip/schedule', 'navip/amounts', `navip/${BOOK.navip[0].member}`];
+const INVEST_ROUTES = ['investments', 'investments/shares', 'reports', 'reports/balance-sheet', 'reports/surplus'];
+const ROUTES = [...BOOKS_ROUTES, ...LOAN_ROUTES, ...CLAIM_ROUTES, ...INVEST_ROUTES];
 
 let passes = 0;
 const failures = [];
@@ -98,7 +107,7 @@ async function looksRight(tab, label) {
 // both widths (and themes) walk side by side, to stay inside the time allowed
 async function pages(browser) {
   const looks = Object.keys(WIDTHS).flatMap((width) => ['light', 'dark'].map((theme) => [width, theme]));
-  await Promise.all(looks.map(async ([width, theme]) => {
+  for (const [width, theme] of looks) {
     const tab = await open(browser, width, theme);
     for (const route of ROUTES) {
       await go(tab, route);
@@ -106,21 +115,19 @@ async function pages(browser) {
       if (SHOTS) await tab.page.screenshot({ path: path.join(SHOTS, `${route.replace(/\//g, '-')}-${width}-${theme}.png`) });
     }
     await tab.context.close();
-  }));
+  }
 }
 
-async function states(browser) {
-  await Promise.all(Object.keys(WIDTHS).map(async (width) => {
-    const tab = await open(browser, width, width === 'phone' ? 'dark' : 'light');
-    for (const route of ROUTES) {
-      for (const state of STATES) {
-        await go(tab, route, 'admin', `&state=${state}`);
-        await looksRight(tab, `${route} ${width} ${state}`);
-      }
+const states = (width) => async (browser) => {
+  const tab = await open(browser, width, width === 'phone' ? 'dark' : 'light');
+  for (const route of ROUTES) {
+    for (const state of STATES) {
+      await go(tab, route, 'admin', `&state=${state}`);
+      await looksRight(tab, `${route} ${width} ${state}`);
     }
-    await tab.context.close();
-  }));
-}
+  }
+  await tab.context.close();
+};
 
 // the buttons showing now, one of each kind: the dialog's if one is open, else the page's
 const buttons = (page) => page.evaluate(() => {
@@ -151,16 +158,15 @@ const tap = (page, selector) => page.evaluate((selector) => {
 // buttons that do the same wherever they are: pressed once in a run
 const SAME_EVERYWHERE = /data-act="(confirm-how|pdf-download|pdf-print|download|print-note|retry|fund-menu|fund-sheet)"/;
 
-async function everyButton(browser) {
-  const runs = [['accountant', 'desktop'], ['approver', 'desktop'], ['admin', 'desktop'], ['accountant', 'phone']];
+const everyButton = (all, user, width) => async (browser) => {
   // one static table is enough: they are one screen
-  const routes = ROUTES.filter((r) => !['tables/bank', 'tables/states'].includes(r));
-  await Promise.all(runs.map(async ([user, width]) => {
+  const routes = all.filter((r) => !['tables/bank', 'tables/states'].includes(r));
     const tab = await open(browser, width);
     const done = new Set();
     let tried = 0;
     // the Administrator may open everything, so only what the others cannot is pressed again as them
-    for (const route of routes.filter((r) => user !== 'admin' || r.startsWith('admin/') || r === 'tables/rank')) {
+    // (in the modules of this package the Administrator also types and approves nothing of their own, so all are pressed)
+    for (const route of routes.filter((r) => user !== 'admin' || r.startsWith('admin/') || r === 'tables/rank' || !BOOKS_ROUTES.includes(r))) {
       const queue = [[]];
       while (queue.length) {
         const steps = queue.shift();
@@ -187,13 +193,16 @@ async function everyButton(browser) {
     await tab.context.close();
     check(tried > 10, `${user} ${width}: the buttons were pressed`, String(tried));
     console.log(`  ${user} ${width}: ${tried} button paths pressed, done at ${seconds()}s`);
-  }));
-}
+};
 
 // ---- the flows ---------------------------------------------------------------------------------------------
 const text = (tab, selector) => tab.page.locator(selector).innerText();
 const has = async (tab, selector, pattern, label) => {
-  const found = await text(tab, selector).catch(() => '');
+  let found = await text(tab, selector).catch(() => '');
+  for (let i = 0; i < 40 && !pattern.test(found); i += 1) {
+    await tab.page.waitForTimeout(100);
+    found = await text(tab, selector).catch(() => '');
+  }
   check(pattern.test(found), label, `looked for ${pattern} in "${found.slice(0, 160).replace(/\s+/g, ' ')}"`);
 };
 const view = (tab, pattern, label) => has(tab, '#view', pattern, label);
@@ -216,6 +225,11 @@ async function signInAgain(tab, user, route) {
   await tab.page.locator('#password').press('Enter');
   await tab.page.evaluate((route) => { location.hash = `#${route}`; }, route);
   await tab.page.waitForSelector('#view h1');
+}
+// another page, keeping what has been done so far (go() starts afresh)
+async function move(tab, route) {
+  await tab.page.evaluate((route) => { location.hash = `#${route}`; }, route);
+  await tab.page.waitForTimeout(150);
 }
 // the month is chosen in the app's own drop-down
 const chooseMonth = async (tab, key, month) => {
@@ -405,8 +419,13 @@ async function people(browser) {
   await page.locator('#dialog [name="settle"]').first().check();
   await page.fill('#dialog [name="reason"]', 'Same person, seen in payroll');
   await act(tab, 'settle-go');
+  await view(tab, /Proposed: the same person[\s\S]*Another person must approve it/, 'a settlement is proposed, and its proposer cannot approve it');
+  check(await page.locator('#view [data-act="settle-approve"]:not([disabled])').count() === 0, 'the proposer has no approve button');
+  await signInAgain(tab, 'approver', 'members/refresh');
+  await act(tab, 'settle-approve');
   await confirmIt(tab);
-  await view(tab, /Nothing to Settle/, 'the number is settled');
+  await view(tab, /Settled as the same person[\s\S]*approved by Funmilayo/, 'a second person settles the number');
+  await signInAgain(tab, 'admin', 'members/refresh');
   await act(tab, 'refresh-now');
   await act(tab, 'ask-go');
   await page.waitForTimeout(1500);
@@ -477,15 +496,299 @@ async function people(browser) {
   await tab.context.close();
 }
 
+// ---- the flows of loans, claims, beneficiaries, NAVIP, investments and reports -----------------------------
+const count_ = (tab, selector) => tab.page.locator(selector).count();
+const pickMemberIn = async (tab, svc) => {
+  await tab.page.locator('#dialog [data-pick-input]').first().fill(svc);
+  await press(tab.page, `#dialog [data-act="pick"][data-title^="${svc}"]`);
+  await tab.page.waitForTimeout(150);
+};
+const svcOf = (id) => BOOK.member(id).svc;
+// a drop-down of the app's own kind, inside a dialog
+const choose = async (tab, name, label) => {
+  await press(tab.page, `#dialog .custom-dropdown-wrapper[name="${name}"] input[role="combobox"]`);
+  await press(tab.page, `.cdd-open .custom-dropdown-item:has-text("${label}")`);
+  await tab.page.waitForTimeout(150);
+};
+
+async function benefitFlows(browser) {
+  const tab = await open(browser, 'desktop');
+  const { page } = tab;
+  const books = () => page.evaluate(() => { const { BOOK: b } = window.ledgerDemo; return [b.docs.length, b.loans.length, b.claims.length]; });
+
+  // a new application changes no balance, and its tests are shown one by one
+  await go(tab, 'loans', 'loans');
+  const before = await books();
+  await act(tab, 'loan-new');
+  await pickMemberIn(tab, svcOf(3));
+  await choose(tab, 'la-type', 'Emergency Loan');
+  await page.fill('#dialog [name="la-amount"]', '50,000.00');
+  await press(page, '#dialog button[data-act="loan-check"]');
+  await dialog(tab, /To Be Repaid[\s\S]*Each Month/i, 'the terms are worked out before it is sent');
+  await dialog(tab, /Passes|Fails|Note/, 'each test says what it found');
+  await act(tab, 'loan-save');
+  await toasted(tab, /No balance changed/, 'an application changes no balance');
+  const after = await books();
+  check(after[0] === before[0] && after[1] === before[1] + 1, 'one loan is added and nothing is posted', `${before} then ${after}`);
+
+  // a file with mistakes lists them and saves nothing
+  await act(tab, 'loan-upload');
+  await act(tab, 'loan-file', '[data-file="bad"]');
+  await dialog(tab, /with mistakes\. Nothing is saved/, 'a bad file of applications saves nothing');
+  check(await count_(tab, '#dialog [data-act="loan-load"]') === 0, 'and offers no way to save it');
+  check((await books())[1] === after[1], 'no loan was added by the bad file');
+  await press(page, '#dialog [data-act="loan-upload"]');
+  await act(tab, 'loan-file', '[data-file="good"]');
+  await act(tab, 'loan-load');
+  check((await books())[1] === after[1] + 3, 'a good file saves every row');
+
+  // two people; and never one's own
+  await go(tab, 'loans/16', 'approver');
+  await view(tab, /your own member record/i, 'own loan: says why it cannot be approved');
+  check(await count_(tab, '#view [data-act="loan-approve"]:not([disabled])') === 0, 'own loan cannot be approved');
+  await go(tab, 'loans/10', 'approver');
+  await act(tab, 'loan-approve');
+  await confirmIt(tab);
+  await view(tab, /Approved, Not Paid/, 'a second person approves the application');
+  check((await books())[0] === before[0], 'approving an application posts nothing');
+
+  // approving a payment posts it at once; then it is reversed by two people
+  await go(tab, 'loans/payments', 'approver');
+  await act(tab, 'pay-open', '[data-id="4"]');
+  await dialog(tab, /What Approval Posts/, 'the posting is shown before it is made');
+  const docsBefore = (await books())[0];
+  await act(tab, 'pay-approve');
+  await confirmIt(tab);
+  await toasted(tab, /Approved and posted/, 'approval of a payment posts it');
+  check((await books())[0] > docsBefore, 'documents were posted');
+  await move(tab, 'loans/13');
+  await view(tab, /Being Repaid/, 'the loan is now being repaid');
+
+  // the payment is reversed: proposed by one, approved by another
+  await signInAgain(tab, 'loans', 'loans/13');
+  await act(tab, 'pay-reverse');
+  await page.fill('#dialog textarea', 'Cheque was not issued');
+  await act(tab, 'ask-go');
+  await signInAgain(tab, 'approver', 'loans/payments');
+  await act(tab, 'pay-open', '[data-id="4"]');
+  await act(tab, 'pay-reverse-approve');
+  await confirmIt(tab);
+  await toasted(tab, /Reversal approved and posted/, 'a payment is reversed by two people');
+  check(await page.evaluate(() => { const { BOOK: b, trialBalance: tb } = window.ledgerDemo; return b.docs.some((d) => d.reversalOf) && b.funds.every((f) => { const t = tb(b, f.id, '202612', 'all', ''); return t.debit === t.credit; }); }), 'the books still agree after the reversal');
+
+  // repayments: short, missed and matched by the month; a counter payment waits for a second person
+  await go(tab, 'loans/repayments', 'loans');
+  await view(tab, /Due[\s\S]*Received[\s\S]*Short or Missed/i, 'repayments are totalled for the month');
+  await act(tab, 'receipt-upload');
+  await act(tab, 'receipt-file', '[data-file="bad"]');
+  await dialog(tab, /Nothing is saved until the whole file is right/, 'a bad file of repayments saves nothing');
+  await press(page, '#dialog [data-act="receipt-upload"]');
+  await act(tab, 'receipt-file', '[data-file="good"]');
+  await act(tab, 'receipt-load');
+  await view(tab, /Waiting for Approval/i, 'repayments wait for a second person');
+  await go(tab, 'loans/repayments', 'approver');
+  const owed = () => page.evaluate(() => { const { BOOK: b, loanBalance: owes } = window.ledgerDemo; return owes(b, b.loans.find((l) => l.id === b.receipts[0].loan)).toString(); });
+  const was = await owed();
+  await act(tab, 'receipt-approve');
+  await confirmIt(tab);
+  check(BigInt(await owed()) < BigInt(was), 'an approved repayment lowers what is owed');
+
+  // limits and rates: a second person
+  await go(tab, 'loans/types', 'admin');
+  await act(tab, 'intab', '[data-to="rates"]');
+  await view(tab, /waiting for approval[\s\S]*Waiting for Approval/i, 'a new rate waits for approval');
+
+  // claims: the working step by step, only the member's own loans, two people
+  await go(tab, 'claims/5', 'approver');
+  await view(tab, /How the Amount Is Worked Out[\s\S]*Amount for[\s\S]*Add 10%[\s\S]*Own Loans[\s\S]*Amount Due/i, 'the claim is worked out step by step');
+  check(await page.evaluate(() => window.ledgerDemo.BOOK.claims.every((c) => c.calc.deductions.every((d) => d.loan.member === c.member))), 'no claim deducts another member’s loan');
+  await go(tab, 'claims/4', 'approver');
+  await act(tab, 'claim-approve');
+  await confirmIt(tab);
+  await view(tab, /Approved/, 'a second person approves a claim');
+  await signInAgain(tab, 'accountant', 'claims/4');
+  await act(tab, 'claim-pay');
+  await page.fill('#dialog [name="cp-cheque"]', '000555');
+  await act(tab, 'claim-pay-save');
+  await view(tab, /A payment is waiting for approval/, 'the payment is prepared');
+  check(await count_(tab, '#view [data-act="claim-approve"]') === 0, 'a claim being paid is not approved again');
+  await signInAgain(tab, 'admin', 'claims/payments');
+  await act(tab, 'pay-open', '[data-id="5"]');
+  await act(tab, 'pay-approve');
+  await confirmIt(tab);
+  await toasted(tab, /Approved and posted/, 'a claim payment is posted by a second person');
+  await go(tab, 'claims', 'accountant');
+  await act(tab, 'claim-new');
+  await pickMemberIn(tab, svcOf(11));
+  await choose(tab, 'cf-type', 'NAVIP Claim');
+  await choose(tab, 'cf-reason', 'Retirement');
+  await dialog(tab, /Amount Due/, 'a new claim is worked out before it is sent');
+  await go(tab, 'claims', 'accountant');
+  await act(tab, 'claim-upload');
+  await act(tab, 'claim-file', '[data-file="bad"]');
+  await dialog(tab, /with mistakes\. Nothing is saved/, 'a bad file of claims saves nothing');
+  await press(page, '#dialog [data-act="claim-upload"]');
+  await act(tab, 'claim-file', '[data-file="good"]');
+  await act(tab, 'claim-load');
+  await toasted(tab, /2 claims saved/, 'a good file of claims is saved');
+
+  // beneficiaries: entered by one, approved by another; payroll's next of kin beside
+  await go(tab, 'members/5', 'accountant');
+  await act(tab, 'intab', '[data-to="beneficiaries"]');
+  await view(tab, /waiting for approval[\s\S]*From Payroll/i, 'a change waits, with payroll beside it');
+  check(await count_(tab, '#view [data-act="ben-approve"]:not([disabled])') === 0, 'whoever entered the beneficiaries cannot approve them');
+  await signInAgain(tab, 'approver', 'members/5');
+  await act(tab, 'intab', '[data-to="beneficiaries"]');
+  await act(tab, 'ben-approve');
+  await confirmIt(tab);
+  await toasted(tab, /Beneficiaries approved/, 'a second person approves the beneficiaries');
+  await go(tab, 'members/2', 'accountant');
+  await act(tab, 'intab', '[data-to="beneficiaries"]');
+  await act(tab, 'ben-add');
+  await page.fill('#dialog [name="name"]', 'Walkthrough Person');
+  await choose(tab, 'relationship', 'Cousin');
+  await page.fill('#dialog [name="share"]', '101');
+  await act(tab, 'ben-save');
+  await dialog(tab, /cannot be over 100%/, 'shares over 100% are refused');
+
+  // investments: approval posts; a roll-over is approved by a second person
+  await go(tab, 'investments', 'approver');
+  await view(tab, /Due Within 30 Days[\s\S]*Waiting for Approval/i, 'what is due soon and what waits are shown');
+  const n = (await books())[0];
+  await act(tab, 'ive-approve');
+  await confirmIt(tab);
+  await toasted(tab, /Approved and posted/, 'a roll-over is posted by a second person');
+  check((await books())[0] > n, 'and writes to the books');
+  await go(tab, 'investments', 'accountant');
+  await act(tab, 'iv-new', '[data-kind="money"]');
+  await page.fill('#dialog [name="iv-amount"]', '999,999,999.00');
+  await act(tab, 'iv-save');
+  await dialog(tab, /bank|Choose/, 'a placement needs its bank');
+  await press(page, '#dialog .custom-dropdown-wrapper[name="iv-bank"] input[role="combobox"]');
+  await press(page, '.cdd-open .custom-dropdown-item >> nth=1');
+  await page.waitForTimeout(150);
+  await act(tab, 'iv-save');
+  await dialog(tab, /bank account holds/, 'more than the bank holds is refused');
+
+  // NAVIP: a date for each rank, and the schedule's working
+  await go(tab, `navip/${BOOK.navip[0].member}`, 'accountant');
+  await view(tab, /The Schedule and Its Working[\s\S]*12% added[\s\S]*Schedule amount/i, 'the NAVIP schedule shows its working');
+  await act(tab, 'nv-edit');
+  await page.locator('#dialog input[placeholder="dd/mm/yyyy"]').first().fill('31/12/2030');
+  await act(tab, 'nv-save');
+  await dialog(tab, /not after today|cannot be dated before|present rank/, 'a date that cannot be is refused');
+
+  // reports: the sheet balances, and each figure opens its accounts
+  await go(tab, 'reports/balance-sheet', 'auditor');
+  await view(tab, /Assets equal liabilities, accumulated fund and surplus in both columns/, 'the balance sheet balances');
+  await press(page, '#view [data-act="fig-open"]');
+  await dialog(tab, /the accounts that make the figure/, 'a figure opens its accounts');
+  await go(tab, 'reports/surplus', 'auditor');
+  await view(tab, /Surplus \/ \(Deficit\)/, 'the surplus is shown');
+  await go(tab, 'reports', 'auditor');
+  await press(page, '#view a[data-tab="receivables"]');
+  await view(tab, /Loan Reports[\s\S]*Receivables/, 'the list of reports opens the report');
+  await looksRight(tab, 'benefit flows');
+  await tab.context.close();
+}
+
+async function benefitPrintouts(browser) {
+  const tab = await open(browser, 'desktop');
+  const { page } = tab;
+  const printouts = [
+    [loanAt('paid'), ['[data-act="loan-print"][data-what="application"]'], /LOAN APPLICATION/],
+    [loanAt('paid'), ['[data-act="loan-print"][data-what="approval"]'], /LOAN APPROVAL/],
+    [loanAt('paid'), ['[data-act="loan-print"][data-what="schedule"]'], /REPAYMENT SCHEDULE/],
+    [loanAt('paid'), ['[data-act="intab"][data-to="received"]', '[data-act="card-print"]'], /REPAYMENT CARD/],
+    ['loans', ['[data-act="loan-list-print"]'], /LOANS/],
+    ['loans/repayments', ['[data-act="repay-print"]'], /REPAYMENTS/],
+    ['loans/payments', ['[data-act="pay-open"][data-id="4"]', '#dialog [data-act="pay-print"]'], /LOAN BATCH/i],
+    ['loans/reports', ['[data-act="lr-print"]'], /LOAN RECEIVABLES/],
+    ['loans/reports', ['[data-act="intab"][data-to="batch"]', '[data-act="lr-print"]'], /LOAN BATCH LIST/],
+    ['loans/reports', ['[data-act="intab"][data-to="summary"]', '[data-act="lr-print"]'], /LOAN SUMMARY/],
+    ['loans/reports', ['[data-act="intab"][data-to="position"]', '[data-act="lr-print"]'], /LOAN POSITION/],
+    ['loans/types', ['[data-act="types-print"]'], /LOAN TYPES/],
+    ['claims/1', ['[data-act="claim-print"][data-what="voucher"]'], /CLAIM VOUCHER/],
+    ['claims/5', ['[data-act="claim-print"][data-what="calculation"]'], /CLAIM CALCULATION/],
+    ['claims', ['[data-act="claim-list-print"]'], /CLAIMS/],
+    ['claims/reports', ['[data-act="cr-print"]'], /CLAIM PAYMENT SCHEDULE/],
+    ['claims/types', ['[data-act="ca-print"]'], /CLAIM AMOUNTS/],
+    [`navip/${BOOK.navip[0].member}`, ['[data-act="nv-print-one"]'], /NAVIP SCHEDULE/],
+    ['navip/schedule', ['[data-act="nv-print"]'], /NAVIP PAYMENT SCHEDULE/],
+    ['investments', ['[data-act="iv-print"]'], /INVESTMENT REGISTER/],
+    ['investments/shares', ['[data-act="stock-print"]'], /SHARES/],
+    ['reports/balance-sheet', ['[data-act="bs-print"]'], /BALANCE SHEET/],
+    ['reports/surplus', ['[data-act="sp-print"]'], /SURPLUS AND DEFICIT/],
+  ];
+  for (const [route, steps, title] of printouts) {
+    await go(tab, route, 'admin');
+    try {
+      for (const s of steps) await press(page, s);
+      const body = page.frameLocator('#pdf-frame').locator('body');
+      await body.locator('.title').first().waitFor();
+      const drawn = await body.innerText();
+      check(title.test(drawn) && !/undefined|NaN|\[object/.test(drawn), `${route}: the printout ${title} is drawn`, drawn.slice(0, 80));
+      if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `print-${route.replace(/\//g, '-')}-${steps.length}-${title.source.replace(/\W+/g, '-')}.png`) });
+      check(tab.errors.length === 0, `${route}: no browser error printing`, tab.errors.join(' | '));
+    } catch (e) {
+      check(false, `${route}: the printout ${title} is drawn`, e.message.split('\n')[0]);
+    }
+    tab.errors.length = 0;
+  }
+  await tab.context.close();
+}
+
+const books = (re, not = false) => BOOKS_ROUTES.filter((r) => re.test(r) !== not);
+const ACCOUNTS = /^(accounts|contributions|payroll)/;
+// each part of the system, and who presses its buttons: one person at one width makes one run
+const PARTS = [
+  ['accounts', 'accounts, contributions and payroll', books(ACCOUNTS), [['accountant', 'desktop'], ['approver', 'desktop'], ['accountant', 'phone']]],
+  ['members', 'dashboard, members, tables and administration', books(ACCOUNTS, true), [['accountant', 'desktop'], ['approver', 'desktop'], ['admin', 'desktop'], ['accountant', 'phone']]],
+  ['loans', 'loans', LOAN_ROUTES, [['loans', 'desktop'], ['loans', 'phone'], ['approver', 'desktop'], ['admin', 'desktop']]],
+  ['claims', 'claims and NAVIP', CLAIM_ROUTES, [['accountant', 'desktop'], ['accountant', 'phone'], ['approver', 'desktop'], ['admin', 'desktop']]],
+  ['invest', 'investments and reports', INVEST_ROUTES, [['accountant', 'desktop'], ['accountant', 'phone'], ['approver', 'desktop'], ['admin', 'desktop']]],
+];
+const RUNS = {
+  pages: ['Every page, 1440 and 390 px, light and dark', [pages]],
+  'states-desktop': ['Empty, loading, error and not allowed, 1440 px', [states('desktop')]],
+  'states-phone': ['Empty, loading, error and not allowed, 390 px', [states('phone')]],
+  flows: ['Flows of the accounts, members and My Profile', [flows, people]],
+  'flows-benefits': ['Flows of loans, claims, beneficiaries, NAVIP, investments and reports', [benefitFlows, benefitPrintouts]],
+  ...Object.fromEntries(PARTS.flatMap(([part, what, routes, who]) => who.map(([user, width]) => [`buttons-${part}-${user}${width === 'phone' ? '-phone' : ''}`, [`Every button: ${what}, as ${user}, ${width}`, [everyButton(routes, user, width)]]]))),
+};
+
+// every run, as many at a time as the machine has cores, each in a process of its own with its own time limit
+async function all() {
+  const waiting = Object.keys(RUNS);
+  const failed = [];
+  const count = waiting.length;
+  await Promise.all(Array.from({ length: os.availableParallelism() }, async () => {
+    while (waiting.length) {
+      const name = waiting.shift();
+      const { code, out } = await new Promise((done) => {
+        execFile(process.execPath, [__filename, name], { maxBuffer: 1 << 24 }, (e, stdout) => done({ code: e ? e.code : 0, out: stdout }));
+      });
+      if (code) failed.push(name);
+      console.log(code ? out.trim() : out.trim().split('\n').pop());
+    }
+  }));
+  console.log(`\nwalkthrough all: ${count - failed.length} of ${count} runs passed, ${seconds()} seconds${failed.length ? `; failed: ${failed.join(', ')}` : ''}`);
+  process.exit(failed.length ? 1 : 0);
+}
+
 (async () => {
+  if (process.argv[2] === 'all') return all();
+  const run = RUNS[process.argv[2]];
+  if (!run) {
+    console.log(`Name a run, or "all":\n${Object.entries(RUNS).map(([k, [what]]) => `  ${k.padEnd(36)}${what}`).join('\n')}`);
+    process.exit(2);
+  }
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
   const browser = await chromium.launch();
   const timer = setTimeout(() => { console.log(`FAIL  still running after ${LIMIT_SECONDS} seconds`); process.exit(1); }, LIMIT_SECONDS * 1000);
   try {
-    const runs = process.argv[2] === 'buttons' ? [['Every button', everyButton]]
-      : [['Every page', pages], ['Empty, loading, error and not allowed', states], ['Flows', flows], ['Members, links and My Profile', people]];
-    for (const [name, part] of runs) {
-      console.log(name);
+    console.log(run[0]);
+    for (const part of run[1]) {
       await part(browser);
       console.log(`  done at ${seconds()}s`);
     }
@@ -493,6 +796,6 @@ async function people(browser) {
     clearTimeout(timer);
     await browser.close();
   }
-  console.log(`\nwalkthrough: ${passes} checks passed, ${failures.length} failed, ${seconds()} seconds`);
+  console.log(`\nwalkthrough ${process.argv[2]}: ${passes} checks passed, ${failures.length} failed, ${seconds()} seconds`);
   process.exit(failures.length || seconds() > LIMIT_SECONDS ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

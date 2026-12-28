@@ -130,20 +130,28 @@ they must list it.
 | Account sub types and account types (no page) | A fixed list on a main account (question A11) |
 | Loan states, companies, stock, school tables | With their modules (WP2B, WP3) |
 
-## Checks, with their results
+## Checks, second round, with their results
 
 | Check | Result |
 | --- | --- |
-| `npm run demo:build` | Wrote `docs/design/demo.html` (1199 KB) |
-| `node docs/design/check-data.js` | 2773 checks on 48 members, 149 documents, 54 payroll months: every figure agrees |
-| `docs/design/walkthrough.js` | 4997 checks passed, 0 failed, 207 seconds (limit 300), on 4 cores |
-| `npm run check` | 402 files, no problems |
-| `npm test` | 20 passed, 0 failed |
-| `npm run printouts:render` | All PDFs made with the app's renderer and looked at |
+| `npm run demo:build` | Wrote `docs/design/demo.html` (1234 KB) |
+| `node docs/design/check-data.js` | 2779 checks on 49 members, 150 documents, 54 payroll months: every figure agrees |
+| `docs/design/walkthrough.js` | 1530 checks passed, 0 failed, 76 seconds (limit 300), on 4 cores |
+| `docs/design/walkthrough.js buttons` | 4711 checks passed, 0 failed, 213 seconds |
+| `npm run check` | 440 files, no problems |
+| `npm test` | 32 passed, 0 failed |
+| App walkthrough: access | 222 passed, 0 failed, 85 seconds |
+| App walkthrough: demo | 56 passed, 0 failed, 26 seconds |
+| App walkthrough: installable | Passed, 29 seconds |
+| App walkthrough: security | 259 passed, 0 failed, 135 seconds |
+| App walkthrough: static-tables | 697 passed, 0 failed, 54 seconds |
+| App walkthrough: system-admin | 326 passed, 0 failed, 73 seconds |
+| `npm run guide:check`, `npm run docs:book`, `npm run printouts:render` | No faults; pictures and PDFs looked at |
 
-The walkthrough opens 37 pages at 1440 and 390 px, light and dark; each in its four states; presses the
-buttons of each page and dialog once per kind of page; and runs the flows that carry the rules. It fails on a
-browser error, anything scrolling sideways or a value left unfilled. Screens were also looked at as pictures.
+The demo walkthrough opens every page at 1440 and 390 px, light and dark, and in its four states, runs the flows
+that carry the rules, and in its second run presses the buttons of each page and dialog once per kind of page. It
+fails on a browser error, anything scrolling sideways or a value left unfilled. The security walkthrough needs the
+database client tools and a database user that may create `<DB_NAME>_sec...` databases.
 
 ## Not verified
 

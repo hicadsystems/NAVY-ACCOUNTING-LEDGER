@@ -63,6 +63,8 @@ function buildBook() {
     { id: 'DPF', name: 'Dependant Fund', started: '2026-07-01', openPeriod: '202612', contribution: '2120', loan: '', trustee: '1020-0002', bank: '1010-0002', income: '4010-0001', interest: '4020-0001', surplus: '3010-0001', active: true },
     { id: 'WLF', name: 'Welfare Loan Fund', started: '2026-07-01', openPeriod: '202612', contribution: '', loan: '1310', trustee: '1020-0003', bank: '1010-0003', income: '4020-0001', interest: '4020-0001', surplus: '3010-0001', active: true },
     { id: 'CRF', name: 'Car Refurbishing Loan Fund', started: '2026-12-01', openPeriod: '202612', contribution: '', loan: '1320', trustee: '1020-0004', bank: '1010-0004', income: '4020-0001', interest: '4020-0001', surplus: '3010-0001', active: true },
+    // no old code names the School's fund or accounts: these are made up until Q12 is answered
+    { id: 'SCH', name: 'School Scheme Fund', started: '2026-07-01', openPeriod: '202612', contribution: '', loan: '', trustee: '', bank: '1010-0005', income: '4030-0001', interest: '4030-0001', surplus: '3010-0001', active: true },
   ];
   const fundRates = [
     { fund: 'NVP', period: '202601', interest: 'Interest on deposits', rate: '6.50' },
@@ -73,10 +75,10 @@ function buildBook() {
   const bsLines = [['B10', 'Cash and Bank Balances'], ['B20', 'Investments'], ['B30', 'Loans to Members'], ['B40', 'Debtors'], ['L10', "Members' Contributions"], ['L20', 'Creditors'], ['C10', 'Accumulated Fund'], ['I10', 'Income'], ['E10', 'Expenses']].map(([code, name]) => ({ code, name }));
   const mains = [
     ['1010', 'Cash at Bank', 'B10', 'Bank', 'BANK'], ['1020', 'NHQ Trustee Accounts', 'B10', 'Bank', 'TRUSTEE'], ['1210', 'Investments', 'B20', 'Assets', 'INV'],
-    ['1310', 'Welfare Loans to Members', 'B30', 'GL Account', 'WELOAN'], ['1320', 'Car Refurbishing Loans to Members', 'B30', 'GL Account', 'CARLOAN'], ['1410', 'Sundry Debtors', 'B40', 'Customers', 'DEBTORS'],
-    ['2110', "NAVIP Members' Contributions", 'L10', 'GL Account', 'NVPCONT'], ['2120', "Dependant Fund Members' Contributions", 'L10', 'GL Account', 'DPFCONT'], ['2210', 'Sundry Creditors', 'L20', 'GL Account', 'CREDITORS'],
-    ['3010', 'Accumulated Fund', 'C10', 'GL Account', 'ACCUM'], ['4010', 'Investment Income', 'I10', 'Income', 'INVINC'], ['4020', 'Loan Interest', 'I10', 'Income', 'LOANINT'], ['4090', 'Other Income', 'I10', 'Income', 'OTHINC'],
-    ['5010', 'Bank Charges', 'E10', 'Mgt Expenses', 'BANKCHG'], ['5020', 'Administrative Expenses', 'E10', 'Mgt Expenses', 'ADMIN'], ['5030', 'Claims Paid', 'E10', 'Tech Expenses', 'CLAIMS'],
+    ['1310', 'Welfare Loans to Members', 'B30', 'GL Account', 'WELOAN'], ['1320', 'Car Refurbishing Loans to Members', 'B30', 'GL Account', 'CARLOAN'], ['1410', 'Sundry Debtors', 'B40', 'Customers', 'DEBTORS'], ['1420', 'School Premiums Due', 'B40', 'Customers', 'SCHDUE'],
+    ['2110', "NAVIP Members' Contributions", 'L10', 'GL Account', 'NVPCONT'], ['2120', "Dependant Fund Members' Contributions", 'L10', 'GL Account', 'DPFCONT'], ['2210', 'Sundry Creditors', 'L20', 'GL Account', 'CREDITORS'], ['2310', "Students' Claim Balances", 'L20', 'GL Account', 'SCHCLAIM'],
+    ['3010', 'Accumulated Fund', 'C10', 'GL Account', 'ACCUM'], ['4010', 'Investment Income', 'I10', 'Income', 'INVINC'], ['4020', 'Loan Interest', 'I10', 'Income', 'LOANINT'], ['4090', 'Other Income', 'I10', 'Income', 'OTHINC'], ['4030', 'School Premiums', 'I10', 'Income', 'SCHPREM'],
+    ['5010', 'Bank Charges', 'E10', 'Mgt Expenses', 'BANKCHG'], ['5020', 'Administrative Expenses', 'E10', 'Mgt Expenses', 'ADMIN'], ['5030', 'Claims Paid', 'E10', 'Tech Expenses', 'CLAIMS'], ['5040', 'School Claims Granted', 'E10', 'Tech Expenses', 'SCHCOST'],
   ].map(([code, name, line, kind, short]) => ({ code, name, line, kind, short, active: true }));
   const accounts = [
     ['1010-0001', 'NAVIP Current Account, Demo Marine Bank'], ['1010-0002', 'Dependant Fund Current Account, Harbour Trust Bank'], ['1010-0003', 'Welfare Loan Current Account, Demo Marine Bank'], ['1010-0004', 'Car Refurbishing Account, Anchor Savings Bank'],
@@ -84,6 +86,7 @@ function buildBook() {
     ['1210-0001', 'Money Market Deposits'], ['1210-0002', 'Shares'], ['1410-0001', 'Sundry Debtors'], ['2210-0001', 'Sundry Creditors'], ['3010-0001', 'Accumulated Fund'],
     ['4010-0001', 'Interest on Deposits'], ['4010-0002', 'Dividends'], ['4020-0001', 'Interest on Member Loans'], ['4090-0001', 'Sundry Income'],
     ['5010-0001', 'Bank Charges'], ['5020-0001', 'Stationery and Printing'], ['5020-0002', 'Office Supplies'], ['5030-0001', 'Claims Paid to Members'],
+    ['1010-0005', 'School Scheme Current Account, Demo Marine Bank'], ['2210-0002', 'School Payments Held'], ['4030-0001', 'School Premiums'], ['5040-0001', 'School Claims Granted'],
   ].map(([code, name]) => ({ code, name, active: true }));
 
   // ---- members ------------------------------------------------------------------------------------------
@@ -355,14 +358,22 @@ function buildBook() {
   book.memberBySvc = (svc) => members.find((m) => m.svc === svc) || members.find((m) => m.former.some((x) => x.svc === svc));
   book.memberAcct = memberAcct;
   book.isMemberAcct = (a) => a.includes('~');
-  book.acctCode = (a) => { if (!a.includes('~')) return a; const [c, m] = a.split('~'); return `${c}-${book.member(m).svc}`; };
+  // a student's claim account hangs on the student the same way, with '#'
+  const studentOfAcct = (a) => book.school.students.find((x) => x.id === Number(a.split('#')[1]));
+  book.acctCode = (a) => {
+    if (a.includes('#')) return `${a.split('#')[0]}-${studentOfAcct(a).reg}`;
+    if (!a.includes('~')) return a;
+    const [c, m] = a.split('~');
+    return `${c}-${book.member(m).svc}`;
+  };
   book.mainOf = (a) => a.slice(0, 4);
   book.acctName = (a) => {
+    if (a.includes('#')) return studentName(studentOfAcct(a));
     if (!a.includes('~')) return (accounts.find((x) => x.code === a) || {}).name || a;
     const m = book.member(a.split('~')[1]);
     return `${m.surname} ${m.first}`;
   };
-  book.acctTitle = (a) => (a.includes('~') ? `${(mains.find((x) => x.code === book.mainOf(a)) || {}).name}: ${book.acctName(a)}` : book.acctName(a));
+  book.acctTitle = (a) => (a.includes('~') || a.includes('#') ? `${(mains.find((x) => x.code === book.mainOf(a)) || {}).name}: ${book.acctName(a)}` : book.acctName(a));
   book.classOf = (a) => ['Assets', 'Liabilities', 'Capital and Reserves', 'Income', 'Expenses'][Number(a[0]) - 1];
   book.rateFor = rateFor;
   book.expectedFor = expectedFor;
@@ -375,6 +386,9 @@ function buildBook() {
   funds.forEach((f) => {
     book.periods[f.id] = f.id === 'CRF' ? [] : ['202607', '202608', '202609', '202610', '202611'].map((p) => ({ period: p, closedBy: 'accountant', approvedBy: 'approver', closedOn: dayOf(period.next(p), 3) }));
   });
+  seedSchool(book);
+  // each school's premiums due has an account of its own
+  book.school.schools.forEach((x) => accounts.push({ code: x.account, name: `Premiums Due: ${x.name}`, active: true }));
   ['NVP', 'DPF', 'WLF'].forEach((id) => {
     const d = docs.find((x) => x.fund === id && x.kind === 'opening');
     book.openings[id] = { status: 'loaded', doc: d.id, file: 'opening-balances-2026.xlsx', enteredBy: 'accountant', approvedBy: 'approver', on: '2026-07-01' };
@@ -475,9 +489,6 @@ function refreshFromPayroll(book, at) {
       ['21/12/2026 14:12', 'Ibrahim Danjuma', 0, 2, 0, 0, 0, ''],
     ],
   };
-  // children in the school: from payroll's list, or entered when payroll does not have them
-  const child = (id, i, from) => ({ id, member: at(i).id, name: at(i).children[from].name, gender: at(i).children[from].gender, born: at(i).children[from].born, source: 'payroll' });
-  book.students = [child(1, 0, 0), child(2, 13, 0), child(3, 13, 1), child(4, 6, 0), { id: 5, member: at(1).id, name: `Halima ${at(1).surname}`, gender: 'Female', born: '2015-03-09', source: 'entered' }];
 }
 
 // ---- payroll: what a month's lines are, and what posting it would write ----------------------------------

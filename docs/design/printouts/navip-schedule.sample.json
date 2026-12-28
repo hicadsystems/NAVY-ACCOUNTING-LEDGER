@@ -75,9 +75,9 @@
         "name": "Eze Umaru",
         "bank": "Harbour Trust Bank",
         "account": "1000102947",
-        "total": "468000.00",
-        "added": "56160.00",
-        "grand": "524160.00",
+        "total": "452000.00",
+        "added": "54240.00",
+        "grand": "506240.00",
         "remark": "NAVIP Refund For WO Eze Umaru NN/9014"
       },
       {
@@ -103,9 +103,9 @@
     ],
     "totals": {
       "name": "Grand Total",
-      "total": "1380750.00",
-      "added": "165690.00",
-      "grand": "1546440.00"
+      "total": "1364750.00",
+      "added": "163770.00",
+      "grand": "1528520.00"
     },
     "empty": "No record to schedule."
   },

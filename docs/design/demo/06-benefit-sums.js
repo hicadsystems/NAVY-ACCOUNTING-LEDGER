@@ -454,7 +454,7 @@ function navipSchedule(book, rec) {
 
 // ---- the balance sheet, and the surplus or deficit -------------------------------------------------------
 // member accounts are added up under their main account
-const byHead = (all) => Object.entries(all).reduce((out, [a, v]) => { const k = a.includes('~') ? a.slice(0, 4) : a; out[k] = (out[k] || 0n) + v; return out; }, {});
+const byHead = (all) => Object.entries(all).reduce((out, [a, v]) => { const k = /[~#]/.test(a) ? a.slice(0, 4) : a; out[k] = (out[k] || 0n) + v; return out; }, {});
 const fundsFor = (book, fund) => (fund === 'ALL' ? book.funds.map((f) => f.id) : [fund]);
 /** Balances at the end of a month: this year from the journal, the year before from the old books' figures. */
 function headsAt(book, fund, p) {

@@ -303,11 +303,11 @@ function moveChecks(book, now, next) {
   const n = (k, one, many = `${one}s`) => `${k} ${k === 1 ? one : many}`;
   const test = (ok, title, detail, href) => ({ ok, title, detail: ok ? 'Done.' : detail, href });
   return [
-    test(!open.length, 'Every payment upload is posted', `${n(open.length, 'upload is', 'uploads are')} still being settled or waiting for approval.`, 'school/payments'),
-    test(!unpaid.length, `Every ${now.term} charge is paid or recorded as a defaulter`, `${n(unpaid.length, 'charge is', 'charges are')} neither, in ${n(unpaidSchools.length, 'school')}.`, 'school/payments'),
-    test(!waitingClaims.length, 'No claim is waiting for approval', `${n(waitingClaims.length, 'claim is', 'claims are')} waiting.`, 'school/claims'),
-    test(!waitingDeductions.length, 'No fee deduction is waiting for approval', `${n(waitingDeductions.length, 'deduction is', 'deductions are')} waiting.`, 'school/claims'),
-    test(!fees.length, `School fees are entered for ${next.term} ${next.session}`, `${n(fees.length, 'combination has', 'combinations have')} no fee.`, 'school/setup'),
+    test(!open.length, 'Every payment upload is posted', `${n(open.length, 'upload is', 'uploads are')} still being settled or waiting for approval.`, 'school/payments:update'),
+    test(!unpaid.length, `Every ${now.term} charge is paid or recorded as a defaulter`, `${n(unpaid.length, 'charge is', 'charges are')} neither, in ${n(unpaidSchools.length, 'school')}.`, 'school/payments:uploads'),
+    test(!waitingClaims.length, 'No claim is waiting for approval', `${n(waitingClaims.length, 'claim is', 'claims are')} waiting.`, 'school/claims:claims'),
+    test(!waitingDeductions.length, 'No fee deduction is waiting for approval', `${n(waitingDeductions.length, 'deduction is', 'deductions are')} waiting.`, 'school/claims:deductions'),
+    test(!fees.length, `School fees are entered for ${next.term} ${next.session}`, `${n(fees.length, 'combination has', 'combinations have')} no fee.`, 'school/setup:fees'),
   ];
 }
 

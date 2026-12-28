@@ -3,6 +3,7 @@
  * settled by an action with a reason; posting, approved by a second person; and the defaulters, who may pay later.
  * As in the old system, nothing posts while a difference is not settled.
  */
+const schoolNamed = (name) => BOOK.school.schools.find((x) => x.name === name) || {};
 const uploadById = (id) => BOOK.school.batches.find((x) => x.id === Number(id));
 const BATCH_STATE = { draft: ['Being Settled', 'warning'], waiting: ['Waiting for Approval', 'info'], posted: ['Posted', 'success'], rejected: ['Rejected', 'error'], reversed: ['Reversed', 'neutral'] };
 const uploadPill = (b) => (b.reversal ? pill('Reversal Waiting', 'warning') : pill(...BATCH_STATE[b.status]));
@@ -12,16 +13,18 @@ const batchStudents = (b) => batchFigures(BOOK, b).lines.filter((l) => l.student
 const payTerm = () => termShown('schPayTerm');
 const payTermPicker = () => picker('schPayTerm', termChoices(), termKey(payTerm()), 'Term');
 
+const openBatches = () => BOOK.school.batches.filter((b) => b.status === 'draft' || b.status === 'waiting' || b.reversal);
+const exportButtons = (pdf, excel) => b('Export to PDF', 'blue', `data-act="${pdf}"`, 'printer') + b('Export to Excel', 'outline', `data-act="${excel}"`, 'download');
+// the old menu's four jobs, a tab each
 function viewSchoolPayments() {
   const open = rowsOr(BOOK.school.batches.filter((b) => b.status === 'draft')).flatMap((b) => batchFigures(BOOK, b).open).length;
-  const tabs = [['schedule', 'Payment Schedule'], ['uploads', 'Uploads', rowsOr(BOOK.school.batches.filter((b) => b.status === 'draft' || b.status === 'waiting')).length], ['diffs', 'Discrepancies', open], ['defaulters', 'Defaulters']];
+  const tabs = [['schedule', 'Print Payment Schedule'], ['uploads', 'Payment Upload'], ['diffs', 'Print Discrepancy Report', open], ['update', 'Payment Update', rowsOr(openBatches()).length]];
   const tab = tabNow('schPayTab', tabs);
-  const actions = tab === 'schedule' ? b('Print Schedule', 'blue', 'data-act="sch-schedule-print"', 'printer') + b('Excel', 'outline', 'data-act="sch-schedule-excel"', 'download')
-    : tab === 'uploads' ? bIf('school.payments', 'add', 'Upload Payments', 'primary', 'data-act="sch-pay-upload"', 'upload')
-      : tab === 'diffs' ? b('Print Discrepancies', 'blue', 'data-act="sch-diff-print"', 'printer') + b('Excel', 'outline', 'data-act="sch-diff-excel"', 'download')
-        : b('Print Defaulters', 'blue', 'data-act="sch-default-print"', 'printer') + b('Excel', 'outline', 'data-act="sch-default-excel"', 'download');
-  const body = { schedule: paySchedule, uploads: payUploads, diffs: payDifferences, defaulters: payDefaulters }[tab]();
-  return pageHeader('Payments', 'The term’s charge: who is to pay, what was paid and who did not', actions) + inTabs('schPayTab', tabs) + body;
+  const actions = tab === 'schedule' ? exportButtons('sch-schedule-print', 'sch-schedule-excel')
+    : tab === 'uploads' ? bIf('school.payments', 'add', 'Payment Upload', 'primary', 'data-act="sch-pay-upload"', 'upload')
+      : tab === 'diffs' ? exportButtons('sch-diff-print', 'sch-diff-excel') : '';
+  const body = { schedule: paySchedule, uploads: payUploads, diffs: payDifferences, update: payUpdate }[tab]();
+  return pageHeader('Payment Processing', 'The term’s charge: who is to pay, what was paid and who did not', actions) + inTabs('schPayTab', tabs) + body;
 }
 
 // ---- the payment schedule ------------------------------------------------------------------------------------
@@ -35,7 +38,7 @@ function paySchedule() {
     + toolbar('schedule', 'Search name, number or school', rows.length, ['student', 'students'])
     + list('schedule', {
       rows, act: 'sch-student-open', emptyIcon: 'file-text', emptyTitle: 'Nobody on the Schedule', emptyText: 'No student was charged for this term.',
-      columns: [['S/N', (r, i) => String(i + 1)], ['Student', (r) => two(studentName(r.s), r.s.reg)], ['School', (r) => esc(r.school.name)], ['City', (r) => esc(r.school.city)], ['Type', (r) => r.school.type], ['Amount (₦)', (r) => amount(r.c.amount), NUM]],
+      columns: [['S/N', (r, i) => String(i + 1)], ['Registration Number', (r) => mono(r.s.reg)], ['Full Name', (r) => esc(studentName(r.s))], ['School Name', (r) => esc(r.school.name)], ['School City', (r) => esc(r.school.city)], ['School Type', (r) => r.school.type], ['Amount (₦)', (r) => amount(r.c.amount), NUM]],
       card: (r) => ({ title: studentName(r.s), subtitle: `${r.school.name} · ${r.s.reg}`, aside: `<span class="text-sm font-semibold tabular-nums">${amount(r.c.amount)}</span>` }),
     })
     + `<div class="mt-4">${openRule('S1', 'The amount is 500 for a primary and 1,000 for a secondary student, whatever the parent’s status or boarding, as the old code overwrites it.')}</div>`;
@@ -70,6 +73,19 @@ function payUploads() {
     })}</div></div>`;
 }
 
+// ---- Payment Update: the files taken in that are not yet posted ------------------------------------------------
+function payUpdate() {
+  const rows = rowsOr(openBatches()).map((b) => ({ id: String(b.id), b, f: batchFigures(BOOK, b) })).filter((r) => matches('update', r.b.no, r.b.label, r.b.file));
+  const next = (r) => (r.b.reversal ? 'Approve the reversal' : r.b.status === 'waiting' ? 'Approve the update' : r.f.open.length ? 'Settle each difference' : 'Send for approval');
+  return waitingLine('Payment Update posts an upload once every difference is settled, and a second person approves it.') + '<div class="mt-3"></div>'
+    + toolbar('update', 'Search number or file', rows.length, ['upload', 'uploads'])
+    + list('update', {
+      rows, act: 'sch-batch-open', emptyIcon: 'circle-check', emptyTitle: 'Nothing Waits to Be Updated', emptyText: 'Every upload is posted or set aside.',
+      columns: [['Upload', (r) => mono(r.b.no)], ['For', (r) => two(r.b.label, termLabel(r.b))], ['Total in File (₦)', (r) => amount(r.f.control), NUM], ['Not Settled', (r) => String(r.f.open.length), NUM], ['Next', next], ['Status', (r) => uploadPill(r.b)]],
+      card: (r) => ({ title: r.b.label, subtitle: `${r.b.no} · ${naira(r.f.control)} · ${next(r)}`, aside: uploadPill(r.b) }),
+    });
+}
+
 // ---- one upload -----------------------------------------------------------------------------------------------
 const diffActions = (b, l) => {
   if (l.action) {
@@ -82,27 +98,26 @@ const diffActions = (b, l) => {
   return { missing: act('defaulter', 'Record as Defaulter'), short: act('defaulter', 'Record as Defaulter') + act('correct', 'Correct Amount'), over: act('hold', 'Hold the Extra') + act('correct', 'Correct Amount'), unknown: act('match', 'Match to Student') + act('hold', 'Hold the Money') + act('drop', 'Leave Out') }[l.state];
 };
 function linesTable(b, lines, none) {
-  const who = (l) => (l.student ? two(studentName(l.student), l.reg) : two('Not found', l.reg));
   return lineTable({
-    columns: [['Student', who], ['School', (l) => esc(l.schoolName), 'break-words'], ['What', diffPill], ['Expected (₦)', (l) => amount(l.expected) || '-', 'num'], ['Paid (₦)', (l) => amount(l.amount) || '-', 'num'], ['Action', (l) => diffActions(b, l), 'break-words']],
+    columns: [['Registration Number', (l) => mono(l.reg)], ['Full Name', (l) => esc(l.student ? studentName(l.student) : 'Not found'), 'break-words'], ['School Name', (l) => esc(l.schoolName), 'break-words'], ['Amount (₦)', (l) => amount(l.expected) || '-', 'num'], ['Paid (₦)', (l) => amount(l.amount) || '-', 'num'], ['What', diffPill], ['Action', (l) => diffActions(b, l), 'break-words']],
     rows: lines, none,
-    phone: (l) => ({ title: l.student ? studentName(l.student) : 'Not found', subtitle: `${l.reg} · ${l.schoolName}`, amounts: [['What', diffPill(l)], ['Expected', amount(l.expected)], ['Paid', amount(l.amount) || '0.00'], ['Action', diffActions(b, l)]] }),
+    phone: (l) => ({ title: l.student ? studentName(l.student) : 'Not found', subtitle: `${l.reg} · ${l.schoolName}`, amounts: [['Amount', amount(l.expected)], ['Paid', amount(l.amount) || '0.00'], ['What', diffPill(l)], ['Action', diffActions(b, l)]] }),
   });
 }
 function viewPaymentBatch(id) {
   const x = uploadById(id);
-  if (!x || isEmpty()) return pageHeader('Payment Upload') + `<div class="${CARD}">${empty('upload', 'No Such Upload')}</div>`;
+  if (!x || isEmpty()) return pageHeader('Payment Update') + `<div class="${CARD}">${empty('upload', 'No Such Upload')}</div>`;
   const f = batchFigures(BOOK, x);
   const students = batchStudents(x);
-  const actions = (x.status === 'draft' && can('school.payments', 'add') ? b('Post Payments', 'primary', `data-act="sch-batch-send" data-id="${x.id}" ${f.open.length ? 'disabled title="Settle every difference first."' : ''}`, 'check') + b('Set Aside', 'outline', `data-act="sch-batch-drop" data-id="${x.id}"`, 'x') : '')
+  const actions = (x.status === 'draft' && can('school.payments', 'add') ? b('Payment Update', 'primary', `data-act="sch-batch-send" data-id="${x.id}" ${f.open.length ? 'disabled title="Settle every difference first."' : ''}`, 'check') + b('Set Aside', 'outline', `data-act="sch-batch-drop" data-id="${x.id}"`, 'x') : '')
     + (x.status === 'posted' && !x.reversal ? bIf('school.payments', 'add', 'Reverse', 'outline', `data-act="sch-batch-reverse" data-id="${x.id}"`, 'refresh-cw') : '')
-    + b('Print Discrepancies', 'blue', `data-act="sch-diff-print" data-id="${x.id}"`, 'printer');
+    + b('Print Discrepancy Report', 'blue', `data-act="sch-diff-print" data-id="${x.id}"`, 'printer');
   const tabs = [['diffs', 'Differences', f.differences.length], ['agree', 'Agreeing', f.matched]];
   const tab = tabNow('schBatchTab', tabs);
   const box = x.status === 'waiting' ? waitingBox('school.payments', `${naira(f.applied + f.held)} is waiting to be posted`, x, students, `data-act="sch-batch-approve" data-id="${x.id}"`, `data-act="sch-batch-reject" data-id="${x.id}"`)
     : x.reversal ? waitingBox('school.payments', `A reversal is waiting: ${x.reversal.reason}`, x.reversal, students, `data-act="sch-batch-undo" data-id="${x.id}"`, `data-act="sch-batch-keep" data-id="${x.id}"`, 'Approve Reversal') : '';
   const doc = x.docs.map((d) => BOOK.docs.find((y) => y.id === d));
-  return backLink('school/payments', 'Payments')
+  return backLink('school/payments', 'Payment Processing')
     + pageHeader(x.no, `${x.label} · ${termLabel(x)}`, actions)
     + box
     + (x.status === 'draft' && f.open.length ? `<div class="mb-4">${warnLine(`${countOf(f.open.length, 'difference is', 'differences are')} not settled. Nothing can be posted until every one is.`)}</div>` : '')
@@ -206,7 +221,7 @@ function payUpload(schoolId = 0, result = null, advised = '') {
         rows: result.rows, phone: (r) => ({ title: `Row ${r.n} · ${r.name}`, subtitle: r.errors.length ? r.errors.join(' ') : `${r.reg} · ${r.school}`, amounts: [['Amount', amount(r.amount) || esc(r.text)]] }),
       })}`;
   openDialog({
-    title: 'Upload Payments', size: result ? '2xl' : 'md', body: `<div class="space-y-4">${body}</div>`,
+    title: 'Payment Upload', size: result ? '2xl' : 'md', body: `<div class="space-y-4">${body}</div>`,
     foot: result ? b('Choose Another File', 'outline', `data-act="sch-pay-upload" data-id="${result.schoolId}"`, 'upload') + (ok ? b('Save Upload', 'primary', `data-act="sch-pay-load" data-file="${result.key}" data-id="${result.schoolId}" data-total="${esc(result.advised)}"`, 'check') : '') : cancel(),
   });
 }
@@ -215,10 +230,10 @@ function payUpload(schoolId = 0, result = null, advised = '') {
 function payDifferences() {
   const rows = rowsOr(openDifferences(BOOK)).filter((l) => matches('diffs', l.reg, rowName(l), l.schoolName, l.batch.no)).map((l) => ({ id: String(l.batch.id), l }));
   return waitingLine('A difference is settled on its upload’s page. Nothing is posted while one is not.') + '<div class="mt-3"></div>'
-    + toolbar('diffs', 'Search name, number or school', rows.length, ['difference', 'differences'])
+    + toolbar('diffs', 'Reg Number/Surname/Firstname', rows.length, ['difference', 'differences'])
     + list('diffs', {
       rows, act: 'sch-batch-open', emptyIcon: 'circle-check', emptyTitle: 'No Discrepancies', emptyText: 'No open upload differs from the schedule.',
-      columns: [['Upload', (r) => mono(r.l.batch.no)], ['Student', (r) => two(rowName(r.l), r.l.reg)], ['School', (r) => esc(r.l.schoolName)], ['What', (r) => diffPill(r.l)], ['Expected (₦)', (r) => amount(r.l.expected) || '-', NUM], ['Paid (₦)', (r) => amount(r.l.amount) || '-', NUM], ['Action', (r) => (r.l.action ? pill(ACTION_NAME[r.l.action.kind], 'info') : pill('Not Settled', 'warning'))]],
+      columns: [['Registration Number', (r) => mono(r.l.reg)], ['Full Name', (r) => esc(rowName(r.l))], ['School Name', (r) => esc(r.l.schoolName)], ['School City', (r) => esc(schoolNamed(r.l.schoolName).city || 'N/A')], ['School Type', (r) => esc(schoolNamed(r.l.schoolName).type || 'N/A')], ['Amount (₦)', (r) => amount(r.l.expected) || '-', NUM], ['Paid (₦)', (r) => amount(r.l.amount) || '-', NUM], ['What', (r) => diffPill(r.l)], ['Upload', (r) => mono(r.l.batch.no)], ['Action', (r) => (r.l.action ? pill(ACTION_NAME[r.l.action.kind], 'info') : pill('Not Settled', 'warning'))]],
       card: (r) => ({ title: rowName(r.l), subtitle: `${r.l.schoolName} · expected ${naira(r.l.expected)}, paid ${naira(r.l.amount)}`, aside: diffPill(r.l) }),
     });
 }
@@ -232,11 +247,11 @@ function payDefaulters() {
   const rows = all.map((c) => ({ id: String(c.id), c, s: student_(c.student), school: school_(c.school) }))
     .filter((r) => matches('defaulters', r.s.reg, studentName(r.s), r.school.name))
     .sort((a, b2) => studentName(a.s).localeCompare(studentName(b2.s)));
-  return filterRow(picker('schDefSession', [['', 'All Sessions'], ...sessions.map((x) => [x, x])], session, 'Session'), `<div class="text-sm"><span class="text-muted-foreground">Owed</span> <b class="tabular-nums">${naira(sum(rows, (r) => owedOn(r.c)))}</b></div>`)
+  return filterRow(picker('schDefSession', [['', 'All Sessions'], ...sessions.map((x) => [x, x])], session, 'Period'), `<div class="text-sm"><span class="text-muted-foreground">Owed</span> <b class="tabular-nums">${naira(sum(rows, (r) => owedOn(r.c)))}</b></div>`)
     + toolbar('defaulters', 'Search name, number or school', rows.length, ['charge', 'charges'])
     + list('defaulters', {
       rows, act: 'sch-late', emptyIcon: 'circle-check', emptyTitle: 'No Defaulters',
-      columns: [['Reg No', (r) => mono(r.s.reg)], ['Student', (r) => two(studentName(r.s), r.school.name)], ['Term', (r) => esc(termLabel(r.c))], ['Why', (r) => `<span class="block max-w-[18rem] truncate">${esc(r.c.defaulter.reason)}</span>`], ['Owed (₦)', (r) => amount(owedOn(r.c)), NUM]],
+      columns: [['Registration Number', (r) => mono(r.s.reg)], ['Full Name', (r) => esc(studentName(r.s))], ['School Name', (r) => esc(r.school.name)], ['Term', (r) => esc(termLabel(r.c))], ['Why', (r) => `<span class="block max-w-[18rem] truncate">${esc(r.c.defaulter.reason)}</span>`], ['Owed (₦)', (r) => amount(owedOn(r.c)), NUM]],
       card: (r) => ({ title: studentName(r.s), subtitle: `${r.school.name} · ${termLabel(r.c)}`, aside: `<span class="text-sm font-semibold tabular-nums">${amount(owedOn(r.c))}</span>` }),
     })
     + `<div class="mt-4">${openRule('S6', 'A defaulter can pay later. Whether a debt can be excused, and whether owing affects a child’s right to claim, is not known: nothing is excused and nothing is refused for it here.')}</div>`;
@@ -329,7 +344,7 @@ Object.assign(PART_ACT, {
     const f = batchFigures(BOOK, x);
     confirmIdentity(`Post ${naira(f.applied + f.held)} from ${x.no}. ${naira(f.applied)} pays charges${f.held ? ` and ${naira(f.held)} is held` : ''}.`, 'Approve and Post', () => {
       approveBatch(BOOK, x, ME.username, TODAY);
-      changed('Payments posted.');
+      changed('Payment Update done: the payments are posted.');
     });
   },
   'sch-batch-reverse': (el) => askReversal(uploadById(el.dataset.id).no, uploadById(el.dataset.id)),

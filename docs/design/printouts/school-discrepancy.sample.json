@@ -39,31 +39,41 @@
       {
         "label": "School",
         "key": "school",
-        "w": "20%"
+        "w": "13%"
       },
       {
-        "label": "What",
-        "key": "what",
-        "w": "10%"
+        "label": "City",
+        "key": "city",
+        "w": "8%"
       },
       {
-        "label": "Expected",
+        "label": "Type",
+        "key": "type",
+        "w": "8%"
+      },
+      {
+        "label": "Amount",
         "key": "expected",
         "kind": "money",
         "nowrap": true,
-        "w": "10%"
+        "w": "9%"
       },
       {
         "label": "Paid",
         "key": "paid",
         "kind": "money",
         "nowrap": true,
-        "w": "10%"
+        "w": "9%"
+      },
+      {
+        "label": "What",
+        "key": "what",
+        "w": "9%"
       },
       {
         "label": "Action",
         "key": "action",
-        "w": "17%"
+        "w": "13%"
       }
     ],
     "rows": [
@@ -71,6 +81,8 @@
         "reg": "SWS-1034",
         "name": "Danbaba Halima",
         "school": "NNSS Imeri",
+        "city": "Imeri",
+        "type": "Secondary",
         "what": "Short",
         "expected": "1000.00",
         "paid": "600.00",
@@ -80,6 +92,8 @@
         "reg": "SWS-1035",
         "name": "Okafor Ladi",
         "school": "NNSS Imeri",
+        "city": "Imeri",
+        "type": "Secondary",
         "what": "Over",
         "expected": "1000.00",
         "paid": "1500.00",
@@ -89,6 +103,8 @@
         "reg": "SWS-9120",
         "name": "Not found",
         "school": "NNSS Imeri",
+        "city": "Imeri",
+        "type": "Secondary",
         "what": "Unknown Student",
         "expected": "0.00",
         "paid": "1000.00",
@@ -98,6 +114,8 @@
         "reg": "SWS-1033",
         "name": "Kehinde Emeka",
         "school": "NNSS Imeri",
+        "city": "Imeri",
+        "type": "Secondary",
         "what": "Missing",
         "expected": "1000.00",
         "paid": "0.00",

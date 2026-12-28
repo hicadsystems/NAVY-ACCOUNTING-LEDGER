@@ -46,8 +46,8 @@ function schoolDiscrepancyData(book, batch) {
     title: 'PAYMENT DISCREPANCIES', ref: batch ? batch.no : undefined, subtitle: schoolSub(batch ? batch.label : 'Uploads not yet posted'), orientation: 'landscape',
     facts: [fact('Upload', batch ? batch.no : 'All open uploads'), fact('Differences', String(rows.length)), fact('Still to Settle', String(rows.filter((l) => rowEffect(l).open).length))],
     table: {
-      columns: [col.no, col.reg, col.name, col.school, { label: 'What', key: 'what', w: '10%' }, moneyCol('Expected', 'expected', '10%'), moneyCol('Paid', 'paid', '10%'), { label: 'Action', key: 'action', w: '17%' }],
-      rows: rows.map((l) => ({ reg: l.reg, name: rowName(l), school: l.schoolName, what: DIFF_NAME[l.state], expected: dec(l.expected), paid: dec(l.amount), action: l.action ? ACTION_NAME[l.action.kind] : 'Not settled' })),
+      columns: [col.no, col.reg, col.name, { ...col.school, w: '13%' }, { label: 'City', key: 'city', w: '8%' }, { label: 'Type', key: 'type', w: '8%' }, moneyCol('Amount', 'expected', '9%'), moneyCol('Paid', 'paid', '9%'), { label: 'What', key: 'what', w: '9%' }, { label: 'Action', key: 'action', w: '13%' }],
+      rows: rows.map((l) => ({ reg: l.reg, name: rowName(l), school: l.schoolName, city: (book.school.schools.find((x) => x.name === l.schoolName) || {}).city || '', type: (book.school.schools.find((x) => x.name === l.schoolName) || {}).type || '', what: DIFF_NAME[l.state], expected: dec(l.expected), paid: dec(l.amount), action: l.action ? ACTION_NAME[l.action.kind] : 'Not settled' })),
       totals: { name: 'Total', expected: dec(sum(rows, (l) => l.expected)), paid: dec(sum(rows, (l) => l.amount)) }, empty: 'No difference.',
     },
   }];
@@ -128,8 +128,8 @@ function nominalRollData(book, f = {}) {
     facts: [fact('School', f.school ? schoolById(book, f.school).name : 'All'), fact('Class', f.cls ? classById(book, f.cls).name : 'All'), fact('Status', f.status && f.status !== 'all' ? STUDENT_STATUS[f.status][0] : f.status === 'all' ? 'All' : 'Current'), fact('Parent Status', f.parentStatus || 'All'), fact('Sorted By', (ROLL_SORTS.find((x) => x[0] === (f.sort || 'name')) || [])[1]), fact('Students', String(rows.length))],
     table: {
       dense: true,
-      columns: [col.no, col.reg, col.name, { label: 'Sex', key: 'sex', w: '6%' }, { label: 'Age', key: 'age', kind: 'num', w: '4%' }, col.school, col.cls, { label: 'Parent Name', key: 'parent', w: '17%' }, { label: 'Parent Status', key: 'status', w: '9%' }],
-      rows: rows.map((s) => ({ reg: s.reg, name: studentName(s), sex: s.gender, age: ageOf(s), school: schoolById(book, s.school).name, cls: classById(book, s.cls).name, parent: parentOf(book, s).name, status: parentOf(book, s).status })),
+      columns: [col.no, col.reg, col.name, { label: 'Parent Name', key: 'parent', w: '15%' }, { label: 'Gender', key: 'sex', w: '7%' }, { label: 'Age', key: 'age', kind: 'num', w: '4%' }, { ...col.school, label: 'School Name', w: '15%' }, { label: 'School Type', key: 'type', w: '9%' }, col.cls, { label: 'Parent Status', key: 'status', w: '8%' }],
+      rows: rows.map((s) => ({ reg: s.reg, name: studentName(s), parent: parentOf(book, s).name, sex: s.gender, age: ageOf(s), school: schoolById(book, s.school).name, type: schoolById(book, s.school).type, cls: classById(book, s.cls).name, status: parentOf(book, s).status })),
       empty: 'No student.',
     },
   }];
@@ -143,8 +143,8 @@ function studentListData(book, schoolId) {
     facts: [fact('School', schoolId ? schoolById(book, schoolId).name : 'All'), fact('Students', String(rows.length))],
     table: {
       dense: true,
-      columns: [col.reg, col.name, col.school, col.cls, { label: 'Sex', key: 'sex', w: '6%' }, { label: 'Parent', key: 'parent', w: '19%' }, { label: 'Phone', key: 'phone', kind: 'code', w: '12%' }],
-      rows: rows.map((s) => ({ reg: s.reg, name: studentName(s), school: schoolById(book, s.school).name, cls: classById(book, s.cls).name, sex: s.gender, parent: parentOf(book, s).name, phone: s.phone || parentOf(book, s).phone })),
+      columns: [col.reg, col.name, { label: 'Parent Name', key: 'parent', w: '17%' }, { label: 'Gender', key: 'sex', w: '7%' }, { label: 'Age', key: 'age', kind: 'num', w: '4%' }, col.cls, { ...col.school, w: '17%' }, { label: 'Phone', key: 'phone', kind: 'code', w: '12%' }],
+      rows: rows.map((s) => ({ reg: s.reg, name: studentName(s), parent: parentOf(book, s).name, sex: s.gender, age: ageOf(s), cls: classById(book, s.cls).name, school: schoolById(book, s.school).name, phone: s.phone || parentOf(book, s).phone })),
       empty: 'No student.',
     },
   }];

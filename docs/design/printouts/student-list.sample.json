@@ -29,9 +29,20 @@
         "kind": "name"
       },
       {
-        "label": "School",
-        "key": "school",
-        "w": "20%"
+        "label": "Parent Name",
+        "key": "parent",
+        "w": "17%"
+      },
+      {
+        "label": "Gender",
+        "key": "sex",
+        "w": "7%"
+      },
+      {
+        "label": "Age",
+        "key": "age",
+        "kind": "num",
+        "w": "4%"
       },
       {
         "label": "Class",
@@ -39,14 +50,9 @@
         "w": "9%"
       },
       {
-        "label": "Sex",
-        "key": "sex",
-        "w": "6%"
-      },
-      {
-        "label": "Parent",
-        "key": "parent",
-        "w": "19%"
+        "label": "School",
+        "key": "school",
+        "w": "17%"
       },
       {
         "label": "Phone",
@@ -59,91 +65,101 @@
       {
         "reg": "SWS-1001",
         "name": "Abubakar Tobi",
-        "school": "NNSS Ojo",
-        "cls": "SS 3",
-        "sex": "Male",
         "parent": "Abubakar Amara Fatima",
+        "sex": "Male",
+        "age": "17",
+        "cls": "SS 3",
+        "school": "NNSS Ojo",
         "phone": "08000001000"
       },
       {
         "reg": "SWS-1005",
         "name": "Adewale Halima",
-        "school": "NNSS Ojo",
-        "cls": "JSS 1",
-        "sex": "Female",
         "parent": "Adewale Halima",
+        "sex": "Female",
+        "age": "11",
+        "cls": "JSS 1",
+        "school": "NNSS Ojo",
         "phone": "08000001001"
       },
       {
         "reg": "SWS-1007",
         "name": "Agbaje Amara",
-        "school": "NNSS Ojo",
-        "cls": "JSS 1",
-        "sex": "Female",
         "parent": "Agbaje Wale Ola",
+        "sex": "Female",
+        "age": "11",
+        "cls": "JSS 1",
+        "school": "NNSS Ojo",
         "phone": "08000001003"
       },
       {
         "reg": "SWS-1006",
         "name": "Aliyu Damilola",
-        "school": "NNSS Ojo",
-        "cls": "JSS 1",
-        "sex": "Female",
         "parent": "Aliyu Efe",
+        "sex": "Female",
+        "age": "11",
+        "cls": "JSS 1",
+        "school": "NNSS Ojo",
         "phone": "08000007000"
       },
       {
         "reg": "SWS-1008",
         "name": "Ayodele Emeka",
-        "school": "NNSS Ojo",
-        "cls": "SS 3",
-        "sex": "Male",
         "parent": "Ayodele Bola",
+        "sex": "Male",
+        "age": "16",
+        "cls": "SS 3",
+        "school": "NNSS Ojo",
         "phone": "08000001007"
       },
       {
         "reg": "SWS-1010",
         "name": "Ayodele Lanre",
-        "school": "NNSS Ojo",
-        "cls": "JSS 3",
-        "sex": "Male",
         "parent": "Ayodele Bola",
+        "sex": "Male",
+        "age": "13",
+        "cls": "JSS 3",
+        "school": "NNSS Ojo",
         "phone": "08000001007"
       },
       {
         "reg": "SWS-1009",
         "name": "Fashola Nnamdi",
-        "school": "NNSS Ojo",
-        "cls": "JSS 1",
-        "sex": "Male",
         "parent": "Fashola Chidi",
+        "sex": "Male",
+        "age": "11",
+        "cls": "JSS 1",
+        "school": "NNSS Ojo",
         "phone": "08000001014"
       },
       {
         "reg": "SWS-1011",
         "name": "Kehinde Ibrahim",
-        "school": "NNSS Ojo",
-        "cls": "JSS 1",
-        "sex": "Male",
         "parent": "Kehinde Adanna",
+        "sex": "Male",
+        "age": "11",
+        "cls": "JSS 1",
+        "school": "NNSS Ojo",
         "phone": "08000006010"
       },
       {
         "reg": "SWS-1012",
         "name": "Mbah Bisi",
-        "school": "NNSS Ojo",
-        "cls": "JSS 1",
-        "sex": "Female",
         "parent": "Mbah Seyi",
+        "sex": "Female",
+        "age": "11",
+        "cls": "JSS 1",
+        "school": "NNSS Ojo",
         "phone": "08000006011"
       },
       {
         "reg": "SWS-1013",
         "name": "Nnamani Musa",
-        "school": "NNSS Ojo",
-        "cls": "JSS 1",
-        "sex": "Male",
         "parent": "Nnamani Zainab",
+        "sex": "Male",
+        "age": "11",
+        "cls": "JSS 1",
+        "school": "NNSS Ojo",
         "phone": "08000007007"
       }
     ],

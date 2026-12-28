@@ -3,12 +3,11 @@
  * defaulters and the fee table, on the screen and as printouts.
  */
 function viewSchoolReports() {
-  const tabs = [['roll', 'Nominal Roll'], ['record', 'Financial Record'], ['summary', 'School Summary']];
+  const tabs = [['roll', 'Nominal Roll'], ['record', 'Students Fin Record'], ['summary', 'School Summary Reports']];
   const tab = tabNow('schRepTab', tabs);
-  const actions = tab === 'roll' ? b('Print Nominal Roll', 'blue', 'data-act="sch-roll-print"', 'printer') + b('Excel', 'outline', 'data-act="sch-roll-excel"', 'download')
-    : tab === 'summary' ? b('Print School Summary', 'blue', 'data-act="sch-summary-print"', 'printer') + b('Excel', 'outline', 'data-act="sch-summary-excel"', 'download') : '';
+  const actions = tab === 'roll' ? exportButtons('sch-roll-print', 'sch-roll-excel') : tab === 'summary' ? exportButtons('sch-summary-print', 'sch-summary-excel') : '';
   const body = { roll: reportRoll, record: reportRecord, summary: reportSummary }[tab]();
-  const more = [['Payment Schedule', 'school/payments', 'schedule'], ['Discrepancies', 'school/payments', 'diffs'], ['Defaulters', 'school/payments', 'defaulters'], ['Claim Payment Report', 'school/claims', 'claims'], ['Claim Summary', 'school/claims', 'status'], ['School Fees', 'school/setup', 'fees']]
+  const more = [['Print Payment Schedule', 'school/payments', 'schedule'], ['Print Discrepancy Report', 'school/payments', 'diffs'], ['Defaulter for the Year', 'school/terms', 'defaulters'], ['Claim Payment Proposal', 'school/claims', 'claims'], ['Claim Status', 'school/claims', 'status'], ['School Fee', 'school/setup', 'fees']]
     .map(([label, route_, key]) => tabLink(`${route_}:${key}`, label, btn.outline)).join('');
   return pageHeader('School Reports', 'On the screen, on paper and in Excel', actions) + inTabs('schRepTab', tabs) + body
     + `<div class="mt-5"><h2 class="mb-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">Printed From Their Own Pages</h2><div class="flex flex-wrap gap-2">${more}</div></div>`
@@ -22,12 +21,12 @@ function reportRoll() {
   return filterRow(schoolFilter('schRollSchool')
     + picker('schRollClass', [['', 'All Classes'], ...BOOK.school.classes.map((c) => [c.id, c.name])], f.cls, 'Class', 'w-40')
     + picker('schRollStatus', [['', 'Current'], ['active', 'Active'], ['onclaim', 'On Claim'], ['inactive', 'Former'], ['all', 'All']], f.status, 'Status', 'w-40')
-    + picker('schRollParent', [['', 'All'], ...PARENT_STATUSES.map((x) => [x, x])], f.parentStatus, 'Parent Status', 'w-40')
+    + picker('schRollParent', [['', 'All'], ...PARENT_STATUSES.map((x) => [x, x])], f.parentStatus, 'Parental Status', 'w-40')
     + picker('schRollSort', ROLL_SORTS, f.sort, 'Sort By', 'w-48'))
     + toolbar('roll', 'Search name, number or parent', rows.length, ['student', 'students'])
     + list('roll', {
       rows, act: 'sch-student-open', emptyIcon: 'graduation-cap', emptyTitle: 'No Students', emptyText: 'Change the filters.',
-      columns: [['Reg No', (r) => mono(r.s.reg)], ['Name', (r) => esc(studentName(r.s))], ['Sex', (r) => esc(r.s.gender ? r.s.gender[0] : '-')], ['Age', (r) => String(ageOf(r.s) || '-'), NUM], ['School', (r) => two(school_(r.s.school).name, gradeName(r.s.cls))], ['Parent', (r) => two(parentOf(BOOK, r.s).name || 'N/A', parentOf(BOOK, r.s).status || 'N/A')], ['Status', (r) => studentPill(r.s)]],
+      columns: [['Registration Number', (r) => mono(r.s.reg)], ['Full Name', (r) => esc(studentName(r.s))], ['Parent Name', (r) => esc(parentOf(BOOK, r.s).name || 'N/A')], ['Gender', (r) => esc(r.s.gender || 'N/A')], ['Age', (r) => String(ageOf(r.s) || 'N/A'), NUM], ['School Name', (r) => esc(school_(r.s.school).name)], ['School Type', (r) => esc(school_(r.s.school).type)], ['Class', (r) => esc(gradeName(r.s.cls))], ['Parent Status', (r) => esc(parentOf(BOOK, r.s).status || 'N/A')], ['Status', (r) => studentPill(r.s)]],
       card: (r) => ({ title: studentName(r.s), subtitle: `${school_(r.s.school).name} · ${gradeName(r.s.cls)} · ${parentOf(BOOK, r.s).name || 'No parent'}`, aside: studentPill(r.s) }),
     });
 }
@@ -35,9 +34,9 @@ function reportRecord() {
   const s = state.ui.schRecordOf ? student_(state.ui.schRecordOf) : null;
   const r = s ? studentRecord(BOOK, s) : null;
   const claims = r && r.claim && r.claim.status === 'approved' ? claimLines(BOOK, r.claim) : [];
-  return `<div class="${CARD} mb-4 p-3">${field('Student', searchSelect('rp-student', 'student', s ? `s:${s.id}` : '', { placeholder: 'Registration number or name', then: 'sch-record-of' }), { cls: 'max-w-md' })}</div>`
+  return `<div class="${CARD} mb-4 p-3">${field('Student Registration Number', searchSelect('rp-student', 'student', s ? `s:${s.id}` : '', { placeholder: 'Registration number or name', then: 'sch-record-of' }), { cls: 'max-w-md' })}</div>`
     + (!s || isEmpty() ? `<div class="${CARD}">${empty('search', 'Search for a Student', 'Their claim history and payment history.')}</div>`
-      : `<div class="mb-3 flex flex-wrap items-center gap-2"><h2 class="min-w-0 flex-1 text-base font-semibold">${studentLink(s)} · ${esc(school_(s.school).name)}</h2>${b('Print Record', 'blue', `data-act="sch-record-print" data-id="${s.id}"`, 'printer')}</div>
+      : `<div class="mb-3 flex flex-wrap items-center gap-2"><h2 class="min-w-0 flex-1 text-base font-semibold">${studentLink(s)} · ${esc(school_(s.school).name)}</h2>${b('Export to PDF', 'blue', `data-act="sch-record-print" data-id="${s.id}"`, 'printer')}</div>
         <div class="grid grid-cols-2 items-start gap-4 phone:grid-cols-1">${panel('Claim History', lineTable({
           columns: [['Voucher', (x) => mono(x.voucher)], ['Term', (x) => esc(x.session ? termLabel(x) : x.term), 'break-words'], ['School Fee (₦)', (x) => amount(x.amount), 'num']],
           rows: claims, none: 'No school fee has been paid from a claim.', phone: (x) => ({ title: x.voucher, subtitle: x.session ? termLabel(x) : x.term, amounts: [['School Fee', amount(x.amount)]] }),

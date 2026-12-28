@@ -1,13 +1,15 @@
 /*
- * School: students (current and former), one student's page, the form, the upload, status changes, and parents and
- * guardians. A parent who is a member is picked from the member register and their details are payroll's; a civilian
+ * School: Student Records (existing, former and on claim), one student's page, the form, the upload, status changes,
+ * and the parents and guardians shown under Static Table. Names, fields and columns are the old system's, in its
+ * order; what is new follows. A parent who is a member is picked from the member register and their details are payroll's; a civilian
  * parent is entered here. Parents the old records hold by name only are matched by a person, never by themselves.
  */
 const parentCell = (s) => { const p = parentOf(BOOK, s); return p.kind === 'old' ? `<span class="text-warning">${esc(p.name)}</span> ${pill('Name Only', 'warning')}` : p.kind === 'none' ? pill('No Parent Linked', 'warning') : esc(p.name); };
 
-// ---- the list ------------------------------------------------------------------------------------------
+// ---- the lists ------------------------------------------------------------------------------------------
+const ST_TABS = [['current', ''], ['former', ''], ['claim', '']];
 function studentRows() {
-  const tab = tabNow('schStTab', [['current', ''], ['former', '']]);
+  const tab = tabNow('schStTab', ST_TABS);
   const school = Number(state.ui.schStSchool || 0);
   const status = tab === 'former' ? 'inactive' : state.ui.schStStatus || '';
   return rowsOr(BOOK.school.students)
@@ -18,19 +20,20 @@ function studentRows() {
 }
 function viewStudents() {
   const all = rowsOr(BOOK.school.students);
-  const tabs = [['current', 'Current', all.filter((s) => s.status !== 'inactive').length], ['former', 'Former', all.filter((s) => s.status === 'inactive').length]];
+  const tabs = [['current', 'Existing Students', all.filter((s) => s.status !== 'inactive').length], ['former', 'Former Students', all.filter((s) => s.status === 'inactive').length], ['claim', 'Student on Claim', all.filter((s) => s.status === 'onclaim').length]];
   const tab = tabNow('schStTab', tabs);
-  const rows = studentRows();
+  const printing = tab === 'claim' ? claimExports() : all.length ? b('Print List', 'blue', 'data-act="sch-students-print"', 'printer') : '';
   const actions = bIf('school.students', 'add', 'New Student', 'primary', 'data-act="sch-student-new"', 'plus')
-    + bIf('school.students', 'add', 'Upload Students', 'outline', 'data-act="sch-students-upload"', 'upload')
-    + (all.length ? b('Print List', 'blue', 'data-act="sch-students-print"', 'printer') : '');
-  return pageHeader('Students', 'Every child in the school scheme, and those who have left', actions)
-    + inTabs('schStTab', tabs)
+    + bIf('school.students', 'add', 'New Student Upload', 'outline', 'data-act="sch-students-upload"', 'upload') + printing;
+  const head = pageHeader('Student Records', 'Every child in the school scheme, and those who have left', actions) + inTabs('schStTab', tabs);
+  if (tab === 'claim') return head + studentsOnClaim();
+  const rows = studentRows();
+  return head
     + filterRow(schoolFilter('schStSchool') + (tab === 'current' ? picker('schStStatus', [['', 'Active and On Claim'], ['active', 'Active'], ['onclaim', 'On Claim']], state.ui.schStStatus || '', 'Status') : ''))
-    + toolbar('students', 'Search name, number or parent', rows.length, ['student', 'students'])
+    + toolbar('students', 'Student Number / Name', rows.length, ['student', 'students'])
     + list('students', {
       rows, act: 'sch-student-open', emptyIcon: 'graduation-cap', emptyTitle: 'No Students', emptyText: tab === 'former' ? 'Nobody has left.' : 'Change the search or the filters.',
-      columns: [['Reg No', (r) => mono(r.s.reg)], ['Student', (r) => two(studentName(r.s), `${r.s.gender || 'N/A'} · age ${ageOf(r.s) || 'N/A'}`)], ['School', (r) => two(school_(r.s.school).name, gradeName(r.s.cls))], ['Parent', (r) => `<span class="block max-w-[15rem] truncate">${parentCell(r.s)}</span>`], ['Parent Status', (r) => esc(parentOf(BOOK, r.s).status || 'N/A')], tab === 'former' ? ['Left', (r) => two(r.s.exitReason, dmy(r.s.exit))] : ['Status', (r) => studentPill(r.s)]],
+      columns: [['Registration Number', (r) => mono(r.s.reg)], ['Full Name', (r) => esc(studentName(r.s))], ['Parent Name', (r) => `<span class="block max-w-[13rem] truncate">${parentCell(r.s)}</span>`], ['Gender', (r) => esc(r.s.gender || 'N/A')], ['Age', (r) => String(ageOf(r.s) || 'N/A'), NUM], ['Class', (r) => esc(gradeName(r.s.cls))], ['School', (r) => esc(school_(r.s.school).name)], tab === 'former' ? ['Left', (r) => two(r.s.exitReason, dmy(r.s.exit))] : ['Status', (r) => studentPill(r.s)]],
       card: (r) => ({ title: studentName(r.s), subtitle: `${school_(r.s.school).name} · ${gradeName(r.s.cls)} · ${r.s.reg}`, aside: tab === 'former' ? pill(r.s.exitReason, 'neutral') : studentPill(r.s) }),
     });
 }
@@ -47,15 +50,15 @@ function viewStudent(id) {
   const tab = tabNow('schOneTab', tabs);
   const actions = bIf('school.students', 'edit', 'Edit', 'primary', `data-act="sch-student-edit" data-id="${s.id}"`, 'pencil')
     + bIf('school.students', 'edit', 'Change Status', 'outline', `data-act="sch-status" data-id="${s.id}"`, 'refresh-cw')
-    + (!claim && s.status === 'active' ? bIf('school.claims', 'add', 'Put on Claim', 'outline', `data-act="sch-claim-new" data-id="${s.id}"`, 'hand-coins') : '')
-    + b('Financial Record', 'blue', `data-act="sch-record-print" data-id="${s.id}"`, 'printer');
+    + (!claim && s.status === 'active' ? bIf('school.claims', 'add', 'Initiate Claim', 'outline', `data-act="sch-claim-new" data-id="${s.id}"`, 'hand-coins') : '')
+    + b('Students Fin Record', 'blue', `data-act="sch-record-print" data-id="${s.id}"`, 'printer');
   const notes = [
     p.kind === 'old' || p.kind === 'none' ? `<div class="rounded-card bg-warning-soft px-4 py-3 text-sm text-warning" role="note">${p.kind === 'old' ? `The old record holds the parent’s name only: <b>${esc(p.name)}</b>.` : 'No parent is linked to this student.'} ${can('school.parents', 'edit') ? `<button type="button" data-act="sch-match" data-id="${s.id}" class="font-semibold underline underline-offset-2">Link the parent</button>` : ''}</div>` : '',
     claim && claim.status === 'waiting' ? `<div class="rounded-card bg-warning-soft px-4 py-3 text-sm text-warning" role="note">A claim of ${esc(naira(claim.amount))} is waiting for approval: <a href="#school/claims/${claim.id}" class="font-semibold underline underline-offset-2">${esc(claim.no)}</a>.</div>` : '',
   ].filter(Boolean).join('');
   let body = '';
   if (tab === 'details') {
-    body = `<div class="grid grid-cols-2 items-start gap-4 phone:grid-cols-1">${panel('Student', facts([['Registration Number', s.reg], ['Surname', s.surname], ['First Name', s.first], ['Middle Name', s.other], ['Gender', s.gender], ['Age', ageOf(s)], ['Date of Birth', dmy(s.born)], ['Email', s.email], ['Phone', s.phone], ['School', school_(s.school).name], ['Class', gradeName(s.cls)], ['Class Category', s.category], ['Day or Boarding', s.boarding], ['Status', { html: studentPill(s) }], ['Enrolment Date', dmy(s.enrolled)], ['Exit Date', dmy(s.exit)], ['Exit Reason', s.exitReason]]))}
+    body = `<div class="grid grid-cols-2 items-start gap-4 phone:grid-cols-1">${panel('Student', facts([['Registration Number', s.reg], ['Surname', s.surname], ['First Name', s.first], ['Middle Name', s.other], ['Parent Name', p.member ? { html: memberLink(p.member) } : p.name], ['Parental Status', p.status], ['Guardian Name', g ? civilianName(g) : s.guardianOld || ''], ['Age', ageOf(s)], ['Sex', s.gender], ['Email', s.email], ['Phone Number', s.phone], ['Class', gradeName(s.cls)], ['School', school_(s.school).name], ['Class Category', s.category], ['Status', { html: studentPill(s) }], ['Enrolment Date', dmy(s.enrolled)], ['Date of Birth', dmy(s.born)], ['Day or Boarding', s.boarding], ['Exit Date', dmy(s.exit)], ['Exit Reason', s.exitReason]]))}
       <div class="min-w-0 space-y-4">${panel('Parent', `${facts([['Name', p.member ? { html: memberLink(p.member) } : p.name], ['Is', p.kind === 'member' ? 'A member' : p.kind === 'civilian' ? 'A civilian' : ''], ['Parent Status', p.status], ['Service No', p.member ? p.member.svc : ''], ['Rank', p.member ? rankName(p.member.rank) : ''], ['Phone', p.phone], ['Email', p.email], ['Address', p.address]])}${p.kind === 'member' ? `<p class="mt-3 text-xs text-muted-foreground">${s.source === 'payroll' ? 'Picked from payroll’s list of this member’s children. ' : ''}The parent’s details come from payroll and cannot be changed here.</p>` : ''}`)}
       ${panel('Guardian', facts([['Name', g ? civilianName(g) : s.guardianOld || ''], ['Relationship', g ? g.relationship : ''], ['Phone', g ? g.phone : ''], ['Address', g ? g.address : '']]))}</div></div>`;
   } else if (tab === 'payments') {
@@ -82,7 +85,7 @@ function viewStudent(id) {
       rows: [...s.history].sort((a, b2) => b2.on.localeCompare(a.on)), phone: (h) => ({ title: h.what, subtitle: `${dmy(h.on)} · ${userName(h.by)}`, amounts: [['Reason', esc(h.reason)]] }),
     }));
   }
-  return backLink('school/students', 'Students')
+  return backLink('school/students', 'Student Records')
     + pageHeader(studentName(s), `${s.reg} · ${school_(s.school).name} · ${gradeName(s.cls)}`, actions)
     + (notes ? `<div class="mb-4 space-y-2">${notes}</div>` : '')
     + inTabs('schOneTab', tabs) + body;
@@ -111,45 +114,44 @@ function studentForm(error = '') {
   const m = sForm.kind === 'member' && sForm.member ? BOOK.member(sForm.member) : null;
   const fromPayroll = !!m && typeof sForm.child === 'number';
   const locked = fromPayroll || (s && s.source === 'payroll' && sForm.member === s.member);
-  const school = v.school ? school_(v.school) : null;
   const seg = (k, t) => `<button type="button" data-act="sch-form-kind" data-to="${k}" aria-pressed="${sForm.kind === k}" class="flex-1 rounded-md px-3 py-1.5 text-sm font-medium phone:h-tap ${sForm.kind === k ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}">${t}</button>`;
   const text = (label, key, extra = '', opts = {}) => field(label, input(`sf-${key}`, v[key], extra), opts);
   const sel = (label, key, options, extra = '', opts = {}) => field(label, optionsSelect(`sf-${key}`, options, v[key], '-- Select --', extra), opts);
   const grid = (inner) => `<div class="grid grid-cols-3 gap-3 phone:grid-cols-1">${inner}</div>`;
-  const section = (title, inner) => `<fieldset class="space-y-3"><legend class="mb-1 text-sm font-semibold">${title}</legend>${inner}</fieldset>`;
   const choice = (value, title, sub) => `<label class="flex cursor-pointer items-start gap-3 rounded-card border border-border p-3 hover:bg-subtle"><input type="radio" name="sf-child" value="${value}" data-then="sch-form-child" class="mt-1 accent-primary"${String(sForm.child) === String(value) ? ' checked' : ''} /><span class="min-w-0"><b class="block text-sm font-semibold">${esc(title)}</b><span class="block text-xs text-muted-foreground">${esc(sub)}</span></span></label>`;
-  const childChoice = !m || (s && s.member === m.id) ? '' : `<div class="grid grid-cols-2 gap-2 phone:grid-cols-1">${childrenToPick(m, sForm.id).map(({ c, i }) => choice(i, c.name, `From payroll · born ${dmy(c.born) || 'N/A'}`)).join('')}${choice('new', 'A child payroll does not have', 'Enter the child below.')}</div>`;
+  const childChoice = !m || (s && s.member === m.id) ? '' : `<div class="grid grid-cols-2 gap-2 phone:grid-cols-1">${childrenToPick(m, sForm.id).map(({ c, i }) => choice(i, c.name, `From payroll · born ${dmy(c.born) || 'N/A'}`)).join('')}${choice('new', 'A child payroll does not have', 'Enter the child’s names, sex and age in this form.')}</div>`;
   const parent = sForm.kind === 'member'
-    ? `${field('Member *', searchSelect('sf-member', 'member', m ? `m:${m.id}` : '', { then: 'sch-form-member' }), { cls: 'max-w-md' })}
-       ${m ? `<p class="text-sm text-muted-foreground">${esc(memberFull(m))} · ${esc(rankName(m.rank))} · parent status <b class="text-foreground">${memberParentStatus(m)}</b>. Their details come from payroll and cannot be changed here.</p>` : ''}${childChoice}`
-    : `${field('Parent *', optionsSelect('sf-civilian', [['new', 'A new parent, entered below'], ...guardianChoices()], v.civilian, '-- Select --', 'data-then="sch-form-civilian"'), { cls: 'max-w-md' })}
-       ${v.civilian === 'new' ? grid(text('Surname *', 'p-surname') + text('Other Names *', 'p-others') + sel('Relationship *', 'p-relationship', TABLES.relationship.rows.map((r) => [r[0], r[0]])) + text('Phone *', 'p-phone', 'type="tel"') + text('Address', 'p-address', '', { optional: true, cls: 'col-span-2 phone:col-span-1' })) : ''}`;
+    ? `${field('Parent Name *', searchSelect('sf-member', 'member', m ? `m:${m.id}` : '', { then: 'sch-form-member' }), { cls: 'max-w-md' })}
+       ${m ? `<p class="text-sm text-muted-foreground">${esc(memberFull(m))} · ${esc(rankName(m.rank))}. Their details come from payroll and cannot be changed here.</p>` : ''}${childChoice}`
+    : `${field('Parent Name *', optionsSelect('sf-civilian', [['new', 'A new parent, entered below'], ...guardianChoices()], v.civilian, '-- Select --', 'data-then="sch-form-civilian"'), { cls: 'max-w-md' })}
+       ${v.civilian === 'new' ? grid(text('Surname *', 'p-surname') + text('Other Names *', 'p-others') + sel('Relationship *', 'p-relationship', TABLES.relationship.rows.map((r) => [r[0], r[0]])) + text('Phone Number *', 'p-phone', 'type="tel"') + text('Address', 'p-address', '', { optional: true, cls: 'col-span-2 phone:col-span-1' })) : ''}`;
   const lockedAttr = locked ? 'disabled' : '';
+  const classes = [...BOOK.school.classes].sort((a, c) => a.type.localeCompare(c.type) || a.order - c.order);
+  const level = v.cls ? classById(BOOK, v.cls).type : '';
+  const parentStatus = sForm.kind === 'civilian' ? 'Civilian' : m ? memberParentStatus(m) : '';
   const body = `<form class="space-y-5" novalidate>${error ? warnLine(error, 'error') : ''}
-    ${section('Parent', `<div class="flex max-w-md gap-1 rounded-ctl bg-muted p-1">${seg('member', 'A Member')}${seg('civilian', 'A Civilian')}</div>${parent}`)}
-    ${section('Student', grid(
-      text('Registration Number *', 'reg', s ? 'disabled' : '')
-      + text('Surname *', 'surname') + text('First Name *', 'first', lockedAttr) + text('Middle Name', 'other', '', { optional: true })
-      + sel('Gender *', 'gender', [['Female', 'Female'], ['Male', 'Male']], lockedAttr)
-      + (sForm.born ? field('Date of Birth', input('sf-born', dmy(sForm.born), 'disabled'), { hint: 'From payroll.' }) : text('Age *', 'age', 'inputmode="numeric"'))
-      + text('Email', 'email', 'type="email"', { optional: true }) + text('Phone', 'phone', 'type="tel"', { optional: true }),
-    ))}
-    ${section('School', grid(
-      sel('School *', 'school', schoolChoices(), 'data-then="sch-form-school"')
-      + sel('Class *', 'cls', school ? classesFor(BOOK, school.type).map((c) => [c.id, c.name]) : [], school ? '' : 'disabled')
+    ${grid(text('Registration Number *', 'reg', s ? 'disabled' : '') + text('Surname *', 'surname') + text('First Name *', 'first', lockedAttr) + text('Middle Name', 'other', '', { optional: true }))}
+    <fieldset class="space-y-3 rounded-card border border-border p-3"><legend class="px-1 text-sm font-semibold">Parent</legend><div class="flex max-w-md gap-1 rounded-ctl bg-muted p-1">${seg('member', 'A Member')}${seg('civilian', 'A Civilian')}</div>${parent}</fieldset>
+    ${grid(
+      field('Parental Status', input('sf-parent-status', parentStatus, 'disabled'), { hint: 'A member’s comes from payroll.' })
+      + field('Guardian Name *', optionsSelect('sf-guardian', [['new', 'A new guardian, entered below'], ...guardianChoices()], v.guardian, '-- Select --', 'data-then="sch-form-guardian"'))
+      + (sForm.born ? field('Age', input('sf-born', ageOf({ born: sForm.born }), 'disabled'), { hint: `From payroll: born ${dmy(sForm.born)}.` }) : text('Age *', 'age', 'inputmode="numeric"'))
+      + sel('Sex *', 'gender', [['Female', 'Female'], ['Male', 'Male']], lockedAttr)
+      + text('Email', 'email', 'type="email"', { optional: true }) + text('Phone Number', 'phone', 'type="tel"', { optional: true })
+      + sel('Class *', 'cls', classes.map((c) => [c.id, c.name]), 'data-then="sch-form-class"')
+      + sel('School *', 'school', schoolChoices().filter(([id]) => !level || school_(id).type === level))
       + text('Class Category', 'category', '', { optional: true })
-      + sel('Day or Boarding *', 'boarding', [['Day', 'Day'], ['Boarding', 'Boarding']])
-      + text('Enrolment Date *', 'enrolled', 'placeholder="dd/mm/yyyy" inputmode="numeric"'),
-    ))}
-    ${section('Guardian', `${field('Guardian *', optionsSelect('sf-guardian', [['new', 'A new guardian, entered below'], ...guardianChoices()], v.guardian, '-- Select --', 'data-then="sch-form-guardian"'), { cls: 'max-w-md' })}
-      ${v.guardian === 'new' ? grid(text('Surname *', 'g-surname') + text('Other Names *', 'g-others') + sel('Relationship *', 'g-relationship', TABLES.relationship.rows.map((r) => [r[0], r[0]])) + text('Phone *', 'g-phone', 'type="tel"')) : ''}`)}
+      + field('Status', input('sf-status', s ? STUDENT_STATUS[s.status][0] : 'Active', 'disabled'), { hint: s ? 'Changed with Change Status, with a date and reason.' : '' })
+      + text('Enrolment Date *', 'enrolled', 'placeholder="dd/mm/yyyy" inputmode="numeric"')
+      + sel('Day or Boarding *', 'boarding', [['Day', 'Day'], ['Boarding', 'Boarding']]),
+    )}
+    ${v.guardian === 'new' ? `<fieldset class="space-y-3"><legend class="mb-1 text-sm font-semibold">New Guardian</legend>${grid(text('Surname *', 'g-surname') + text('Other Names *', 'g-others') + sel('Relationship *', 'g-relationship', TABLES.relationship.rows.map((r) => [r[0], r[0]])) + text('Phone Number *', 'g-phone', 'type="tel"'))}</fieldset>` : ''}
     ${openRule('S9, S16', 'As in the old form: a guardian is required, and the age is typed. A child picked from payroll has a date of birth, which gives the age.')}
-    ${s ? waitingLine('A status changes only with its date and reason: use Change Status.') : ''}
   </form>`;
   openDialog({ title: s ? `Edit ${studentName(s)}` : 'New Student', size: '2xl', body, foot: cancel() + b(s ? 'Save Changes' : 'Save Student', 'primary', 'data-act="sch-form-save"', 'check') });
 }
 
-const FIELD_NAMES = { surname: 'Surname', first: 'First Name', other: 'Middle Name', gender: 'Gender', age: 'Age', email: 'Email', phone: 'Phone', school: 'School', cls: 'Class', category: 'Class Category', boarding: 'Day or Boarding', enrolled: 'Enrolment Date', member: 'Parent (member)', civilian: 'Parent', guardian: 'Guardian' };
+const FIELD_NAMES = { surname: 'Surname', first: 'First Name', other: 'Middle Name', member: 'Parent Name (member)', civilian: 'Parent Name', guardian: 'Guardian Name', age: 'Age', gender: 'Sex', email: 'Email', phone: 'Phone Number', cls: 'Class', school: 'School', category: 'Class Category', enrolled: 'Enrolment Date', boarding: 'Day or Boarding' };
 function saveStudent() {
   readStudentForm();
   const { v } = sForm;
@@ -240,7 +242,7 @@ function readStudentFile(key) {
 function studentUpload(result = null) {
   const body = !result
     ? `<p class="text-sm text-muted-foreground">One row for each student, in the columns of the old file: ${STUDENT_COLUMNS.join(', ')}.</p>${dropZone('Excel file, sheet Sheet1')}
-      <div>${b('Download the Empty File', 'outline', 'data-act="download" data-what="the empty student file"', 'download')}</div>
+      <div>${b('Download Sample', 'outline', 'data-act="download" data-what="the sample student file"', 'download')}</div>
       ${demoFiles('sch-students-file', [['good', STUDENT_FILES.good[0], '3 students'], ['bad', STUDENT_FILES.bad[0], '5 rows with mistakes']])}`
     : `<p class="text-sm"><b>${esc(result.name)}</b> · ${countOf(result.rows.length, 'row')}</p>
       ${result.bad.length ? warnLine(`${countOf(result.bad.length, 'row')} with mistakes. Nothing is saved: correct the file and choose it again.`, 'error') : warnLine('No mistakes. Every row will be saved, or none.', 'success')}
@@ -248,9 +250,9 @@ function studentUpload(result = null) {
         columns: [['Row', (r) => String(r.line)], ['Student', (r) => two(`${r.surname} ${r.first}`, r.reg)], ['School', (r) => two(r.schoolName, r.cls)], ['Parent Status', (r) => esc(r.status)], ['Result', (r) => (r.errors.length ? `<span class="text-error">${esc(r.errors.join(' '))}</span>` : pill('Ready', 'success')), 'break-words']],
         rows: result.rows, phone: (r) => ({ title: `Row ${r.line} · ${r.surname} ${r.first}`, subtitle: r.errors.length ? r.errors.join(' ') : 'Ready', amounts: [['School', esc(r.schoolName)]] }),
       })}
-      ${result.bad.length ? '' : waitingLine('The file holds no parent or guardian: link each parent afterwards in Parents.')}`;
+      ${result.bad.length ? '' : waitingLine('The file holds no parent or guardian: link each parent afterwards in Static Table, To Link.')}`;
   openDialog({
-    title: 'Upload Students', size: result ? '2xl' : 'md', body: `<div class="space-y-4">${body}</div>`,
+    title: 'New Student Upload', size: result ? '2xl' : 'md', body: `<div class="space-y-4">${body}</div>`,
     foot: result ? b('Choose Another File', 'outline', 'data-act="sch-students-upload"', 'upload') + (result.bad.length ? '' : b(`Save ${countOf(result.rows.length, 'Student')}`, 'primary', `data-act="sch-students-load" data-file="${result.key}"`, 'check')) : cancel(),
   });
 }
@@ -260,43 +262,40 @@ const unlinked = () => BOOK.school.students.filter((s) => !s.member && !s.civili
 function parentRows() {
   const out = [];
   const members = [...new Set(BOOK.school.students.filter((s) => s.member).map((s) => s.member))].map((id) => BOOK.member(id));
-  members.forEach((m) => out.push({ id: `m${m.id}`, name: memberFull(m), sub: `${m.svc} · ${rankName(m.rank)}`, kind: 'Member', status: memberParentStatus(m), phone: m.phone, kids: childrenOfMember(BOOK, m.id) }));
+  members.forEach((m) => out.push({ id: `m${m.id}`, name: memberFull(m), sub: `${m.svc} · ${rankName(m.rank)}`, address: m.address, phone: m.phone, email: m.email, work: 'Military', kids: childrenOfMember(BOOK, m.id) }));
   BOOK.school.guardians.forEach((g) => {
     const kids = BOOK.school.students.filter((s) => s.civilian === g.id);
-    if (kids.length) out.push({ id: `c${g.id}`, name: civilianName(g), sub: g.relationship, kind: 'Civilian', status: 'Civilian', phone: g.phone, kids });
+    if (kids.length) out.push({ id: `c${g.id}`, name: civilianName(g), sub: g.relationship, address: g.address, phone: g.phone, email: g.email, work: 'Civilian', kids });
   });
   return out;
 }
 function guardianRows() {
-  return BOOK.school.guardians.map((g) => ({ id: `c${g.id}`, name: civilianName(g), sub: g.relationship, phone: g.phone, address: g.address, kids: BOOK.school.students.filter((s) => s.guardian === g.id) })).filter((g) => g.kids.length || !BOOK.school.students.some((s) => s.civilian === Number(g.id.slice(1))));
+  return BOOK.school.guardians.map((g) => ({ id: `c${g.id}`, name: civilianName(g), relationship: g.relationship, address: g.address, phone: g.phone, email: g.email, work: 'Civilian', kids: BOOK.school.students.filter((s) => s.guardian === g.id) })).filter((g) => g.kids.length || !BOOK.school.students.some((s) => s.civilian === Number(g.id.slice(1))));
 }
 const kidNames = (kids) => kids.map((k) => k.first).join(', ');
-function viewParents() {
-  const parents = rowsOr(parentRows());
-  const match = rowsOr(unlinked());
-  const tabs = [['parents', 'Parents', parents.length], ['guardians', 'Guardians', rowsOr(guardianRows()).length], ['match', 'To Link', match.length]];
-  const tab = tabNow('schParTab', tabs);
-  const head = pageHeader('Parents and Guardians', 'Members come from payroll; civilians are entered here', bIf('school.parents', 'add', 'New Parent or Guardian', 'primary', 'data-act="sch-guardian-edit"', 'user-plus')) + inTabs('schParTab', tabs);
-  if (tab === 'match') {
-    const rows = match.filter((s) => matches('match', s.oldParent, studentName(s), s.reg)).map((s) => ({ id: String(s.id), s, found: s.oldParent ? parentProposals(BOOK, s.oldParent) : [] }));
+/** The Parent, Guardian and To Link tabs of Static Table. */
+function setupParents(tab) {
+  if (tab === 'link') {
+    const rows = rowsOr(unlinked()).filter((s) => matches('match', s.oldParent, studentName(s), s.reg)).map((s) => ({ id: String(s.id), s, found: s.oldParent ? parentProposals(BOOK, s.oldParent) : [] }));
     const best = (r) => (!r.s.oldParent ? '<span class="text-muted-foreground">No name held</span>' : !r.found.length ? '<span class="text-muted-foreground">No one by that name</span>' : two(r.found[0].kind === 'member' ? memberFull(r.found[0].m) : civilianName(r.found[0].g), `${r.found[0].score === 2 ? 'Surname and another name' : 'Surname only'}${r.found.length > 1 ? ` · ${r.found.length - 1} more` : ''}`));
-    return head + `<div class="mb-4 space-y-2">${waitingLine('The old records hold a parent’s name only. A person chooses who it is; nothing is linked by itself.')}${openRule('S10', 'How parents and guardians are entered today is not known: the old menu link to the parent screen is broken.')}</div>`
+    return `<div class="mb-4 space-y-2">${waitingLine('The old records hold a parent’s name only. A person chooses who it is; nothing is linked by itself.')}${openRule('S10', 'How parents and guardians are entered today is not known: the old menu link to the parent screen is broken.')}</div>`
       + toolbar('match', 'Search old name or student', rows.length, ['student', 'students'])
       + list('match', {
         rows, act: 'sch-match', emptyIcon: 'circle-check', emptyTitle: 'Every Parent Is Linked',
-        columns: [['Old Parent Name', (r) => esc(r.s.oldParent || 'N/A')], ['Student', (r) => two(studentName(r.s), r.s.reg)], ['School', (r) => esc(school_(r.s.school).name)], ['Might Be', best], ['', () => `<span class="${btn.ghost}">${ic('users')}Choose</span>`, 'text-right']],
+        columns: [['Parent Name', (r) => esc(r.s.oldParent || 'N/A')], ['Student', (r) => two(studentName(r.s), r.s.reg)], ['School', (r) => esc(school_(r.s.school).name)], ['Might Be', best], ['', () => `<span class="${btn.ghost}">${ic('users')}Choose</span>`, 'text-right']],
         card: (r) => ({ title: r.s.oldParent || 'No name held', subtitle: `${studentName(r.s)} · ${school_(r.s.school).name}`, aside: r.found.length ? pill(countOf(r.found.length, 'proposal'), 'info') : pill('No Match', 'neutral') }),
       });
   }
-  const key = tab === 'guardians' ? 'guardians' : 'parents';
-  const rows = (tab === 'guardians' ? rowsOr(guardianRows()) : parents).filter((r) => matches(key, r.name, r.sub, r.phone, kidNames(r.kids))).sort((a, b2) => a.name.localeCompare(b2.name));
-  return head + toolbar(key, 'Search name, number or child', rows.length, tab === 'guardians' ? ['guardian', 'guardians'] : ['parent', 'parents'])
+  const guardians = tab === 'guardian';
+  const key = guardians ? 'guardians' : 'parents';
+  const rows = rowsOr(guardians ? guardianRows() : parentRows()).filter((r) => matches(key, r.name, r.sub || r.relationship, r.phone, kidNames(r.kids))).sort((a, b2) => a.name.localeCompare(b2.name));
+  // the name leads, as on the old list, so it takes the weight the second column usually has
+  const old = [['Full Name', (r) => `<span class="font-medium text-foreground">${guardians ? esc(r.name) : two(r.name, r.sub)}</span>`], ['Address', (r) => `<span class="block max-w-[13rem] truncate font-normal">${esc(r.address || 'N/A')}</span>`], ['Phone Number', (r) => esc(r.phone || 'N/A')], ['Email', (r) => `<span class="block max-w-[13rem] truncate">${esc(r.email || 'N/A')}</span>`], ['Work Class', (r) => esc(r.work)]];
+  return toolbar(key, 'Name', rows.length, guardians ? ['guardian', 'guardians'] : ['parent', 'parents'])
     + list(key, {
       rows, act: 'sch-parent-open', emptyIcon: 'users', emptyTitle: 'Nobody Found',
-      columns: tab === 'guardians'
-        ? [['Name', (r) => esc(r.name)], ['Relationship', (r) => esc(r.sub)], ['Phone', (r) => esc(r.phone || 'N/A')], ['Address', (r) => esc(r.address || 'N/A')], ['Students', (r) => esc(kidNames(r.kids) || 'None')]]
-        : [['Name', (r) => two(r.name, r.sub)], ['Is', (r) => pill(r.kind, r.kind === 'Member' ? 'info' : 'neutral')], ['Parent Status', (r) => esc(r.status)], ['Phone', (r) => esc(r.phone || 'N/A')], ['Children', (r) => esc(kidNames(r.kids))]],
-      card: (r) => ({ title: r.name, subtitle: `${r.sub} · ${kidNames(r.kids) || 'no student'}`, aside: tab === 'guardians' ? '' : pill(r.kind, r.kind === 'Member' ? 'info' : 'neutral') }),
+      columns: [...old, ...(guardians ? [['Relationship', (r) => esc(r.relationship)], ['Students', (r) => esc(kidNames(r.kids) || 'None')]] : [['Children', (r) => esc(kidNames(r.kids))]])],
+      card: (r) => ({ title: r.name, subtitle: `${r.sub || r.relationship} · ${kidNames(r.kids) || 'no student'}`, aside: pill(r.work, r.work === 'Military' ? 'info' : 'neutral') }),
     });
 }
 function guardianForm(id = 0, error = '', typed = null) {
@@ -304,11 +303,10 @@ function guardianForm(id = 0, error = '', typed = null) {
   const v = typed || g || { surname: '', others: '', relationship: '', phone: '', email: '', address: '' };
   const kids = g ? BOOK.school.students.filter((s) => s.civilian === g.id || s.guardian === g.id) : [];
   openDialog({
-    title: g ? civilianName(g) : 'New Parent or Guardian', size: 'lg',
+    title: g ? civilianName(g) : state.ui.schSetupTab === 'parent' ? 'Add New Parent' : 'Add New Guardian', size: 'lg',
     body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}
-      <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${field('Surname *', input('gd-surname', v.surname))}${field('Other Names *', input('gd-others', v.others))}${field('Relationship *', optionsSelect('gd-relationship', TABLES.relationship.rows.map((r) => [r[0], r[0]]), v.relationship))}${field('Phone *', input('gd-phone', v.phone, 'type="tel"'))}${field('Email', input('gd-email', v.email, 'type="email"'), { optional: true })}${field('Address', input('gd-address', v.address), { optional: true })}</div>
-      ${kids.length ? `<p class="text-sm text-muted-foreground">Students: ${kids.map((s) => studentLink(s)).join(', ')}</p>` : ''}
-      <p class="text-xs text-muted-foreground">A member is not entered here: pick them from the member register on the student’s form. The old form’s “Military” type is that choice.</p></form>`,
+      <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${field('Surname *', input('gd-surname', v.surname))}${field('Other Names *', input('gd-others', v.others))}${field('Address', input('gd-address', v.address), { optional: true })}${field('Phone Number *', input('gd-phone', v.phone, 'type="tel"'))}${field('Email', input('gd-email', v.email, 'type="email"'), { optional: true })}${field('Type of Account', input('gd-type', 'Civilian', 'disabled'), { hint: 'A military parent is picked from the member register.' })}${field('Relationship *', optionsSelect('gd-relationship', TABLES.relationship.rows.map((r) => [r[0], r[0]]), v.relationship))}</div>
+      ${kids.length ? `<p class="text-sm text-muted-foreground">Students: ${kids.map((s) => studentLink(s)).join(', ')}</p>` : ''}</form>`,
     foot: cancel(g && !can('school.parents', 'edit') ? 'Close' : 'Cancel') + (g ? bIf('school.parents', 'edit', 'Save Changes', 'primary', `data-act="sch-guardian-save" data-id="${g.id}"`, 'check') : b('Save', 'primary', 'data-act="sch-guardian-save"', 'check')),
   });
 }
@@ -366,7 +364,11 @@ Object.assign(PART_ACT, {
   'sch-student-new': (el) => { startStudentForm(null, el.dataset.member ? { member: Number(el.dataset.member), child: el.dataset.child ? Number(el.dataset.child) : '' } : {}); if (el.dataset.child) pickChild(Number(el.dataset.child)); studentForm(); },
   'sch-student-edit': (el) => { startStudentForm(student_(el.dataset.id)); studentForm(); },
   'sch-form-kind': (el) => { readStudentForm(); sForm.kind = el.dataset.to; sForm.child = ''; sForm.born = sForm.id ? student_(sForm.id).born : ''; studentForm(); },
-  'sch-form-school': () => { readStudentForm(); sForm.v.cls = ''; studentForm(); },
+  'sch-form-class': () => {
+    readStudentForm();
+    if (sForm.v.school && sForm.v.cls && school_(sForm.v.school).type !== classById(BOOK, sForm.v.cls).type) sForm.v.school = '';
+    studentForm();
+  },
   'sch-form-member': (el) => {
     readStudentForm();
     sForm.member = Number(el.value.slice(2));
@@ -401,7 +403,7 @@ Object.assign(PART_ACT, {
       id: BOOK.school.students.length + 1, reg: r.reg, surname: r.surname, first: r.first, other: r.other, gender: r.gender, born: '', age: r.age, email: r.email, phone: r.phone, school: r.school.id, cls: r.grade.id, category: r.category, boarding: 'Day',
       status: 'active', enrolled: r.date, exit: '', exitReason: '', member: 0, civilian: 0, oldParent: '', oldStatus: r.status[0] + r.status.slice(1).toLowerCase(), source: 'entered', name: `${r.first} ${r.surname}`, guardian: 0, history: [{ on: TODAY, by: ME.username, what: 'Enrolled', reason: `From ${result.name}` }],
     }));
-    changed(`${countOf(result.rows.length, 'student')} saved. Link their parents in Parents.`);
+    changed(`${countOf(result.rows.length, 'student')} saved. Link their parents in Static Table, To Link.`);
   },
   'sch-students-print': () => printIt('Student List', studentListData(BOOK, Number(state.ui.schStSchool || 0))),
   'sch-record-print': (el) => printIt('Student Financial Record', studentRecordData(BOOK, el.dataset.id)),

@@ -10,7 +10,7 @@ const VIEWS = {
   navip: viewNavip, 'navip/schedule': viewNavipSchedule, 'navip/amounts': viewNavipAmounts,
   investments: viewInvestments, 'investments/shares': viewStocks,
   reports: viewReports, 'reports/balance-sheet': viewBalanceSheet, 'reports/surplus': viewSurplus,
-  school: viewSchool, 'school/students': viewStudents, 'school/parents': viewParents, 'school/payments': viewSchoolPayments, 'school/claims': viewSchoolClaims, 'school/terms': viewSchoolTerms, 'school/setup': viewSchoolSetup, 'school/reports': viewSchoolReports,
+  school: viewSchool, 'school/students': viewStudents, 'school/payments': viewSchoolPayments, 'school/claims': viewSchoolClaims, 'school/terms': viewSchoolTerms, 'school/setup': viewSchoolSetup, 'school/reports': viewSchoolReports,
 };
 function viewFor(r) {
   if (r.startsWith('tables/') && TABLES[r.slice(7)]) return () => viewTable(r.slice(7));

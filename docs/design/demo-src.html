@@ -377,7 +377,7 @@
     ['Investments', [['investments.register', 'Investments and Shares', ['view', 'add', 'edit', 'approve']]]],
     ['Reports', [['reports.statements', 'Balance Sheet, Surplus and Deficit', ['view']]]],
   ];
-  const SCHOOL_CATALOGUE = [['school.home', 'School Home', ['view']], ['school.students', 'Students', ['view', 'add', 'edit']], ['school.parents', 'Parents and Guardians', ['view', 'add', 'edit']], ['school.payments', 'School Payments', ['view', 'add', 'approve']], ['school.claims', 'School Claims', ['view', 'add', 'approve']], ['school.terms', 'Terms and Sessions', ['view', 'add', 'approve']], ['school.setup', 'Schools, Classes and Fees', ['view', 'add', 'edit', 'approve']], ['school.reports', 'School Reports', ['view']]];
+  const SCHOOL_CATALOGUE = [['school.home', 'School Home', ['view']], ['school.students', 'Student Records', ['view', 'add', 'edit']], ['school.parents', 'Parents and Guardians', ['view', 'add', 'edit']], ['school.payments', 'Payment Processing', ['view', 'add', 'approve']], ['school.claims', 'Claim Processing', ['view', 'add', 'approve']], ['school.terms', 'Utility', ['view', 'add', 'approve']], ['school.setup', 'Static Table (School)', ['view', 'add', 'edit', 'approve']], ['school.reports', 'School Reports', ['view']]];
   const CATALOGUE = [
     ['Dashboard', [['dashboard.home', 'Dashboard', ['view']]]],
     ...BOOKS_CATALOGUE,
@@ -561,7 +561,8 @@
     claims: { label: 'Claims', short: 'Claims', icon: 'file-text', href: 'claims', tabs: tabsOf([['claims', 'Register', 'claims.register'], ['claims/payments', 'Payments', 'claims.payments'], ['claims/types', 'Types and Amounts', 'claims.types'], ['claims/reports', 'Reports', 'claims.reports']]) },
     navip: { label: 'NAVIP', short: 'NAVIP', icon: 'shield-user', href: 'navip', tabs: tabsOf([['navip', 'Records', 'navip.records'], ['navip/schedule', 'Schedule', 'navip.records'], ['navip/amounts', 'Amounts', 'navip.records']]) },
     investments: { label: 'Investments', short: 'Invest.', icon: 'trending-up', href: 'investments', tabs: tabsOf([['investments', 'Register', 'investments.register'], ['investments/shares', 'Shares', 'investments.register']]) },
-    school: { label: 'School', short: 'School', icon: 'graduation-cap', href: 'school', tabs: tabsOf([['school', 'Home', 'school.home'], ['school/students', 'Students', 'school.students'], ['school/parents', 'Parents', 'school.parents'], ['school/payments', 'Payments', 'school.payments'], ['school/claims', 'Claims', 'school.claims'], ['school/terms', 'Terms', 'school.terms'], ['school/setup', 'Set-Up', 'school.setup'], ['school/reports', 'Reports', 'school.reports']]) },
+    // the old school menu's headings as tabs, in its order; the side menu's "School" opens the school's own home
+    school: { label: 'School', short: 'School', icon: 'graduation-cap', href: 'school', home: 'school.home', tabs: tabsOf([['school/students', 'Student Records', 'school.students'], ['school/payments', 'Payment Processing', 'school.payments'], ['school/claims', 'Claim Processing', 'school.claims'], ['school/terms', 'Utility', 'school.terms'], ['school/setup', 'Static Table', 'school.setup'], ['school/reports', 'Reports', 'school.reports']]) },
     reports: { label: 'Reports', short: 'Reports', icon: 'chart-column', href: 'reports', tabs: [] },
     tables: { label: 'Static Tables', short: 'Tables', icon: 'database', href: 'tables/rank', tabs: TABLE_TABS.map(([slug, tab]) => [`tables/${slug}`, tab, `tables.${slug}`]) },
     admin: { label: 'System Administration', short: 'Admin', icon: 'shield-user', href: 'admin/users', tabs: ADMIN_TABS.map(([route_, tab]) => [route_, tab, `admin.${route_.split('/')[1]}`]) },
@@ -571,7 +572,7 @@
   // what of a module this person may open
   const tabsFor = (key) => MODULES[key].tabs.filter(([, , screen]) => can(screen));
   const mayOpen = (key) => { const m = MODULES[key]; if (key === 'dashboard' || key === 'reports') return true; return m.screen ? can(m.screen) : tabsFor(key).length > 0; };
-  const hrefOf = (key) => (MODULES[key].tabs.length && tabsFor(key)[0] ? tabsFor(key)[0][0] : MODULES[key].href);
+  const hrefOf = (key) => (MODULES[key].home && can(MODULES[key].home) ? MODULES[key].href : MODULES[key].tabs.length && tabsFor(key)[0] ? tabsFor(key)[0][0] : MODULES[key].href);
   const PAGES = {
     dashboard: ['Dashboard', 'Home', 'dashboard.home'], members: ['Members', 'Members', 'members.register'], 'members/refresh': ['Refresh From Payroll', 'Refresh', 'members.refresh'], profile: ['My Profile', 'Profile', null],
     'accounts/documents': ['Documents', 'Documents', 'accounts.documents'], 'accounts/chart': ['Chart of Accounts', 'Chart', 'accounts.chart'], 'accounts/history': ['Account History', 'History', 'accounts.history'], 'accounts/trial-balance': ['Trial Balance', 'Trial Balance', 'accounts.trial'], 'accounts/opening': ['Opening Balances', 'Opening', 'accounts.opening'], 'accounts/month-end': ['Month-End', 'Month-End', 'accounts.monthend'], 'accounts/year-end': ['Year-End', 'Year-End', 'accounts.yearend'], 'accounts/funds': ['Funds', 'Funds', 'accounts.funds'],
@@ -581,7 +582,7 @@
     claims: ['Claims', 'Claims', 'claims.register'], 'claims/payments': ['Claim Payments', 'Payments', 'claims.payments'], 'claims/types': ['Claim Types', 'Types', 'claims.types'], 'claims/reports': ['Claim Reports', 'Reports', 'claims.reports'],
     navip: ['NAVIP', 'NAVIP', 'navip.records'], 'navip/schedule': ['NAVIP Schedule', 'Schedule', 'navip.records'], 'navip/amounts': ['NAVIP Amounts', 'Amounts', 'navip.records'],
     investments: ['Investments', 'Invest.', 'investments.register'], 'investments/shares': ['Shares', 'Shares', 'investments.register'],
-    school: ['School', 'School', 'school.home'], 'school/students': ['Students', 'Students', 'school.students'], 'school/parents': ['Parents and Guardians', 'Parents', 'school.parents'], 'school/payments': ['School Payments', 'Payments', 'school.payments'], 'school/claims': ['School Claims', 'Claims', 'school.claims'], 'school/terms': ['Terms and Sessions', 'Terms', 'school.terms'], 'school/setup': ['School Set-Up', 'Set-Up', 'school.setup'], 'school/reports': ['School Reports', 'Reports', 'school.reports'],
+    school: ['School', 'School', 'school.home'], 'school/students': ['Student Records', 'Student Records', 'school.students'], 'school/payments': ['Payment Processing', 'Payment Processing', 'school.payments'], 'school/claims': ['Claim Processing', 'Claim Processing', 'school.claims'], 'school/terms': ['Utility', 'Utility', 'school.terms'], 'school/setup': ['Static Table', 'Static Table', 'school.setup'], 'school/reports': ['School Reports', 'Reports', 'school.reports'],
     reports: ['Reports', 'Reports', null], 'reports/balance-sheet': ['Balance Sheet', 'Balance Sheet', 'reports.statements'], 'reports/surplus': ['Surplus and Deficit', 'Surplus', 'reports.statements'],
   };
   // one record of a module has no tab of its own: it sits under the tab it was opened from
@@ -1002,8 +1003,9 @@
     ...(can('members.register') ? [['Members', 'members', 'users']] : []),
     ...['accounts', 'contributions', 'payroll', 'loans', 'claims', 'navip', 'investments', 'school', 'tables', 'admin'].flatMap((k) => tabsFor(k).map(([href, tab]) => [`${MODULES[k].short === 'Tables' ? 'Tables' : MODULES[k].label === 'System Administration' ? 'Admin' : MODULES[k].label} · ${tab}`, href, MODULES[k].icon])),
     ['Reports', 'reports', 'chart-column'], ...(can('reports.statements') ? [['Reports · Balance Sheet', 'reports/balance-sheet', 'chart-column'], ['Reports · Surplus and Deficit', 'reports/surplus', 'chart-column']] : []),
-    ['User Guide', 'guide', 'book-open']];
-  const found = () => { const q = $('#palette-input').value.trim().toLowerCase(); return screens().filter(([l]) => !q || l.toLowerCase().includes(q)).slice(0, q ? 8 : 6); };
+    ['User Guide', 'guide', 'book-open'],
+    ...schoolSearch()];
+  const found = () => { const q = $('#palette-input').value.trim().toLowerCase(); return screens().filter(([l, , , also = '']) => !q || `${l} ${also}`.toLowerCase().includes(q)).sort((a, c) => Number(c[0].toLowerCase().endsWith(`· ${q}`)) - Number(a[0].toLowerCase().endsWith(`· ${q}`))).slice(0, q ? 8 : 6); };
   function renderPalette() {
     const items = found();
     at = Math.max(0, Math.min(at, items.length - 1));
@@ -1015,6 +1017,7 @@
   function closePalette() { $('#palette').classList.add('hidden'); }
   function go(href) {
     closePalette();
+    if (href.startsWith('job:')) { schoolJob(href.slice(4)); return; }
     if (href === 'guide') { toast('The User Guide is part of the app, not of this layout demo.', 'info'); return; }
     location.hash = `#${href}`;
   }

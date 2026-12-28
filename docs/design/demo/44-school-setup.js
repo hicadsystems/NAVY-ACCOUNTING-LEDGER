@@ -1,6 +1,6 @@
 /*
- * School set-up: schools (with their level), classes, school fees, the termly charge and claim sum from a date, and
- * the accounts the school posts to. Nothing is deleted once used: it is made inactive.
+ * School: Static Table, as the old menu had it (School, School Fee, Parent, Guardian), then what is new: parents to
+ * link, classes, the termly charge and claim sum from a date, and the accounts the school posts to. Nothing is deleted once used: it is made inactive.
  */
 const usedSchool = (id) => BOOK.school.students.some((s) => s.school === id) || BOOK.school.charges.some((c) => c.school === id);
 const FEE_CATEGORIES = ['Primary', 'Secondary'];
@@ -8,14 +8,19 @@ const PARENT_STATUSES = ['Rating', 'Officer', 'Civilian'];
 
 function viewSchoolSetup() {
   const waiting = rowsOr(BOOK.school.settings.filter((x) => x.status === 'waiting'));
-  const tabs = [['schools', 'Schools'], ['classes', 'Classes'], ['fees', 'School Fees'], ['amounts', 'Charge and Claim Sum', waiting.length], ['accounts', 'Accounts']];
+  const tabs = [['schools', 'School'], ['fees', 'School Fee'], ['parent', 'Parent'], ['guardian', 'Guardian'], ['link', 'To Link', rowsOr(unlinked()).length], ['classes', 'Class'], ['amounts', 'Charge and Claim Sum', waiting.length], ['accounts', 'Accounts']];
   const tab = tabNow('schSetupTab', tabs);
-  const actions = tab === 'schools' ? bIf('school.setup', 'add', 'New School', 'primary', 'data-act="sch-school-edit"', 'plus') + b('Print List', 'blue', 'data-act="sch-schools-print"', 'printer')
-    : tab === 'classes' ? bIf('school.setup', 'add', 'New Class', 'primary', 'data-act="sch-class-edit"', 'plus')
-      : tab === 'fees' ? bIf('school.setup', 'add', 'New Fee', 'primary', 'data-act="sch-fee-edit"', 'plus') + b('Print Fees', 'blue', 'data-act="sch-fees-print"', 'printer')
-        : tab === 'amounts' ? bIf('school.setup', 'add', 'New Amounts', 'primary', 'data-act="sch-amounts-new"', 'plus') : '';
-  const body = { schools: setupSchools, classes: setupClasses, fees: setupFees, amounts: setupAmounts, accounts: setupAccounts }[tab](waiting);
-  return pageHeader('School Set-Up', 'Schools, classes, fees and the sums the scheme works with', actions) + inTabs('schSetupTab', tabs) + body;
+  const exports_ = (pdf, excel) => b('Export to PDF', 'blue', `data-act="${pdf}"`, 'printer') + b('Export to Excel', 'outline', `data-act="${excel}"`, 'download');
+  const actions = {
+    schools: () => bIf('school.setup', 'add', 'Add New School', 'primary', 'data-act="sch-school-edit"', 'plus') + exports_('sch-summary-print', 'sch-summary-excel'),
+    fees: () => bIf('school.setup', 'add', 'Add New School Fee', 'primary', 'data-act="sch-fee-edit"', 'plus') + exports_('sch-fees-print', 'sch-fees-excel'),
+    parent: () => bIf('school.parents', 'add', 'Add New Parent', 'primary', 'data-act="sch-guardian-edit"', 'user-plus'),
+    guardian: () => bIf('school.parents', 'add', 'Add New Guardian', 'primary', 'data-act="sch-guardian-edit"', 'user-plus'),
+    classes: () => bIf('school.setup', 'add', 'New Class', 'primary', 'data-act="sch-class-edit"', 'plus'),
+    amounts: () => bIf('school.setup', 'add', 'New Amounts', 'primary', 'data-act="sch-amounts-new"', 'plus'),
+  }[tab];
+  const body = tab === 'parent' || tab === 'guardian' || tab === 'link' ? setupParents(tab) : { schools: setupSchools, classes: setupClasses, fees: setupFees, amounts: setupAmounts, accounts: setupAccounts }[tab](waiting);
+  return pageHeader('Static Table', 'Schools, fees, parents, guardians and the sums the scheme works with', actions ? actions() : '') + inTabs('schSetupTab', tabs) + body;
 }
 
 // ---- schools ------------------------------------------------------------------------------------------------
@@ -25,7 +30,7 @@ function setupSchools() {
   return toolbar('schools', 'Search name, code or city', rows.length, ['school', 'schools'])
     + list('schools', {
       rows, act: 'sch-school-edit', emptyIcon: 'graduation-cap', emptyTitle: 'No Schools', emptyText: 'Add the first school.',
-      columns: [['Code', (r) => mono(r.s.code)], ['School', (r) => two(r.s.name, r.s.address)], ['Level', (r) => r.s.type], ['City', (r) => esc(r.s.city)], ['State', (r) => esc(r.s.state)], ['Strength', (r) => String(r.s.strength || 'N/A'), NUM], ['In Scheme', (r) => String(students(r.s)), NUM], ['Status', (r) => statusPill(r.s.active)]],
+      columns: [['School Code', (r) => mono(r.s.code)], ['School Name', (r) => esc(r.s.name)], ['School Address', (r) => `<span class="block max-w-[14rem] truncate">${esc(r.s.address)}</span>`], ['School City', (r) => esc(r.s.city)], ['School State', (r) => esc(r.s.state)], ['Level', (r) => r.s.type], ['Strength', (r) => two(String(r.s.strength || 'N/A'), `${students(r.s)} in scheme`), NUM], ['Status', (r) => statusPill(r.s.active)]],
       card: (r) => ({ title: r.s.name, subtitle: `${r.s.code} · ${r.s.type} · ${r.s.city}`, aside: statusPill(r.s.active) }),
     })
     + `<div class="mt-4">${openRule('S11', 'These are the 8 secondary and 9 primary schools the old home page lists in its code. Here they are rows of a table that can be added to.')}</div>`;
@@ -37,14 +42,15 @@ function schoolForm(id = 0, error = '', typed = null) {
   const locked = !can('school.setup', s ? 'edit' : 'add');
   const text = (label, key, value, opts = {}, extra = '') => field(label, input(`sl-${key}`, value, `${extra} ${locked ? 'disabled' : ''}`), opts);
   openDialog({
-    title: s ? s.name : 'New School', size: 'lg',
+    title: s ? s.name : 'Add New School', size: 'lg',
     body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}
       <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${text('School Code *', 'code', v.code, {}, 'maxlength="8"')}${text('School Name *', 'name', v.name)}
-      ${field('Level *', optionsSelect('sl-type', FEE_CATEGORIES.map((x) => [x, x]), v.type, '-- Select --', locked || (s && usedSchool(s.id)) ? 'disabled' : ''), { hint: 'Decides the charge, the claim sum and the fees.' })}
-      ${text('Number of Students', 'strength', v.strength, { optional: true }, 'inputmode="numeric"')}
       ${text('School Address *', 'address', v.address, { cls: 'col-span-2 phone:col-span-1' })}
-      ${field('State *', optionsSelect('sl-state', TABLES.states.rows.map((r) => [r[0], r[0]]), v.state, '-- Select --', locked ? 'disabled' : ''))}
-      ${text('Local Government', 'lga', v.lga, { optional: true })}${text('City *', 'city', v.city)}</div>
+      ${field('School State *', optionsSelect('sl-state', TABLES.states.rows.map((r) => [r[0], r[0]]), v.state, '-- Select --', locked ? 'disabled' : ''))}
+      ${text('School City *', 'city', v.city)}
+      ${field('Level *', optionsSelect('sl-type', FEE_CATEGORIES.map((x) => [x, x]), v.type, '-- Select --', locked || (s && usedSchool(s.id)) ? 'disabled' : ''), { hint: 'Decides the charge, the claim sum and the fees.' })}
+      ${text('Local Government', 'lga', v.lga, { optional: true })}
+      ${text('Number of Students', 'strength', v.strength, { optional: true }, 'inputmode="numeric"')}</div>
       ${s && usedSchool(s.id) ? waitingLine('This school has students or charges: it can be made inactive, never deleted, and its level stays.') : ''}</form>`,
     foot: cancel(locked ? 'Close' : 'Cancel') + (s ? bIf('school.setup', 'edit', s.active ? 'Stop Using' : 'Use Again', 'outline', `data-act="sch-school-toggle" data-id="${s.id}"`, s.active ? 'lock' : 'check') : '') + (locked ? '' : b('Save', 'primary', `data-act="sch-school-save" data-id="${id}"`, 'check')),
   });
@@ -85,13 +91,13 @@ function setupFees() {
     if (!f) return can('school.setup', 'add') ? `<button type="button" data-act="sch-fee-edit" data-category="${category}" data-parent="${ps}" data-boarding="${boarding}" class="${btn.ghost}">${ic('plus')}Add</button>` : '<span class="text-muted-foreground">Not set</span>';
     return `<button type="button" data-act="sch-fee-edit" data-id="${f.id}" class="font-medium text-secondary underline underline-offset-2" aria-label="${category} ${ps} ${boarding} fee">${amount(f.amount)}</button>`;
   };
-  const rows = isEmpty() ? [] : FEE_CATEGORIES.flatMap((category) => PARENT_STATUSES.map((ps) => ({ category, ps })));
+  const rows = isEmpty() ? [] : FEE_CATEGORIES.flatMap((category) => PARENT_STATUSES.flatMap((ps) => ['Day', 'Boarding'].map((boarding) => ({ category, ps, boarding }))));
   const missing = missingFees(BOOK, session, term);
-  return filterRow(picker('schFeeSession', feeSessions().map((x) => [x, x]), session, 'Session') + picker('schFeeTerm', TERM_NAMES.map((x) => [x, x]), term, 'Term'))
+  return filterRow(picker('schFeeSession', feeSessions().map((x) => [x, x]), session, 'School Session') + picker('schFeeTerm', TERM_NAMES.map((x) => [x, x]), term, 'Term'))
     + (missing.length && !isEmpty() ? `<div class="mb-3">${warnLine(`${countOf(missing.length, 'group has', 'groups have')} no fee for ${term} ${session}. A fee deduction or a new term needs every one.`)}</div>` : '')
     + lineTable({
-      columns: [['Category', (r) => r.category], ['Parent Status', (r) => r.ps], ['Day (₦)', (r) => cell(r.category, r.ps, 'Day'), 'num'], ['Boarding (₦)', (r) => cell(r.category, r.ps, 'Boarding'), 'num']],
-      rows, none: 'No school fee yet.', phone: (r) => ({ title: `${r.category} · ${r.ps}`, amounts: [['Day', cell(r.category, r.ps, 'Day')], ['Boarding', cell(r.category, r.ps, 'Boarding')]] }),
+      columns: [['School Session', () => esc(session)], ['School Type', (r) => r.boarding], ['Parent Status', (r) => r.ps], ['Category', (r) => r.category], ['Amount (₦)', (r) => cell(r.category, r.ps, r.boarding), 'num'], ['Term', () => term]],
+      rows, none: 'No school fee yet.', phone: (r) => ({ title: `${r.category} · ${r.ps} · ${r.boarding}`, subtitle: `${term} ${session}`, amounts: [['Amount', cell(r.category, r.ps, r.boarding)]] }),
     })
     + `<div class="mt-4">${openRule('S1', 'The fee table of the old system is read by none of its code; it is taken to give the “School Fee” shown against each claim. The old form has no day or boarding choice on a student: one is added so a fee can be found.')}</div>`;
 }
@@ -102,10 +108,11 @@ function feeForm(id = 0, preset = {}, error = '') {
   const locked = !can('school.setup', f ? 'edit' : 'add');
   const sel = (label, key, options) => field(label, optionsSelect(`fe-${key}`, options.map((x) => [x, x]), v[key], '-- Select --', f || locked ? 'disabled' : ''));
   openDialog({
-    title: f ? 'School Fee' : 'New School Fee', size: 'md',
+    title: f ? 'School Fee' : 'Add New School Fee', size: 'md',
     body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}
-      <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${sel('Session *', 'session', feeSessions())}${sel('Term *', 'term', TERM_NAMES)}${sel('Category *', 'category', FEE_CATEGORIES)}${sel('Parent Status *', 'parentStatus', PARENT_STATUSES)}${sel('Type *', 'boarding', ['Day', 'Boarding'])}
-      ${field('Amount (₦) *', input('fe-amount', v.amount ? money.toDecimal(v.amount) : '', `inputmode="decimal" ${locked ? 'disabled' : ''}`))}</div>
+      <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${sel('School Session *', 'session', feeSessions())}${sel('Term *', 'term', TERM_NAMES)}
+      ${field('School Fee (₦) *', input('fe-amount', v.amount ? money.toDecimal(v.amount) : '', `inputmode="decimal" ${locked ? 'disabled' : ''}`))}
+      ${sel('Class Category *', 'category', FEE_CATEGORIES)}${sel('Parental Status *', 'parentStatus', PARENT_STATUSES)}${sel('Type *', 'boarding', ['Day', 'Boarding'])}</div>
       ${f ? '<p class="text-xs text-muted-foreground">A fee already taken from a claim keeps the amount that was taken.</p>' : ''}</form>`,
     foot: cancel(locked ? 'Close' : 'Cancel') + (locked ? '' : b('Save', 'primary', `data-act="sch-fee-save" data-id="${id}"`, 'check')),
   });
@@ -143,11 +150,11 @@ function setupAccounts() {
   const due = '1420 · School Premiums Due (one account for each school)';
   const claimed = '2310 · Students’ Claim Balances (one account for each student)';
   const rows = [
-    { what: 'A term starts', dr: due, cr: acct(SCH_ACCT.premiums), q: 'Q12' },
-    { what: 'A payment upload is posted', dr: acct(SCH_ACCT.bank), cr: due, q: 'Q12' },
+    { what: 'Initiate Term or New Session Processing', dr: due, cr: acct(SCH_ACCT.premiums), q: 'Q12' },
+    { what: 'Payment Update', dr: acct(SCH_ACCT.bank), cr: due, q: 'Q12' },
     { what: 'Money received that no charge takes', dr: acct(SCH_ACCT.bank), cr: acct(SCH_ACCT.held), q: 'Q12, S5' },
-    { what: 'A claim is granted', dr: acct(SCH_ACCT.claims), cr: claimed, q: 'Q12, S2' },
-    { what: 'School fees are paid from claims', dr: claimed, cr: acct(SCH_ACCT.bank), q: 'Q12, S3' },
+    { what: 'Initiate Claim or Claim Upload', dr: acct(SCH_ACCT.claims), cr: claimed, q: 'Q12, S2' },
+    { what: 'Claim School Reimbursement or Reimbursement Upload', dr: claimed, cr: acct(SCH_ACCT.bank), q: 'Q12, S3' },
   ];
   return `<div class="mb-3">${waitingLine('No fund or account is named anywhere in the old school code. The fund “School Scheme Fund” and every account below are made up for this demo.')}</div>`
     + lineTable({
@@ -179,7 +186,7 @@ Object.assign(PART_ACT, {
     }
     changed(`${name} saved.`);
   },
-  'sch-schools-print': () => printList('Schools', [['Code', 'code'], ['School'], ['Level'], ['City'], ['State']], schoolsSorted(BOOK).map((s) => [s.code, s.name, s.type, s.city, s.state])),
+  'sch-fees-excel': () => excelNote('School Fees', ['School_Session', 'Term', 'School_Type', 'Parent_Status', 'Category', 'Amount']),
   'sch-class-edit': (el) => classForm(Number(el.dataset.id || 0)),
   'sch-class-save': (el) => {
     const id = Number(el.dataset.id || 0);

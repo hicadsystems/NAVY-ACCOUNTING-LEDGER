@@ -68,23 +68,23 @@ function schoolWaiting() {
   const add = (title, sub, value, by, href) => items.push({ title, sub, value, by, href });
   const data = BOOK.school;
   data.batches.forEach((x) => {
-    if (x.status === 'waiting') add('Payment upload', `${x.no} · ${x.label}`, naira(batchFigures(BOOK, x).control), x.enteredBy, `school/payments/${x.id}`);
-    if (x.reversal) add('Payment upload reversal', `${x.no} · ${x.label}`, naira(batchFigures(BOOK, x).control), x.reversal.enteredBy, `school/payments/${x.id}`);
+    if (x.status === 'waiting') add('Payment Update', `${x.no} · ${x.label}`, naira(batchFigures(BOOK, x).control), x.enteredBy, `school/payments/${x.id}`);
+    if (x.reversal) add('Payment Update reversal', `${x.no} · ${x.label}`, naira(batchFigures(BOOK, x).control), x.reversal.enteredBy, `school/payments/${x.id}`);
   });
   data.claims.forEach((c) => {
-    if (c.status === 'waiting') add('Student put on claim', `${c.no} · ${studentName(student_(c.student))}`, naira(c.amount), c.enteredBy, `school/claims/${c.id}`);
+    if (c.status === 'waiting') add('Initiate Claim', `${c.no} · ${studentName(student_(c.student))}`, naira(c.amount), c.enteredBy, `school/claims/${c.id}`);
     if (c.reversal) add('Claim reversal', `${c.no} · ${studentName(student_(c.student))}`, naira(c.amount), c.reversal.enteredBy, `school/claims/${c.id}`);
   });
   data.deductions.forEach((d) => {
-    if (d.status === 'waiting') add('Fees from claims', deductionName(d), naira(deductionTotal(d)), d.enteredBy, `school/claims:deductions`);
-    if (d.reversal) add('Fee deduction reversal', deductionName(d), naira(deductionTotal(d)), d.reversal.enteredBy, `school/claims:deductions`);
+    if (d.status === 'waiting') add(d.kind === 'voucher' ? 'Claim School Reimbursement' : 'Reimbursement Upload', deductionName(d), naira(deductionTotal(d)), d.enteredBy, `school/claims:deductions`);
+    if (d.reversal) add('Reimbursement reversal', deductionName(d), naira(deductionTotal(d)), d.reversal.enteredBy, `school/claims:deductions`);
   });
   data.settings.filter((x) => x.status === 'waiting').forEach((x) => add(x.kind === 'charge' ? 'Termly charge' : 'Claim sum', `From ${dmy(x.from)}`, '', x.enteredBy, 'school/setup:amounts'));
-  if (data.move) add(data.move.kind === 'session' ? 'New session' : 'New term', `${data.move.term} ${data.move.session}`, naira(movePlan(BOOK, data.move.starts).total), data.move.enteredBy, 'school/terms');
+  if (data.move) add(data.move.kind === 'session' ? 'New Session Processing' : 'Initiate Term', `${data.move.term} ${data.move.session}`, naira(movePlan(BOOK, data.move.starts).total), data.move.enteredBy, `school/terms:${data.move.kind}`);
   return items;
 }
 // a link to one tab of a page: "school/claims:deductions"
-const tabKeys = { 'school/claims': 'schClaimTab', 'school/setup': 'schSetupTab', 'school/payments': 'schPayTab' };
+const tabKeys = { 'school/students': 'schStTab', 'school/claims': 'schClaimTab', 'school/setup': 'schSetupTab', 'school/payments': 'schPayTab', 'school/terms': 'schUtilTab', 'school/reports': 'schRepTab' };
 const tabLink = (href, label, cls) => {
   const [route_, tab] = href.split(':');
   return `<a href="#${route_}" ${tab ? `data-act="sch-go" data-key="${tabKeys[route_]}" data-tab="${tab}" data-to="${route_}"` : ''} class="${cls}">${label}</a>`;
@@ -98,10 +98,12 @@ function schoolTiles() {
   const current = BOOK.school.students.filter((s) => s.status !== 'inactive');
   const defaulters = defaulterCharges(BOOK);
   const waiting = schoolWaiting().length;
+  const defaultersTile = tile('Defaulters', String(new Set(defaulters.map((c) => c.student)).size), { icon: 'triangle-alert', tone: 'red', sub: `${naira(sum(defaulters, owedOn))} owed`, href: 'school/terms' })
+    .replace('<a href="#school/terms"', '<a href="#school/terms" data-act="sch-go" data-key="schUtilTab" data-tab="defaulters" data-to="school/terms"');
   return tiles([
     tile('Students', String(current.length), { icon: 'users', sub: `In ${countOf(new Set(current.map((s) => s.school)).size, 'school')}`, href: 'school/students' }),
     tile('On Claim', String(current.filter((s) => s.status === 'onclaim').length), { icon: 'hand-coins', tone: 'blue', sub: `${naira(sum(BOOK.school.claims, (c) => claimLeft(BOOK, c)))} left on claims`, href: 'school/claims' }),
-    tile('Defaulters', String(new Set(defaulters.map((c) => c.student)).size), { icon: 'triangle-alert', tone: 'red', sub: `${naira(sum(defaulters, owedOn))} owed`, href: 'school/payments' }),
+    defaultersTile,
     tile('Charge Due', naira(f.due), { icon: 'file-text', sub: termLabel(term), href: 'school/payments' }),
     tile('Received', naira(f.received), { icon: 'database', tone: 'primary', sub: `${naira(f.owed)} still owed`, href: 'school/payments' }),
     tile('Waiting for Approval', String(waiting), { icon: 'shield-check', tone: 'red', sub: 'Needs a second person' }),
@@ -110,8 +112,8 @@ function schoolTiles() {
 
 function viewSchool() {
   const term = currentTerm(BOOK);
-  const head = pageHeader('School', `${SCHEME_NAME} · ${termLabel(term)}`, b('Print School Summary', 'blue', 'data-act="sch-summary-print"', 'printer'));
-  if (isEmpty()) return head + `<div class="${CARD} overflow-hidden">${empty('graduation-cap', 'No School Records Yet', 'Add the schools in Set-Up, then the students.')}</div>`;
+  const head = pageHeader('School', `${SCHEME_NAME} · ${termLabel(term)}`, b('School Summary Reports', 'blue', 'data-act="sch-summary-print"', 'printer'));
+  if (isEmpty()) return head + `<div class="${CARD} overflow-hidden">${empty('graduation-cap', 'No School Records Yet', 'Add the schools in Static Table, then the students.')}</div>`;
   const waiting = schoolWaiting();
   const rows = schoolsSorted(BOOK).map((school) => {
     const mine = BOOK.school.students.filter((s) => s.school === school.id && s.status !== 'inactive');
@@ -143,3 +145,45 @@ Object.assign(PART_ACT, {
   'sch-school-open': (el) => { state.ui.schStSchool = el.dataset.id; state.ui.schStTab = 'current'; location.hash = '#school/students'; },
   'sch-summary-print': () => printIt('School Summary', schoolSummaryData(BOOK)),
 });
+
+// ---- the old menu's jobs: Search Screens finds each by its old name and opens it where it is done -----------
+// [old name, screen, page, list tab, dialog to open (if the person may), what else it was called]
+const SCHOOL_JOBS = [
+  ['New Student', 'school.students', 'school/students', 'current', 'sch-student-new', 'add student'],
+  ['New Student Upload', 'school.students', 'school/students', 'current', 'sch-students-upload', 'student batch upload'],
+  ['Existing Students', 'school.students', 'school/students', 'current'],
+  ['Former Students', 'school.students', 'school/students', 'former', '', 'old student list'],
+  ['Student on Claim', 'school.students', 'school/students', 'claim'],
+  ['Print Payment Schedule', 'school.payments', 'school/payments', 'schedule', '', 'payment proposal'],
+  ['Payment Upload', 'school.payments', 'school/payments', 'uploads', 'sch-pay-upload', 'payment proposal upload'],
+  ['Print Discrepancy Report', 'school.payments', 'school/payments', 'diffs'],
+  ['Payment Update', 'school.payments', 'school/payments', 'update'],
+  ['Initiate Claim', 'school.claims', 'school/claims', 'claims', 'sch-claim-new', 'student cliam initiation'],
+  ['Claim Upload', 'school.claims', 'school/claims', 'claims', 'sch-claims-upload', 'cliam upload'],
+  ['Claim Payment Proposal', 'school.claims', 'school/claims', 'claims', '', 'claimpayment claim list'],
+  ['Reimbursement Upload', 'school.claims', 'school/claims', 'deductions', 'sch-reimb-upload', 'cliam reimbursment claim payment batch upload'],
+  ['Claim School Reimbursement', 'school.claims', 'school/claims', 'deductions', 'sch-ded-new', 'reimbursment student claim'],
+  ['Claim Status', 'school.claims', 'school/claims', 'status', '', 'claim summary'],
+  ['Initiate Term', 'school.terms', 'school/terms', 'term', '', 'migrate migreate to new term utility'],
+  ['New Session Processing', 'school.terms', 'school/terms', 'session', '', 'migrate migreate to new session'],
+  ['Defaulter for the Year', 'school.terms', 'school/terms', 'defaulters', '', 'payment default report defaulters'],
+  ['School', 'school.setup', 'school/setup', 'schools', '', 'school record static table add new school'],
+  ['School Fee', 'school.setup', 'school/setup', 'fees', '', 'school fees static table'],
+  ['Parent', 'school.parents', 'school/setup', 'parent', '', 'parents static table'],
+  ['Guardian', 'school.parents', 'school/setup', 'guardian', '', 'guardians static table'],
+  ['Nominal Roll', 'school.reports', 'school/reports', 'roll', '', 'nominal role'],
+  ['Students Fin Record', 'school.reports', 'school/reports', 'record', '', 'student financial record claim payment summary'],
+  ['School Summary Reports', 'school.reports', 'school/reports', 'summary', '', 'school report'],
+];
+// the privilege the dialog's own button asks for
+const JOB_NEEDS = { 'sch-student-new': 'school.students', 'sch-students-upload': 'school.students', 'sch-pay-upload': 'school.payments', 'sch-claim-new': 'school.claims', 'sch-claims-upload': 'school.claims', 'sch-reimb-upload': 'school.claims', 'sch-ded-new': 'school.claims' };
+const schoolSearch = () => SCHOOL_JOBS.filter((j) => can(j[1])).map(([name, , , , , also = '']) => [`School · ${name}`, `job:${name}`, 'graduation-cap', also]);
+function schoolJob(name) {
+  const [, , page, tab, dialog] = SCHOOL_JOBS.find((j) => j[0] === name);
+  state.ui[tabKeys[page]] = tab;
+  state.page = {};
+  const open = () => { if (dialog && state.pageState === 'normal' && can(JOB_NEEDS[dialog], 'add')) PART_ACT[dialog]({ dataset: {} }); };
+  if (route === page) { render(); open(); return; }
+  window.addEventListener('hashchange', open, { once: true });
+  location.hash = `#${page}`;
+}

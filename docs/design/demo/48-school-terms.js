@@ -1,5 +1,5 @@
 /*
- * School: terms and sessions. The next one is prepared as a preview of exactly what will move, checked, and started
+ * School: Utility, the old menu's three jobs: Initiate Term, New Session Processing and Defaulter for the Year. The next one is prepared as a preview of exactly what will move, checked, and started
  * only when a second person approves. It cannot be started twice.
  */
 const nextStart = () => (termAfter(currentTerm(BOOK)).term === 'Second Term' ? '11/01/2027' : '03/05/2027');
@@ -31,30 +31,49 @@ function viewSchoolTerms() {
   const now = currentTerm(BOOK);
   const next = termAfter(now);
   const name = next.kind === 'session' ? `New Session ${next.session}` : next.term;
-  const head = pageHeader('Terms and Sessions', `Now: ${termLabel(now)}`, next.kind === 'term' ? b('What a New Session Would Move', 'outline', 'data-act="sch-session-preview"', 'search') : '');
+  const job = next.kind === 'session' ? 'New Session Processing' : 'Initiate Term';
+  const tabs = [['term', 'Initiate Term'], ['session', 'New Session Processing'], ['defaulters', 'Defaulter for the Year']];
+  const tab = tabNow('schUtilTab', tabs);
+  const actions = tab === 'defaulters' ? exportButtons('sch-default-print', 'sch-default-excel') : '';
+  const head = pageHeader('Utility', `Now: ${termLabel(now)}`, actions) + inTabs('schUtilTab', tabs);
+  if (tab === 'defaulters') return head + payDefaulters();
   if (isEmpty()) return head + `<div class="${CARD}">${empty('graduation-cap', 'No Term Yet', 'Enter the first term to begin.')}</div>`;
+  if (tab === 'term' && next.kind === 'session') return head + `<div class="mb-4">${warnLine(`${TERM_NAMES[2]} is running: the next move is a new session, under New Session Processing.`)}</div>` + termHistory();
+  if (tab === 'session' && next.kind === 'term') return head + sessionLook() + `<div class="mt-4">${termHistory()}</div>`;
   const move = BOOK.school.move;
   const prepared = !!state.ui.schMoveShown || !!move;
   const starts = move ? move.starts : dmyToIso(state.ui.schMoveStarts || nextStart()) || '';
   const plan = movePlan(BOOK, starts || TODAY);
   const stopped = plan.checks.filter((c) => !c.ok);
   const dateError = starts && starts <= now.starts ? 'The new term must start after the present one.' : !starts ? 'Give the date as dd/mm/yyyy.' : '';
-  const history = panel('Terms', lineTable({
-    columns: [['Term', (t) => esc(termLabel(t))], ['Starts', (t) => dmy(t.starts)], ['Students Charged', (t) => String(chargesWhere(BOOK, { session: t.session, term: t.term }).length), 'num'], ['Started By', (t) => (t.enteredBy ? esc(`${userName(t.enteredBy)}, approved by ${userName(t.approvedBy)}`) : 'Before these books'), 'break-words'], ['Status', (t) => pill(t.status === 'current' ? 'Current' : 'Past', t.status === 'current' ? 'success' : 'neutral')]],
-    rows: [...BOOK.school.terms].reverse(), phone: (t) => ({ title: termLabel(t), subtitle: `Starts ${dmy(t.starts)}`, amounts: [['Students Charged', String(chargesWhere(BOOK, { session: t.session, term: t.term }).length)], ['Status', t.status === 'current' ? 'Current' : 'Past']] }),
-  }));
   let body = '';
   if (!prepared) {
-    body = `<div class="${CARD} mb-4 flex flex-wrap items-center gap-3 p-4"><p class="min-w-0 flex-1 text-sm">${stopped.length ? `${countOf(stopped.length, 'check still stops', 'checks still stop')} ${esc(name)} from starting.` : `Nothing stops ${esc(name)} from being started.`}</p>${bIf('school.terms', 'add', `Prepare ${name}`, 'primary', 'data-act="sch-move-prepare"', 'refresh-cw')}</div>`;
+    body = `<div class="${CARD} mb-4 flex flex-wrap items-center gap-3 p-4"><p class="min-w-0 flex-1 text-sm">${stopped.length ? `${countOf(stopped.length, 'check still stops', 'checks still stop')} ${esc(name)} from starting.` : `Nothing stops ${esc(name)} from being started.`}</p>${bIf('school.terms', 'add', job, 'primary', 'data-act="sch-move-prepare"', 'refresh-cw')}</div>`;
   } else {
     const box = move ? waitingBox('school.terms', `${termLabel(move)} is waiting to be started on ${dmy(move.starts)}`, move, [], 'data-act="sch-move-approve"', 'data-act="sch-move-reject"') : '';
     body = `<div class="space-y-4">${box}
-      ${move ? '' : `<div class="${CARD} flex flex-wrap items-end gap-3 p-3"><div class="w-52 phone:w-full">${field(`${next.term} Starts On`, input('ui-schMoveStarts', state.ui.schMoveStarts || nextStart(), 'data-ui="schMoveStarts" placeholder="dd/mm/yyyy"'))}</div><div class="flex flex-wrap gap-2 desk:ml-auto phone:w-full phone:[&>*]:flex-1">${b('Close Preview', 'outline', 'data-act="sch-move-close"', 'x')}${bIf('school.terms', 'add', 'Send for Approval', 'primary', `data-act="sch-move-send" ${stopped.length || dateError ? 'disabled' : ''}`, 'check')}</div></div>`}
+      ${move ? '' : `<div class="${CARD} flex flex-wrap items-end gap-3 p-3"><div class="w-52 phone:w-full">${field(`${next.term} ${next.session} Starts On`, input('ui-schMoveStarts', state.ui.schMoveStarts || nextStart(), 'data-ui="schMoveStarts" placeholder="dd/mm/yyyy"'))}</div><div class="flex flex-wrap gap-2 desk:ml-auto phone:w-full phone:[&>*]:flex-1">${b('Close Preview', 'outline', 'data-act="sch-move-close"', 'x')}${bIf('school.terms', 'add', 'Send for Approval', 'primary', `data-act="sch-move-send" ${stopped.length || dateError ? 'disabled' : ''}`, 'check')}</div></div>`}
       ${!move && dateError ? warnLine(dateError) : ''}
-      ${panel(`Checks Before ${name}`, testLines(plan.checks.map((c) => ({ ok: c.ok, title: c.title, detail: c.detail }))) + (stopped.length ? `<div class="mt-3 flex flex-wrap gap-2">${[...new Set(stopped.map((c) => c.href))].map((h) => `<a href="#${h}" class="${btn.ghost}">Open ${esc({ 'school/payments': 'Payments', 'school/claims': 'Claims', 'school/setup': 'Set-Up' }[h])}</a>`).join('')}</div>` : ''))}
+      ${panel(`Checks Before ${name}`, testLines(plan.checks.map((c) => ({ ok: c.ok, title: c.title, detail: c.detail }))) + (stopped.length ? `<div class="mt-3 flex flex-wrap gap-2">${[...new Set(stopped.map((c) => c.href))].map((h) => tabLink(h, `Open ${esc(CHECK_PAGES[h])}`, btn.ghost)).join('')}</div>` : ''))}
       ${moveSummary(plan)}</div>`;
   }
-  return head + body + `<div class="mt-4 space-y-4">${history}${openRule('S7', 'What the old system moves at a new term or session is in database procedures that are not in its code. Taken here: a new term charges every active student; a new session also moves each student up one class, and those in the last class leave as Graduated.')}</div>`;
+  return head + body + `<div class="mt-4 space-y-4">${termHistory()}${openRule('S7', MOVE_RULE)}</div>`;
+}
+const CHECK_PAGES = { 'school/payments:update': 'Payment Update', 'school/payments:uploads': 'Payment Upload', 'school/claims:claims': 'Claim Payment Proposal', 'school/claims:deductions': 'Claim School Reimbursement', 'school/setup:fees': 'School Fee' };
+const MOVE_RULE = 'What the old system moves at a new term or session is in database procedures that are not in its code. Taken here: a new term charges every active student; a new session also moves each student up one class, and those in the last class leave as Graduated.';
+const termHistory = () => panel('Terms', lineTable({
+  columns: [['Term', (t) => esc(termLabel(t))], ['Starts', (t) => dmy(t.starts)], ['Students Charged', (t) => String(chargesWhere(BOOK, { session: t.session, term: t.term }).length), 'num'], ['Started By', (t) => (t.enteredBy ? esc(`${userName(t.enteredBy)}, approved by ${userName(t.approvedBy)}`) : 'Before these books'), 'break-words'], ['Status', (t) => pill(t.status === 'current' ? 'Current' : 'Past', t.status === 'current' ? 'success' : 'neutral')]],
+  rows: [...BOOK.school.terms].reverse(), phone: (t) => ({ title: termLabel(t), subtitle: `Starts ${dmy(t.starts)}`, amounts: [['Students Charged', String(chargesWhere(BOOK, { session: t.session, term: t.term }).length)], ['Status', t.status === 'current' ? 'Current' : 'Past']] }),
+}));
+// before the last term of a session: what a new session would move, to look at only
+function sessionLook() {
+  const now = currentTerm(BOOK);
+  // the same plan as if the present term were the session's last
+  const held = now.term;
+  now.term = TERM_NAMES[2];
+  const body = moveSummary(movePlan(BOOK, TODAY));
+  now.term = held;
+  return `<div class="space-y-4">${warnLine(`This is only a look: a new session is started after ${TERM_NAMES[2]}.`)}${body}${openRule('S7', MOVE_RULE)}</div>`;
 }
 
 Object.assign(PART_ACT, {
@@ -78,14 +97,4 @@ Object.assign(PART_ACT, {
     });
   },
   'sch-move-reject': () => askReason('Reject the New Term', 'Nothing moves. It can be prepared again.', 'Reject', () => { BOOK.school.move = null; state.ui.schMoveShown = false; changed('Rejected.', 'info'); }),
-  'sch-session-preview': () => {
-    const now = currentTerm(BOOK);
-    // the same plan as if the present term were the session's last
-    const held = now.term;
-    now.term = TERM_NAMES[2];
-    const plan = movePlan(BOOK, TODAY);
-    const body = moveSummary(plan);
-    now.term = held;
-    openDialog({ title: 'What a New Session Would Move', size: 'lg', body: `<div class="space-y-4">${warnLine(`This is only a look: a new session is started after ${TERM_NAMES[2]}.`)}${body}${openRule('S7', 'Promotion by one class and leaving after the last is what is taken here.')}</div>`, foot: cancel('Close') });
-  },
 });

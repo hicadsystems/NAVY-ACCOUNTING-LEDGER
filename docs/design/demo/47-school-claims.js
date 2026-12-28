@@ -12,14 +12,33 @@ const dedPill = (d) => (d.reversal ? pill('Reversal Waiting', 'warning') : pill(
 const dedStudents = (d) => d.rows.map((r) => r.student);
 const S4_TEXT = 'As the old system has it, a student has one claim, ever. What happens when it is used up, or when the student leaves with some of it unused, is not known.';
 
+const claimExports = () => exportButtons('sch-claim-report', 'sch-claim-excel');
+// the old menu's claim jobs: the proposal (who is to be paid for), the reimbursements, and one student's status
 function viewSchoolClaims() {
   const waiting = rowsOr(BOOK.school.deductions.filter((d) => d.status === 'waiting' || d.reversal));
-  const tabs = [['claims', 'Students on Claim', rowsOr(BOOK.school.claims.filter((c) => c.status === 'waiting' || c.reversal)).length], ['deductions', 'Fee Deductions', waiting.length], ['status', 'Claim Status']];
+  const tabs = [['claims', 'Claim Payment Proposal', rowsOr(BOOK.school.claims.filter((c) => c.status === 'waiting' || c.reversal)).length], ['deductions', 'Claim School Reimbursement', waiting.length], ['status', 'Claim Status']];
   const tab = tabNow('schClaimTab', tabs);
-  const actions = tab === 'claims' ? bIf('school.claims', 'add', 'Put on Claim', 'primary', 'data-act="sch-claim-new"', 'plus') + bIf('school.claims', 'add', 'Upload Claims', 'outline', 'data-act="sch-claims-upload"', 'upload') + b('Print Claim Report', 'blue', 'data-act="sch-claim-report"', 'printer') + b('Excel', 'outline', 'data-act="sch-claim-excel"', 'download')
-    : tab === 'deductions' ? bIf('school.claims', 'add', 'Pay a School’s Fees', 'primary', 'data-act="sch-ded-new"', 'plus') + bIf('school.claims', 'add', 'Upload Reimbursements', 'outline', 'data-act="sch-reimb-upload"', 'upload') : '';
+  const actions = tab === 'claims' ? bIf('school.claims', 'add', 'Initiate Claim', 'primary', 'data-act="sch-claim-new"', 'plus') + bIf('school.claims', 'add', 'Claim Upload', 'outline', 'data-act="sch-claims-upload"', 'upload') + claimExports()
+    : tab === 'deductions' ? bIf('school.claims', 'add', 'Reimbursement Upload', 'outline', 'data-act="sch-reimb-upload"', 'upload') + bIf('school.claims', 'add', 'Claim School Reimbursement', 'primary', 'data-act="sch-ded-new"', 'plus') : '';
   const body = { claims: claimList, deductions: deductionList, status: claimStatus }[tab]();
-  return pageHeader('Claims', 'Students on claim and the school fees paid from their claims', actions) + inTabs('schClaimTab', tabs) + body;
+  return pageHeader('Claim Processing', 'Students on claim and the school fees paid from their claims', actions) + inTabs('schClaimTab', tabs) + body;
+}
+
+// Student Records, the Student on Claim tab
+function studentsOnClaim() {
+  const school = Number(state.ui.schStSchool || 0);
+  const rows = rowsOr(BOOK.school.students)
+    .filter((s) => s.status === 'onclaim' && (!school || s.school === school))
+    .filter((s) => matches('onclaim', s.reg, studentName(s), parentOf(BOOK, s).name, school_(s.school).name))
+    .sort((a, b2) => studentName(a).localeCompare(studentName(b2)))
+    .map((s) => ({ id: String(s.id), s, c: claimOfStudent(BOOK, s.id) }));
+  return filterRow(schoolFilter('schStSchool'), `<div class="text-sm"><span class="text-muted-foreground">Left of claims</span> <b class="tabular-nums">${naira(sum(rows, (r) => (r.c ? claimLeft(BOOK, r.c) : 0n)))}</b></div>`)
+    + toolbar('onclaim', 'Student Number / Name', rows.length, ['student', 'students'])
+    + list('onclaim', {
+      rows, act: 'sch-student-open', emptyIcon: 'hand-coins', emptyTitle: 'No Student on Claim', emptyText: 'Initiate a claim in Claim Processing.',
+      columns: [['Registration Number', (r) => mono(r.s.reg)], ['Full Name', (r) => esc(studentName(r.s))], ['Parent Name', (r) => `<span class="block max-w-[13rem] truncate">${parentCell(r.s)}</span>`], ['Gender', (r) => esc(r.s.gender || 'N/A')], ['Age', (r) => String(ageOf(r.s) || 'N/A'), NUM], ['Class', (r) => esc(gradeName(r.s.cls))], ['School', (r) => esc(school_(r.s.school).name)], ['Claim (₦)', (r) => (r.c ? amount(r.c.amount) : '-'), NUM], ['Left (₦)', (r) => (r.c ? amount(claimLeft(BOOK, r.c)) || '-' : '-'), NUM]],
+      card: (r) => ({ title: studentName(r.s), subtitle: `${school_(r.s.school).name} · ${gradeName(r.s.cls)} · ${r.s.reg}`, aside: r.c ? `<span class="text-sm font-semibold tabular-nums">${amount(claimLeft(BOOK, r.c))}</span>` : '' }),
+    });
 }
 
 function claimList() {
@@ -31,10 +50,10 @@ function claimList() {
     .filter((r) => matches('claims', r.c.no, r.s.reg, studentName(r.s), school_(r.s.school).name))
     .sort((a, b2) => (b2.c.status === 'waiting') - (a.c.status === 'waiting') || studentName(a.s).localeCompare(studentName(b2.s)));
   return filterRow(schoolFilter('schClSchool') + picker('schClShow', [['', 'Waiting and Granted'], ['left', 'No Longer on Claim'], ['all', 'All, with Rejected']], show, 'Show'), `<div class="text-sm"><span class="text-muted-foreground">Left of claims</span> <b class="tabular-nums">${naira(sum(rows, (r) => claimLeft(BOOK, r.c)))}</b></div>`)
-    + toolbar('claims', 'Search name, number or claim', rows.length, ['claim', 'claims'])
+    + toolbar('claims', 'Student Number / Name', rows.length, ['claim', 'claims'])
     + list('claims', {
-      rows, act: 'sch-claim-open', emptyIcon: 'hand-coins', emptyTitle: 'No Claims', emptyText: 'Put a student on claim, or upload a claim file.',
-      columns: [['Claim', (r) => mono(r.c.no)], ['Student', (r) => two(studentName(r.s), r.s.reg)], ['School', (r) => two(school_(r.s.school).name, gradeName(r.s.cls))], ['Claim (₦)', (r) => amount(r.c.amount), NUM], ['Paid (₦)', (r) => (r.c.status === 'approved' ? amount(claimPaidOut(BOOK, r.c)) || '-' : '-'), NUM], ['Left (₦)', (r) => (r.c.status === 'approved' ? amount(claimLeft(BOOK, r.c)) || '-' : '-'), NUM], ['Status', (r) => claimStatePill(r.c)]],
+      rows, act: 'sch-claim-open', emptyIcon: 'hand-coins', emptyTitle: 'No Claims', emptyText: 'Initiate a claim, or upload a claim file.',
+      columns: [['Registration Number', (r) => mono(r.s.reg)], ['Full Name', (r) => two(studentName(r.s), r.c.no)], ['School Name', (r) => two(school_(r.s.school).name, gradeName(r.s.cls))], ['Amount (₦)', (r) => amount(r.c.amount), NUM], ['Paid (₦)', (r) => (r.c.status === 'approved' ? amount(claimPaidOut(BOOK, r.c)) || '-' : '-'), NUM], ['Left (₦)', (r) => (r.c.status === 'approved' ? amount(claimLeft(BOOK, r.c)) || '-' : '-'), NUM], ['Status', (r) => claimStatePill(r.c)]],
       card: (r) => ({ title: studentName(r.s), subtitle: `${school_(r.s.school).name} · ${r.c.status === 'approved' ? `${naira(claimLeft(BOOK, r.c))} left of ${naira(r.c.amount)}` : naira(r.c.amount)}`, aside: claimStatePill(r.c) }),
     })
     + `<div class="mt-4">${openRule('S4', S4_TEXT)}</div>`;
@@ -72,9 +91,9 @@ function schoolClaimForm(studentId = 0, error = '', v = {}) {
   const s = studentId ? student_(studentId) : null;
   const refusal = s ? claimRefusal(s) : '';
   openDialog({
-    title: 'Put a Student on Claim', size: 'md',
+    title: 'Initiate Claim', size: 'md',
     body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}
-      ${field('Student *', searchSelect('cf-student', 'student', s ? `s:${s.id}` : '', { placeholder: 'Registration number or name', then: 'sch-claim-student' }))}
+      ${field('Student Number *', searchSelect('cf-student', 'student', s ? `s:${s.id}` : '', { placeholder: 'Registration number or name', then: 'sch-claim-student' }))}
       ${s ? (refusal ? warnLine(refusal) : facts([['School', school_(s.school).name], ['Level', school_(s.school).type], ['Class', gradeName(s.cls)], ['Parent', parentOf(BOOK, s).name], ['Claim Amount', naira(amountFor(BOOK, 'claim', school_(s.school), TODAY))], ['Term', termLabel(currentTerm(BOOK))]])) : ''}
       ${field('Why the Student Is Eligible *', input('cf-reason', v.reason || ''), { hint: 'The old system records no reason and no rule.' })}
       <p class="text-xs text-muted-foreground">The amount is the claim sum of the school’s level on the date it is entered (S1). Nothing is posted until a second person approves.</p></form>`,
@@ -130,7 +149,7 @@ function claimUpload(result = null) {
         rows: result.rows, phone: (r) => ({ title: `Row ${r.line} · ${r.s ? studentName(r.s) : r.reg}`, subtitle: r.errors.length ? r.errors.join(' ') : 'Ready', amounts: [['Claim', amount(r.amount)]] }),
       })}`;
   openDialog({
-    title: 'Upload Claims', size: result ? '2xl' : 'md', body: `<div class="space-y-4">${body}</div>`,
+    title: 'Claim Upload', size: result ? '2xl' : 'md', body: `<div class="space-y-4">${body}</div>`,
     foot: result ? b('Choose Another File', 'outline', 'data-act="sch-claims-upload"', 'upload') + (result.bad.length ? '' : b(`Send ${countOf(result.rows.length, 'Claim')} for Approval`, 'primary', `data-act="sch-claims-load" data-file="${result.key}"`, 'check')) : cancel(),
   });
 }
@@ -170,15 +189,15 @@ function deductionForm(schoolId = 0, error = '', voucher = '') {
   const plan = schoolId ? deductionPlan(BOOK, schoolId, t.session, t.term) : [];
   const pay = plan.filter((x) => x.amount > 0n);
   openDialog({
-    title: 'Pay a School’s Fees From Claims', size: schoolId ? '2xl' : 'md',
+    title: 'Claim School Reimbursement', size: schoolId ? '2xl' : 'md',
     body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}
-      <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${field('School *', optionsSelect('dd-school', schools.map((s) => [s.id, s.name]), schoolId || '', '-- Select --', 'data-then="sch-ded-school"'))}${field('Voucher Number *', input('dd-voucher', voucher || nextVoucher()))}</div>
-      ${schoolId ? `<p class="text-sm text-muted-foreground">${termLabel(t)}: each student on claim at this school, the term’s fee, and what is taken from the claim.</p>
+      <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${field('School Name *', optionsSelect('dd-school', schools.map((s) => [s.id, s.name]), schoolId || '', '-- Select --', 'data-then="sch-ded-school"'))}${field('Voucher Number *', input('dd-voucher', voucher || nextVoucher()))}</div>
+      ${schoolId ? `<p class="text-sm text-muted-foreground">${esc(school_(schoolId).type)} school, ${termLabel(t)}: each student on claim here. Amount is what is left of the claim; To Pay is what is taken from it.</p>
       ${lineTable({
-        columns: [['Student', (x) => two(studentName(x.s), x.s.reg)], ['Left of Claim (₦)', (x) => amount(x.left) || '-', 'num'], ['School Fee (₦)', (x) => (x.fee === null ? '-' : amount(x.fee)), 'num'], ['To Pay (₦)', (x) => amount(x.amount) || '-', 'num'], ['Note', (x) => esc(x.why || '-'), 'break-words']],
+        columns: [['Registration Number', (x) => mono(x.s.reg)], ['Full Name', (x) => esc(studentName(x.s)), 'break-words'], ['Parent Name', (x) => esc(parentOf(BOOK, x.s).name), 'break-words'], ['Sex', (x) => esc((x.s.gender || 'N/A')[0])], ['Age', (x) => String(ageOf(x.s) || 'N/A'), 'num'], ['Class', (x) => esc(gradeName(x.s.cls))], ['Amount (₦)', (x) => amount(x.left) || '-', 'num'], ['School Fee (₦)', (x) => (x.fee === null ? '-' : amount(x.fee)), 'num'], ['To Pay (₦)', (x) => `${amount(x.amount) || '-'}${x.why ? `<span class="block text-xs text-muted-foreground">${esc(x.why)}</span>` : ''}`, 'num']],
         rows: plan, none: 'No student of this school is on claim.',
-        phone: (x) => ({ title: studentName(x.s), subtitle: x.why, amounts: [['Left of Claim', amount(x.left)], ['School Fee', x.fee === null ? '' : amount(x.fee)], ['To Pay', amount(x.amount) || '-']] }),
-        foot: ['Total', amount(sum(plan, (x) => x.left)) || '-', amount(sum(plan, (x) => x.fee || 0n)) || '-', amount(sum(pay, (x) => x.amount)) || '-', ''],
+        phone: (x) => ({ title: studentName(x.s), subtitle: x.why || `${x.s.reg} · ${gradeName(x.s.cls)}`, amounts: [['Amount', amount(x.left)], ['School Fee', x.fee === null ? '' : amount(x.fee)], ['To Pay', amount(x.amount) || '-']] }),
+        foot: ['Total', '', '', '', '', '', amount(sum(plan, (x) => x.left)) || '-', amount(sum(plan, (x) => x.fee || 0n)) || '-', amount(sum(pay, (x) => x.amount)) || '-'],
       })}
       ${schoolId && !pay.length ? warnLine('There is nothing to pay for this school this term.') : ''}` : ''}</form>`,
     foot: cancel() + (pay.length ? b('Send for Approval', 'primary', `data-act="sch-ded-save" data-id="${schoolId}"`, 'check') : ''),
@@ -221,7 +240,7 @@ function reimbUpload(result = null) {
         rows: result.rows, phone: (r) => ({ title: `Row ${r.line} · ${r.s ? studentName(r.s) : r.reg}`, subtitle: r.errors.length ? r.errors.join(' ') : r.remark, amounts: [['Amount', amount(r.value)]] }),
       })}`;
   openDialog({
-    title: 'Upload Reimbursements', size: result ? '2xl' : 'md', body: `<div class="space-y-4">${body}</div>`,
+    title: 'Reimbursement Upload', size: result ? '2xl' : 'md', body: `<div class="space-y-4">${body}</div>`,
     foot: result ? b('Choose Another File', 'outline', 'data-act="sch-reimb-upload"', 'upload') + (result.bad.length ? '' : b('Send for Approval', 'primary', `data-act="sch-reimb-load" data-file="${result.key}"`, 'check')) : cancel(),
   });
 }
@@ -237,10 +256,10 @@ function claimStatus() {
   const s = state.ui.schStatusOf ? student_(state.ui.schStatusOf) : null;
   const claim = s ? claimOfStudent(BOOK, s.id) : null;
   const paid = claim && claim.status === 'approved' ? claimLines(BOOK, claim) : [];
-  return `<div class="${CARD} mb-4 p-3">${field('Student', searchSelect('cs-student', 'student', s ? `s:${s.id}` : '', { placeholder: 'Registration number or name', then: 'sch-status-of' }), { cls: 'max-w-md' })}</div>`
+  return `<div class="${CARD} mb-4 p-3">${field('Student Registration Number', searchSelect('cs-student', 'student', s ? `s:${s.id}` : '', { placeholder: 'Registration number or name', then: 'sch-status-of' }), { cls: 'max-w-md' })}</div>`
     + (!s || isEmpty() ? `<div class="${CARD}">${empty('search', 'Search for a Student', 'Their claim, each fee paid from it and what is left.')}</div>`
       : !claim ? `<div class="${CARD}">${empty('hand-coins', 'No Claim', `No claim has been granted to ${studentName(s)}.`)}</div>`
-        : `<div class="mb-3 flex flex-wrap items-center gap-2"><h2 class="min-w-0 flex-1 text-base font-semibold">${studentLink(s)} · ${esc(claim.no)}</h2>${b('Print Claim Summary', 'blue', `data-act="sch-claim-summary" data-id="${s.id}"`, 'printer')}</div>`
+        : `<div class="mb-3 flex flex-wrap items-center gap-2"><h2 class="min-w-0 flex-1 text-base font-semibold">${studentLink(s)} · ${esc(claim.no)}</h2>${b('Export to PDF', 'blue', `data-act="sch-claim-summary" data-id="${s.id}"`, 'printer')}</div>`
           + tiles([tile('Claim Amount', naira(claim.amount), { icon: 'hand-coins' }), tile('Total Claimed to Date', naira(claimPaidOut(BOOK, claim)), { icon: 'database', tone: 'blue' }), tile('Left', naira(claimLeft(BOOK, claim)), { icon: 'shield-check', tone: 'primary' })], 'grid-cols-3')
           + lineTable({
             columns: [['Date', (r) => dmy(r.date)], ['School', () => esc(school_(s.school).name)], ['Class', () => esc(gradeName(s.cls))], ['Voucher', (r) => mono(r.voucher)], ['Term', (r) => esc(r.session ? termLabel(r) : r.term), 'break-words'], ['Amount (₦)', (r) => amount(r.amount), 'num']],

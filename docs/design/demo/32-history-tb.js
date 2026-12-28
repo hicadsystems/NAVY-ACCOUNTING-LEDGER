@@ -25,12 +25,12 @@ function viewHistory() {
       rows,
       act: 'doc-open',
       emptyIcon: 'history', emptyTitle: 'No Postings', emptyText: `Nothing is posted to ${BOOK.acctCode(acct)} from ${period.label(from)} to ${period.label(to)}.`,
-      columns: [['Date', (r) => dmy(r.doc.date)], ['Document', (r) => `<span class="font-mono text-xs">${r.doc.no}</span>`], ['Narration', (r) => `<span class="block max-w-[20rem] truncate">${esc(r.memo || r.doc.narration)}</span>`], ['Debit (₦)', (r) => amount(r.dr), NUM], ['Credit (₦)', (r) => amount(r.cr), NUM], ['Balance (₦)', (r) => sided(r.balance).replace('₦', ''), NUM]],
+      columns: [['Date', (r) => dmy(r.doc.date)], ['Document No', (r) => `<span class="font-mono text-xs">${r.doc.no}</span>`], ['Remarks', (r) => `<span class="block max-w-[20rem] truncate">${esc(r.memo || r.doc.narration)}</span>`], ['Debit (₦)', (r) => amount(r.dr), NUM], ['Credit (₦)', (r) => amount(r.cr), NUM], ['Balance (₦)', (r) => sided(r.balance).replace('₦', ''), NUM]],
       card: (r) => ({ title: r.memo || r.doc.narration, subtitle: `${dmy(r.doc.date)} · ${r.doc.no} · balance ${sided(r.balance)}`, aside: `<span class="whitespace-nowrap text-sm font-semibold tabular-nums">${r.dr ? `${amount(r.dr)} Dr` : `${amount(r.cr)} Cr`}</span>` }),
     });
 }
 
-const TB_MODES = [['main', 'Main Accounts'], ['all', 'All Accounts'], ['one', 'One Main Account']];
+const TB_MODES = [['main', 'Main Ledger'], ['all', 'Subsidiary Ledger'], ['one', 'Specific Main Ledger']];
 function trialChoice() {
   const f = fundNow();
   const upTo = state.ui.tbUpTo || f.openPeriod;
@@ -42,7 +42,7 @@ function viewTrial() {
   const { f, upTo, mode, main } = trialChoice();
   const t = trialBalance(BOOK, f.id, upTo, mode, main);
   const rows = rowsOr(t.rows).map((r) => ({ ...r, id: r.acct }));
-  const controls = picker('tbUpTo', monthOptions(), upTo, 'At the End Of', 'w-48') + picker('tbMode', TB_MODES, mode, 'Show')
+  const controls = picker('tbMode', TB_MODES, mode, 'Indicator') + picker('tbUpTo', monthOptions(), upTo, 'At the End Of', 'w-48')
     + (mode === 'one' ? picker('tbMain', BOOK.mains.map((m) => [m.code, `${m.code} ${m.name}`]), main, 'Main Account', 'w-80') : '');
   const debit = sum(rows, (r) => r.debit);
   const credit = sum(rows, (r) => r.credit);
@@ -54,7 +54,7 @@ function viewTrial() {
       rows,
       act: mode === 'main' ? 'trial-main' : 'trial-account',
       emptyIcon: 'sliders-horizontal', emptyTitle: 'Nothing to Show', emptyText: `No balances in ${f.name} at the end of ${period.label(upTo)}.`,
-      columns: [['Code', (r) => `<span class="font-mono text-xs">${esc(r.code)}</span>`], [mode === 'main' ? 'Main Account' : 'Account', (r) => `<span class="block max-w-[28rem] truncate">${esc(r.name)}</span>`], ['Debit (₦)', (r) => amount(r.debit), NUM], ['Credit (₦)', (r) => amount(r.credit), NUM]],
+      columns: [['Code', (r) => `<span class="font-mono text-xs">${esc(r.code)}</span>`], ['Description', (r) => `<span class="block max-w-[28rem] truncate">${esc(r.name)}</span>`], ['Debit Balance (₦)', (r) => amount(r.debit), NUM], ['Credit Balance (₦)', (r) => amount(r.credit), NUM]],
       card: (r) => ({ title: r.name, subtitle: r.code, aside: `<span class="whitespace-nowrap text-sm font-semibold tabular-nums">${r.debit ? `${amount(r.debit)} Dr` : ''}${r.debit && r.credit ? '<br>' : ''}${r.credit ? `${amount(r.credit)} Cr` : ''}</span>` }),
     });
 }

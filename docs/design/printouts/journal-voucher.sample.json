@@ -7,12 +7,12 @@
   "subtitle": "NAVIP  |  October 2026",
   "facts": [
     {
-      "label": "Date",
+      "label": "Document Date",
       "value": "2026-10-19",
       "kind": "date"
     },
     {
-      "label": "Reference",
+      "label": "Reference No",
       "value": "Reversal of VCH-1015"
     },
     {
@@ -37,34 +37,34 @@
   "table": {
     "columns": [
       {
-        "label": "Account",
+        "label": "Account Code",
         "key": "code",
         "kind": "code",
         "w": "17%"
       },
       {
-        "label": "Name",
+        "label": "Account Name",
         "key": "name",
         "kind": "name"
       },
       {
-        "label": "Remarks",
-        "key": "memo",
-        "w": "22%"
-      },
-      {
-        "label": "Debit",
+        "label": "Debit Amount",
         "key": "dr",
         "kind": "money",
         "nowrap": true,
         "w": "15%"
       },
       {
-        "label": "Credit",
+        "label": "Credit Amount",
         "key": "cr",
         "kind": "money",
         "nowrap": true,
         "w": "15%"
+      },
+      {
+        "label": "Remarks",
+        "key": "memo",
+        "w": "22%"
       }
     ],
     "rows": [

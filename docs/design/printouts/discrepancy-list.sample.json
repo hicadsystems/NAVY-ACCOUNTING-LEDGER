@@ -2,7 +2,7 @@
   "generatedBy": "Adaeze Nwankwo",
   "generatedAt": "2026-12-28T09:30:00Z",
   "orientation": "landscape",
-  "title": "CONTRIBUTION DISCREPANCY LIST",
+  "title": "CONTRIBUTION DISCREPANCY REPORT",
   "subtitle": "NAVIP  |  December 2026",
   "facts": [
     {
@@ -26,10 +26,10 @@
         "w": "4%"
       },
       {
-        "label": "Service No",
-        "key": "svc",
+        "label": "Account",
+        "key": "account",
         "kind": "code",
-        "w": "10%"
+        "w": "13%"
       },
       {
         "label": "Name",
@@ -37,71 +37,82 @@
         "kind": "name"
       },
       {
-        "label": "Rank",
-        "key": "rank",
-        "w": "6%"
-      },
-      {
-        "label": "Expected",
+        "label": "Amount",
         "key": "expected",
         "kind": "money",
         "nowrap": true,
-        "w": "11%"
+        "w": "10%"
       },
       {
-        "label": "Received",
+        "label": "Amount Received",
         "key": "received",
         "kind": "money",
         "nowrap": true,
-        "w": "11%"
+        "w": "10%"
+      },
+      {
+        "label": "Difference",
+        "key": "difference",
+        "kind": "money",
+        "nowrap": true,
+        "w": "10%"
+      },
+      {
+        "label": "Rank",
+        "key": "rank",
+        "w": "5%"
       },
       {
         "label": "Last Month",
         "key": "previous",
         "kind": "money",
         "nowrap": true,
-        "w": "11%"
+        "w": "10%"
       },
       {
         "label": "What Is Different",
         "key": "what",
-        "w": "23%"
+        "w": "18%"
       }
     ],
     "rows": [
       {
-        "svc": "NN/9016",
+        "account": "2110-NN/9016",
         "name": "Garba Jide",
-        "rank": "MWO",
         "expected": "3000.00",
         "received": "2000.00",
+        "difference": "-1000.00",
+        "rank": "MWO",
         "previous": "3000.00",
         "what": "Less than the amount for the rank"
       },
       {
-        "svc": "NN/9023",
+        "account": "2110-NN/9023",
         "name": "Lawal Kemi",
-        "rank": "LS",
         "expected": "1750.00",
         "received": "0.00",
+        "difference": "-1750.00",
+        "rank": "LS",
         "previous": "1750.00",
         "what": "Nothing came from payroll"
       },
       {
-        "svc": "NN/9025",
+        "account": "2110-NN/9025",
         "name": "Okeke Chinedu",
-        "rank": "PO",
         "expected": "2000.00",
         "received": "2000.00",
+        "difference": "",
+        "rank": "PO",
         "previous": "1500.00",
         "what": "Changed from last month by +500.00"
       },
       {
-        "svc": "NN/9036",
+        "account": "2110-NN/9036",
         "name": "Oshodi Fatima",
-        "rank": "AB",
         "expected": "1500.00",
         "received": "2000.00",
+        "difference": "500.00",
+        "rank": "AB",
         "previous": "1500.00",
         "what": "More than the amount for the rank"
       }

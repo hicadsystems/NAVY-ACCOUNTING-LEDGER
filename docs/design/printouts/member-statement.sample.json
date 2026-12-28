@@ -58,13 +58,13 @@
         "w": "11%"
       },
       {
-        "label": "Document",
+        "label": "Document No",
         "key": "no",
         "kind": "code",
         "w": "12%"
       },
       {
-        "label": "Details",
+        "label": "Remark",
         "key": "details"
       },
       {

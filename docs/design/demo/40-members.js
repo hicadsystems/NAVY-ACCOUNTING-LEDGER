@@ -15,26 +15,26 @@ const refreshed = () => {
 
 function viewMembers() {
   const all = rowsOr(BOOK.members);
-  const tab = tabNow('memberTab', [['active', 'Active'], ['left', 'Left'], ['all', 'All']]);
+  const tab = tabNow('memberTab', [['active'], ['left'], ['all']]);
   const cls = state.ui.memberClass || '';
   const source = state.ui.memberSource || '';
   const rows = all.filter((m) => (tab === 'all' || (tab === 'left') === !!m.left) && (!cls || m.cls === Number(cls)) && (!source || m.source === source)
     && matches('members', m.svc, ...m.former.map((x) => x.svc), memberFull(m), rankName(m.rank)))
     .map((m) => ({ ...m, id: String(m.id), m })).sort((a, b2) => a.svc.localeCompare(b2.svc));
-  return pageHeader('Members', 'One record for each person, whatever fund')
+  return pageHeader('Personnel', 'One record for each person, whatever fund')
     + `<div class="-mt-2 mb-4">${refreshed()}</div>`
-    + inTabs('memberTab', [['active', 'Active'], ['left', 'Left', all.filter((m) => m.left).length], ['all', 'All']])
+    + inTabs('memberTab', [['active', 'Active Personnel'], ['left', 'In-Active Personnel', all.filter((m) => m.left).length], ['all', 'All Personnel']])
     + filterRow(picker('memberClass', [['', 'All Classes'], ...CLASSES.map((c) => [c.id, c.name])], cls, 'Class') + picker('memberSource', [['', 'All'], ['navy', 'Navy Payroll'], ['ippis', 'IPPIS']], source, 'Paid Through'))
-    + toolbar('members', 'Search name or number', rows.length, ['member', 'members'])
+    + toolbar('members', 'Search name or service number', rows.length, ['person', 'personnel'])
     + list('members', {
-      rows, act: 'member-open', emptyIcon: 'users', emptyTitle: 'No Members Found', emptyText: all.length ? 'Change the search or the filters.' : 'Members arrive from payroll at the next refresh.',
-      columns: [['Service No', (r) => `<span class="font-mono text-xs">${esc(r.svc)}</span>`], ['Name', (r) => `<span class="flex items-center gap-2">${memberFace(r.m, 'h-7 w-7 text-2xs', 'ring-0')}<span>${esc(memberFull(r.m))}</span></span>`], ['Rank', (r) => esc(rankName(r.rank))], ['Class', (r) => esc(className(r.cls))], ['Paid Through', (r) => sourcePill(r.m)], ['Status', (r) => `${memberState(r.m)}${toSettle(r.m) ? ` ${pill('Number to Settle', 'warning')}` : ''}`]],
+      rows, act: 'member-open', emptyIcon: 'users', emptyTitle: 'No Personnel Found', emptyText: all.length ? 'Change the search or the filters.' : 'Members arrive from payroll at the next refresh.',
+      columns: [['Service Number', (r) => `<span class="font-mono text-xs">${esc(r.svc)}</span>`], ['Full Name', (r) => `<span class="flex items-center gap-2">${memberFace(r.m, 'h-7 w-7 text-2xs', 'ring-0')}<span>${esc(memberFull(r.m))}</span></span>`], ['Rank', (r) => esc(rankName(r.rank))], ['Gender', (r) => esc(r.m.gender || 'N/A')], ['Account Number', (r) => mono(r.m.account || 'N/A')], ['Class', (r) => esc(className(r.cls))], ['Paid Through', (r) => sourcePill(r.m)], ['Status', (r) => `${memberState(r.m)}${toSettle(r.m) ? ` ${pill('Number to Settle', 'warning')}` : ''}`]],
       card: (r) => ({ avatar: memberFace(r.m), title: memberName(r.m), subtitle: memberLine(r.m), aside: r.left ? memberState(r.m) : toSettle(r.m) ? pill('To Settle', 'warning') : '' }),
     });
 }
 
 // ---- one member -----------------------------------------------------------------------------------------
-const MEMBER_TABS = [['details', 'Details'], ['family', 'Family'], ['accounts', 'Accounts'], ['contributions', 'Contributions'], ['loans', 'Loans'], ['claims', 'Claims'], ['documents', 'Documents'], ['school', 'School'], ['statement', 'Statement'], ['beneficiaries', 'Beneficiaries']];
+const MEMBER_TABS = [['details', 'Personal Details'], ['family', 'Family'], ['accounts', 'Accounts'], ['contributions', 'Contributions'], ['loans', 'Loans'], ['claims', 'Claims'], ['documents', 'Documents'], ['school', 'School'], ['statement', 'Statement'], ['beneficiaries', 'Beneficiaries']];
 // a tab of the record only for those who may open what it shows
 const TAB_SCREEN = { documents: 'accounts.documents', beneficiaries: 'members.beneficiaries', loans: 'loans.register', claims: 'claims.register' };
 const memberTabs = () => MEMBER_TABS.filter(([k]) => !TAB_SCREEN[k] || can(TAB_SCREEN[k]));
@@ -64,12 +64,12 @@ function linkedPanel(m) {
     return attrs.href ? `<a href="#${attrs.href}" class="${cls} hover:bg-subtle">${end}</a>` : `<button type="button" ${attrs.act} class="${cls} hover:bg-subtle">${end}</button>`;
   };
   const tab = (k) => ({ act: `data-act="intab" data-key="mTab" data-to="${k}"` });
-  return panel('Linked to This Member', `<div class="grid grid-cols-3 gap-2 phone:grid-cols-1">
+  return panel('Linked Records', `<div class="grid grid-cols-3 gap-2 phone:grid-cols-1">
     ${row('book-open', 'Accounts', accts.length ? plural(accts.length, 'account') : 'No account yet', '', tab('accounts'))}
     ${row('database', 'Contributions', saved.length ? saved.map((a) => BOOK.fund(a.fund).name).join(', ') : 'Nothing contributed yet', saved.length ? naira(-saved.reduce((t, a) => t + a.balance, 0n)) : '', tab('contributions'))}
     ${can('loans.register') ? row('hand-coins', 'Loans', loans.length ? `${plural(loans.length, 'loan')}${owed ? ', still owed' : ''}` : 'No loan', owed ? naira(owed) : '', tab('loans')) : ''}
     ${can('claims.register') ? row('shield-check', 'Claims', claims.length ? `${plural(claims.length, 'claim')}${paidClaims.length ? `, ${paidClaims.length} paid` : ''}` : 'No claim', paidClaims.length ? naira(sum(paidClaims, (c) => c.calc.due)) : '', tab('claims')) : ''}
-    ${can('navip.records') ? row('shield-user', 'NAVIP', navipRec(m.id) ? 'Dates and schedule' : inNavip ? 'Contributes, no dates entered yet' : 'No NAVIP contribution yet', '', { href: `navip/${m.id}` }) : ''}
+    ${can('navip.records') ? row('shield-user', 'Navip', navipRec(m.id) ? 'Dates and schedule' : inNavip ? 'Contributes, no dates entered yet' : 'No NAVIP contribution yet', '', { href: `navip/${m.id}` }) : ''}
     ${can('accounts.documents') ? row('file-text', 'Documents', plural(memberDocs(m).length, 'document'), '', tab('documents')) : ''}
     ${row('graduation-cap', 'Children in School', kids.length ? kids.map((k) => k.name.split(' ')[0]).join(', ') : 'None', kids.length ? String(kids.length) : '', tab('school'))}
     ${row('circle-user', 'User Account', user ? `${user.username} · ${user.role}` : 'No user account', '', user && can('admin.users') ? { act: `data-act="linked-user" data-id="${user.username}"` } : null)}
@@ -78,9 +78,8 @@ function linkedPanel(m) {
 
 function memberDetails(m) {
   return `${linkedPanel(m)}<div class="grid grid-cols-2 items-start gap-4 phone:grid-cols-1">
-    ${panel('Person', facts([['Surname', m.surname], ['First Name', m.first], ['Other Names', m.other], ['Gender', m.gender], ['Date of Birth', dmy(m.born)], ['Phone', m.phone], ['E-mail', m.email], ['Address', m.address]]))}
-    <div class="min-w-0 space-y-4">${panel('Service', facts([['Service Number', m.svc], ['Former Numbers', m.former.map((x) => `${x.svc} (until ${dmy(x.until)})`).join(', ')], ['Rank', rankName(m.rank)], ['Class', className(m.cls)], ['Paid Through', SOURCES[m.source]], ['Joined the Scheme', dmy(m.joined)], ['Left', dmy(m.left)], ['Dependant Fund', m.dpf ? 'Contributes' : 'Does not contribute']]))}
-    ${panel('Bank', facts([['Bank', m.bank], ['Account Number', m.account]]))}</div></div>`;
+    ${panel('Personal Details', facts([['Service Number', m.svc], ['Rank', rankName(m.rank)], ['Date of Birth', dmy(m.born)], ['Surname', m.surname], ['First Name', m.first], ['Middle Name', m.other], ['Sex', m.gender], ['Address', m.address], ['Phone Number', m.phone], ['Email', m.email], ['Bank Name', m.bank], ['Account Number', m.account], ['Date Joined', dmy(m.joined)], ['Date Left', dmy(m.left)]]))}
+    ${panel('Other Details', facts([['Former Service Numbers', m.former.map((x) => `${x.svc} (until ${dmy(x.until)})`).join(', ')], ['Class', className(m.cls)], ['Paid Through', SOURCES[m.source]], ['Dependant Fund', m.dpf ? 'Contributes' : 'Does not contribute']]))}</div>`;
 }
 function memberFamily(m) {
   const spouse = isEmpty() ? null : m.spouse;
@@ -101,9 +100,9 @@ function memberDocuments(m) {
   const onMember = (d) => sum(d.lines.filter((l) => BOOK.isMemberAcct(l.acct) && l.acct.endsWith(`~${m.id}`)), (l) => l.dr - l.cr);
   const open = (d) => `<button type="button" data-act="doc-open" data-id="${d.id}" class="${btn.ghost}">Open</button>`;
   return lineTable({
-    columns: [['Date', (d) => dmy(d.date)], ['Document', (d) => `<span class="font-mono text-xs">${d.no}</span>`], ['Fund', (d) => esc(BOOK.fund(d.fund).name)], ['Details', (d) => esc(d.narration), 'break-words'], ['On This Member (₦)', (d) => (onMember(d) ? sided(onMember(d)).replace('₦', '') : '-'), 'num'], ['Status', docPill], ['', open, 'text-right']],
+    columns: [['Date', (d) => dmy(d.date)], ['Document No', (d) => `<span class="font-mono text-xs">${d.no}</span>`], ['Remarks', (d) => esc(d.narration), 'break-words'], ['Fund', (d) => esc(BOOK.fund(d.fund).name)], ['Amount (₦)', (d) => (onMember(d) ? sided(onMember(d)).replace('₦', '') : '-'), 'num'], ['Status', docPill], ['', open, 'text-right']],
     rows: rowsOr(memberDocs(m)), none: 'No document names this member.',
-    phone: (d) => ({ title: d.narration, subtitle: `${dmy(d.date)} · ${d.no} · ${BOOK.fund(d.fund).name}`, amounts: [['On This Member', onMember(d) ? sided(onMember(d)) : ''], ['', `${docPill(d)} ${open(d)}`]] }),
+    phone: (d) => ({ title: d.narration, subtitle: `${dmy(d.date)} · ${d.no} · ${BOOK.fund(d.fund).name}`, amounts: [['Amount', onMember(d) ? sided(onMember(d)) : ''], ['', `${docPill(d)} ${open(d)}`]] }),
   });
 }
 function memberSchool(m) {
@@ -144,7 +143,7 @@ function rateFor(fund, m) {
 }
 function memberLoans(m) {
   const rows = rowsOr(BOOK.loans.filter((l) => l.member === m.id)).map((l) => ({ id: String(l.id), l, balance: loanBalance(BOOK, l) })).sort((a, c) => c.l.applied.localeCompare(a.l.applied));
-  return `<div class="mb-3 flex flex-wrap items-center gap-2"><p class="min-w-0 flex-1 text-sm text-muted-foreground">This member’s applications and loans.</p>${bIf('loans.register', 'add', 'New Application', 'primary', `data-act="loan-new" data-member="${m.id}"`, 'plus')}</div>`
+  return `<div class="mb-3 flex flex-wrap items-center gap-2"><p class="min-w-0 flex-1 text-sm text-muted-foreground">This member’s applications and loans.</p>${bIf('loans.register', 'add', 'Loan Application', 'primary', `data-act="loan-new" data-member="${m.id}"`, 'plus')}</div>`
     + list('memberLoans', {
       rows, act: 'loan-open', emptyIcon: 'hand-coins', emptyTitle: 'No Loans', emptyText: 'No application has been made.',
       columns: [['Application', (r) => mono(applicationNo(BOOK, r.l))], ['Loan', (r) => esc(loanType(r.l.type).name)], ['Entered', (r) => dmy(r.l.applied)], ['Amount (₦)', (r) => amount(r.l.amount), NUM], ['Monthly (₦)', (r) => amount(r.l.monthly), NUM], ['Still Owed (₦)', (r) => amount(r.balance) || (r.l.status === 'repaid' ? '0.00' : ''), NUM], ['Status', (r) => loanPill(r.l)]],
@@ -153,7 +152,7 @@ function memberLoans(m) {
 }
 function memberClaims(m) {
   const rows = rowsOr(BOOK.claims.filter((c) => c.member === m.id)).map((c) => ({ id: String(c.id), c }));
-  return `<div class="mb-3 flex flex-wrap items-center gap-2"><p class="min-w-0 flex-1 text-sm text-muted-foreground">Claims made on the funds for this member.</p>${bIf('claims.register', 'add', 'New Claim', 'primary', `data-act="claim-new" data-member="${m.id}"`, 'plus')}</div>`
+  return `<div class="mb-3 flex flex-wrap items-center gap-2"><p class="min-w-0 flex-1 text-sm text-muted-foreground">Claims made on the funds for this member.</p>${bIf('claims.register', 'add', 'Claim Application', 'primary', `data-act="claim-new" data-member="${m.id}"`, 'plus')}</div>`
     + list('memberClaims', {
       rows, act: 'claim-open', emptyIcon: 'file-text', emptyTitle: 'No Claims', emptyText: 'No claim has been made.',
       columns: [['Claim', (r) => mono(r.c.no)], ['Type', (r) => two(claimType(r.c.type).name, r.c.reason)], ['Date', (r) => dmy(r.c.date)], ['Claim (₦)', (r) => amount(r.c.calc.gross), NUM], ['Deducted (₦)', (r) => amount(r.c.calc.deducted) || '0.00', NUM], ['Due (₦)', (r) => amount(r.c.calc.due) || '0.00', NUM], ['Status', (r) => claimPill(r.c)]],
@@ -214,7 +213,7 @@ function memberStatement(m) {
     b('Print Statement', 'blue', `data-act="statement-print" data-id="${m.id}"`, 'printer'))
     + tiles([tile('Brought Forward', sided(s.opening), { icon: 'arrow-left', tone: 'blue' }), tile(s.type === 'loan' ? 'Balance Owed' : 'Balance Held', sided(s.closing), { icon: 'database', tone: 'primary', sub: `At the end of ${period.label(c.to)}` })], 'grid-cols-2')
     + lineTable({
-      columns: [['Date', (r) => dmy(r.doc.date)], ['Document', (r) => `<span class="font-mono text-xs">${r.doc.no}</span>`], ['Details', (r) => esc(r.memo || r.doc.narration), 'break-words'], ['Debit (₦)', (r) => amount(r.dr), 'num'], ['Credit (₦)', (r) => amount(r.cr), 'num'], ['Balance (₦)', (r) => sided(r.balance).replace('₦', ''), 'num']],
+      columns: [['Date', (r) => dmy(r.doc.date)], ['Document No', (r) => `<span class="font-mono text-xs">${r.doc.no}</span>`], ['Remarks', (r) => esc(r.memo || r.doc.narration), 'break-words'], ['Debit (₦)', (r) => amount(r.dr), 'num'], ['Credit (₦)', (r) => amount(r.cr), 'num'], ['Balance (₦)', (r) => sided(r.balance).replace('₦', ''), 'num']],
       rows: s.rows, none: 'Nothing was posted in these months.',
       foot: ['Total', '', '', amount(s.debit) || '0.00', amount(s.credit) || '0.00', sided(s.closing).replace('₦', '')],
       phone: (r) => ({ title: r.memo || r.doc.narration, subtitle: `${dmy(r.doc.date)} · ${r.doc.no}`, amounts: [['Debit', amount(r.dr)], ['Credit', amount(r.cr)], ['Balance', sided(r.balance)]] }),
@@ -223,12 +222,12 @@ function memberStatement(m) {
 
 function viewMember(id) {
   const m = BOOK.member(id);
-  if (!m) return pageHeader('Member Not Found') + `<div class="${CARD}">${empty('users', 'No Such Member')}</div>`;
+  if (!m) return pageHeader('Personnel Not Found') + `<div class="${CARD}">${empty('users', 'No Such Person')}</div>`;
   const tabs = memberTabs();
   const tab = tabNow('mTab', tabs);
   const mine = userOfMember(m) && userOfMember(m).username === ME.username;
   const body = { details: memberDetails, family: memberFamily, accounts: memberAccountsView, contributions: memberContributions, loans: memberLoans, claims: memberClaims, documents: memberDocuments, school: memberSchool, statement: memberStatement, beneficiaries: memberBeneficiaries }[tab](m);
-  return `<a href="#members" class="mb-2 inline-flex items-center gap-1 text-sm font-medium text-secondary hover:underline phone:h-tap">${ic('arrow-left')}Members</a>
+  return `<a href="#members" class="mb-2 inline-flex items-center gap-1 text-sm font-medium text-secondary hover:underline phone:h-tap">${ic('arrow-left')}Personnel</a>
     <div class="mb-3 flex items-center gap-4 phone:gap-3">${memberFace(m, 'h-20 w-20 text-2xl phone:h-16 phone:w-16 phone:text-xl')}<div class="min-w-0 flex-1"><h1 class="break-words text-2xl font-semibold tracking-tight">${esc(memberFull(m))}</h1><p class="text-sm text-muted-foreground">${esc(memberLine(m))}</p><div class="mt-1 flex flex-wrap gap-1.5">${memberState(m)}${sourcePill(m)}${toSettle(m) ? pill('Number to Settle', 'warning') : ''}</div></div></div>
     <div class="mb-4">${refreshed()}</div>
     ${mine ? `<div class="mb-4">${waitingLine('This is your own member record. You can read it, but you cannot approve anything about yourself.')}</div>` : ''}
@@ -250,13 +249,13 @@ function viewRefresh() {
   const table = (rows, columns, phone, none) => lineTable({ columns, rows, phone, none });
   const bodies = {
     settle: () => (r.settle.length ? `<div class="space-y-3">${r.settle.map(settleCard).join('')}</div>` : `<div class="${CARD}">${empty('circle-check', 'Nothing to Settle')}</div>`),
-    changed: () => table(of('changed'), [['Member', (x) => who(x.member)], ['What', (x) => esc(x.what)], ['Was', (x) => esc(x.was || 'N/A')], ['Now', (x) => esc(x.now || 'N/A')]],
+    changed: () => table(of('changed'), [['Full Name', (x) => who(x.member)], ['What', (x) => esc(x.what)], ['Was', (x) => esc(x.was || 'N/A')], ['Now', (x) => esc(x.now || 'N/A')]],
       (x) => ({ title: memberName(BOOK.member(x.member)), subtitle: x.what, amounts: [['Was', esc(x.was || 'N/A')], ['Now', esc(x.now || 'N/A')]] }), 'Nothing changed.'),
-    added: () => table(of('added'), [['Service No', (x) => mono(BOOK.member(x.member).svc)], ['Member', (x) => who(x.member)], ['Rank', (x) => esc(rankName(BOOK.member(x.member).rank))], ['Class', (x) => esc(className(BOOK.member(x.member).cls))]],
+    added: () => table(of('added'), [['Service Number', (x) => mono(BOOK.member(x.member).svc)], ['Full Name', (x) => who(x.member)], ['Rank', (x) => esc(rankName(BOOK.member(x.member).rank))], ['Class', (x) => esc(className(BOOK.member(x.member).cls))]],
       (x) => { const m = BOOK.member(x.member); return { title: memberName(m), subtitle: memberLine(m), amounts: [] }; }, 'Nobody was added.'),
-    left: () => table(of('left'), [['Service No', (x) => mono(BOOK.member(x.member).svc)], ['Member', (x) => who(x.member)], ['Date Left', (x) => dmy(x.date)]],
+    left: () => table(of('left'), [['Service Number', (x) => mono(BOOK.member(x.member).svc)], ['Full Name', (x) => who(x.member)], ['Date Left', (x) => dmy(x.date)]],
       (x) => ({ title: memberName(BOOK.member(x.member)), subtitle: BOOK.member(x.member).svc, amounts: [['Date Left', dmy(x.date)]] }), 'Nobody left.'),
-    renumbered: () => table(of('renumbered'), [['Member', (x) => who(x.member)], ['Old Number', (x) => mono(x.from)], ['New Number', (x) => mono(x.to)]],
+    renumbered: () => table(of('renumbered'), [['Full Name', (x) => who(x.member)], ['Old Number', (x) => mono(x.from)], ['New Number', (x) => mono(x.to)]],
       (x) => ({ title: memberName(BOOK.member(x.member)), subtitle: `${x.from} to ${x.to}`, amounts: [] }), 'No number changed.'),
     runs: () => table(rowsOr(r.runs), [['Run', (x) => esc(x[0])], ['Started By', (x) => esc(x[1])], ['Added', (x) => String(x[2]), 'num'], ['Changed', (x) => String(x[3]), 'num'], ['Left', (x) => String(x[4]), 'num'], ['Renumbered', (x) => String(x[5]), 'num'], ['To Settle', (x) => String(x[6]), 'num'], ['Problem', (x) => (x[7] ? `<span class="text-error">${esc(x[7])}</span>` : '-')]],
       (x) => ({ title: x[0], subtitle: x[7] || x[1], amounts: [['Added', String(x[2])], ['Changed', String(x[3])], ['Left', String(x[4])], ['Renumbered', String(x[5])], ['To Settle', String(x[6])]] }), 'No run yet.'),
@@ -279,7 +278,7 @@ function settleCard(x, i) {
         <div class="flex flex-wrap justify-end gap-2">${ownEntry(x) ? '<span class="self-center text-xs">Another person must approve it.</span>' : ''}${decide('members.refresh', x, about, `data-act="settle-approve" data-i="${i}"`, `data-act="settle-refuse" data-i="${i}"`)}</div></div>`
       : waitingLine(`${x.status === 'same' ? 'Settled as the same person' : 'Settled as two people: payroll has to correct its records'}. Proposed by ${userName(x.enteredBy)}, approved by ${userName(x.approvedBy)} on ${dmy(x.approvedOn)}. ${x.reason}`);
   return panel(`${old} is no longer in payroll`, `<div class="space-y-3"><p class="text-sm">A record new to payroll, ${esc(x.record.svc)}, may be the same person. Nothing is guessed: until it is settled, the member stays as they were.</p>
-    <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${side('Member Here', [['Service Number', old], ['Name', memberName(m)], ['Date of Birth', dmy(m.born)], ['Rank', rankName(m.rank)]])}${side('New in Payroll', [['Service Number', x.record.svc], ['Name', `${x.record.surname} ${x.record.first}`], ['Date of Birth', dmy(x.record.born)], ['Rank', rankName(x.record.rank)]])}</div>${outcome}</div>`);
+    <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${side('Here', [['Service Number', old], ['Name', memberName(m)], ['Date of Birth', dmy(m.born)], ['Rank', rankName(m.rank)]])}${side('New in Payroll', [['Service Number', x.record.svc], ['Name', `${x.record.surname} ${x.record.first}`], ['Date of Birth', dmy(x.record.born)], ['Rank', rankName(x.record.rank)]])}</div>${outcome}</div>`);
 }
 function settleForm(i, error = '') {
   const x = BOOK.refresh.settle[i];
@@ -306,7 +305,7 @@ function benForm(m, i, error = '', given = null) {
       ${field('Relationship *', optionsSelect('relationship', TABLES.relationship.rows.map((r) => [r[0], r[0]]), x.relationship || ''))}
       ${field('Share % *', input('share', x.share ?? '', 'inputmode="numeric"'), { hint: `${100 - benTotal(list_) + own}% is not yet given.` })}
       ${field('Phone', input('phone', x.phone || '', 'type="tel"'), { optional: true })}${field('Address', input('address', x.address || ''), { optional: true })}
-      ${field('Bank', optionsSelect('bank', BANKS.map((r) => [r[0], r[0]]), x.bank || ''), { optional: true })}${field('Account No', input('account', x.account || '', 'inputmode="numeric" maxlength="10"'), { optional: true })}</form>`,
+      ${field('Bank', optionsSelect('bank', BANKS.map((r) => [r[0], r[0]]), x.bank || ''), { optional: true })}${field('Account Number', input('account', x.account || '', 'inputmode="numeric" maxlength="10"'), { optional: true })}</form>`,
     foot: `${i === null ? '' : `<button type="button" data-act="ben-remove" data-i="${i}" class="${btn.outline} text-destructive desk:mr-auto">${ic('trash-2')}Remove</button>`}${cancel()}${b('Send for Approval', 'primary', `data-act="ben-save" data-i="${i === null ? '' : i}"`, 'check')}`,
   });
 }

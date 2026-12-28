@@ -39,7 +39,7 @@ function jpeg(width, height, { tail = Buffer.alloc(0) } = {}) {
 }
 
 test('only a whole, square JPEG of a sensible size is a picture', () => {
-  assert.deepEqual(photo.readPhoto(jpeg(512, 512)), { width: 512, height: 512 });
+  assert.deepEqual(photo.readPhoto(jpeg(512, 512)), { side: 512 });
   const png = Buffer.from('89504e470d0a1a0a0000000d494844520000020000000200', 'hex');
   const refused = {
     png,

@@ -165,8 +165,10 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP0 | On `main`, 28/12/2026: 286 items in `docs/legacy/differences.md` |
 | WP1 | On `main`, 28/12/2026 |
 | WP1S | On `main`, 28/12/2026. A route that changes an account or a role asks `modules/access/access.rules`. The payroll connection (WP6) needs TLS or the same public-key decision as `DB_ALLOW_PUBLIC_KEY_RETRIEVAL` |
-| WP2A | Layout approved by the owner, 28/12/2026. Being revised: the old system's colours, members read-only from payroll, links, My Profile (`docs/waves/wave-2a-revision.md`) |
-| WP2B to WP13 | Waiting |
+| WP2A | On `main`, 28/12/2026, approved by the owner |
+| WP1P | Running from 28/12/2026 |
+| WP2B | Running from 28/12/2026 |
+| WP3 to WP13 | Waiting |
 
 ## 10. Decisions
 
@@ -192,3 +194,10 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 28/12/2026 | The colours are the old system's navy, blue and white, not NAVALPERS's teal | owner |
 | 28/12/2026 | Approval posts at once; there is no separate posting step | owner |
 | 28/12/2026 | The fund is chosen at sign-in, as in the old system, and can also be changed from the top bar | administrator |
+| 28/12/2026 | The accounts demo, second round, is approved | owner |
+| 28/12/2026 | Beneficiaries and their shares are entered in the ledger and approved by a second person: the one thing about a member that is entered here. Payroll's next of kin is shown beside them, read-only | owner |
+| 28/12/2026 | An approver may approve a whole payroll month, or its reversal, that includes their own contribution; never a single payment, loan, claim or other document of their own | owner |
+| 28/12/2026 | Settling a service number that changed needs a second person, since it joins two people's money histories. The Administrator and the Accountant may refresh and propose; an Approving Officer or an Administrator other than the proposer approves | administrator |
+| 28/12/2026 | Members payroll no longer knows come in with the old records (WP11), marked as not in payroll; nobody types one in | administrator |
+| 28/12/2026 | Rank and class names shown are payroll's own once its lists are seen; the usual full names until then | administrator |
+| 28/12/2026 | A linked account whose member has no payroll photo may upload its own | administrator |

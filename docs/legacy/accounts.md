@@ -346,7 +346,7 @@ The `trialbalance` PDF path also computes a surplus that it never uses (`:101-10
 
 ## 16. Surplus and deficit report (`SuplusReport`)
 
-Chain: `SuplusReport/Index` (`W/Controllers/SuplusReportController.cs:28-40`) → `Views/SuplusReport/Index.cshtml` → POST `Index` (`:44-123`) → `SurplusService.GetAllSurplus` → PDF `Views/SuplusReport/SurplusReport.cshtml`.
+Intended chain (it breaks at the form, see the first point below): `SuplusReport/Index` (`W/Controllers/SuplusReportController.cs:28-40`) → `Views/SuplusReport/Index.cshtml` → POST `Index` (`:44-123`) → `SurplusService.GetAllSurplus` → PDF `Views/SuplusReport/SurplusReport.cshtml`.
 
 - **The page cannot run:** its form posts to controller `Surplus` (`Index.cshtml:28`), which does not exist.
 - What the action would print if reached: accounts whose first digit is above 3, amount = -(opening + debit - credit) so surplus is positive (`C/Repositories/SurplusRepository.cs:20-65`); main account lines under their balance sheet line with a subtotal each, then "SURPLUS/(DEFICIT)" (`SurplusReport.cshtml:21-55`).

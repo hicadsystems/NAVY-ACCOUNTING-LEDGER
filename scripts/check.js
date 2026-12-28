@@ -29,7 +29,7 @@ const ledger = require('./checks/ledger');
 
 const ROOT = path.join(__dirname, '..');
 
-const NO_MONEY_MODULES = ['access', 'audit', 'auth', 'dashboard', 'guide', 'lookups', 'profile', 'settings', 'tables', 'users'];
+const NO_MONEY_MODULES = ['access', 'audit', 'auth', 'guide', 'lookups', 'profile', 'settings', 'tables', 'users'];
 const NO_MONEY_SECTIONS = /^public\/js\/sections\/(admin-[a-z]+|app-shell|auth|guide(-[a-z]+)?|login-canvas|profile(-[a-z]+)?|static-table)\.js$/;
 const MONEY_FILES = ['src/shared/money.js', 'public/js/core/money.js', 'src/templates/printouts/helpers.js'];
 

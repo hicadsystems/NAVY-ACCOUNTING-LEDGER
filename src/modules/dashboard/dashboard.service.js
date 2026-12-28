@@ -1,0 +1,67 @@
+'use strict';
+
+/* The dashboard's figures, of the session's fund. Each part is given only to a person who may open its own screen. */
+const money = require('../../shared/money');
+const periods = require('../../shared/period');
+const { person } = require('../../shared/person');
+const { can } = require('../../middleware/access');
+const ledger = require('../ledger/ledger.api');
+const documents = require('../documents/documents.repo');
+const { KINDS } = require('../documents/documents.service');
+const periodsRepo = require('../periods/periods.repo');
+const periodsService = require('../periods/periods.service');
+const openingRepo = require('../opening/opening.repo');
+const fundsRepo = require('../funds/funds.repo');
+
+const WAITING_SHOWN = 8;
+const LATEST = 6;
+
+async function figures(fund, user) {
+  const f = await fundsRepo.find(fund.id);
+  const at = (accountId) => ledger.balance({ fundId: fund.id, accountId });
+  const cash = money.add(money.parse(await at(f.bank_account_id)), money.parse(await at(f.trustee_account_id)));
+  const mains = await ledger.mainBalances(fund.id);
+  const under = (id) => money.parse(mains.get(id) || '0.00');
+  const year = fund.period.slice(0, 4);
+  const { surplus } = await ledger.incomeAndExpenses(fund.id, `${year}01`, fund.period);
+
+  // the count is of everything; only the first few are listed
+  const items = (await documents.waiting(fund.id, WAITING_SHOWN)).map((d) => ({
+    title: `${KINDS[d.kind]} ${d.number}`, text: d.narration, amount: d.total_debit, by: person(d, 'entered_user'), documentId: d.id,
+  }));
+  let waitingCount = await documents.count(fund.id, { status: 'waiting' });
+  const request = can(user, 'accounts.monthend', 'view') ? await periodsRepo.waitingRequest(fund.id) : null;
+  if (request) items.push({ title: 'Month-end', text: `Close ${periods.label(request.period)}`, by: person(request, 'requested'), href: 'accounts/month-end' });
+  const opening = await openingRepo.live(fund.id);
+  const openingWaits = opening && opening.status === 'waiting' && can(user, 'accounts.opening', 'view');
+  if (openingWaits) items.push({ title: 'Opening balances', text: opening.file_name, by: person(opening, 'entered'), href: 'accounts/opening' });
+  waitingCount += (request ? 1 : 0) + (openingWaits ? 1 : 0);
+
+  let monthEnd = null;
+  if (can(user, 'accounts.monthend', 'view')) {
+    const found = await periodsService.checks(fund.id, fund.period);
+    monthEnd = { blocking: found.blocking, checks: found.list.filter((c) => c.count > 0).map((c) => ({ title: c.title, count: c.count })) };
+  }
+  return {
+    cash: money.toDecimal(cash),
+    contributions: f.contribution_main_id ? money.toDecimal(-under(f.contribution_main_id)) : null, // owed to members: a credit
+    loans: f.loan_main_id ? money.toDecimal(under(f.loan_main_id)) : null,
+    surplus,
+    waitingCount,
+    waiting: items,
+    monthEnd,
+    latest: (await documents.latestPosted(fund.id, LATEST)).map((d) => ({ id: d.id, number: d.number, kindLabel: KINDS[d.kind], date: d.document_date, narration: d.narration, amount: d.total_debit })),
+    hasBooks: (await documents.count(fund.id, {})) > 0,
+    openingLoaded: !!opening,
+  };
+}
+
+async function get(user) {
+  const { fund } = user;
+  if (!fund) return { fund: null };
+  const base = { fund: fund.name, year: fund.period.slice(0, 4), month: periods.label(fund.period) };
+  if (!can(user, 'accounts.documents', 'view')) return { ...base, figures: null };
+  return { ...base, figures: await figures(fund, user) };
+}
+
+module.exports = { get };

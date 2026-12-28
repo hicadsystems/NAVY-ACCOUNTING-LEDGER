@@ -145,10 +145,10 @@ async function deleteCode(codeId, conn) {
 
 // ---- sessions ----
 
-async function insertSession({ id, userId, ip, userAgent }, conn = null) {
+async function insertSession({ id, userId, fundId = null, ip, userAgent }, conn = null) {
   await db.query(
-    'INSERT INTO user_sessions (id, user_id, ip_address, user_agent) VALUES (?, ?, ?, ?)',
-    [id, userId, ip, userAgent],
+    'INSERT INTO user_sessions (id, user_id, fund_id, ip_address, user_agent) VALUES (?, ?, ?, ?, ?)',
+    [id, userId, fundId, ip, userAgent],
     conn
   );
 }
@@ -159,16 +159,58 @@ async function findSession(sessionId, conn = null) {
     `SELECT s.id AS session_id, s.user_id, s.locked_at, s.lock_reason, s.ended_at,
             TIMESTAMPDIFF(SECOND, s.last_seen_at, NOW()) AS idle_seconds,
             TIMESTAMPDIFF(SECOND, s.confirmed_at, NOW()) AS confirmed_seconds,
+            f.id AS fund_id, f.code AS fund_code, f.name AS fund_name, fp.period AS fund_period,
             ${USER_COLUMNS}
        FROM user_sessions s
        JOIN users u ON u.id = s.user_id
        JOIN roles r ON r.id = u.role_id
+       LEFT JOIN funds f ON f.id = s.fund_id AND f.is_active = 1
+       LEFT JOIN fund_periods fp ON fp.open_fund_id = f.id
       WHERE s.id = ?
       LIMIT 1`,
     [sessionId],
     conn
   );
   return rows[0] || null;
+}
+
+// ---- the fund a session works in ----
+
+/** The active funds, by name, with their open month. */
+async function listFunds(conn = null) {
+  return db.query(
+    `SELECT f.id, f.code, f.name, fp.period
+       FROM funds f LEFT JOIN fund_periods fp ON fp.open_fund_id = f.id
+      WHERE f.is_active = 1 ORDER BY f.name`,
+    [],
+    conn
+  );
+}
+
+/** The fund a new session opens in: the one chosen, else the one the person last worked in, else the first by name. */
+async function fundForSession(userId, chosenId, conn = null) {
+  const rows = await db.query(
+    `SELECT f.id FROM funds f
+      WHERE f.is_active = 1
+      ORDER BY f.id <=> ? DESC,
+               f.id <=> (SELECT s.fund_id FROM user_sessions s WHERE s.user_id = ? AND s.fund_id IS NOT NULL ORDER BY s.last_seen_at DESC LIMIT 1) DESC,
+               f.name
+      LIMIT 1`,
+    [chosenId, userId],
+    conn
+  );
+  return rows[0] ? rows[0].id : null;
+}
+
+/** Puts an open session in an active fund; false when either is not there. */
+async function setSessionFund(sessionId, fundId, conn = null) {
+  const res = await db.query(
+    `UPDATE user_sessions s JOIN funds f ON f.id = ? AND f.is_active = 1
+        SET s.fund_id = f.id WHERE s.id = ? AND s.ended_at IS NULL`,
+    [fundId, sessionId],
+    conn
+  );
+  return res.affectedRows > 0;
 }
 
 async function touchSession(sessionId, conn = null) {
@@ -353,6 +395,9 @@ module.exports = {
   killCode,
   deleteCode,
   insertSession,
+  listFunds,
+  fundForSession,
+  setSessionFund,
   findSession,
   touchSession,
   lockSession,

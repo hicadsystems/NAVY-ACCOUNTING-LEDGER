@@ -20,4 +20,13 @@ const JOIN = 'JOIN main_accounts m ON m.id = a.main_id';
 const CLASSES = Object.freeze({ 1: 'Assets', 2: 'Liabilities', 3: 'Capital and Reserves', 4: 'Income', 5: 'Expenses' });
 const classOf = (code) => CLASSES[String(code)[0]] || '';
 
-module.exports = { CODE, NAME, ORDER, JOIN, CLASSES, classOf };
+/**
+ * Which accounts are of a fund, as SQL over a (accounts): the ordinary accounts every fund shares, except those another
+ * fund alone names as its bank or trustee account, and the fund's own member accounts. The posting engine checks the
+ * same thing again, line by line. Takes the fund id twice.
+ */
+const OF_FUND = `(a.fund_id IS NULL OR a.fund_id = ?)
+       AND (NOT EXISTS (SELECT 1 FROM funds o WHERE a.id IN (o.bank_account_id, o.trustee_account_id))
+            OR EXISTS (SELECT 1 FROM funds o WHERE o.id = ? AND a.id IN (o.bank_account_id, o.trustee_account_id)))`;
+
+module.exports = { CODE, NAME, ORDER, JOIN, OF_FUND, CLASSES, classOf };

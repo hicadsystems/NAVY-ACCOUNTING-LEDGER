@@ -51,7 +51,7 @@
  *   balancesByFund({ accountId | mainId }, conn)                       incomeAndExpenses(fundId, from, to, conn)
  *   latestEntries(fundId, limit, conn)  hasEntries(fundId, conn)       isPosted(accountId, conn)
  *   check({ fundId }, conn)             every difference between the journal and the balances (ledger.check.js)
- *   accountSql                          CODE, NAME, ORDER and JOIN: how an account is named in a query
+ *   accountSql                          CODE, NAME, ORDER, JOIN: how an account is named in a query; OF_FUND: which are a fund's
  */
 const service = require('./ledger.service');
 const accountSql = require('./ledger.accounts');

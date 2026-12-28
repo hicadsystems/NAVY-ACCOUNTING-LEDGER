@@ -57,9 +57,9 @@ async function accountsForPosting(ids, conn) {
 /** Which funds name these accounts as their bank or trustee account: [{ account_id, fund_id, fund_name }]. */
 async function bankOwners(ids, conn) {
   return db.query(
-    `SELECT f.bank_account_id AS account_id, f.id AS fund_id, f.name AS fund_name FROM funds f WHERE f.bank_account_id IN (?)
+    `(SELECT f.bank_account_id AS account_id, f.id AS fund_id, f.name AS fund_name FROM funds f WHERE f.bank_account_id IN (?) FOR SHARE)
       UNION ALL
-     SELECT f.trustee_account_id, f.id, f.name FROM funds f WHERE f.trustee_account_id IN (?)`,
+     (SELECT f.trustee_account_id, f.id, f.name FROM funds f WHERE f.trustee_account_id IN (?) FOR SHARE)`,
     [ids, ids],
     conn
   );

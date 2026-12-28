@@ -1,0 +1,125 @@
+'use strict';
+
+/* Account History and the Trial Balance: what the ledger answers, on the screen, on paper and in Excel. */
+const money = require('../../shared/money');
+const periods = require('../../shared/period');
+const excel = require('../../shared/excel');
+const { renderPdf, today } = require('../../shared/printouts');
+const { notFound, validationError } = require('../../shared/errors');
+const { toId, pageNumber, readMonth } = require('../../shared/request');
+const ledger = require('../ledger/ledger.api');
+const documents = require('../documents/documents.repo');
+const chart = require('../chart/chart.repo');
+const periodsRepo = require('../periods/periods.repo');
+
+const EVERYTHING = 1000000; // a whole list, for paper and Excel
+const blank = (amount) => (amount === '0.00' ? '' : amount);
+const sided = (decimal) => money.sided(money.parse(decimal));
+
+/** The fund's months, the open one first: [{ code, label }]. */
+async function months(fund) {
+  return (await periodsRepo.months(fund.id)).map((p) => ({ code: p.period, label: periods.label(p.period), open: p.status === 'open' }));
+}
+
+// ---- one account's history ----
+
+async function readHistory(fund, query, paged) {
+  const all = await months(fund);
+  const accountId = query.account ? toId(query.account) : (await documents.fundBank(fund.id)).id;
+  const account = accountId ? await documents.accountOption(fund.id, accountId) : null;
+  if (!account) throw notFound(`That account is not in ${fund.name}.`);
+  const to = readMonth(query.to, fund.period, 'to');
+  const from = readMonth(query.from, all[all.length - 1].code, 'from');
+  const h = await ledger.history({ fundId: fund.id, accountId, from, to, ...(paged ? { page: pageNumber(query.page) } : { pageSize: EVERYTHING }) });
+  return { account, from, to, months: all, ...h };
+}
+
+async function history(fund, query) {
+  const { rows, page, pageSize, total, totalPages, ...rest } = await readHistory(fund, query, true);
+  return { rows, page, pageSize, total, totalPages, meta: rest };
+}
+
+const range = (from, to) => (from === to ? periods.label(from) : `${periods.label(from)} to ${periods.label(to)}`);
+
+async function printHistory(fund, query, generatedBy) {
+  const h = await readHistory(fund, query, false);
+  const buffer = await renderPdf('account-history', {
+    title: 'ACCOUNT HISTORY', ref: h.account.code, generatedBy, subtitle: `${fund.name}  |  Printed ${today()}`,
+    facts: [
+      { label: 'Account', value: h.account.name }, { label: 'Period', value: range(h.from, h.to) }, { label: 'Fund', value: fund.name },
+      { label: 'Brought Forward', value: sided(h.opening) }, { label: 'Balance', value: sided(h.closing) },
+    ],
+    table: {
+      columns: [
+        { label: 'Date', key: 'date', kind: 'date', w: '11%' }, { label: 'Document', key: 'number', kind: 'code', w: '12%' }, { label: 'Details', key: 'narration' },
+        { label: 'Debit', key: 'debit', kind: 'money', nowrap: true, w: '16%' }, { label: 'Credit', key: 'credit', kind: 'money', nowrap: true, w: '16%' },
+        { label: 'Balance', key: 'balance', kind: 'num', w: '18%', nowrap: true },
+      ],
+      rows: h.rows.map((r) => ({ ...r, debit: blank(r.debit), credit: blank(r.credit), balance: sided(r.balance) })),
+      totals: { narration: 'Total', debit: h.debit, credit: h.credit, balance: sided(h.closing) },
+      empty: 'Nothing was posted in these months.',
+    },
+  });
+  return { buffer, fileName: `NAVY-LEDGER_${fund.code}_${h.account.code}_history.pdf` };
+}
+
+// ---- the trial balance ----
+
+const MODES = { main: 'Main Accounts', all: 'All Accounts', one: 'One Main Account' };
+
+async function readTrial(fund, query, paged) {
+  const mode = query.mode ? String(query.mode) : 'main';
+  if (!MODES[mode]) throw validationError('Choose what the trial balance shows.', { mode: 'Choose from the list.' });
+  const mains = (await chart.mains.all()).map((m) => ({ id: m.id, code: m.code, name: m.name }));
+  let main = null;
+  if (mode === 'one') {
+    // without a choice, the main account the fund's members' accounts hang on, as the demo opens
+    const [control] = await chart.members.controls(fund.id);
+    main = query.main ? mains.find((m) => m.id === toId(query.main)) : mains.find((m) => control && m.code === control.code);
+    if (!main) throw validationError('Choose the main account.', { main: 'Choose the main account.' });
+  }
+  const upTo = readMonth(query.upTo, fund.period, 'upTo');
+  const t = await ledger.trialBalance({ fundId: fund.id, upTo, mode, mainId: main ? main.id : null, ...(paged ? { page: pageNumber(query.page) } : { pageSize: EVERYTHING }) });
+  return { ...t, upTo, mode, main, mains, rows: t.rows.map((r) => ({ ...r, debit: blank(r.debit), credit: blank(r.credit) })) };
+}
+
+async function trialBalance(fund, query) {
+  const { rows, page, pageSize, total, totalPages, ...rest } = await readTrial(fund, query, true);
+  return { rows, page, pageSize, total, totalPages, meta: { ...rest, months: await months(fund) } };
+}
+
+const shows = (t) => (t.mode === 'one' ? `Main Account ${t.main.code}` : MODES[t.mode]);
+
+async function printTrial(fund, query, generatedBy) {
+  const t = await readTrial(fund, query, false);
+  const buffer = await renderPdf('trial-balance', {
+    title: 'TRIAL BALANCE', generatedBy, subtitle: `${fund.name}  |  Printed ${today()}`,
+    facts: [{ label: 'Fund', value: fund.name }, { label: 'At the End Of', value: periods.label(t.upTo) }, { label: 'Shows', value: shows(t) }],
+    table: {
+      columns: [
+        { label: 'Code', key: 'code', kind: 'code', w: '18%' }, { label: t.mode === 'main' ? 'Main Account' : 'Account', key: 'name', kind: 'name' },
+        { label: 'Debit', key: 'debit', kind: 'money', nowrap: true, w: '18%' }, { label: 'Credit', key: 'credit', kind: 'money', nowrap: true, w: '18%' },
+      ],
+      rows: t.rows,
+      totals: { name: 'Total', debit: t.debit, credit: t.credit },
+    },
+    note: t.mode === 'one' ? 'One main account only: the debit and credit totals need not agree.' : '',
+  });
+  return { buffer, fileName: `NAVY-LEDGER_${fund.code}_trial-balance_${t.upTo}.pdf` };
+}
+
+async function trialExcel(fund, query) {
+  const t = await readTrial(fund, query, false);
+  // amounts go over as the text the database gives: a spreadsheet's own numbers lose kobo from sixteen digits on
+  const buffer = await excel.buildListWorkbook('Trial Balance', [
+    { key: 'code', header: 'Code', width: 16, text: true }, { key: 'name', header: t.mode === 'main' ? 'Main Account' : 'Account', width: 48 },
+    { key: 'debit', header: 'Debit (NGN)', width: 22, text: true }, { key: 'credit', header: 'Credit (NGN)', width: 22, text: true },
+  ], [
+    ...t.rows,
+    { code: '', name: 'Total', debit: t.debit, credit: t.credit },
+    { code: '', name: `${fund.name}, at the end of ${periods.label(t.upTo)}: ${shows(t)}` },
+  ]);
+  return { buffer, fileName: `NAVY-LEDGER_${fund.code}_trial-balance_${t.upTo}.xlsx` };
+}
+
+module.exports = { months, history, printHistory, trialBalance, printTrial, trialExcel };

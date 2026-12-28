@@ -163,6 +163,8 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 28/12/2026 | Online, on the server the online payroll uses | owner |
 | 28/12/2026 | CIRERMS's and NAVALPERS's rules apply here | owner |
 | 28/12/2026 | At most three sessions; the administrator checks and merges, and brings critical matters to the owner | owner |
+| 28/12/2026 | NPF stands for Non-Profit Funds; printouts and screens use that | owner |
+| 28/12/2026 | The owner will provide the old database's script (Q1) | owner |
 | 28/12/2026 | Same stack as NAVALPERS: Node 20, Express, MySQL 8, Tailwind, plain JavaScript modules | administrator |
 | 28/12/2026 | Users are staff accounts, not tied to a member | administrator |
 | 28/12/2026 | The fund is chosen at sign-in and changed from the top bar | administrator |

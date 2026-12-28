@@ -7448,7 +7448,7 @@ function saveStudent() {
 }
 
 // ---- a status, with its date and reason ------------------------------------------------------------------
-function statusForm(s, error = '') {
+function statusForm(s, error = '', v = { date: dmy(TODAY), reason: '' }) {
   const claim = claimOfStudent(BOOK, s.id);
   const left = claim && claim.status === 'approved' ? claimLeft(BOOK, claim) : 0n;
   const leaving = s.status !== 'inactive';
@@ -7456,8 +7456,8 @@ function statusForm(s, error = '') {
     title: leaving ? 'Student Has Left' : 'Take the Student Back', size: 'md',
     body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}
       <p class="text-sm">${esc(studentName(s))} is <b>${STUDENT_STATUS[s.status][0]}</b> and becomes <b>${leaving ? 'Inactive' : claim && claim.status === 'approved' && left > 0n ? 'On Claim' : 'Active'}</b>.</p>
-      ${field(leaving ? 'Exit Date *' : 'Date Taken Back *', input('st-date', dmy(TODAY), 'placeholder="dd/mm/yyyy" inputmode="numeric"'))}
-      ${leaving ? field('Exit Reason *', optionsSelect('st-reason', EXIT_REASONS.map((x) => [x, x]), '')) : field('Reason *', input('st-reason', ''))}
+      ${field(leaving ? 'Exit Date *' : 'Date Taken Back *', input('st-date', v.date, 'placeholder="dd/mm/yyyy" inputmode="numeric"'))}
+      ${leaving ? field('Exit Reason *', optionsSelect('st-reason', EXIT_REASONS.map((x) => [x, x]), v.reason)) : field('Reason *', input('st-reason', v.reason))}
       ${leaving && left > 0n ? openRule('S4', `${naira(left)} is left on the claim. It stays on the student’s account until it is decided whether it is paid out or returned.`) : ''}
       <p class="text-xs text-muted-foreground">A student is put on claim only by an approved claim, never here.</p></form>`,
     foot: cancel() + b('Change Status', 'primary', `data-act="sch-status-save" data-id="${s.id}"`, 'check'),
@@ -7554,13 +7554,14 @@ function viewParents() {
       card: (r) => ({ title: r.name, subtitle: `${r.sub} · ${kidNames(r.kids) || 'no student'}`, aside: tab === 'guardians' ? '' : pill(r.kind, r.kind === 'Member' ? 'info' : 'neutral') }),
     });
 }
-function guardianForm(id = 0, error = '') {
+function guardianForm(id = 0, error = '', typed = null) {
   const g = id ? civilianById(BOOK, id) : null;
+  const v = typed || g || { surname: '', others: '', relationship: '', phone: '', email: '', address: '' };
   const kids = g ? BOOK.school.students.filter((s) => s.civilian === g.id || s.guardian === g.id) : [];
   openDialog({
     title: g ? civilianName(g) : 'New Parent or Guardian', size: 'lg',
     body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}
-      <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${field('Surname *', input('gd-surname', g ? g.surname : ''))}${field('Other Names *', input('gd-others', g ? g.others : ''))}${field('Relationship *', optionsSelect('gd-relationship', TABLES.relationship.rows.map((r) => [r[0], r[0]]), g ? g.relationship : ''))}${field('Phone *', input('gd-phone', g ? g.phone : '', 'type="tel"'))}${field('Email', input('gd-email', g ? g.email : '', 'type="email"'), { optional: true })}${field('Address', input('gd-address', g ? g.address : ''), { optional: true })}</div>
+      <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${field('Surname *', input('gd-surname', v.surname))}${field('Other Names *', input('gd-others', v.others))}${field('Relationship *', optionsSelect('gd-relationship', TABLES.relationship.rows.map((r) => [r[0], r[0]]), v.relationship))}${field('Phone *', input('gd-phone', v.phone, 'type="tel"'))}${field('Email', input('gd-email', v.email, 'type="email"'), { optional: true })}${field('Address', input('gd-address', v.address), { optional: true })}</div>
       ${kids.length ? `<p class="text-sm text-muted-foreground">Students: ${kids.map((s) => studentLink(s)).join(', ')}</p>` : ''}
       <p class="text-xs text-muted-foreground">A member is not entered here: pick them from the member register on the student’s form. The old form’s “Military” type is that choice.</p></form>`,
     foot: cancel(g && !can('school.parents', 'edit') ? 'Close' : 'Cancel') + (g ? bIf('school.parents', 'edit', 'Save Changes', 'primary', `data-act="sch-guardian-save" data-id="${g.id}"`, 'check') : b('Save', 'primary', 'data-act="sch-guardian-save"', 'check')),
@@ -7569,7 +7570,7 @@ function guardianForm(id = 0, error = '') {
 
 // ---- linking an old parent name to a person ---------------------------------------------------------------
 let linking = null;
-function matchDialog(error = '') {
+function matchDialog(error = '', typed = {}) {
   const s = student_(linking.student);
   const found = s.oldParent ? parentProposals(BOOK, s.oldParent).slice(0, 6) : [];
   const choice = (value, title, sub, tag = '') => `<label class="flex cursor-pointer items-start gap-3 rounded-card border border-border p-3 hover:bg-subtle"><input type="radio" name="link" value="${value}" data-then="sch-match-pick" class="mt-1 accent-primary"${linking.pick === value ? ' checked' : ''} /><span class="min-w-0 flex-1"><b class="block text-sm font-semibold">${esc(title)}</b><span class="block text-xs text-muted-foreground">${esc(sub)}</span></span>${tag}</label>`;
@@ -7583,7 +7584,7 @@ function matchDialog(error = '') {
       ${choice('search', 'Another member', 'Search the member register.')}
       ${choice('new', 'A civilian not in the list', 'Enter the parent here.')}</fieldset>
       ${linking.pick === 'search' ? field('Member *', searchSelect('link-member', 'member', chosen ? `m:${chosen.id}` : '', { then: 'sch-match-member' })) : ''}
-      ${linking.pick === 'new' ? `<div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${field('Surname *', input('ln-surname', s.surname))}${field('Other Names *', input('ln-others', ''))}${field('Relationship *', optionsSelect('ln-relationship', TABLES.relationship.rows.map((r) => [r[0], r[0]]), ''))}${field('Phone *', input('ln-phone', '', 'type="tel"'))}</div>` : ''}
+      ${linking.pick === 'new' ? `<div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${field('Surname *', input('ln-surname', typed.surname ?? s.surname))}${field('Other Names *', input('ln-others', typed.others || ''))}${field('Relationship *', optionsSelect('ln-relationship', TABLES.relationship.rows.map((r) => [r[0], r[0]]), typed.relationship || ''))}${field('Phone *', input('ln-phone', typed.phone || '', 'type="tel"'))}</div>` : ''}
       </form>`,
     foot: cancel('Leave for Later') + b('Link Parent', 'primary', 'data-act="sch-match-save"', 'check'),
   });
@@ -7594,7 +7595,7 @@ function saveMatch() {
   let who = '';
   if (linking.pick === 'new') {
     const [surname, others, relationship, phone] = ['ln-surname', 'ln-others', 'ln-relationship', 'ln-phone'].map(dlgValue);
-    if (!surname || !others || !relationship || !phone) return matchDialog('Give the surname, other names, relationship and phone.');
+    if (!surname || !others || !relationship || !phone) return matchDialog('Give the surname, other names, relationship and phone.', { surname, others, relationship, phone });
     BOOK.school.guardians.push({ id: BOOK.school.guardians.length + 1, surname, others, relationship, phone, email: '', address: '' });
     Object.assign(s, { civilian: BOOK.school.guardians.length, oldParent: '' });
     who = `${surname} ${others} (civilian)`;
@@ -7638,7 +7639,7 @@ Object.assign(PART_ACT, {
     const s = student_(el.dataset.id);
     const date = dmyToIso(dlgValue('st-date'));
     const reason = dlgValue('st-reason');
-    if (!date || date > TODAY || date < s.enrolled || !reason) { statusForm(s, 'Give a date, not before enrolment or after today, and a reason.'); return; }
+    if (!date || date > TODAY || date < s.enrolled || !reason) { statusForm(s, 'Give a date, not before enrolment or after today, and a reason.', { date: dlgValue('st-date'), reason }); return; }
     const was = STUDENT_STATUS[s.status][0];
     const claim = claimOfStudent(BOOK, s.id);
     if (s.status === 'inactive') Object.assign(s, { status: claim && claim.status === 'approved' && claimLeft(BOOK, claim) > 0n ? 'onclaim' : 'active', exit: '', exitReason: '' });
@@ -7667,7 +7668,7 @@ Object.assign(PART_ACT, {
   'sch-guardian-save': (el) => {
     const id = Number(el.dataset.id || 0);
     const [surname, others, relationship, phone, email, address] = ['gd-surname', 'gd-others', 'gd-relationship', 'gd-phone', 'gd-email', 'gd-address'].map(dlgValue);
-    if (!surname || !others || !relationship || !phone) { guardianForm(id, 'Give the surname, other names, relationship and phone.'); return; }
+    if (!surname || !others || !relationship || !phone) { guardianForm(id, 'Give the surname, other names, relationship and phone.', { surname, others, relationship, phone, email, address }); return; }
     if (id) Object.assign(civilianById(BOOK, id), { surname, others, relationship, phone, email, address });
     else BOOK.school.guardians.push({ id: BOOK.school.guardians.length + 1, surname, others, relationship, phone, email, address });
     changed(id ? 'Changes saved.' : `${surname} ${others} saved.`);
@@ -7717,19 +7718,21 @@ function setupSchools() {
     })
     + `<div class="mt-4">${openRule('S11', 'These are the 8 secondary and 9 primary schools the old home page lists in its code. Here they are rows of a table that can be added to.')}</div>`;
 }
-function schoolForm(id = 0, error = '') {
+function schoolForm(id = 0, error = '', typed = null) {
   const s = id ? school_(id) : null;
+  // what was typed stays when something is wrong
+  const v = typed || (s ? { ...s, strength: String(s.strength) } : { code: '', name: '', type: '', strength: '', address: '', state: '', lga: '', city: '' });
   const locked = !can('school.setup', s ? 'edit' : 'add');
   const text = (label, key, value, opts = {}, extra = '') => field(label, input(`sl-${key}`, value, `${extra} ${locked ? 'disabled' : ''}`), opts);
   openDialog({
     title: s ? s.name : 'New School', size: 'lg',
     body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}
-      <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${text('School Code *', 'code', s ? s.code : '', {}, 'maxlength="8"')}${text('School Name *', 'name', s ? s.name : '')}
-      ${field('Level *', optionsSelect('sl-type', FEE_CATEGORIES.map((x) => [x, x]), s ? s.type : '', '-- Select --', locked || (s && usedSchool(s.id)) ? 'disabled' : ''), { hint: 'Decides the charge, the claim sum and the fees.' })}
-      ${text('Number of Students', 'strength', s ? String(s.strength) : '', { optional: true }, 'inputmode="numeric"')}
-      ${text('School Address *', 'address', s ? s.address : '', { cls: 'col-span-2 phone:col-span-1' })}
-      ${field('State *', optionsSelect('sl-state', TABLES.states.rows.map((r) => [r[0], r[0]]), s ? s.state : '', '-- Select --', locked ? 'disabled' : ''))}
-      ${text('Local Government', 'lga', s ? s.lga : '', { optional: true })}${text('City *', 'city', s ? s.city : '')}</div>
+      <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${text('School Code *', 'code', v.code, {}, 'maxlength="8"')}${text('School Name *', 'name', v.name)}
+      ${field('Level *', optionsSelect('sl-type', FEE_CATEGORIES.map((x) => [x, x]), v.type, '-- Select --', locked || (s && usedSchool(s.id)) ? 'disabled' : ''), { hint: 'Decides the charge, the claim sum and the fees.' })}
+      ${text('Number of Students', 'strength', v.strength, { optional: true }, 'inputmode="numeric"')}
+      ${text('School Address *', 'address', v.address, { cls: 'col-span-2 phone:col-span-1' })}
+      ${field('State *', optionsSelect('sl-state', TABLES.states.rows.map((r) => [r[0], r[0]]), v.state, '-- Select --', locked ? 'disabled' : ''))}
+      ${text('Local Government', 'lga', v.lga, { optional: true })}${text('City *', 'city', v.city)}</div>
       ${s && usedSchool(s.id) ? waitingLine('This school has students or charges: it can be made inactive, never deleted, and its level stays.') : ''}</form>`,
     foot: cancel(locked ? 'Close' : 'Cancel') + (s ? bIf('school.setup', 'edit', s.active ? 'Stop Using' : 'Use Again', 'outline', `data-act="sch-school-toggle" data-id="${s.id}"`, s.active ? 'lock' : 'check') : '') + (locked ? '' : b('Save', 'primary', `data-act="sch-school-save" data-id="${id}"`, 'check')),
   });
@@ -7745,15 +7748,16 @@ function setupClasses() {
     card: (r) => ({ title: r.c.name, subtitle: `${r.c.type} · ${countOf(r.n, 'student')} · then ${next(r.c)}`, aside: statusPill(r.c.active) }),
   }) + `<div class="mt-4">${openRule('S7, S13', 'The old system keeps classes (name, level and a “school fee” that nothing reads) with no screen for them. Their order here decides what a new session does.')}</div>`;
 }
-function classForm(id = 0, error = '') {
+function classForm(id = 0, error = '', typed = null) {
   const c = id ? classById(BOOK, id) : null;
+  const v = typed || (c ? { name: c.name, type: c.type, order: String(c.order) } : { name: '', type: '', order: '' });
   const locked = !can('school.setup', c ? 'edit' : 'add');
   openDialog({
     title: c ? c.name : 'New Class', size: 'sm',
     body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}
-      ${field('Class Name *', input('cl-name', c ? c.name : '', locked ? 'disabled' : ''))}
-      ${field('Level *', optionsSelect('cl-type', FEE_CATEGORIES.map((x) => [x, x]), c ? c.type : '', '-- Select --', c || locked ? 'disabled' : ''))}
-      ${field('Order *', input('cl-order', c ? String(c.order) : '', `inputmode="numeric" ${locked ? 'disabled' : ''}`), { hint: 'A new session moves each student to the next order.' })}</form>`,
+      ${field('Class Name *', input('cl-name', v.name, locked ? 'disabled' : ''))}
+      ${field('Level *', optionsSelect('cl-type', FEE_CATEGORIES.map((x) => [x, x]), v.type, '-- Select --', c || locked ? 'disabled' : ''))}
+      ${field('Order *', input('cl-order', v.order, `inputmode="numeric" ${locked ? 'disabled' : ''}`), { hint: 'A new session moves each student to the next order.' })}</form>`,
     foot: cancel(locked ? 'Close' : 'Cancel') + (locked ? '' : b('Save', 'primary', `data-act="sch-class-save" data-id="${id}"`, 'check')),
   });
 }
@@ -7852,7 +7856,7 @@ Object.assign(PART_ACT, {
     const where = dlgValue('sl-state');
     const same = BOOK.school.schools.find((x) => x.id !== id && (x.code.toLowerCase() === code.toLowerCase() || x.name.toLowerCase() === name.toLowerCase()));
     const error = !code || !name || !type || !address || !where || !city ? 'Give the code, name, level, address, state and city.' : same ? `${same.name} already has that code or name.` : strength && !/^\d{1,6}$/.test(strength) ? 'The number of students is a whole number.' : '';
-    if (error) { schoolForm(id, error); return; }
+    if (error) { schoolForm(id, error, { code, name, type, strength, address, state: where, lga, city }); return; }
     const value = { code, name, type, address, state: where, lga, city, strength: Number.parseInt(strength || '0', 10) };
     if (s) Object.assign(s, value);
     else {
@@ -7873,7 +7877,7 @@ Object.assign(PART_ACT, {
     const order = dlgValue('cl-order');
     const same = BOOK.school.classes.find((x) => x.id !== id && x.type === type && (x.name.toLowerCase() === name.toLowerCase() || String(x.order) === order));
     const error = !name || !type || !/^\d{1,2}$/.test(order) ? 'Give the name, level and order.' : same ? `${same.name} already has that name or order.` : '';
-    if (error) { classForm(id, error); return; }
+    if (error) { classForm(id, error, { name, type, order }); return; }
     if (c) Object.assign(c, { name, order: Number.parseInt(order, 10) });
     else BOOK.school.classes.push({ id: BOOK.school.classes.length + 1, name, type, order: Number.parseInt(order, 10), active: true });
     changed(`${name} saved.`);
@@ -8202,11 +8206,11 @@ const DIFF_ASK = {
   hold: ['Hold the Money', (l) => (l.state === 'over' ? `${naira(l.expected)} pays the charge and ${naira(l.amount - l.expected)} is held, not applied (S5).` : `${naira(l.amount)} is received and held: no charge takes it.`)],
   drop: ['Leave the Row Out', (l) => `The row for ${l.reg} is left out: no money is taken to have come for it.`],
 };
-function diffDialog(b, l, kind, error = '') {
+function diffDialog(b, l, kind, error = '', v = {}) {
   if (kind === 'match') {
     openDialog({
       title: 'Match to a Student', size: 'md',
-      body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}<p class="text-sm">The file says <b>${esc(l.reg)}</b>, ${esc(l.schoolName)}, ${naira(l.amount)}.</p>${field('Student *', searchSelect('df-student', 'student', '', { placeholder: 'Registration number or name' }))}${field('Reason *', input('df-reason', ''))}</form>`,
+      body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}<p class="text-sm">The file says <b>${esc(l.reg)}</b>, ${esc(l.schoolName)}, ${naira(l.amount)}.</p>${field('Student *', searchSelect('df-student', 'student', v.student || '', { placeholder: 'Registration number or name' }))}${field('Reason *', input('df-reason', v.reason || ''))}</form>`,
       foot: cancel() + b('Match', 'primary', `data-act="sch-diff-save" data-id="${b.id}" data-key="${l.key}" data-kind="match"`, 'check'),
     });
     return;
@@ -8214,7 +8218,7 @@ function diffDialog(b, l, kind, error = '') {
   if (kind === 'correct') {
     openDialog({
       title: 'Correct the Amount', size: 'sm',
-      body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}<p class="text-sm">The file says ${naira(l.was)} for ${esc(studentName(l.student))}. Correct it only where the school’s own list shows it was typed wrongly.</p>${field('Amount Paid (₦) *', input('df-amount', '', 'inputmode="decimal"'))}${field('Reason *', input('df-reason', ''))}</form>`,
+      body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}<p class="text-sm">The file says ${naira(l.was)} for ${esc(studentName(l.student))}. Correct it only where the school’s own list shows it was typed wrongly.</p>${field('Amount Paid (₦) *', input('df-amount', v.amount || '', 'inputmode="decimal"'))}${field('Reason *', input('df-reason', v.reason || ''))}</form>`,
       foot: cancel() + b('Correct', 'primary', `data-act="sch-diff-save" data-id="${b.id}" data-key="${l.key}" data-kind="correct"`, 'check'),
     });
     return;
@@ -8385,11 +8389,11 @@ Object.assign(PART_ACT, {
       const charge = id ? chargeFor(BOOK, id, x.session, x.term) : null;
       const already = batchFigures(BOOK, x).lines.some((y) => y.key !== l.key && y.student && y.student.id === id && y.state !== 'missing');
       const error = !id || !reason ? 'Choose the student and give a reason.' : !charge || !owedOn(charge) ? 'Nothing is owed for that student this term.' : already ? 'That student already has a row in this file.' : '';
-      if (error) { diffDialog(x, l, kind, error); return; }
+      if (error) { diffDialog(x, l, kind, error, { student: dlgValue('df-student'), reason }); return; }
       action.student = id;
     } else {
       const value = safeKobo(dlgValue('df-amount'));
-      if (!(value > 0n) || !reason) { diffDialog(x, l, kind, 'Give an amount above zero and a reason.'); return; }
+      if (!(value > 0n) || !reason) { diffDialog(x, l, kind, 'Give an amount above zero and a reason.', { amount: dlgValue('df-amount'), reason }); return; }
       action.amount = value;
     }
     x.actions[l.key] = action;

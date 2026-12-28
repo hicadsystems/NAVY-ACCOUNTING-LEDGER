@@ -193,7 +193,7 @@ function saveStudent() {
 }
 
 // ---- a status, with its date and reason ------------------------------------------------------------------
-function statusForm(s, error = '') {
+function statusForm(s, error = '', v = { date: dmy(TODAY), reason: '' }) {
   const claim = claimOfStudent(BOOK, s.id);
   const left = claim && claim.status === 'approved' ? claimLeft(BOOK, claim) : 0n;
   const leaving = s.status !== 'inactive';
@@ -201,8 +201,8 @@ function statusForm(s, error = '') {
     title: leaving ? 'Student Has Left' : 'Take the Student Back', size: 'md',
     body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}
       <p class="text-sm">${esc(studentName(s))} is <b>${STUDENT_STATUS[s.status][0]}</b> and becomes <b>${leaving ? 'Inactive' : claim && claim.status === 'approved' && left > 0n ? 'On Claim' : 'Active'}</b>.</p>
-      ${field(leaving ? 'Exit Date *' : 'Date Taken Back *', input('st-date', dmy(TODAY), 'placeholder="dd/mm/yyyy" inputmode="numeric"'))}
-      ${leaving ? field('Exit Reason *', optionsSelect('st-reason', EXIT_REASONS.map((x) => [x, x]), '')) : field('Reason *', input('st-reason', ''))}
+      ${field(leaving ? 'Exit Date *' : 'Date Taken Back *', input('st-date', v.date, 'placeholder="dd/mm/yyyy" inputmode="numeric"'))}
+      ${leaving ? field('Exit Reason *', optionsSelect('st-reason', EXIT_REASONS.map((x) => [x, x]), v.reason)) : field('Reason *', input('st-reason', v.reason))}
       ${leaving && left > 0n ? openRule('S4', `${naira(left)} is left on the claim. It stays on the student’s account until it is decided whether it is paid out or returned.`) : ''}
       <p class="text-xs text-muted-foreground">A student is put on claim only by an approved claim, never here.</p></form>`,
     foot: cancel() + b('Change Status', 'primary', `data-act="sch-status-save" data-id="${s.id}"`, 'check'),
@@ -299,13 +299,14 @@ function viewParents() {
       card: (r) => ({ title: r.name, subtitle: `${r.sub} · ${kidNames(r.kids) || 'no student'}`, aside: tab === 'guardians' ? '' : pill(r.kind, r.kind === 'Member' ? 'info' : 'neutral') }),
     });
 }
-function guardianForm(id = 0, error = '') {
+function guardianForm(id = 0, error = '', typed = null) {
   const g = id ? civilianById(BOOK, id) : null;
+  const v = typed || g || { surname: '', others: '', relationship: '', phone: '', email: '', address: '' };
   const kids = g ? BOOK.school.students.filter((s) => s.civilian === g.id || s.guardian === g.id) : [];
   openDialog({
     title: g ? civilianName(g) : 'New Parent or Guardian', size: 'lg',
     body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}
-      <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${field('Surname *', input('gd-surname', g ? g.surname : ''))}${field('Other Names *', input('gd-others', g ? g.others : ''))}${field('Relationship *', optionsSelect('gd-relationship', TABLES.relationship.rows.map((r) => [r[0], r[0]]), g ? g.relationship : ''))}${field('Phone *', input('gd-phone', g ? g.phone : '', 'type="tel"'))}${field('Email', input('gd-email', g ? g.email : '', 'type="email"'), { optional: true })}${field('Address', input('gd-address', g ? g.address : ''), { optional: true })}</div>
+      <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${field('Surname *', input('gd-surname', v.surname))}${field('Other Names *', input('gd-others', v.others))}${field('Relationship *', optionsSelect('gd-relationship', TABLES.relationship.rows.map((r) => [r[0], r[0]]), v.relationship))}${field('Phone *', input('gd-phone', v.phone, 'type="tel"'))}${field('Email', input('gd-email', v.email, 'type="email"'), { optional: true })}${field('Address', input('gd-address', v.address), { optional: true })}</div>
       ${kids.length ? `<p class="text-sm text-muted-foreground">Students: ${kids.map((s) => studentLink(s)).join(', ')}</p>` : ''}
       <p class="text-xs text-muted-foreground">A member is not entered here: pick them from the member register on the student’s form. The old form’s “Military” type is that choice.</p></form>`,
     foot: cancel(g && !can('school.parents', 'edit') ? 'Close' : 'Cancel') + (g ? bIf('school.parents', 'edit', 'Save Changes', 'primary', `data-act="sch-guardian-save" data-id="${g.id}"`, 'check') : b('Save', 'primary', 'data-act="sch-guardian-save"', 'check')),
@@ -314,7 +315,7 @@ function guardianForm(id = 0, error = '') {
 
 // ---- linking an old parent name to a person ---------------------------------------------------------------
 let linking = null;
-function matchDialog(error = '') {
+function matchDialog(error = '', typed = {}) {
   const s = student_(linking.student);
   const found = s.oldParent ? parentProposals(BOOK, s.oldParent).slice(0, 6) : [];
   const choice = (value, title, sub, tag = '') => `<label class="flex cursor-pointer items-start gap-3 rounded-card border border-border p-3 hover:bg-subtle"><input type="radio" name="link" value="${value}" data-then="sch-match-pick" class="mt-1 accent-primary"${linking.pick === value ? ' checked' : ''} /><span class="min-w-0 flex-1"><b class="block text-sm font-semibold">${esc(title)}</b><span class="block text-xs text-muted-foreground">${esc(sub)}</span></span>${tag}</label>`;
@@ -328,7 +329,7 @@ function matchDialog(error = '') {
       ${choice('search', 'Another member', 'Search the member register.')}
       ${choice('new', 'A civilian not in the list', 'Enter the parent here.')}</fieldset>
       ${linking.pick === 'search' ? field('Member *', searchSelect('link-member', 'member', chosen ? `m:${chosen.id}` : '', { then: 'sch-match-member' })) : ''}
-      ${linking.pick === 'new' ? `<div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${field('Surname *', input('ln-surname', s.surname))}${field('Other Names *', input('ln-others', ''))}${field('Relationship *', optionsSelect('ln-relationship', TABLES.relationship.rows.map((r) => [r[0], r[0]]), ''))}${field('Phone *', input('ln-phone', '', 'type="tel"'))}</div>` : ''}
+      ${linking.pick === 'new' ? `<div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${field('Surname *', input('ln-surname', typed.surname ?? s.surname))}${field('Other Names *', input('ln-others', typed.others || ''))}${field('Relationship *', optionsSelect('ln-relationship', TABLES.relationship.rows.map((r) => [r[0], r[0]]), typed.relationship || ''))}${field('Phone *', input('ln-phone', typed.phone || '', 'type="tel"'))}</div>` : ''}
       </form>`,
     foot: cancel('Leave for Later') + b('Link Parent', 'primary', 'data-act="sch-match-save"', 'check'),
   });
@@ -339,7 +340,7 @@ function saveMatch() {
   let who = '';
   if (linking.pick === 'new') {
     const [surname, others, relationship, phone] = ['ln-surname', 'ln-others', 'ln-relationship', 'ln-phone'].map(dlgValue);
-    if (!surname || !others || !relationship || !phone) return matchDialog('Give the surname, other names, relationship and phone.');
+    if (!surname || !others || !relationship || !phone) return matchDialog('Give the surname, other names, relationship and phone.', { surname, others, relationship, phone });
     BOOK.school.guardians.push({ id: BOOK.school.guardians.length + 1, surname, others, relationship, phone, email: '', address: '' });
     Object.assign(s, { civilian: BOOK.school.guardians.length, oldParent: '' });
     who = `${surname} ${others} (civilian)`;
@@ -383,7 +384,7 @@ Object.assign(PART_ACT, {
     const s = student_(el.dataset.id);
     const date = dmyToIso(dlgValue('st-date'));
     const reason = dlgValue('st-reason');
-    if (!date || date > TODAY || date < s.enrolled || !reason) { statusForm(s, 'Give a date, not before enrolment or after today, and a reason.'); return; }
+    if (!date || date > TODAY || date < s.enrolled || !reason) { statusForm(s, 'Give a date, not before enrolment or after today, and a reason.', { date: dlgValue('st-date'), reason }); return; }
     const was = STUDENT_STATUS[s.status][0];
     const claim = claimOfStudent(BOOK, s.id);
     if (s.status === 'inactive') Object.assign(s, { status: claim && claim.status === 'approved' && claimLeft(BOOK, claim) > 0n ? 'onclaim' : 'active', exit: '', exitReason: '' });
@@ -412,7 +413,7 @@ Object.assign(PART_ACT, {
   'sch-guardian-save': (el) => {
     const id = Number(el.dataset.id || 0);
     const [surname, others, relationship, phone, email, address] = ['gd-surname', 'gd-others', 'gd-relationship', 'gd-phone', 'gd-email', 'gd-address'].map(dlgValue);
-    if (!surname || !others || !relationship || !phone) { guardianForm(id, 'Give the surname, other names, relationship and phone.'); return; }
+    if (!surname || !others || !relationship || !phone) { guardianForm(id, 'Give the surname, other names, relationship and phone.', { surname, others, relationship, phone, email, address }); return; }
     if (id) Object.assign(civilianById(BOOK, id), { surname, others, relationship, phone, email, address });
     else BOOK.school.guardians.push({ id: BOOK.school.guardians.length + 1, surname, others, relationship, phone, email, address });
     changed(id ? 'Changes saved.' : `${surname} ${others} saved.`);

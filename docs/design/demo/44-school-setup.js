@@ -30,19 +30,21 @@ function setupSchools() {
     })
     + `<div class="mt-4">${openRule('S11', 'These are the 8 secondary and 9 primary schools the old home page lists in its code. Here they are rows of a table that can be added to.')}</div>`;
 }
-function schoolForm(id = 0, error = '') {
+function schoolForm(id = 0, error = '', typed = null) {
   const s = id ? school_(id) : null;
+  // what was typed stays when something is wrong
+  const v = typed || (s ? { ...s, strength: String(s.strength) } : { code: '', name: '', type: '', strength: '', address: '', state: '', lga: '', city: '' });
   const locked = !can('school.setup', s ? 'edit' : 'add');
   const text = (label, key, value, opts = {}, extra = '') => field(label, input(`sl-${key}`, value, `${extra} ${locked ? 'disabled' : ''}`), opts);
   openDialog({
     title: s ? s.name : 'New School', size: 'lg',
     body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}
-      <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${text('School Code *', 'code', s ? s.code : '', {}, 'maxlength="8"')}${text('School Name *', 'name', s ? s.name : '')}
-      ${field('Level *', optionsSelect('sl-type', FEE_CATEGORIES.map((x) => [x, x]), s ? s.type : '', '-- Select --', locked || (s && usedSchool(s.id)) ? 'disabled' : ''), { hint: 'Decides the charge, the claim sum and the fees.' })}
-      ${text('Number of Students', 'strength', s ? String(s.strength) : '', { optional: true }, 'inputmode="numeric"')}
-      ${text('School Address *', 'address', s ? s.address : '', { cls: 'col-span-2 phone:col-span-1' })}
-      ${field('State *', optionsSelect('sl-state', TABLES.states.rows.map((r) => [r[0], r[0]]), s ? s.state : '', '-- Select --', locked ? 'disabled' : ''))}
-      ${text('Local Government', 'lga', s ? s.lga : '', { optional: true })}${text('City *', 'city', s ? s.city : '')}</div>
+      <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${text('School Code *', 'code', v.code, {}, 'maxlength="8"')}${text('School Name *', 'name', v.name)}
+      ${field('Level *', optionsSelect('sl-type', FEE_CATEGORIES.map((x) => [x, x]), v.type, '-- Select --', locked || (s && usedSchool(s.id)) ? 'disabled' : ''), { hint: 'Decides the charge, the claim sum and the fees.' })}
+      ${text('Number of Students', 'strength', v.strength, { optional: true }, 'inputmode="numeric"')}
+      ${text('School Address *', 'address', v.address, { cls: 'col-span-2 phone:col-span-1' })}
+      ${field('State *', optionsSelect('sl-state', TABLES.states.rows.map((r) => [r[0], r[0]]), v.state, '-- Select --', locked ? 'disabled' : ''))}
+      ${text('Local Government', 'lga', v.lga, { optional: true })}${text('City *', 'city', v.city)}</div>
       ${s && usedSchool(s.id) ? waitingLine('This school has students or charges: it can be made inactive, never deleted, and its level stays.') : ''}</form>`,
     foot: cancel(locked ? 'Close' : 'Cancel') + (s ? bIf('school.setup', 'edit', s.active ? 'Stop Using' : 'Use Again', 'outline', `data-act="sch-school-toggle" data-id="${s.id}"`, s.active ? 'lock' : 'check') : '') + (locked ? '' : b('Save', 'primary', `data-act="sch-school-save" data-id="${id}"`, 'check')),
   });
@@ -58,15 +60,16 @@ function setupClasses() {
     card: (r) => ({ title: r.c.name, subtitle: `${r.c.type} · ${countOf(r.n, 'student')} · then ${next(r.c)}`, aside: statusPill(r.c.active) }),
   }) + `<div class="mt-4">${openRule('S7, S13', 'The old system keeps classes (name, level and a “school fee” that nothing reads) with no screen for them. Their order here decides what a new session does.')}</div>`;
 }
-function classForm(id = 0, error = '') {
+function classForm(id = 0, error = '', typed = null) {
   const c = id ? classById(BOOK, id) : null;
+  const v = typed || (c ? { name: c.name, type: c.type, order: String(c.order) } : { name: '', type: '', order: '' });
   const locked = !can('school.setup', c ? 'edit' : 'add');
   openDialog({
     title: c ? c.name : 'New Class', size: 'sm',
     body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}
-      ${field('Class Name *', input('cl-name', c ? c.name : '', locked ? 'disabled' : ''))}
-      ${field('Level *', optionsSelect('cl-type', FEE_CATEGORIES.map((x) => [x, x]), c ? c.type : '', '-- Select --', c || locked ? 'disabled' : ''))}
-      ${field('Order *', input('cl-order', c ? String(c.order) : '', `inputmode="numeric" ${locked ? 'disabled' : ''}`), { hint: 'A new session moves each student to the next order.' })}</form>`,
+      ${field('Class Name *', input('cl-name', v.name, locked ? 'disabled' : ''))}
+      ${field('Level *', optionsSelect('cl-type', FEE_CATEGORIES.map((x) => [x, x]), v.type, '-- Select --', c || locked ? 'disabled' : ''))}
+      ${field('Order *', input('cl-order', v.order, `inputmode="numeric" ${locked ? 'disabled' : ''}`), { hint: 'A new session moves each student to the next order.' })}</form>`,
     foot: cancel(locked ? 'Close' : 'Cancel') + (locked ? '' : b('Save', 'primary', `data-act="sch-class-save" data-id="${id}"`, 'check')),
   });
 }
@@ -165,7 +168,7 @@ Object.assign(PART_ACT, {
     const where = dlgValue('sl-state');
     const same = BOOK.school.schools.find((x) => x.id !== id && (x.code.toLowerCase() === code.toLowerCase() || x.name.toLowerCase() === name.toLowerCase()));
     const error = !code || !name || !type || !address || !where || !city ? 'Give the code, name, level, address, state and city.' : same ? `${same.name} already has that code or name.` : strength && !/^\d{1,6}$/.test(strength) ? 'The number of students is a whole number.' : '';
-    if (error) { schoolForm(id, error); return; }
+    if (error) { schoolForm(id, error, { code, name, type, strength, address, state: where, lga, city }); return; }
     const value = { code, name, type, address, state: where, lga, city, strength: Number.parseInt(strength || '0', 10) };
     if (s) Object.assign(s, value);
     else {
@@ -186,7 +189,7 @@ Object.assign(PART_ACT, {
     const order = dlgValue('cl-order');
     const same = BOOK.school.classes.find((x) => x.id !== id && x.type === type && (x.name.toLowerCase() === name.toLowerCase() || String(x.order) === order));
     const error = !name || !type || !/^\d{1,2}$/.test(order) ? 'Give the name, level and order.' : same ? `${same.name} already has that name or order.` : '';
-    if (error) { classForm(id, error); return; }
+    if (error) { classForm(id, error, { name, type, order }); return; }
     if (c) Object.assign(c, { name, order: Number.parseInt(order, 10) });
     else BOOK.school.classes.push({ id: BOOK.school.classes.length + 1, name, type, order: Number.parseInt(order, 10), active: true });
     changed(`${name} saved.`);

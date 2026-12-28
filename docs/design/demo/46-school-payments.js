@@ -121,11 +121,11 @@ const DIFF_ASK = {
   hold: ['Hold the Money', (l) => (l.state === 'over' ? `${naira(l.expected)} pays the charge and ${naira(l.amount - l.expected)} is held, not applied (S5).` : `${naira(l.amount)} is received and held: no charge takes it.`)],
   drop: ['Leave the Row Out', (l) => `The row for ${l.reg} is left out: no money is taken to have come for it.`],
 };
-function diffDialog(b, l, kind, error = '') {
+function diffDialog(b, l, kind, error = '', v = {}) {
   if (kind === 'match') {
     openDialog({
       title: 'Match to a Student', size: 'md',
-      body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}<p class="text-sm">The file says <b>${esc(l.reg)}</b>, ${esc(l.schoolName)}, ${naira(l.amount)}.</p>${field('Student *', searchSelect('df-student', 'student', '', { placeholder: 'Registration number or name' }))}${field('Reason *', input('df-reason', ''))}</form>`,
+      body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}<p class="text-sm">The file says <b>${esc(l.reg)}</b>, ${esc(l.schoolName)}, ${naira(l.amount)}.</p>${field('Student *', searchSelect('df-student', 'student', v.student || '', { placeholder: 'Registration number or name' }))}${field('Reason *', input('df-reason', v.reason || ''))}</form>`,
       foot: cancel() + b('Match', 'primary', `data-act="sch-diff-save" data-id="${b.id}" data-key="${l.key}" data-kind="match"`, 'check'),
     });
     return;
@@ -133,7 +133,7 @@ function diffDialog(b, l, kind, error = '') {
   if (kind === 'correct') {
     openDialog({
       title: 'Correct the Amount', size: 'sm',
-      body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}<p class="text-sm">The file says ${naira(l.was)} for ${esc(studentName(l.student))}. Correct it only where the school’s own list shows it was typed wrongly.</p>${field('Amount Paid (₦) *', input('df-amount', '', 'inputmode="decimal"'))}${field('Reason *', input('df-reason', ''))}</form>`,
+      body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}<p class="text-sm">The file says ${naira(l.was)} for ${esc(studentName(l.student))}. Correct it only where the school’s own list shows it was typed wrongly.</p>${field('Amount Paid (₦) *', input('df-amount', v.amount || '', 'inputmode="decimal"'))}${field('Reason *', input('df-reason', v.reason || ''))}</form>`,
       foot: cancel() + b('Correct', 'primary', `data-act="sch-diff-save" data-id="${b.id}" data-key="${l.key}" data-kind="correct"`, 'check'),
     });
     return;
@@ -304,11 +304,11 @@ Object.assign(PART_ACT, {
       const charge = id ? chargeFor(BOOK, id, x.session, x.term) : null;
       const already = batchFigures(BOOK, x).lines.some((y) => y.key !== l.key && y.student && y.student.id === id && y.state !== 'missing');
       const error = !id || !reason ? 'Choose the student and give a reason.' : !charge || !owedOn(charge) ? 'Nothing is owed for that student this term.' : already ? 'That student already has a row in this file.' : '';
-      if (error) { diffDialog(x, l, kind, error); return; }
+      if (error) { diffDialog(x, l, kind, error, { student: dlgValue('df-student'), reason }); return; }
       action.student = id;
     } else {
       const value = safeKobo(dlgValue('df-amount'));
-      if (!(value > 0n) || !reason) { diffDialog(x, l, kind, 'Give an amount above zero and a reason.'); return; }
+      if (!(value > 0n) || !reason) { diffDialog(x, l, kind, 'Give an amount above zero and a reason.', { amount: dlgValue('df-amount'), reason }); return; }
       action.amount = value;
     }
     x.actions[l.key] = action;

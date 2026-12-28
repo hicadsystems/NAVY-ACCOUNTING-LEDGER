@@ -153,9 +153,9 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | Pkg | State |
 | --- | --- |
 | WP0 | On `main`, 28/12/2026: 286 items in `docs/legacy/differences.md` |
-| WP1 | On `main`, 28/12/2026; not to be put on a reachable server before WP1S |
-| WP1S | Running from 28/12/2026 |
-| WP2A | Running from 28/12/2026 |
+| WP1 | On `main`, 28/12/2026 |
+| WP1S | On `main`, 28/12/2026. A route that changes an account or a role asks `modules/access/access.rules`. The payroll connection (WP6) needs TLS or the same public-key decision as `DB_ALLOW_PUBLIC_KEY_RETRIEVAL` |
+| WP2A | Finished on `design-accounts`, 28/12/2026; the demo waits for the owner's approval before it is merged |
 | WP2B to WP13 | Waiting |
 
 ## 10. Decisions

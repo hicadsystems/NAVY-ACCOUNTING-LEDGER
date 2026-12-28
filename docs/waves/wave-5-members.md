@@ -3,6 +3,14 @@
 Branch `members`, from the latest `origin/main`. Migration block `05`. WP3 works in `docs/design/` beside you: do not touch
 that folder. The payroll link (WP6) follows and takes in the monthly money; you build what it credits.
 
+**Names (the owner, 28/12/2026).** The app uses the old system's names in our design; the approved demo and `docs/reports/WP3B.md` have
+them. The module is **Personnel**: Active Personnel, In-Active Personnel, Refresh From Payroll. The other is **Contribution**: Contribution
+Generated, Discrepancy, Pay Per-Rank. Old fields and columns come first, in the old order. Routes and privilege ids stay.
+
+**Order of work.** WP4N (`app-names`) is changing `public/`, `nav.js`, the guide and the printouts now. Until the administrator tells you
+it is on `main`, build only the server side: section 1's reader, copy, refresh and settling, the beneficiaries and contributions
+services, their routes and tests. Then merge `origin/main` and build the pages.
+
 ## Read first (binding)
 
 `docs/PLAN.md` whole (sections 3, 4, 5 and 10); `CONVENTIONS.md` whole, "Posting" above all; `docs/reports/WP4.md` and the

@@ -136,6 +136,7 @@ by the owner), Static Tables, Reports, System Administration (users, roles, audi
 | WP2B | `design-loans-claims` | Demo: loans, claims, NAVIP, investments, reports | WP2A |
 | WP3 | `design-school` | Demo: School | WP2B |
 | WP4 | `ledger-core` | Funds, chart, posting engine, receipts, payments, journals, periods, trial balance. **Built alone** | WP1S, WP2A; the database script to finish |
+| WP4N | `app-names` | The approved names, order, menu, tab movement and sign-in page in the app. Migration block `15` | WP3, WP3B, WP4 |
 | WP5 | `members` | Members, beneficiaries, contributions | WP4 |
 | WP6 | `payroll-link` | Section 5 | WP5 |
 | WP7 | `loans` | Application, eligibility, approval, repayment, reversal | WP6 |
@@ -169,9 +170,10 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP1P | On `main`, 28/12/2026. The linked member's panel and photo come with WP5 (`src/shared/account-photo.js`) |
 | WP2B | On `main`, 28/12/2026; approved by the owner. The formulas marked "Waiting for an answer" go to the accounts office |
 | WP4 | On `main`, 28/12/2026. Year-end (A5) and the real funds and chart wait for the database script; working choices A1 to A4 wait to be confirmed |
-| WP3 | Running from 28/12/2026 |
-| WP3B | Running from 28/12/2026: the old system's names and order in the demo, our design unchanged (the owner) |
-| WP5 | Stopped by the owner on 28/12/2026 until the screens are compared with the old system, so that its users find their way at once |
+| WP3 | On `main`, 28/12/2026; approved by the owner. Funds, accounts and postings (Q12) wait for the database script |
+| WP3B | On `main`, 28/12/2026; approved by the owner |
+| WP4N | Running from 28/12/2026: the approved names, menu, tabs and sign-in page in the app |
+| WP5 | Running again from 28/12/2026: the server side first, the pages once WP4N is on `main` |
 | WP6 to WP13 | Waiting |
 
 ## 10. Decisions
@@ -207,3 +209,8 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 28/12/2026 | A linked account whose member has no payroll photo may upload its own | administrator |
 | 28/12/2026 | Loans, claims, NAVIP, investments and reports demo approved. Not carried from the old system: editing or deleting a loan application, changing a status by hand, the approval upload, the month-to-month variance list, fund rates | owner |
 | 28/12/2026 | Once the school demo is done, the administrator gathers every open question and every decision still to make, each with a recommendation, in one document: what the old stored procedures can answer, what they cannot and who can (`docs/OPEN-QUESTIONS.md`, `docs/legacy/differences.md` 4, the WP reports) | owner |
+| 28/12/2026 | Our design stays, with the old system's names, order of fields and order of the menu. Period Processing is one line of the menu | owner |
+| 28/12/2026 | The sign-in page has a very faint sea chart in place of the waves; the sun and the stars stay | owner |
+| 28/12/2026 | The school's pages are lines of the side menu: Overview, Student Records (with Parent, Guardian, To Link), Payment Processing (with Defaulter for the Year), Student Claims, School Administration, School Reports. This replaces the line of tabs | owner |
+| 28/12/2026 | A page's own tabs bring the open one to the middle of a row that overflows, as the module's tabs do | owner |
+| 28/12/2026 | The joined demo is approved | owner |

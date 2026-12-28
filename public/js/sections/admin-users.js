@@ -1,13 +1,14 @@
 /*
  * admin-users (admin.users): Manage Users. Search and filter the accounts (by role and by active
  * state), 25 a page from the server; a row opens the account in a dialog (a bottom sheet on a phone)
- * with its full details and, with the grants, Edit, Reset Password and Deactivate or Reactivate.
+ * with its full details and, with the grants, Edit, Reset Password, Reset 2FA, Unlock and Deactivate or
+ * Reactivate. Only an administrator changes an administrator's account or gives the Administrator role.
  * Add Account and Edit are a dialog too. A new account gets a random one-time password, shown once.
  * Nothing is deleted: an account is deactivated, which ends its sessions.
  *
  *   mountAdminUsers(outlet, { info })      (the page's `view` in core/nav.js)
  *
- * Buttons show only with the grant: Add and Edit (admin.users), Reset Password (admin.password edit).
+ * Buttons show only with the grant: Add, Edit and Unlock (admin.users), Reset Password and Reset 2FA (admin.password edit).
  * The server refuses the rest: nobody deactivates or changes the role of their own account, and the
  * last active administrator cannot be deactivated or moved to another role.
  */
@@ -26,12 +27,16 @@ import { field, textInput, selectInput, setFieldErrors, clearFieldErrors } from 
 import { openDialog } from '../ui/dialog.js';
 import { confirmDialog } from '../ui/confirm.js';
 import { toast } from '../ui/toast.js';
-import { accountHead, rowTooltip, showOneTimePassword, stamp, dateOnly, statusPill } from './admin-common.js';
+import {
+  accountHead, rowTooltip, showOneTimePassword, stamp, dateOnly, statusPill, twoFactorText, lockedUntil, resetTwoFactor, unlockAccount,
+} from './admin-common.js';
 
 export async function mountAdminUsers(outlet, { info } = {}) {
   const allow = { add: can('admin.users', 'add'), edit: can('admin.users', 'edit'), reset: can('admin.password', 'edit') };
   const me = getUser() || {};
   const meta = (await api.get('/api/users/meta')).data;
+  // only an administrator gives the Administrator role
+  const givable = meta.roles.filter((r) => me.fullAccess || !r.fullAccess);
 
   const addBtn = allow.add ? button({ label: 'Add Account', icon: 'user-plus', variant: 'primary', onClick: () => openForm(null) }) : null;
   const header = pageHeader({ title: info ? info.title : 'Manage Users', subtitle: info ? info.subtitle : '', actions: addBtn ? [addBtn] : null });
@@ -77,30 +82,47 @@ export async function mountAdminUsers(outlet, { info } = {}) {
   // ---- the account's dialog
   function openAccount(u) {
     const isSelf = u.id === me.id;
+    // an administrator's account is changed by an administrator only
+    const reach = me.fullAccess || !u.fullAccess;
+    const locked = lockedUntil(u);
     const rows = [
       ['Role', u.role],
       ['E-mail', u.email],
       ['Phone', u.phone],
       ['Last Sign In', stamp(u.lastLoginAt)],
       ['Password', u.mustChangePassword ? 'Must be chosen at next sign-in' : (u.passwordChangedAt ? `Chosen ${dateOnly(u.passwordChangedAt)}` : 'Chosen by the person')],
+      ['Two-Step Sign-In', twoFactorText(u)],
       ['Created', dateOnly(u.createdAt)],
     ];
+    if (locked) rows.unshift(['Locked Until', locked]);
     const body = h('div', { className: 'space-y-4' }, [
       accountHead(u),
       facts(rows),
       isSelf ? h('p', { className: 'rounded-card bg-info-soft px-4 py-3 text-sm text-info', role: 'note', text: 'This is your own account: you cannot deactivate it or change its role.' }) : null,
+      reach ? null : h('p', { className: 'rounded-card bg-info-soft px-4 py-3 text-sm text-info', role: 'note', text: 'Only an administrator may change an administrator’s account.' }),
     ]);
     const dlg = openDialog({ title: 'Account', size: 'md', body });
     const actions = [];
-    if (allow.edit && !isSelf) {
+    // what was done shows in a fresh dialog for the account
+    const again = (changed) => {
+      if (!changed) return;
+      dlg.close();
+      lv.reload();
+      openAccount(changed);
+    };
+    if (allow.edit && reach && locked) {
+      actions.push(button({ label: 'Unlock', icon: 'lock-keyhole-open', variant: 'outline', onClick: async () => again(await unlockAccount(u)) }));
+    }
+    if (allow.edit && reach && !isSelf) {
       actions.push(u.isActive
         ? button({ label: 'Deactivate', icon: 'lock-keyhole', variant: 'outline', className: 'text-destructive', onClick: () => deactivate(u, dlg) })
         : button({ label: 'Reactivate', icon: 'lock-keyhole-open', variant: 'outline', onClick: () => reactivate(u, dlg) }));
     }
-    if (allow.reset && !isSelf && u.isActive) {
+    if (allow.reset && reach && !isSelf && u.isActive) {
+      if (u.twoFactorEnabled) actions.push(button({ label: 'Reset 2FA', icon: 'shield-check', variant: 'outline', onClick: async () => again(await resetTwoFactor(u)) }));
       actions.push(button({ label: 'Reset Password', icon: 'key-round', variant: 'blue', onClick: () => reset(u, dlg) }));
     }
-    if (allow.edit) actions.push(button({ label: 'Edit', icon: 'pencil', variant: 'primary', onClick: () => { dlg.close(); openForm(u); } }));
+    if (allow.edit && reach) actions.push(button({ label: 'Edit', icon: 'pencil', variant: 'primary', onClick: () => { dlg.close(); openForm(u); } }));
     else actions.push(button({ label: 'Close', variant: 'outline', onClick: () => dlg.close() }));
     dlg.setFooter(actions);
   }
@@ -173,7 +195,7 @@ export async function mountAdminUsers(outlet, { info } = {}) {
       field({ label: 'Full Name *', control: textInput({ name: 'fullName', value: u ? u.fullName : '', maxlength: 150, autocomplete: 'off' }) }),
       field({
         label: 'Role *',
-        control: selectInput({ name: 'roleId', options: meta.roles.map((r) => ({ value: r.id, label: r.name })), value: u ? u.roleId : '', disabled: isSelf }),
+        control: selectInput({ name: 'roleId', options: (isSelf ? meta.roles : givable).map((r) => ({ value: r.id, label: r.name })), value: u ? u.roleId : '', disabled: isSelf }),
         hint: isSelf ? 'You cannot change the role of your own account.' : '',
       }),
       field({ label: 'Phone', optional: true, control: textInput({ name: 'phone', type: 'tel', value: u ? u.phone || '' : '', maxlength: 30 }) }),

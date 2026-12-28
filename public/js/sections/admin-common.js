@@ -6,6 +6,10 @@
  *   showOneTimePassword({ title, username, password })
  *                                the dialog that shows a one-time password once, with Copy
  *   accountHead(user)            avatar, name, user name and status pills, for a dialog or a card
+ *   twoFactorText(user)          'On' or why it is not, for the account's details
+ *   lockedUntil(user)            'HH:MM' (with the date when not today) a locked account opens again, or null
+ *   resetTwoFactor(user)         asks, then Reset 2FA; resolves the changed account, or null
+ *   unlockAccount(user)          Unlock; resolves the changed account, or null
  */
 import { icon } from '../core/icons.js';
 import { formatDisplayDate } from '../core/dates.js';
@@ -15,6 +19,8 @@ import { pill } from '../ui/pill.js';
 import { openDialog } from '../ui/dialog.js';
 import { button } from '../ui/button.js';
 import { toast } from '../ui/toast.js';
+import { confirmDialog } from '../ui/confirm.js';
+import { api } from '../core/api.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -102,7 +108,48 @@ export function accountHead(u) {
         statusPill(u.isActive),
         pill(u.role, u.fullAccess ? 'warning' : 'info'),
         u.mustChangePassword ? pill('Password Change Pending', 'neutral') : null,
+        u.lockedSecondsLeft ? pill('Locked', 'error') : null,
       ]),
     ]),
   ]);
+}
+
+export function lockedUntil(u) {
+  if (!u.lockedSecondsLeft) return null;
+  const at = new Date(Date.now() + u.lockedSecondsLeft * 1000);
+  const time = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+  return at.toDateString() === new Date().toDateString() ? time : `${time} on ${pad(at.getDate())}/${pad(at.getMonth() + 1)}/${at.getFullYear()}`;
+}
+
+export const twoFactorText = (u) => (u.twoFactorEnabled ? 'On' : 'Set up at next sign-in');
+
+// Reset 2FA asks the administrator to confirm who they are (core/api.js opens the dialog by itself)
+export async function resetTwoFactor(u) {
+  const ok = await confirmDialog({
+    title: 'Reset 2FA',
+    message: `Reset the two-step sign-in of ${u.fullName} (${u.username})? Use this when their phone and recovery codes are lost. Their sessions end now, and they set it up again at their next sign-in. Their password stays.`,
+    confirmLabel: 'Reset 2FA',
+    icon: 'shield-check',
+    danger: true,
+  });
+  if (!ok) return null;
+  try {
+    const res = await api.post(`/api/users/${u.id}/reset-2fa`);
+    toast(`Two-step sign-in reset for ${u.username}.`);
+    return res.data;
+  } catch (err) {
+    if (err.code !== 'REAUTH_REQUIRED') toast(err.message || 'Could not reset 2FA.', 'error');
+    return null;
+  }
+}
+
+export async function unlockAccount(u) {
+  try {
+    const res = await api.post(`/api/users/${u.id}/unlock`);
+    toast(`${u.username} unlocked.`);
+    return res.data;
+  } catch (err) {
+    toast(err.message || 'Could not unlock the account.', 'error');
+    return null;
+  }
 }

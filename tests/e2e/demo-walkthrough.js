@@ -10,7 +10,8 @@
  *   NODE_PATH=$(npm root -g) node tests/e2e/demo-walkthrough.js
  *
  * BASE changes the address; SHOTS=<dir> saves screenshots there. Exits non-zero when a check fails. Browser errors
- * fail the run.
+ * fail the run. Every account signs in with a two-step code: it reads .env for the database and the encryption key
+ * (scripts/dev/two-step.js).
  *
  * Through the API: the demo accounts and their roles; privileges (no sign-in 401, a role without the grant 403). Ctrl K:
  * every screen of every module is found by its label, Enter opens the screen, a role sees only the screens it may
@@ -21,6 +22,7 @@
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
+const twoStep = require('../../scripts/dev/two-step');
 
 const BASE = process.env.BASE || 'http://localhost:3000';
 const SHOTS = process.env.SHOTS || '';
@@ -65,16 +67,11 @@ async function open(browser, { viewport, theme }) {
   return { context, page, errors, phone, theme };
 }
 
-async function signIn(page, who) {
-  await page.goto(`${BASE}/index.html`);
-  await page.fill('#username', who.username);
-  await page.fill('#password', who.password);
-  await Promise.all([page.waitForURL(/app\.html/), page.click('#login-submit')]);
-  await page.waitForSelector('#app-main h1, #app-main h2', { timeout: 15000 });
-}
+// the password, then the authenticator code (scripts/dev/two-step.js)
+const signIn = (page, who) => twoStep.signIn(page, BASE, who);
 
 const api = (page, method, url, data) => page.evaluate(async ({ method, url, data }) => {
-  const res = await fetch(url, { method, credentials: 'include', headers: data ? { 'Content-Type': 'application/json' } : {}, body: data ? JSON.stringify(data) : undefined });
+  const res = await fetch(url, { method, credentials: 'include', headers: { 'X-Requested-With': 'navy-ledger', ...(data ? { 'Content-Type': 'application/json' } : {}) }, body: data ? JSON.stringify(data) : undefined });
   let body = null;
   try { body = await res.json(); } catch (_) { body = null; }
   return { status: res.status, body };

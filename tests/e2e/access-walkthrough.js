@@ -11,12 +11,14 @@
  *                                               # a second server that locks after 6 s idle
  *   NODE_PATH=$(npm root -g) node tests/e2e/access-walkthrough.js
  *
- * BASE and IDLE_BASE change the two addresses; SHOTS=<dir> saves screenshots there.
+ * BASE and IDLE_BASE change the two addresses; SHOTS=<dir> saves screenshots there. Every account signs in with a
+ * two-step code: it reads .env for the database and the encryption key (scripts/dev/two-step.js).
  * Exits non-zero when a check fails or the run takes over 5 minutes. Browser errors fail the run.
  */
 const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
+const twoStep = require('../../scripts/dev/two-step');
 
 const BASE = process.env.BASE || 'http://localhost:3000';
 const IDLE_BASE = process.env.IDLE_BASE || 'http://localhost:3001';
@@ -75,19 +77,14 @@ async function open(browser, { viewport, theme, base = BASE }) {
   return { context, page, errors, base };
 }
 
-async function signIn(page, base, who) {
-  await page.goto(`${base}/index.html`);
-  await page.fill('#username', who.username);
-  await page.fill('#password', who.password);
-  await Promise.all([page.waitForURL(/app\.html/), page.click('#login-submit')]);
-  await page.waitForSelector('#app-main h1, #app-main h2', { timeout: 15000 });
-}
+// the password, then the authenticator code (scripts/dev/two-step.js)
+const signIn = (page, base, who) => twoStep.signIn(page, base, who);
 
 const api = (page, method, url, data) => page.evaluate(async ({ method, url, data }) => {
   const res = await fetch(url, {
     method,
     credentials: 'include',
-    headers: data && !(data instanceof FormData) ? { 'Content-Type': 'application/json' } : {},
+    headers: { 'X-Requested-With': 'navy-ledger', ...(data && !(data instanceof FormData) ? { 'Content-Type': 'application/json' } : {}) },
     body: data ? JSON.stringify(data) : undefined,
   });
   let body = null;
@@ -448,6 +445,7 @@ async function limitedRole(browser, viewport, theme) {
       ['GET', '/api/users'], ['GET', '/api/users/meta'], ['GET', '/api/users/lookup?q=admin'], ['GET', '/api/users/1'],
       ['POST', '/api/users', { username: 'x.walk' }], ['PUT', '/api/users/1', { fullName: 'x' }],
       ['POST', '/api/users/1/deactivate'], ['POST', '/api/users/1/reactivate'], ['POST', '/api/users/1/reset-password'],
+      ['POST', '/api/users/1/reset-2fa'], ['POST', '/api/users/1/unlock'],
       ['GET', '/api/access/roles'], ['GET', '/api/access/privileges'], ['POST', '/api/access/roles', { name: 'x' }],
       ['PUT', '/api/access/roles/1', { name: 'x' }], ['DELETE', '/api/access/roles/1'],
       ['GET', '/api/audit'], ['GET', '/api/audit/filters'], ['GET', '/api/audit/1'],

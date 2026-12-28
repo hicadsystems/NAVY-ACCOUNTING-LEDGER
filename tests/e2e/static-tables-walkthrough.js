@@ -27,6 +27,7 @@ require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
 const mysql = require('mysql2/promise');
 const bcrypt = require('bcryptjs');
 const { chromium } = require('playwright');
+const twoStep = require('../../scripts/dev/two-step');
 
 const BASE = process.env.BASE || 'http://localhost:3000';
 const SHOTS = process.env.SHOTS || '';
@@ -87,19 +88,14 @@ async function open(browser, { viewport, theme }) {
   return { context, page, errors, phone, theme };
 }
 
-async function signIn(page, who) {
-  await page.goto(`${BASE}/index.html`);
-  await page.fill('#username', who.username);
-  await page.fill('#password', who.password);
-  await Promise.all([page.waitForURL(/app\.html/), page.click('#login-submit')]);
-  await page.waitForSelector('#app-main h1, #app-main h2', { timeout: 15000 });
-}
+// the password, then the authenticator code (scripts/dev/two-step.js)
+const signIn = (page, who) => twoStep.signIn(page, BASE, who);
 
 const api = (page, method, url, data) => page.evaluate(async ({ method, url, data }) => {
   const res = await fetch(url, {
     method,
     credentials: 'include',
-    headers: data ? { 'Content-Type': 'application/json' } : {},
+    headers: { 'X-Requested-With': 'navy-ledger', ...(data ? { 'Content-Type': 'application/json' } : {}) },
     body: data ? JSON.stringify(data) : undefined,
   });
   let body = null;

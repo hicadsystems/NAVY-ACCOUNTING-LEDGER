@@ -404,7 +404,7 @@
     ['Period Processing', [['accounts.opening', 'Open Balance', ['view', 'add', 'approve']], ['accounts.monthend', 'Month End Processing', ['view', 'add', 'approve']], ['accounts.yearend', 'Year End Processing', ['view', 'add', 'approve']]]],
     ['Reports', [['reports.statements', 'Balance Sheet, Surplus and Deficit', ['view']]]],
   ];
-  const SCHOOL_CATALOGUE = [['school.home', 'School Home', ['view']], ['school.students', 'Student Records', ['view', 'add', 'edit']], ['school.parents', 'Parents and Guardians', ['view', 'add', 'edit']], ['school.payments', 'Payment Processing', ['view', 'add', 'approve']], ['school.claims', 'Claim Processing', ['view', 'add', 'approve']], ['school.terms', 'Utility', ['view', 'add', 'approve']], ['school.setup', 'Static Table (School)', ['view', 'add', 'edit', 'approve']], ['school.reports', 'School Reports', ['view']]];
+  const SCHOOL_CATALOGUE = [['school.home', 'Overview', ['view']], ['school.students', 'Student Records', ['view', 'add', 'edit']], ['school.parents', 'Parents and Guardians', ['view', 'add', 'edit']], ['school.payments', 'Payment Processing', ['view', 'add', 'approve']], ['school.claims', 'Student Claims', ['view', 'add', 'approve']], ['school.terms', 'School Administration: Terms', ['view', 'add', 'approve']], ['school.setup', 'School Administration: Tables', ['view', 'add', 'edit', 'approve']], ['school.reports', 'School Reports', ['view']]];
   const CATALOGUE = [
     ['Dashboard', [['dashboard.home', 'Dashboard', ['view']]]],
     ...BOOKS_CATALOGUE,
@@ -589,8 +589,13 @@
     claims: { icon: 'file-text', href: 'claims' },
     navip: { icon: 'shield-user', href: 'navip' },
     investments: { label: 'Investments', short: 'Invest.', icon: 'trending-up', href: 'investments', tabs: tabsOf([['investments', 'Register', 'investments.register'], ['investments/shares', 'Shares', 'investments.register']]) },
-    // the old school menu's headings as tabs, in its order; the side menu's "School" opens the school's own home
-    school: { label: 'School', short: 'School', icon: 'graduation-cap', href: 'school', home: 'school.home', tabs: tabsOf([['school/students', 'Student Records', 'school.students'], ['school/payments', 'Payment Processing', 'school.payments'], ['school/claims', 'Claim Processing', 'school.claims'], ['school/terms', 'Utility', 'school.terms'], ['school/setup', 'Static Table', 'school.setup'], ['school/reports', 'Reports', 'school.reports']]) },
+    // the school's pages are lines of the side menu; `own` is the route each one keeps, its records included
+    school: { icon: 'school', href: 'school', screen: ['school.home'], tabs: [] },
+    schStudents: { icon: 'graduation-cap', href: 'school/students', own: 'school/students', screen: ['school.students'], tabs: [] },
+    schPayments: { icon: 'banknote', href: 'school/payments', own: 'school/payments', screen: ['school.payments'], tabs: [] },
+    schClaims: { icon: 'file-text', href: 'school/claims', own: 'school/claims', screen: ['school.claims'], tabs: [] },
+    schAdmin: { icon: 'sliders-horizontal', href: 'school/admin', own: 'school/admin', screen: ['school.terms', 'school.setup'], tabs: [] },
+    schReports: { icon: 'chart-column', href: 'school/reports', own: 'school/reports', screen: ['school.reports'], tabs: [] },
     reports: { label: 'Reports', short: 'Reports', icon: 'chart-column', href: 'reports', tabs: [] },
     tables: { icon: 'database', href: 'tables/rank' },
     admin: { icon: 'shield-user', href: 'admin/users' },
@@ -617,7 +622,10 @@
       ['navip', 'Navip', 'Navip', [['navip', 'Navip', 'navip.records'], ['navip/schedule', 'Navip Report', 'navip.records'], ['navip/amounts', 'Pay Per-Rank', 'navip.records']]],
       ['investments', 'Investment Register', 'Investment', [['investments', 'Investment Register', 'investments.register'], ['investments/shares', 'Stock List', 'investments.register']]],
     ]],
-    ['School', [['school', 'School', 'School']]],
+    ['School', [
+      ['school', 'Overview', 'School'], ['schStudents', 'Student Records', 'Students'], ['schPayments', 'Payment Processing', 'Payments'],
+      ['schClaims', 'Student Claims', 'Claims'], ['schAdmin', 'School Administration', 'School Admin'], ['schReports', 'School Reports', 'Reports'],
+    ]],
     ['Period and Reports', [
       ['period', 'Period Processing', 'Periods', [['accounts/opening', 'Open Balance', 'accounts.opening'], ['accounts/month-end', 'Month End Processing', 'accounts.monthend'], ['accounts/year-end', 'Year End Processing', 'accounts.yearend']]],
       ['reports', 'Reports', 'Reports'],
@@ -629,10 +637,10 @@
   ];
   MENU.forEach(([, modules]) => modules.forEach(([key, label, short, tabs]) => Object.assign(MODULES[key], { label, short }, tabs ? { tabs } : {})));
   const AREAS = MENU.map(([group, modules]) => [group, modules.map(([key]) => key)]);
-  const moduleOf = (r) => Object.keys(MODULES).find((key) => (MODULES[key].tabs || []).some(([t]) => t === r)) || (MODULES[r.split('/')[0]] ? r.split('/')[0] : 'dashboard');
+  const moduleOf = (r) => Object.keys(MODULES).find((key) => (MODULES[key].tabs || []).some(([t]) => t === r)) || Object.keys(MODULES).find((key) => MODULES[key].own && r.startsWith(MODULES[key].own)) || (MODULES[r.split('/')[0]] ? r.split('/')[0] : 'dashboard');
   // what of a module this person may open
   const tabsFor = (key) => MODULES[key].tabs.filter(([, , screen]) => can(screen));
-  const mayOpen = (key) => { const m = MODULES[key]; if (key === 'dashboard' || key === 'reports') return true; return m.screen ? can(m.screen) : tabsFor(key).length > 0; };
+  const mayOpen = (key) => { const m = MODULES[key]; if (key === 'dashboard' || key === 'reports') return true; return m.screen ? [].concat(m.screen).some((x) => can(x)) : tabsFor(key).length > 0; };
   const hrefOf = (key) => (MODULES[key].home && can(MODULES[key].home) ? MODULES[key].href : MODULES[key].tabs.length && tabsFor(key)[0] ? tabsFor(key)[0][0] : MODULES[key].href);
   const PAGES = {
     dashboard: ['Dashboard', 'Home', 'dashboard.home'], members: ['Personnel', 'Personnel', 'members.register'], 'members/refresh': ['Refresh From Payroll', 'Refresh', 'members.refresh'], profile: ['My Profile', 'Profile', null],
@@ -643,7 +651,7 @@
     claims: ['Claim Application', 'Claims', 'claims.register'], 'claims/payments': ['Claim Application Approval', 'Approval', 'claims.payments'], 'claims/types': ['Claim Type', 'Claim Type', 'claims.types'], 'claims/reports': ['Claim Report', 'Claim Report', 'claims.reports'],
     navip: ['Navip', 'Navip', 'navip.records'], 'navip/schedule': ['Navip Report', 'Navip Report', 'navip.records'], 'navip/amounts': ['Navip Pay Per-Rank', 'Pay Per-Rank', 'navip.records'],
     investments: ['Investment Register', 'Investment', 'investments.register'], 'investments/shares': ['Stock List', 'Stock List', 'investments.register'],
-    school: ['School', 'School', 'school.home'], 'school/students': ['Student Records', 'Student Records', 'school.students'], 'school/payments': ['Payment Processing', 'Payment Processing', 'school.payments'], 'school/claims': ['Claim Processing', 'Claim Processing', 'school.claims'], 'school/terms': ['Utility', 'Utility', 'school.terms'], 'school/setup': ['Static Table', 'Static Table', 'school.setup'], 'school/reports': ['School Reports', 'Reports', 'school.reports'],
+    school: ['School Overview', 'School', 'school.home'], 'school/students': ['Student Records', 'Student Records', 'school.students'], 'school/payments': ['Payment Processing', 'Payment Processing', 'school.payments'], 'school/claims': ['Student Claims', 'Student Claims', 'school.claims'], 'school/admin': ['School Administration', 'School Admin', 'school.terms'], 'school/reports': ['School Reports', 'School Reports', 'school.reports'],
     reports: ['Reports', 'Reports', null], 'reports/balance-sheet': ['Balance Sheet', 'Balance Sheet', 'reports.statements'], 'reports/surplus': ['Surplus and Deficit', 'Surplus', 'reports.statements'],
   };
   // one record of a module has no tab of its own: it sits under the tab it was opened from
@@ -656,7 +664,8 @@
     const d = DETAIL.find(([re]) => re.test(r));
     if (d) return { title: d[2], short: d[2] === 'Payroll Month' ? 'Payroll' : d[2], screen: d[3] };
     const p = PAGES[r] || PAGES.dashboard;
-    return { title: p[0], short: p[1], screen: p[2] };
+    // School Administration opens for whoever may see either half of it
+    return { title: p[0], short: p[1], screen: r === 'school/admin' && !can('school.terms') ? 'school.setup' : p[2] };
   };
 
   const themeLabel = () => (currentTheme() === 'dark' ? `${ic('sun')}Light Mode` : `${ic('moon')}Dark Mode`);
@@ -675,6 +684,7 @@
     const c = state.folded;
     const current = moduleOf(route);
     const rail = $('#rail');
+    const scrolled = rail.querySelector('nav') ? rail.querySelector('nav').scrollTop : 0;
     rail.className = `flex flex-none flex-col bg-gradient-to-b from-sidebar to-sidebar-deep text-sidebar-foreground transition-all phone:hidden ${c ? 'w-rail-collapsed' : 'w-rail'}`;
     rail.innerHTML = `<a href="#dashboard" class="flex flex-none items-center gap-2.5 pb-3 pt-4 ${c ? 'justify-center px-0' : 'px-3.5'}" aria-label="NAVY ACCOUNTING LEDGER Home">
         <span class="flex h-11 w-11 flex-none items-center justify-center rounded-full bg-background p-0.5 shadow-md ring-2 ring-sidebar-foreground/30"><img src="__CREST__" alt="" class="h-10 w-10 object-contain" /></span>
@@ -691,6 +701,10 @@
         </button>
         <div id="account-menu" role="menu" class="absolute bottom-full left-2.5 z-40 mb-1 hidden w-56 rounded-card border border-border/70 bg-popover p-1 text-popover-foreground shadow-pop">${accountItems()}</div>
       </div>`;
+    const nav = rail.querySelector('nav');
+    const line = nav.querySelector('[aria-current="page"]');
+    nav.scrollTop = scrolled;
+    if (line && (line.offsetTop < nav.scrollTop || line.offsetTop + line.offsetHeight > nav.scrollTop + nav.clientHeight)) nav.scrollTop = line.offsetTop - nav.clientHeight / 2;
   }
   function renderTabs(route) {
     const nav = $('#tabs');
@@ -709,7 +723,8 @@
       <button type="button" data-act="account-sheet" class="${round}" aria-label="Account">${avatar(ME.fullName, 'h-8 w-8 text-2xs', 'bg-none bg-sidebar-accent text-sidebar-accent-foreground shadow-none ring-0', ME.photo)}</button>`;
   }
   // the bar holds the four screens used most; More holds every module
-  const barItems = () => [['dashboard', 'Home', 'house'], ...['accounts', 'members', 'payroll', 'school', 'tables'].filter(mayOpen).slice(0, 3).map((k) => [k, MODULES[k].short, MODULES[k].icon])];
+  const barFor = () => (can('school.students', 'add') && !can('accounts.documents') ? ['school', 'schStudents', 'schPayments'] : ['accounts', 'members', 'payroll', 'school', 'tables']);
+  const barItems = () => [['dashboard', 'Home', 'house'], ...barFor().filter(mayOpen).slice(0, 3).map((k) => [k, MODULES[k].short, MODULES[k].icon])];
   function renderBottomBar(route) {
     const items = barItems();
     const cur = items.some(([k]) => k === moduleOf(route)) ? moduleOf(route) : 'more';
@@ -1064,8 +1079,9 @@
   let at = 0;
   const screens = () => [['Dashboard', 'dashboard', 'layout-dashboard'],
     ...(can('members.register') ? [['Members', 'members', 'users']] : []),
-    ...['accounts', 'contributions', 'payroll', 'loans', 'claims', 'navip', 'investments', 'school', 'tables', 'admin'].flatMap((k) => tabsFor(k).map(([href, tab]) => [`${MODULES[k].short === 'Tables' ? 'Tables' : MODULES[k].label === 'System Administration' ? 'Admin' : MODULES[k].label} · ${tab}`, href, MODULES[k].icon])),
+    ...['accounts', 'contributions', 'payroll', 'loans', 'claims', 'navip', 'investments', 'tables', 'admin'].flatMap((k) => tabsFor(k).map(([href, tab]) => [`${MODULES[k].short === 'Tables' ? 'Tables' : MODULES[k].label === 'System Administration' ? 'Admin' : MODULES[k].label} · ${tab}`, href, MODULES[k].icon])),
     ['Reports', 'reports', 'chart-column'], ...(can('reports.statements') ? [['Reports · Balance Sheet', 'reports/balance-sheet', 'chart-column'], ['Reports · Surplus and Deficit', 'reports/surplus', 'chart-column']] : []),
+    ...MENU.find(([g]) => g === 'School')[1].filter(([k]) => mayOpen(k)).map(([k, label]) => [`School · ${label}`, MODULES[k].href, MODULES[k].icon]),
     ['User Guide', 'guide', 'book-open']];
   // with something typed, the old system's names are searched with the screens (demo/77-old-names.js)
   const found = () => { const q = $('#palette-input').value.trim(); return q ? searchFound(q).slice(0, 8) : screens().slice(0, 6).map(([l, href, icon]) => [SEARCH_AS[l] || l, href, icon]); };

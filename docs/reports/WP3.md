@@ -11,6 +11,19 @@ amounts and accounts are made up, and nothing is saved.
 number (S1 to S17 of `docs/legacy/differences.md`, and Q12), and the question is below with the old code's place
 and an example.
 
+## After the owner's review, 28/12/2026
+
+The school's pages are lines of the side menu, under its School heading, instead of a line of tabs: **Overview**
+(the old "School" home), **Student Records**, **Payment Processing**, **Student Claims** (the old Claim Processing,
+shortened), **School Administration** and **School Reports**. School Administration (`school/admin`) is one page for
+the old Utility and Static Table: Initiate Term, New Session Processing, Defaulter for the Year, School, School Fee,
+Parent, Guardian, To Link, Class, Amounts, Accounts. Each tab still asks for its own permission (`school.terms` or
+`school.setup`). Search Screens still finds Claim Processing, Utility and Static Table. Where this report below
+says Utility, Static Table or `school/terms`, `school/setup`, read School Administration.
+
+The app's own menu (`nav.js`) must keep its scroll position, since an Administrator's menu is now longer than a
+900 px screen.
+
 ## The ten screens to look at first
 
 Each address is added after `demo.html`.

@@ -63,7 +63,7 @@ const claimAt = (status) => school.claims.find((x) => x.status === status).id;
 const SCHOOL_ROUTES = [
   'school', 'school/students', studentAt((x) => x.member && x.status === 'active'), studentAt((x) => x.status === 'onclaim'), studentAt((x) => x.oldParent),
   'school/payments', `school/payments/${uploadAt('posted')}`, `school/payments/${uploadAt('waiting')}`, `school/payments/${uploadAt('draft')}`,
-  'school/claims', `school/claims/${claimAt('approved')}`, `school/claims/${claimAt('waiting')}`, 'school/terms', 'school/setup', 'school/reports',
+  'school/claims', `school/claims/${claimAt('approved')}`, `school/claims/${claimAt('waiting')}`, 'school/admin', 'school/reports',
 ];
 
 let passes = 0;
@@ -745,8 +745,7 @@ const SCHOOL_TABS = [
   ['school/students', 'schStTab', ['current', 'former', 'claim']],
   ['school/payments', 'schPayTab', ['schedule', 'uploads', 'diffs', 'update']],
   ['school/claims', 'schClaimTab', ['claims', 'deductions', 'status']],
-  ['school/terms', 'schUtilTab', ['term', 'session', 'defaulters']],
-  ['school/setup', 'schSetupTab', ['schools', 'fees', 'parent', 'guardian', 'link', 'classes', 'amounts', 'accounts']],
+  ['school/admin', 'schAdmTab', ['term', 'session', 'defaulters', 'schools', 'fees', 'parent', 'guardian', 'link', 'classes', 'amounts', 'accounts']],
   ['school/reports', 'schRepTab', ['roll', 'record', 'summary']],
 ];
 async function schoolTabPages(browser) {
@@ -771,20 +770,32 @@ const OLD_JOBS = [
   ['Print Payment Schedule', 'payments', 'Print Payment Schedule'], ['Payment Upload', 'payments', 'Payment Upload', 'Payment Upload'], ['Print Discrepancy Report', 'payments', 'Print Discrepancy Report'], ['Payment Update', 'payments', 'Payment Update'],
   ['Initiate Claim', 'claims', 'Claim Payment Proposal', 'Initiate Claim'], ['Claim Upload', 'claims', 'Claim Payment Proposal', 'Claim Upload'], ['Claim Payment Proposal', 'claims', 'Claim Payment Proposal'],
   ['Reimbursement Upload', 'claims', 'Claim School Reimbursement', 'Reimbursement Upload'], ['Claim School Reimbursement', 'claims', 'Claim School Reimbursement', 'Claim School Reimbursement'], ['Claim Status', 'claims', 'Claim Status'],
-  ['Initiate Term', 'terms', 'Initiate Term'], ['New Session Processing', 'terms', 'New Session Processing'], ['Defaulter for the Year', 'terms', 'Defaulter for the Year'],
-  ['School', 'setup', 'School'], ['School Fee', 'setup', 'School Fee'], ['Parent', 'setup', 'Parent'], ['Guardian', 'setup', 'Guardian'],
+  ['Initiate Term', 'admin', 'Initiate Term'], ['New Session Processing', 'admin', 'New Session Processing'], ['Defaulter for the Year', 'admin', 'Defaulter for the Year'],
+  ['School', 'admin', 'School'], ['School Fee', 'admin', 'School Fee'], ['Parent', 'admin', 'Parent'], ['Guardian', 'admin', 'Guardian'],
   ['Nominal Roll', 'reports', 'Nominal Roll'], ['Students Fin Record', 'reports', 'Students Fin Record'], ['School Summary Reports', 'reports', 'School Summary Reports'],
 ];
 const OLD_SPELLINGS = [['Cliam Upload', 'Claim Upload'], ['Cliam Reimbursment', 'Reimbursement Upload'], ['Nominal Role', 'Nominal Roll'], ['Old Student List', 'Former Students'], ['Migreate', 'Initiate Term']];
+const SCHOOL_LINES = [['Overview', 'school'], ['Student Records', 'school/students'], ['Payment Processing', 'school/payments'], ['Student Claims', 'school/claims'], ['School Administration', 'school/admin'], ['School Reports', 'school/reports']];
+const SCHOOL_MENU = SCHOOL_LINES.map(([name]) => name);
 async function schoolMenu(browser) {
   for (const width of Object.keys(WIDTHS)) {
     const tab = await open(browser, width);
     const { page } = tab;
     await go(tab, 'dashboard', 'school');
     await press(page, width === 'phone' ? '#bottom-bar a[href="#school"]' : '#rail a[href="#school"]');
-    await view(tab, /Waiting for Approval/i, `${width}: the side menu’s School opens the school’s home`);
-    const strip = await page.locator('#tabs > div:visible a').allInnerTexts();
-    check(strip.join('|') === 'Student Records|Payment Processing|Claim Processing|Utility|Static Table|Reports', `${width}: the tabs are the old menu’s headings, in its order`, strip.join('|'));
+    await view(tab, /Waiting for Approval/i, `${width}: the menu’s Overview opens the school’s home`);
+    check(await page.locator('#tabs a').count() === 0, `${width}: the school has no line of tabs, its pages are in the menu`);
+    if (width === 'phone') await act(tab, 'more');
+    const lines = (await page.locator(width === 'phone' ? '#dialog a[href^="#school"]' : '#rail a[href^="#school"]').allInnerTexts()).map((t) => t.trim());
+    check(lines.join('|') === SCHOOL_MENU.join('|'), `${width}: the school’s lines of the menu, in order`, lines.join('|'));
+    if (width === 'phone') await act(tab, 'close', '#dialog [data-act="close"]:not(a)').catch(() => page.keyboard.press('Escape'));
+    for (const [line, route] of SCHOOL_LINES) {
+      if (width === 'phone') break;
+      await press(page, `#rail a:has-text("${line}")`);
+      await page.waitForTimeout(100);
+      const now = await page.evaluate(() => { const a = document.querySelector('#rail nav [aria-current="page"]'); return { hash: location.hash, on: a.textContent.trim(), wraps: a.offsetHeight > 44 }; });
+      check(now.hash === `#${route}` && now.on === line && !now.wraps, `${width}: ${line} opens its page, is marked, and is on one line`, JSON.stringify(now));
+    }
     for (const [asked, name] of [...OLD_JOBS.map((j) => [j[0], j[0]]), ...OLD_SPELLINGS]) {
       const [, route, onTab, dlg = ''] = OLD_JOBS.find((j) => j[0] === name);
       await go(tab, 'dashboard', 'school');
@@ -870,8 +881,8 @@ async function schoolStudents(browser) {
   check(await students() === before + 3, 'a good file saves every row');
 
   // old parent names are linked by a person, never by themselves
-  await go(tab, 'school/setup', 'school');
-  await inTab(tab, 'schSetupTab', 'link');
+  await go(tab, 'school/admin', 'school');
+  await inTab(tab, 'schAdmTab', 'link');
   const nameOnly = () => read(tab, () => window.ledgerDemo.BOOK.school.students.filter((s) => s.oldParent).length);
   const old = await nameOnly();
   await act(tab, 'sch-match');
@@ -883,7 +894,8 @@ async function schoolStudents(browser) {
   await toasted(tab, /Parent linked/, 'the parent is linked');
   check(await nameOnly() === old - 1, 'and only that one');
 
-  await go(tab, 'school/setup', 'school');
+  await go(tab, 'school/admin', 'school');
+  await inTab(tab, 'schAdmTab', 'schools');
   await act(tab, 'sch-school-edit');
   await fill(tab, 'sl-code', 'S01');
   await fill(tab, 'sl-name', 'NNSS Demo');
@@ -899,7 +911,7 @@ async function schoolStudents(browser) {
   await act(tab, 'sch-school-save');
   await view(tab, /NNSS Demo/, 'a school is added to the table');
 
-  await inTab(tab, 'schSetupTab', 'amounts');
+  await inTab(tab, 'schAdmTab', 'amounts');
   await act(tab, 'sch-amounts-new');
   await choose(tab, 'am-kind', 'Termly Charge');
   await fill(tab, 'am-primary', '600');
@@ -907,8 +919,8 @@ async function schoolStudents(browser) {
   await act(tab, 'sch-amounts-save');
   await view(tab, /Waiting for Approval/, 'new amounts wait for a second person');
   await none(tab, '#view [data-act="sch-amounts-approve"]', 'and their entry cannot approve them');
-  await signInAgain(tab, 'approver', 'school/setup');
-  await inTab(tab, 'schSetupTab', 'amounts');
+  await signInAgain(tab, 'approver', 'school/admin');
+  await inTab(tab, 'schAdmTab', 'amounts');
   await act(tab, 'sch-amounts-approve');
   await confirmIt(tab);
   await toasted(tab, /Approved/, 'a second person approves them');
@@ -980,8 +992,8 @@ async function schoolPayments(browser) {
   await inTab(tab, 'schPayTab', 'uploads');
   await act(tab, 'sch-school-default');
   await reason(tab, 'No payment sent');
-  await move(tab, 'school/terms');
-  await inTab(tab, 'schUtilTab', 'defaulters');
+  await move(tab, 'school/admin');
+  await inTab(tab, 'schAdmTab', 'defaulters');
   await press(page, '#view [data-act="sch-late"]');
   await act(tab, 'sch-late-save');
   await dialog(tab, /receipt or teller/, 'a late payment needs its receipt');
@@ -1076,13 +1088,13 @@ async function schoolClaims(browser) {
 async function schoolTerms(browser) {
   const tab = await open(browser, 'desktop');
   const { page } = tab;
-  await go(tab, 'school/terms', 'school');
+  await go(tab, 'school/admin', 'school');
   await act(tab, 'sch-move-prepare');
   await view(tab, /Checks Before Second Term[\s\S]*Fails[\s\S]*New Charges/i, 'the preview shows the checks and what would move');
   check(await page.locator('#view [data-act="sch-move-send"]').isDisabled(), 'a term cannot move while a check fails');
-  await inTab(tab, 'schUtilTab', 'session');
+  await inTab(tab, 'schAdmTab', 'session');
   await view(tab, /only a look[\s\S]*Classes That Move[\s\S]*Graduated/i, 'New Session Processing shows who would move up and who would leave');
-  await inTab(tab, 'schUtilTab', 'term');
+  await inTab(tab, 'schAdmTab', 'term');
   // finish everything the checks ask for, as the pages would, then move
   await read(tab, () => {
     const d = window.ledgerDemo.BOOK.school;
@@ -1092,11 +1104,11 @@ async function schoolTerms(browser) {
     d.charges.filter((c) => c.amount > c.paid && !c.defaulter).forEach((c) => { c.defaulter = { on: '2026-12-28', batch: 0, reason: 'walkthrough', by: 'school' }; });
   });
   await move(tab, 'school');
-  await move(tab, 'school/terms');
+  await move(tab, 'school/admin');
   await act(tab, 'sch-move-send');
   await view(tab, /is waiting to be started/, 'the new term waits for a second person');
   const before = await docCount(tab);
-  await signInAgain(tab, 'approver', 'school/terms');
+  await signInAgain(tab, 'approver', 'school/admin');
   await act(tab, 'sch-move-approve');
   await confirmIt(tab);
   await view(tab, /Now: Second Term 2026\/2027/, 'a second person starts the term');
@@ -1118,10 +1130,10 @@ async function schoolPrintouts(browser) {
     [`school/students/${onClaim}`, ['[data-act="sch-record-print"]'], /STUDENT FINANCIAL RECORD/],
     ['school/payments', ['[data-act="sch-schedule-print"]'], /PAYMENT SCHEDULE/],
     ['school/payments', [tabTo('schPayTab', 'diffs'), '[data-act="sch-diff-print"]'], /PAYMENT DISCREPANCIES/],
-    ['school/terms', [tabTo('schUtilTab', 'defaulters'), '[data-act="sch-default-print"]'], /DEFAULTERS/],
+    ['school/admin', [tabTo('schAdmTab', 'defaulters'), '[data-act="sch-default-print"]'], /DEFAULTERS/],
     ['school/claims', ['[data-act="sch-claim-report"]'], /CLAIM PAYMENT REPORT/],
     [`school/claims/${claimAt('approved')}`, ['[data-act="sch-claim-summary"]'], /CLAIM SUMMARY/],
-    ['school/setup', [tabTo('schSetupTab', 'fees'), '[data-act="sch-fees-print"]'], /SCHOOL FEES/],
+    ['school/admin', [tabTo('schAdmTab', 'fees'), '[data-act="sch-fees-print"]'], /SCHOOL FEES/],
     ['school/reports', ['[data-act="sch-roll-print"]'], /NOMINAL ROLL/],
   ];
   for (const [route, steps, title] of printouts) {
@@ -1143,10 +1155,10 @@ async function schoolPrintouts(browser) {
 }
 
 // the school has many buttons: two runs for each person keep them short
-const SCHOOL_REST = /^school\/(claims|terms|setup|reports)/;
+const SCHOOL_REST = /^school\/(claims|admin|reports)/;
 
 // ---- the old system's names and order ----------------------------------------------------------------------
-const MENU_NAMES = ['Dashboard', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Loan Processing', 'Claim Processing', 'Navip', 'Investment Register', 'School', 'Period Processing', 'Reports', 'Static Table', 'System Administration'];
+const MENU_NAMES = ['Dashboard', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Loan Processing', 'Claim Processing', 'Navip', 'Investment Register', 'Overview', 'Student Records', 'Payment Processing', 'Student Claims', 'School Administration', 'School Reports', 'Period Processing', 'Reports', 'Static Table', 'System Administration'];
 const MODULE_TABS = {
   'accounts/documents': ['Document Enquiry', 'Chart of Account', 'Account History', 'Trial Balance', 'Fund Type'],
   'accounts/opening': ['Open Balance', 'Month End Processing', 'Year End Processing'],
@@ -1241,14 +1253,14 @@ const PARTS = [
   ['claims', 'claims and NAVIP', CLAIM_ROUTES, [['accountant', 'desktop'], ['accountant', 'phone'], ['approver', 'desktop'], ['admin', 'desktop']]],
   ['invest', 'investments and reports', INVEST_ROUTES, [['accountant', 'desktop'], ['accountant', 'phone'], ['approver', 'desktop'], ['admin', 'desktop']]],
   ['school', 'the school: home, students and payments', SCHOOL_ROUTES.filter((r) => !SCHOOL_REST.test(r)), [['school', 'desktop'], ['school', 'phone'], ['approver', 'desktop'], ['admin', 'desktop']]],
-  ['schoolclaims', 'the school: claims, utility, tables and reports', SCHOOL_ROUTES.filter((r) => SCHOOL_REST.test(r)), [['school', 'desktop'], ['school', 'phone'], ['approver', 'desktop'], ['admin', 'desktop']]],
+  ['schoolclaims', 'the school: claims, administration and reports', SCHOOL_ROUTES.filter((r) => SCHOOL_REST.test(r)), [['school', 'desktop'], ['school', 'phone'], ['approver', 'desktop'], ['admin', 'desktop']]],
 ];
 const RUNS = {
   pages: ['Every page but the school’s, 1440 and 390 px, light and dark', [pages(ROUTES)]],
   'states-desktop': ['Empty, loading, error and not allowed, 1440 px', [states('desktop', ROUTES)]],
   'states-phone': ['Empty, loading, error and not allowed, 390 px', [states('phone', ROUTES)]],
   'school-pages': ['The school: every page and tab in both widths and themes, and its states', [pages(SCHOOL_ROUTES), schoolTabPages, states('desktop', SCHOOL_ROUTES), states('phone', SCHOOL_ROUTES)]],
-  'school-menu': ['The school: the old menu’s headings and names, and Search Screens by each', [schoolMenu]],
+  'school-menu': ['The school: its lines of the menu, and Search Screens by each old name', [schoolMenu]],
   'flows-school': ['Flows of the school: students, parents, set-up, payments', [schoolStudents, schoolPayments]],
   'flows-school-claims': ['Flows of the school: claims, terms and printouts', [schoolClaims, schoolTerms, schoolPrintouts]],
   flows: ['Flows of the accounts, members and My Profile', [flows, people]],

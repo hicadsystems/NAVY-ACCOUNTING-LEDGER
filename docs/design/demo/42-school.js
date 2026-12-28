@@ -79,12 +79,12 @@ function schoolWaiting() {
     if (d.status === 'waiting') add(d.kind === 'voucher' ? 'Claim School Reimbursement' : 'Reimbursement Upload', deductionName(d), naira(deductionTotal(d)), d.enteredBy, `school/claims:deductions`);
     if (d.reversal) add('Reimbursement reversal', deductionName(d), naira(deductionTotal(d)), d.reversal.enteredBy, `school/claims:deductions`);
   });
-  data.settings.filter((x) => x.status === 'waiting').forEach((x) => add(x.kind === 'charge' ? 'Termly charge' : 'Claim sum', `From ${dmy(x.from)}`, '', x.enteredBy, 'school/setup:amounts'));
-  if (data.move) add(data.move.kind === 'session' ? 'New Session Processing' : 'Initiate Term', `${data.move.term} ${data.move.session}`, naira(movePlan(BOOK, data.move.starts).total), data.move.enteredBy, `school/terms:${data.move.kind}`);
+  data.settings.filter((x) => x.status === 'waiting').forEach((x) => add(x.kind === 'charge' ? 'Termly charge' : 'Claim sum', `From ${dmy(x.from)}`, '', x.enteredBy, 'school/admin:amounts'));
+  if (data.move) add(data.move.kind === 'session' ? 'New Session Processing' : 'Initiate Term', `${data.move.term} ${data.move.session}`, naira(movePlan(BOOK, data.move.starts).total), data.move.enteredBy, `school/admin:${data.move.kind}`);
   return items;
 }
 // a link to one tab of a page: "school/claims:deductions"
-const tabKeys = { 'school/students': 'schStTab', 'school/claims': 'schClaimTab', 'school/setup': 'schSetupTab', 'school/payments': 'schPayTab', 'school/terms': 'schUtilTab', 'school/reports': 'schRepTab' };
+const tabKeys = { 'school/students': 'schStTab', 'school/claims': 'schClaimTab', 'school/payments': 'schPayTab', 'school/admin': 'schAdmTab', 'school/reports': 'schRepTab' };
 const tabLink = (href, label, cls) => {
   const [route_, tab] = href.split(':');
   return `<a href="#${route_}" ${tab ? `data-act="sch-go" data-key="${tabKeys[route_]}" data-tab="${tab}" data-to="${route_}"` : ''} class="${cls}">${label}</a>`;
@@ -98,8 +98,8 @@ function schoolTiles() {
   const current = BOOK.school.students.filter((s) => s.status !== 'inactive');
   const defaulters = defaulterCharges(BOOK);
   const waiting = schoolWaiting().length;
-  const defaultersTile = tile('Defaulters', String(new Set(defaulters.map((c) => c.student)).size), { icon: 'triangle-alert', tone: 'red', sub: `${naira(sum(defaulters, owedOn))} owed`, href: 'school/terms' })
-    .replace('<a href="#school/terms"', '<a href="#school/terms" data-act="sch-go" data-key="schUtilTab" data-tab="defaulters" data-to="school/terms"');
+  const defaultersTile = tile('Defaulters', String(new Set(defaulters.map((c) => c.student)).size), { icon: 'triangle-alert', tone: 'red', sub: `${naira(sum(defaulters, owedOn))} owed`, href: 'school/admin' })
+    .replace('<a href="#school/admin"', '<a href="#school/admin" data-act="sch-go" data-key="schAdmTab" data-tab="defaulters" data-to="school/admin"');
   return tiles([
     tile('Students', String(current.length), { icon: 'users', sub: `In ${countOf(new Set(current.map((s) => s.school)).size, 'school')}`, href: 'school/students' }),
     tile('On Claim', String(current.filter((s) => s.status === 'onclaim').length), { icon: 'hand-coins', tone: 'blue', sub: `${naira(sum(BOOK.school.claims, (c) => claimLeft(BOOK, c)))} left on claims`, href: 'school/claims' }),
@@ -112,8 +112,8 @@ function schoolTiles() {
 
 function viewSchool() {
   const term = currentTerm(BOOK);
-  const head = pageHeader('School', `${SCHEME_NAME} · ${termLabel(term)}`, b('School Summary Reports', 'blue', 'data-act="sch-summary-print"', 'printer'));
-  if (isEmpty()) return head + `<div class="${CARD} overflow-hidden">${empty('graduation-cap', 'No School Records Yet', 'Add the schools in Static Table, then the students.')}</div>`;
+  const head = pageHeader('School Overview', `${SCHEME_NAME} · ${termLabel(term)}`, b('School Summary Reports', 'blue', 'data-act="sch-summary-print"', 'printer'));
+  if (isEmpty()) return head + `<div class="${CARD} overflow-hidden">${empty('graduation-cap', 'No School Records Yet', 'Add the schools in School Administration, then the students.')}</div>`;
   const waiting = schoolWaiting();
   const rows = schoolsSorted(BOOK).map((school) => {
     const mine = BOOK.school.students.filter((s) => s.school === school.id && s.status !== 'inactive');
@@ -164,13 +164,16 @@ const SCHOOL_JOBS = [
   ['Reimbursement Upload', 'school.claims', 'school/claims', 'deductions', 'sch-reimb-upload', 'cliam reimbursment claim payment batch upload'],
   ['Claim School Reimbursement', 'school.claims', 'school/claims', 'deductions', 'sch-ded-new', 'reimbursment student claim'],
   ['Claim Status', 'school.claims', 'school/claims', 'status', '', 'claim summary'],
-  ['Initiate Term', 'school.terms', 'school/terms', 'term', '', 'migrate migreate to new term utility'],
-  ['New Session Processing', 'school.terms', 'school/terms', 'session', '', 'migrate migreate to new session'],
-  ['Defaulter for the Year', 'school.terms', 'school/terms', 'defaulters', '', 'payment default report defaulters'],
-  ['School', 'school.setup', 'school/setup', 'schools', '', 'school record static table add new school'],
-  ['School Fee', 'school.setup', 'school/setup', 'fees', '', 'school fees static table'],
-  ['Parent', 'school.parents', 'school/setup', 'parent', '', 'parents static table'],
-  ['Guardian', 'school.parents', 'school/setup', 'guardian', '', 'guardians static table'],
+  ['Initiate Term', 'school.terms', 'school/admin', 'term', '', 'migrate migreate to new term utility'],
+  ['New Session Processing', 'school.terms', 'school/admin', 'session', '', 'migrate migreate to new session'],
+  ['Defaulter for the Year', 'school.terms', 'school/admin', 'defaulters', '', 'payment default report defaulters'],
+  ['School', 'school.setup', 'school/admin', 'schools', '', 'school record static table add new school'],
+  ['School Fee', 'school.setup', 'school/admin', 'fees', '', 'school fees static table'],
+  ['Parent', 'school.parents', 'school/admin', 'parent', '', 'parents static table'],
+  ['Guardian', 'school.parents', 'school/admin', 'guardian', '', 'guardians static table'],
+  ['Claim Processing', 'school.claims', 'school/claims', 'claims', '', 'student claim processing'],
+  ['Utility', 'school.terms', 'school/admin', 'term'],
+  ['Static Table', 'school.setup', 'school/admin', 'schools'],
   ['Nominal Roll', 'school.reports', 'school/reports', 'roll', '', 'nominal role'],
   ['Students Fin Record', 'school.reports', 'school/reports', 'record', '', 'student financial record claim payment summary'],
   ['School Summary Reports', 'school.reports', 'school/reports', 'summary', '', 'school report'],

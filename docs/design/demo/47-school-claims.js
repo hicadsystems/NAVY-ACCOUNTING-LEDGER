@@ -21,7 +21,7 @@ function viewSchoolClaims() {
   const actions = tab === 'claims' ? bIf('school.claims', 'add', 'Initiate Claim', 'primary', 'data-act="sch-claim-new"', 'plus') + bIf('school.claims', 'add', 'Claim Upload', 'outline', 'data-act="sch-claims-upload"', 'upload') + claimExports()
     : tab === 'deductions' ? bIf('school.claims', 'add', 'Reimbursement Upload', 'outline', 'data-act="sch-reimb-upload"', 'upload') + bIf('school.claims', 'add', 'Claim School Reimbursement', 'primary', 'data-act="sch-ded-new"', 'plus') : '';
   const body = { claims: claimList, deductions: deductionList, status: claimStatus }[tab]();
-  return pageHeader('Claim Processing', 'Students on claim and the school fees paid from their claims', actions) + inTabs('schClaimTab', tabs) + body;
+  return pageHeader('Student Claims', 'Students on claim and the school fees paid from their claims', actions) + inTabs('schClaimTab', tabs) + body;
 }
 
 // Student Records, the Student on Claim tab

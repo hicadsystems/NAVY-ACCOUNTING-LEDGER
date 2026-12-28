@@ -307,7 +307,7 @@ function moveChecks(book, now, next) {
     test(!unpaid.length, `Every ${now.term} charge is paid or recorded as a defaulter`, `${n(unpaid.length, 'charge is', 'charges are')} neither, in ${n(unpaidSchools.length, 'school')}.`, 'school/payments:uploads'),
     test(!waitingClaims.length, 'No claim is waiting for approval', `${n(waitingClaims.length, 'claim is', 'claims are')} waiting.`, 'school/claims:claims'),
     test(!waitingDeductions.length, 'No fee deduction is waiting for approval', `${n(waitingDeductions.length, 'deduction is', 'deductions are')} waiting.`, 'school/claims:deductions'),
-    test(!fees.length, `School fees are entered for ${next.term} ${next.session}`, `${n(fees.length, 'combination has', 'combinations have')} no fee.`, 'school/setup:fees'),
+    test(!fees.length, `School fees are entered for ${next.term} ${next.session}`, `${n(fees.length, 'combination has', 'combinations have')} no fee.`, 'school/admin:fees'),
   ];
 }
 

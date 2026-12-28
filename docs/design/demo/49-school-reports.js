@@ -7,7 +7,7 @@ function viewSchoolReports() {
   const tab = tabNow('schRepTab', tabs);
   const actions = tab === 'roll' ? exportButtons('sch-roll-print', 'sch-roll-excel') : tab === 'summary' ? exportButtons('sch-summary-print', 'sch-summary-excel') : '';
   const body = { roll: reportRoll, record: reportRecord, summary: reportSummary }[tab]();
-  const more = [['Print Payment Schedule', 'school/payments', 'schedule'], ['Print Discrepancy Report', 'school/payments', 'diffs'], ['Defaulter for the Year', 'school/terms', 'defaulters'], ['Claim Payment Proposal', 'school/claims', 'claims'], ['Claim Status', 'school/claims', 'status'], ['School Fee', 'school/setup', 'fees']]
+  const more = [['Print Payment Schedule', 'school/payments', 'schedule'], ['Print Discrepancy Report', 'school/payments', 'diffs'], ['Defaulter for the Year', 'school/admin', 'defaulters'], ['Claim Payment Proposal', 'school/claims', 'claims'], ['Claim Status', 'school/claims', 'status'], ['School Fee', 'school/admin', 'fees']]
     .map(([label, route_, key]) => tabLink(`${route_}:${key}`, label, btn.outline)).join('');
   return pageHeader('School Reports', 'On the screen, on paper and in Excel', actions) + inTabs('schRepTab', tabs) + body
     + `<div class="mt-5"><h2 class="mb-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">Printed From Their Own Pages</h2><div class="flex flex-wrap gap-2">${more}</div></div>`

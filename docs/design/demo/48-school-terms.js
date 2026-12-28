@@ -1,5 +1,5 @@
 /*
- * School: Utility, the old menu's three jobs: Initiate Term, New Session Processing and Defaulter for the Year. The next one is prepared as a preview of exactly what will move, checked, and started
+ * School Administration: the three jobs of the old menu's Utility: Initiate Term, New Session Processing and Defaulter for the Year. The next one is prepared as a preview of exactly what will move, checked, and started
  * only when a second person approves. It cannot be started twice.
  */
 const nextStart = () => (termAfter(currentTerm(BOOK)).term === 'Second Term' ? '11/01/2027' : '03/05/2027');
@@ -27,15 +27,13 @@ function moveSummary(plan) {
     }))}`;
 }
 
-function viewSchoolTerms() {
+function viewSchoolTerms(tab, tabs) {
   const now = currentTerm(BOOK);
   const next = termAfter(now);
   const name = next.kind === 'session' ? `New Session ${next.session}` : next.term;
   const job = next.kind === 'session' ? 'New Session Processing' : 'Initiate Term';
-  const tabs = [['term', 'Initiate Term'], ['session', 'New Session Processing'], ['defaulters', 'Defaulter for the Year']];
-  const tab = tabNow('schUtilTab', tabs);
   const actions = tab === 'defaulters' ? exportButtons('sch-default-print', 'sch-default-excel') : '';
-  const head = pageHeader('Utility', `Now: ${termLabel(now)}`, actions) + inTabs('schUtilTab', tabs);
+  const head = pageHeader('School Administration', `Now: ${termLabel(now)}`, actions) + inTabs('schAdmTab', tabs);
   if (tab === 'defaulters') return head + payDefaulters();
   if (isEmpty()) return head + `<div class="${CARD}">${empty('graduation-cap', 'No Term Yet', 'Enter the first term to begin.')}</div>`;
   if (tab === 'term' && next.kind === 'session') return head + `<div class="mb-4">${warnLine(`${TERM_NAMES[2]} is running: the next move is a new session, under New Session Processing.`)}</div>` + termHistory();
@@ -59,7 +57,7 @@ function viewSchoolTerms() {
   }
   return head + body + `<div class="mt-4 space-y-4">${termHistory()}${openRule('S7', MOVE_RULE)}</div>`;
 }
-const CHECK_PAGES = { 'school/payments:update': 'Payment Update', 'school/payments:uploads': 'Payment Upload', 'school/claims:claims': 'Claim Payment Proposal', 'school/claims:deductions': 'Claim School Reimbursement', 'school/setup:fees': 'School Fee' };
+const CHECK_PAGES = { 'school/payments:update': 'Payment Update', 'school/payments:uploads': 'Payment Upload', 'school/claims:claims': 'Claim Payment Proposal', 'school/claims:deductions': 'Claim School Reimbursement', 'school/admin:fees': 'School Fee' };
 const MOVE_RULE = 'What the old system moves at a new term or session is in database procedures that are not in its code. Taken here: a new term charges every active student; a new session also moves each student up one class, and those in the last class leave as Graduated.';
 const termHistory = () => panel('Terms', lineTable({
   columns: [['Term', (t) => esc(termLabel(t))], ['Starts', (t) => dmy(t.starts)], ['Students Charged', (t) => String(chargesWhere(BOOK, { session: t.session, term: t.term }).length), 'num'], ['Started By', (t) => (t.enteredBy ? esc(`${userName(t.enteredBy)}, approved by ${userName(t.approvedBy)}`) : 'Before these books'), 'break-words'], ['Status', (t) => pill(t.status === 'current' ? 'Current' : 'Past', t.status === 'current' ? 'success' : 'neutral')]],

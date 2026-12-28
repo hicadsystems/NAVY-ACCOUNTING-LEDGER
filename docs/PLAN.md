@@ -170,7 +170,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP2B | On `main`, 28/12/2026; approved by the owner. The formulas marked "Waiting for an answer" go to the accounts office |
 | WP4 | On `main`, 28/12/2026. Year-end (A5) and the real funds and chart wait for the database script; working choices A1 to A4 wait to be confirmed |
 | WP3 | Running from 28/12/2026 |
-| WP5 | Running from 28/12/2026, against a made-up payroll database; nothing touches the real one |
+| WP5 | Stopped by the owner on 28/12/2026 until the screens are compared with the old system, so that its users find their way at once |
 | WP6 to WP13 | Waiting |
 
 ## 10. Decisions

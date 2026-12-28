@@ -168,7 +168,8 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP2A | On `main`, 28/12/2026, approved by the owner |
 | WP1P | On `main`, 28/12/2026. The linked member's panel and photo come with WP5 (`src/shared/account-photo.js`) |
 | WP2B | Running from 28/12/2026 |
-| WP3 to WP13 | Waiting |
+| WP4 | Running from 28/12/2026; it finishes when the database script has come |
+| WP3, WP5 to WP13 | Waiting |
 
 ## 10. Decisions
 

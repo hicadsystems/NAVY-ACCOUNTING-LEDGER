@@ -122,9 +122,10 @@ by the owner), Static Tables, Reports, System Administration (users, roles, audi
 | WP0 | `legacy-map` | `docs/legacy/`: every page, table, upload, report and rule of the old system; keep, rename, change, add | plan |
 | WP1 | `base-app` | NAVALPERS copied and stripped to its shared parts, renamed, running | plan |
 | WP1S | `security-mail` | Two-step sign-in, lockout, confirmation before sensitive actions, request and header protection, encrypted backups, e-mail and daily jobs, from `office-internal-system`. Migration block `02` | WP1 |
-| WP2 | `design-accounting` | Demo: every screen but School | WP0, WP1 |
-| WP3 | `design-school` | Demo: School | WP2 |
-| WP4 | `ledger-core` | Funds, chart, posting engine, receipts, payments, journals, periods, trial balance. **Built alone** | WP1S, WP2; the database script to finish |
+| WP2A | `design-accounts` | Demo: shell, accounts, members, contributions, payroll link | WP0, WP1 |
+| WP2B | `design-loans-claims` | Demo: loans, claims, NAVIP, investments, reports | WP2A |
+| WP3 | `design-school` | Demo: School | WP2B |
+| WP4 | `ledger-core` | Funds, chart, posting engine, receipts, payments, journals, periods, trial balance. **Built alone** | WP1S, WP2A; the database script to finish |
 | WP5 | `members` | Members, beneficiaries, contributions | WP4 |
 | WP6 | `payroll-link` | Section 5 | WP5 |
 | WP7 | `loans` | Application, eligibility, approval, repayment, reversal | WP6 |
@@ -152,9 +153,10 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | Pkg | State |
 | --- | --- |
 | WP0 | On `main`, 28/12/2026: 286 items in `docs/legacy/differences.md` |
-| WP1 | Running from 28/12/2026 |
-| WP1S | After WP1 |
-| WP2 to WP13 | Waiting |
+| WP1 | On `main`, 28/12/2026; not to be put on a reachable server before WP1S |
+| WP1S | Running from 28/12/2026 |
+| WP2A | Running from 28/12/2026 |
+| WP2B to WP13 | Waiting |
 
 ## 10. Decisions
 

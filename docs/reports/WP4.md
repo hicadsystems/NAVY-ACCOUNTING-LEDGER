@@ -15,6 +15,21 @@ Branch `ledger-core`, from `main`. No pull request. Migration block `20261228_04
 To see it with something in it: `npm run migrate:fresh`, `npm run demo:books`, `npm start`; sign in as `accountant` (enters) and
 `approver` (approves), and choose NAVIP.
 
+## Put right after the review of 5825f67
+
+A database migrated at that commit must be made again (`npm run migrate:fresh`): the unmerged files of block 04 were changed.
+
+| Found | Cause and change | Proved by |
+| --- | --- | --- |
+| 1. A backup could not be restored | MariaDB's `mysqldump` writes the values of generated columns and MySQL refuses them. The runs reported before used MySQL's client only, so they did not see it. The three columns are now ordinary ones with the same unique keys, and a `CHECK` ties each to its status, so "only one" is still the database's own rule. New rule `generated` in `npm run check` and in `CONVENTIONS.md` | `backup.test.js`: a full database dumped and loaded by each pair of MySQL's (8.0.46) and MariaDB's (10.11.14) clients, compared row for row, then `ledger:check`. It failed before with the same error 3105. The profile walkthrough passes with either client |
+| 2. The account box | On a phone a form rises for a quarter of a second. A list opened during that time was laid where the box was at that moment and only moved again on a scroll or a resize, so it stayed below the screen: open, marked and out of reach. It now follows the box while it is open. The 150 ms timer did not cause it, but had faults of its own, also changed: it closed the list when the box had the focus again, and a slow press on a match could lose the list in browsers that do not focus a pressed button | With the CPU loaded: 6 of 124 tries failed before (all on the phone), 0 of 72 after. A walkthrough step slows the motion down: it fails every time on the old box. The whole walkthrough ten times, six with the CPU loaded: 86 of 86 each time |
+| 3. A month that has not begun could be closed | Sending and approving are refused before the month's first day, by the date in Nigeria on the server. A month that has begun and not ended can be closed: the page and both confirmations say so | `documents.test.js`, `period.test.js`, the walkthrough |
+| 4. Opening balances waiting | They are a check that stops the close, at sending and at approving. Sending a file holds the month open, so a file cannot slip in while it is closed | `documents.test.js` |
+| 5. The Dashboard | It no longer works the balances out: it shows the last nightly check of the fund and its time (new table `ledger_checks`). 879 ms before, **105 ms** now with 200,000 lines. Month-End keeps its live check | `nightly.test.js`, `npm run test:speed` |
+
+The review's failure of the account box was described as the list going away; here it stayed open but off the screen. No case of
+it closing by itself was seen in the traces.
+
 ## Money rules and their tests
 
 The figures are worked out by hand in the tests.
@@ -39,27 +54,27 @@ locked session, signed out, and for a fund that is not the session's.
 
 Run on this machine:
 
-    npm test                 # tests 56, pass 56, fail 0
-    npm run test:db          # tests 67, pass 67, fail 0, 29 s
-                             SEED=696327: 4002 entries (543 reversals, 157 sent twice), 20008 lines, 282 balances
-    npm run check            check: 602 files, no problems
+    npm test                 # tests 58, pass 58, fail 0
+    npm run test:db          # tests 75, pass 75, fail 0, 21 s (with both clients, none skipped)
+                             SEED=26899: 4002 entries (517 reversals, 170 sent twice), 20084 lines, 282 balances
+    npm run check            check: 606 files, no problems
     npm run guide:check      6 chapters, 31 sections, 67 tasks, 41 pictures
     npm run ledger:check     34 entries, 74 lines, 57 balances: no differences   (the demo books)
     migrate up, down, up     same schema after up, down, up
 
 | Walkthrough | Result | Time |
 | --- | --- | --- |
-| `ledger` (new) | 75 passed, 0 failed | 39 s |
-| `security` | 259 passed, 0 failed | 178 s |
-| `access` | 222 passed, 0 failed | 100 s |
-| `system-admin` | 326 passed, 0 failed | 85 s |
-| `static-tables` | 697 passed, 0 failed | 59 s |
-| `profile` | 175 passed, 0 failed | 56 s |
-| `installable` | 136 checks, passed | 31 s |
-| `demo` | 56 passed, 0 failed | 28 s |
+| `ledger` (new) | 86 passed, 0 failed | 30 s |
+| `security` | 259 passed, 0 failed | 174 s |
+| `access` | 222 passed, 0 failed | 92 s |
+| `system-admin` | 326 passed, 0 failed | 84 s |
+| `static-tables` | 697 passed, 0 failed | 61 s |
+| `profile`, MariaDB's client, then MySQL's | 175 passed, 0 failed, both times | 46 s |
+| `installable` | 136 checks, passed | 33 s |
+| `demo` | 56 passed, 0 failed | 40 s |
 
-The earlier seven ran at the same time as each other, before one label on Month-End and its test were changed; everything
-else ran after. `access`, `system-admin` and `demo` had expectations of an app without accounting (the list of screens, the
+All of it ran on the code as it is on the branch. Security, static tables, system-admin, access, demo and installable ran up
+to three at a time. `access`, `system-admin` and `demo` had expectations of an app without accounting (the list of screens, the
 empty Dashboard): only those lines were brought up to date, nothing was loosened. `security` connects to the machine's own
 address as well, so it needs `HOST=0.0.0.0`.
 
@@ -71,24 +86,24 @@ so were the guide's.
 One fund, 100,000 entries and documents, 2,000 accounts, the bank account on every entry (100,000 rows of history).
 `npm run test:speed`, on this machine (4 cores, MySQL 8.0 in memory), through the real routes:
 
-    100000 entries, 200000 lines, 24012 balances, ledger:check finds no difference (14.3 s)
+    100000 entries, 200000 lines, 24012 balances, ledger:check finds no difference (14.4 s)
     page                                    slowest of 5    middle
-    Account history, first page                 245 ms      126 ms
-    Account history, last page                  249 ms      214 ms
-    Account history, one month                   16 ms       13 ms
-    Trial balance, main accounts                 29 ms       28 ms
-    Trial balance, all accounts                  35 ms       29 ms
-    Trial balance, last page                     34 ms       29 ms
-    Documents, the open month                    13 ms       12 ms
-    Documents, all months                        34 ms       33 ms
-    Documents, all months, last page            170 ms      164 ms
-    Documents, search in all months             327 ms      311 ms
-    Documents, search by account                250 ms      240 ms
-    Chart of Accounts                             9 ms        7 ms
-    Dashboard                                   879 ms      860 ms
-    Month-End, with its checks                  777 ms      760 ms
-    One posting                                   9 ms (mean of 20)
-    Every page answered in under a second. Total time: 29.5 s
+    Account history, first page                 204 ms      171 ms
+    Account history, last page                  276 ms      242 ms
+    Account history, one month                   17 ms       16 ms
+    Trial balance, main accounts                 31 ms       27 ms
+    Trial balance, all accounts                  29 ms       28 ms
+    Trial balance, last page                     29 ms       28 ms
+    Documents, the open month                    20 ms       12 ms
+    Documents, all months                        54 ms       34 ms
+    Documents, all months, last page            147 ms      142 ms
+    Documents, search in all months             298 ms      287 ms
+    Documents, search by account                246 ms      224 ms
+    Chart of Accounts                            10 ms        7 ms
+    Dashboard                                   105 ms       92 ms
+    Month-End, with its checks                  800 ms      769 ms
+    One posting                                  11 ms (mean of 20)
+    Every page answered in under a second. Total time: 25.8 s
 
 How MySQL answers the three the brief names (`npm run test:speed -- --plans` prints all of them):
 
@@ -102,11 +117,11 @@ How MySQL answers the three the brief names (`npm run test:speed -- --plans` pri
 | Documents, all months | `idx_documents_list` backwards; the last page walks the whole index |
 | Documents, search | every document of the fund is read (words may be anywhere in the text); accounts by `idx_document_lines_account` |
 
-**Found by this test and changed.** The Dashboard and Month-End took over three seconds, because each opening of the page
-worked out the whole journal again. The pages now work out the open month only (new index `idx_journal_lines_month`).
+**Found by this test and changed.** Month-End took over three seconds, because each opening of the page worked out the whole
+journal again. It now works out the open month only (new index `idx_journal_lines_month`), and the Dashboard nothing.
 **Sending and approving a close still go over every month**; a test puts a fault in an earlier month that the trial
-balance cannot see and shows both refused. The time of those two still grows with the books, and
-the Dashboard and Month-End are the nearest to the limit: at several times this volume in one fund they would pass a second.
+balance cannot see and shows both refused. The time of those two still grows with the books, and Month-End is the nearest to
+the limit: on a slower machine, or at more than this volume in one month, it would pass a second.
 
 ## Working choices, for the owner to confirm
 
@@ -118,8 +133,9 @@ They follow the approved demo. None is confirmed by the accounts department.
   so there are gaps and never duplicates.
 - **A2** A receipt or payment is not made to include a bank account.
 - **A3** Member accounts can be chosen in a document.
-- **A4** Closing a month posts nothing. Four checks stop it: documents waiting, drafts and rejected ones, a trial balance
-  that differs, balances that differ from the journal. A closed month cannot be opened again.
+- **A4** Closing a month posts nothing. Six checks stop it: a month that has not begun, opening balances waiting,
+  documents waiting, drafts and rejected ones, a trial balance that differs, balances that differ from the journal. A month
+  that has begun can be closed before it ends, with a warning. A closed month cannot be opened again.
 - **A5** Not known, so **Close the Year** is off and has no route. The surplus shown is classes 4 and 5 of the year.
 
 **Funds and chart**
@@ -161,8 +177,9 @@ the opening balances themselves. Nothing real was seen or used.
 - The nightly job was run by hand (`npm run cron:daily`), with sound books and with a fault put in: it named the account, the
   month and both figures in its e-mail. It was not run by a scheduler, and the e-mail was written to a file, not sent.
 
-One early run of the new walkthrough failed at "Balance sheet line W10 saved."; the cause was not found and it has not come
-back in any later run.
+The very first full run of the new walkthrough failed at "Balance sheet line W10 saved." The account box does not explain it:
+that page and its form have none. The cause was not found. It has not come back, in the ten runs above or in five of that
+lane alone with the CPU overloaded.
 
 ## Seen in others' files, not changed
 

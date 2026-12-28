@@ -194,7 +194,8 @@ async function palette(browser) {
 }
 
 // ---- every page, in one layout ---------------------------------------------------------------------------
-const DIALOG_BUTTON = /^(New |Add )/;
+// (Upload Photo is My Profile's)
+const DIALOG_BUTTON = /^(New |Add |Upload )/;
 // pages with no list and no add button, so no dialog is expected
 const NO_DIALOG = new Set(['admin/password', 'admin/settings', 'guide', 'guide/getting-started-signing-in']);
 

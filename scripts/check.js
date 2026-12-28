@@ -34,8 +34,9 @@ const MONEY_FILES = ['src/shared/money.js', 'public/js/core/money.js', 'src/temp
 const NOT_SCREENS = ['public/js/core/choices.js', 'public/css/output.css', 'public/assets/icons.svg'];
 // documents that may name the old system: the plan, the briefs, the reports and the map of the old code
 const NAMES_ALLOWED_IN = /^(docs\/(PLAN|ADMIN|OPEN-QUESTIONS)\.md|docs\/(waves|legacy|reports)\/|scripts\/check\.js)/;
-// roles of this system
-const ALLOWED_PHRASES = /Approving Officer|Loans Officer|School Officer/g;
+// roles of this system, the navy's rank names that carry the word, and the payroll class of that name (only as
+// the quoted class name itself, or after the payroll it came from)
+const ALLOWED_PHRASES = /Approving Officer|Loans Officer|School Officer|Petty Officer|Warrant Officers?|(?<=['"]|(?:Payroll|IPPIS)(?: deductions)?(?: ·|,)? )Officers(?=['",]| (?:January|February|March|April|May|June|July|August|September|October|November|December) \d{4})/g;
 const BINARY = /\.(png|jpe?g|webp|gif|ico|pdf|xlsx|docx|woff2?|ttf|zip)$/i;
 
 function listFiles() {

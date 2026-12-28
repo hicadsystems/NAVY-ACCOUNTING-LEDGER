@@ -4,10 +4,9 @@ const touchesFund = (bt, fund) => classifyBatch(BOOK, bt).lines.some((l) => l.st
 // everything in this fund that waits for a second person
 function waitingItems(fund) {
   const items = [];
-  BOOK.docs.filter((d) => d.fund === fund && d.status === 'waiting').forEach((d) => items.push({ title: `${KINDS[d.kind]} ${d.no}`, sub: d.narration, value: naira(sum(d.lines, (l) => l.dr)), by: d.enteredBy, act: 'doc-open', id: d.id }));
+  BOOK.docs.filter((d) => d.fund === fund && d.status === 'waiting').forEach((d) => items.push({ title: `${KINDS[d.kind]} ${d.no}`, sub: aboutMe(d) ? `About you: ${d.narration}` : d.narration, value: naira(sum(d.lines, (l) => l.dr)), by: d.enteredBy, act: 'doc-open', id: d.id }));
   BOOK.batches.filter((x) => x.status === 'waiting' && touchesFund(x, fund)).forEach((x) => items.push({ title: `${SOURCES[x.source]} · ${className(x.cls)}`, sub: `${period.label(x.period)} payroll month`, value: naira(sum(postingFor(BOOK, x).filter((p) => p.fund === fund), (p) => p.total)), by: x.takenBy, href: `payroll/batch/${x.id}` }));
   BOOK.rates.filter((r) => r.fund === fund && r.status === 'waiting').forEach((r) => items.push({ title: 'Contribution amounts', sub: `From ${period.label(r.from)}`, value: '', by: r.enteredBy, href: 'contributions/rates' }));
-  BOOK.serviceChanges.filter((c) => c.status === 'waiting').forEach((c) => items.push({ title: 'Change of service number', sub: `${c.from} to ${c.to}`, value: '', by: c.enteredBy, href: `members/${c.member}` }));
   const me = BOOK.monthEnd[fund];
   if (me && me.status === 'waiting') items.push({ title: 'Month-end', sub: `Close ${period.label(me.period)}`, value: '', by: me.enteredBy, href: 'accounts/month-end' });
   const op = BOOK.openings[fund];
@@ -19,7 +18,7 @@ const rowLink = (inner, { act, id, href }) => {
   const cls = 'flex w-full items-center gap-3 border-t border-border px-4 py-2.5 text-left first:border-t-0 hover:bg-subtle';
   return href ? `<a href="#${href}" class="${cls}">${inner}${ic('chevron-right', 'icon flex-none text-muted-foreground')}</a>` : `<button type="button" data-act="${act}" data-id="${id}" class="${cls}">${inner}${ic('chevron-right', 'icon flex-none text-muted-foreground')}</button>`;
 };
-const rowText = (title, sub, value) => `<span class="min-w-0 flex-1"><b class="block truncate text-sm font-semibold">${esc(title)}</b><span class="block truncate text-xs text-muted-foreground">${esc(sub)}</span></span>${value ? `<span class="whitespace-nowrap text-sm font-medium tabular-nums">${esc(value)}</span>` : ''}`;
+const rowText = (title, sub, value, face = '') => `${face}<span class="min-w-0 flex-1"><b class="block truncate text-sm font-semibold">${esc(title)}</b><span class="block truncate text-xs text-muted-foreground">${esc(sub)}</span></span>${value ? `<span class="whitespace-nowrap text-sm font-medium tabular-nums">${esc(value)}</span>` : ''}`;
 
 function viewDashboard() {
   const f = fundNow();
@@ -40,7 +39,7 @@ function viewDashboard() {
   }
   const waiting = waitingItems(f.id);
   const waitingPanel = panel('Waiting for Approval', waiting.length
-    ? waiting.map((w) => rowLink(rowText(`${w.title}`, `${w.sub} · entered by ${w.by === ME.username ? 'you' : userName(w.by)}`, w.value), w)).join('')
+    ? waiting.map((w) => rowLink(rowText(`${w.title}`, `${w.sub} · entered by ${w.by === ME.username ? 'you' : userName(w.by)}`, w.value, avatar(userName(w.by), 'h-8 w-8 text-2xs', 'ring-0', userPhoto(USERS.find((u) => u.username === w.by)))), w)).join('')
     : empty('circle-check', 'Nothing Is Waiting'), { pad: false });
   const months = BOOK.batches.filter((x) => x.period === f.openPeriod);
   const count_ = (...s) => months.filter((x) => s.includes(x.status)).length;

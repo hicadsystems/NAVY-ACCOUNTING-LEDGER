@@ -6,7 +6,10 @@
 const docById = (id) => BOOK.docs.find((d) => d.id === Number(id));
 const docTotal = (d) => sum(d.lines, (l) => l.dr);
 const docBalanced = (d) => sum(d.lines, (l) => l.dr) === sum(d.lines, (l) => l.cr) && docTotal(d) > 0n;
-const signedAt = (by, on) => (by ? `${userName(by)}, ${dmy(on)}` : '');
+const signedAt = (by, on) => (by ? { html: `${byline(by)}, ${dmy(on)}` } : '');
+// a line on the person's own member account: seeing one's own record never lets one approve anything about oneself
+const aboutMe = (d) => { const u = USERS.find((x) => x.username === ME.username); return !!(u && u.member) && d.lines.some((l) => BOOK.isMemberAcct(l.acct) && l.acct.endsWith(`~${u.member}`)); };
+const ABOUT_TEXT = 'This is about your own member record, so another person must approve it.';
 
 function viewDocuments() {
   const f = fundNow();
@@ -62,6 +65,7 @@ function docDialog(d) {
     d.status === 'posted' && reversal ? `<div class="rounded-card bg-warning-soft px-4 py-3 text-sm text-warning" role="note">A reversal is waiting for approval: ${link(reversal, reversal.no)}.</div>` : '',
     batchRow ? `<div class="rounded-card bg-info-soft px-4 py-3 text-sm text-info" role="note">Posted from payroll: <a class="font-semibold underline underline-offset-2" href="#payroll/batch/${batchRow.id}" data-act="close">${esc(SOURCES[batchRow.source])}, ${esc(className(batchRow.cls))}, ${esc(period.label(batchRow.period))}</a>. It is reversed from there, as one payroll month.</div>` : '',
     d.status === 'waiting' && ownEntry(d) ? ownNote('this document') : '',
+    d.status === 'waiting' && !ownEntry(d) && aboutMe(d) ? warnLine(ABOUT_TEXT) : '',
     d.status === 'waiting' && !ownEntry(d) && !can('accounts.documents', 'approve') ? waitingLine('Waiting for someone who may approve.') : '',
     d.status === 'draft' || d.status === 'rejected' ? differenceLine(d.lines) : '',
   ].filter(Boolean).join('');
@@ -72,7 +76,7 @@ function docDialog(d) {
       + acts + bIf('accounts.documents', 'edit', 'Edit', 'outline', `data-act="doc-edit" data-id="${d.id}"`, 'pencil')
       + (d.status === 'draft' ? bIf('accounts.documents', 'add', 'Send for Approval', 'primary', `data-act="doc-send" data-id="${d.id}" ${docBalanced(d) ? '' : 'disabled'}`, 'check') : '');
   } else if (d.status === 'waiting') {
-    if (ownEntry(d)) acts += b('Approve and Post', 'primary', `disabled title="${OWN_TEXT}"`, 'shield-check');
+    if (ownEntry(d) || aboutMe(d)) acts += b('Approve and Post', 'primary', `disabled title="${ownEntry(d) ? OWN_TEXT : ABOUT_TEXT}"`, 'shield-check');
     else if (can('accounts.documents', 'approve')) {
       acts += `<button type="button" data-act="doc-reject" data-id="${d.id}" class="${btn.outline} text-destructive">${ic('x')}Reject</button>` + b('Approve and Post', 'primary', `data-act="doc-approve" data-id="${d.id}"`, 'shield-check');
     }

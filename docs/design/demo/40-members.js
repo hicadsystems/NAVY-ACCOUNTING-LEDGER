@@ -1,10 +1,16 @@
 /*
- * Members: the register, and one member's record with their accounts, contributions, loans, claims,
- * beneficiaries and statement in one place. A member's accounts follow the member, not the service number.
+ * Members: the register, one member's record with everything that points at them, and the refresh from payroll.
+ * Payroll holds the people: nothing here adds, changes or removes one. A member's accounts follow the member,
+ * not the service number.
  */
 const sourcePill = (m) => (m.source === 'ippis' ? pill('IPPIS', 'info') : pill('Navy Payroll', 'neutral'));
 const memberState = (m) => (m.left ? pill('Left', 'neutral') : pill('Active', 'success'));
-const pendingChange = (m) => BOOK.serviceChanges.find((c) => c.member === m.id && c.status === 'waiting');
+const toSettle = (m) => BOOK.refresh.settle.some((x) => x.member === m.id && x.status === 'open');
+const memberFace = (m, size = 'h-10 w-10 text-xs', extra = '') => avatar(memberName(m), size, extra, m.photo);
+const refreshed = () => {
+  const link = can('members.refresh') ? `<a href="#members/refresh" class="font-medium text-secondary underline-offset-2 hover:underline">What Changed</a>` : '';
+  return `<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">${ic('refresh-cw', 'icon h-3.5 w-3.5 flex-none')}<span>From payroll, refreshed ${esc(BOOK.refresh.on)}</span>${link}</p>`;
+};
 
 function viewMembers() {
   const all = rowsOr(BOOK.members);
@@ -14,29 +20,97 @@ function viewMembers() {
   const rows = all.filter((m) => (tab === 'all' || (tab === 'left') === !!m.left) && (!cls || m.cls === Number(cls)) && (!source || m.source === source)
     && matches('members', m.svc, ...m.former.map((x) => x.svc), memberFull(m), rankName(m.rank)))
     .map((m) => ({ ...m, id: String(m.id), m })).sort((a, b2) => a.svc.localeCompare(b2.svc));
-  const actions = bIf('members.register', 'add', 'Upload Members', 'outline', 'data-act="member-upload"', 'upload')
-    + bIf('members.register', 'edit', 'Change Numbers', 'outline', 'data-act="svc-upload"', 'refresh-cw')
-    + bIf('members.register', 'add', 'Add Member', 'primary', 'data-act="member-add"', 'user-plus');
-  return pageHeader('Members', 'The register: one record for each person, whatever fund', actions)
+  return pageHeader('Members', 'One record for each person, whatever fund')
+    + `<div class="-mt-2 mb-4">${refreshed()}</div>`
     + inTabs('memberTab', [['active', 'Active'], ['left', 'Left', all.filter((m) => m.left).length], ['all', 'All']])
     + filterRow(picker('memberClass', [['', 'All Classes'], ...CLASSES.map((c) => [c.id, c.name])], cls, 'Class') + picker('memberSource', [['', 'All'], ['navy', 'Navy Payroll'], ['ippis', 'IPPIS']], source, 'Paid Through'))
     + toolbar('members', 'Search name or number', rows.length, ['member', 'members'])
     + list('members', {
-      rows, act: 'member-open', emptyIcon: 'users', emptyTitle: 'No Members Found', emptyText: all.length ? 'Change the search or the filters.' : 'Add a member or upload a file of members.',
-      columns: [['Service No', (r) => `<span class="font-mono text-xs">${esc(r.svc)}</span>`], ['Name', (r) => esc(memberFull(r.m))], ['Rank', (r) => esc(rankName(r.rank))], ['Class', (r) => esc(className(r.cls))], ['Paid Through', (r) => sourcePill(r.m)], ['Status', (r) => `${memberState(r.m)}${pendingChange(r.m) ? ` ${pill('Number Change Waiting', 'warning')}` : ''}`]],
-      card: (r) => ({ avatar: avatar(memberName(r.m), 'h-10 w-10 text-xs'), title: memberName(r.m), subtitle: memberLine(r.m), aside: r.left ? memberState(r.m) : '' }),
+      rows, act: 'member-open', emptyIcon: 'users', emptyTitle: 'No Members Found', emptyText: all.length ? 'Change the search or the filters.' : 'Members arrive from payroll at the next refresh.',
+      columns: [['Service No', (r) => `<span class="font-mono text-xs">${esc(r.svc)}</span>`], ['Name', (r) => `<span class="flex items-center gap-2">${memberFace(r.m, 'h-7 w-7 text-2xs', 'ring-0')}<span>${esc(memberFull(r.m))}</span></span>`], ['Rank', (r) => esc(rankName(r.rank))], ['Class', (r) => esc(className(r.cls))], ['Paid Through', (r) => sourcePill(r.m)], ['Status', (r) => `${memberState(r.m)}${toSettle(r.m) ? ` ${pill('Number to Settle', 'warning')}` : ''}`]],
+      card: (r) => ({ avatar: memberFace(r.m), title: memberName(r.m), subtitle: memberLine(r.m), aside: r.left ? memberState(r.m) : toSettle(r.m) ? pill('To Settle', 'warning') : '' }),
     });
 }
 
 // ---- one member -----------------------------------------------------------------------------------------
-const MEMBER_TABS = [['details', 'Details'], ['accounts', 'Accounts'], ['contributions', 'Contributions'], ['loans', 'Loans'], ['claims', 'Claims'], ['beneficiaries', 'Beneficiaries'], ['statement', 'Statement']];
+const MEMBER_TABS = [['details', 'Details'], ['family', 'Family'], ['accounts', 'Accounts'], ['contributions', 'Contributions'], ['loans', 'Loans'], ['claims', 'Claims'], ['documents', 'Documents'], ['school', 'School'], ['statement', 'Statement'], ['beneficiaries', 'Beneficiaries']];
+// a tab of the record only for those who may open what it shows
+const memberTabs = () => MEMBER_TABS.filter(([k]) => (k !== 'documents' || can('accounts.documents')) && (k !== 'beneficiaries' || can('members.beneficiaries')));
 const shareTotal = (m) => m.beneficiaries.reduce((t, x) => t + x.share, 0);
+const userOfMember = (m) => USERS.find((u) => u.member === m.id);
+const schoolChildren = (m) => BOOK.students.filter((x) => x.member === m.id);
+// every document with a line on one of the member's accounts, or that pays a claim of theirs
+const memberDocs = (m) => BOOK.docs.filter((d) => d.lines.some((l) => BOOK.isMemberAcct(l.acct) && l.acct.endsWith(`~${m.id}`)) || BOOK.claims.some((c) => c.member === m.id && c.doc === d.id))
+  .sort((a, b2) => b2.date.localeCompare(a.date) || b2.id - a.id);
+
+// one place for everything that points at this member; each row opens its own page
+function linkedPanel(m) {
+  const accts = memberAccounts(BOOK, m);
+  const saved = accts.filter((a) => a.type !== 'loan');
+  const owed = accts.filter((a) => a.type === 'loan').reduce((t, a) => t + a.balance, 0n);
+  const loans = BOOK.loans.filter((l) => l.member === m.id);
+  const claims = BOOK.claims.filter((c) => c.member === m.id);
+  const user = userOfMember(m);
+  const kids = schoolChildren(m);
+  const inNavip = saved.some((a) => a.fund === 'NVP');
+  const row = (icon, title, sub, value, attrs) => {
+    const inner = `<span class="flex h-9 w-9 flex-none items-center justify-center rounded-ctl bg-brand/10 text-brand">${ic(icon)}</span><span class="min-w-0 flex-1"><b class="block text-sm font-semibold">${esc(title)}</b><span class="block break-words text-xs text-muted-foreground">${esc(sub)}</span></span>${value ? `<span class="whitespace-nowrap text-sm font-medium tabular-nums">${esc(value)}</span>` : ''}`;
+    const cls = 'flex min-h-14 w-full items-center gap-3 rounded-card border border-border/70 px-3 py-2 text-left';
+    if (!attrs) return `<div class="${cls}">${inner}<span class="w-4 flex-none"></span></div>`;
+    const end = `${inner}${ic('chevron-right', 'icon flex-none text-muted-foreground')}`;
+    return attrs.href ? `<a href="#${attrs.href}" class="${cls} hover:bg-subtle">${end}</a>` : `<button type="button" ${attrs.act} class="${cls} hover:bg-subtle">${end}</button>`;
+  };
+  const tab = (k) => ({ act: `data-act="intab" data-key="mTab" data-to="${k}"` });
+  return panel('Linked to This Member', `<div class="grid grid-cols-3 gap-2 phone:grid-cols-1">
+    ${row('book-open', 'Accounts', accts.length ? plural(accts.length, 'account') : 'No account yet', '', tab('accounts'))}
+    ${row('database', 'Contributions', saved.length ? saved.map((a) => BOOK.fund(a.fund).name).join(', ') : 'Nothing contributed yet', saved.length ? naira(-saved.reduce((t, a) => t + a.balance, 0n)) : '', tab('contributions'))}
+    ${row('hand-coins', 'Loans', loans.length ? `${plural(loans.length, 'loan')}, still owed` : 'No loan', loans.length ? naira(owed) : '', tab('loans'))}
+    ${row('shield-check', 'Claims', claims.length ? `${plural(claims.length, 'claim')} paid` : 'No claim', claims.length ? naira(sum(claims, (c) => c.amount)) : '', tab('claims'))}
+    ${row('shield-user', 'NAVIP', inNavip ? 'Contributes to the NAVIP fund' : 'No NAVIP contribution yet', '', { href: 'navip' })}
+    ${can('accounts.documents') ? row('file-text', 'Documents', plural(memberDocs(m).length, 'document'), '', tab('documents')) : ''}
+    ${row('graduation-cap', 'Children in School', kids.length ? kids.map((k) => k.name.split(' ')[0]).join(', ') : 'None', kids.length ? String(kids.length) : '', tab('school'))}
+    ${row('circle-user', 'User Account', user ? `${user.username} · ${user.role}` : 'No user account', '', user && can('admin.users') ? { act: `data-act="linked-user" data-id="${user.username}"` } : null)}
+  </div>`, { cls: 'mb-4' });
+}
 
 function memberDetails(m) {
-  return `<div class="grid grid-cols-2 items-start gap-4 phone:grid-cols-1">
+  return `${linkedPanel(m)}<div class="grid grid-cols-2 items-start gap-4 phone:grid-cols-1">
     ${panel('Person', facts([['Surname', m.surname], ['First Name', m.first], ['Other Names', m.other], ['Gender', m.gender], ['Date of Birth', dmy(m.born)], ['Phone', m.phone], ['E-mail', m.email], ['Address', m.address]]))}
     <div class="min-w-0 space-y-4">${panel('Service', facts([['Service Number', m.svc], ['Former Numbers', m.former.map((x) => `${x.svc} (until ${dmy(x.until)})`).join(', ')], ['Rank', rankName(m.rank)], ['Class', className(m.cls)], ['Paid Through', SOURCES[m.source]], ['Joined the Scheme', dmy(m.joined)], ['Left', dmy(m.left)], ['Dependant Fund', m.dpf ? 'Contributes' : 'Does not contribute']]))}
     ${panel('Bank', facts([['Bank', m.bank], ['Account Number', m.account]]))}</div></div>`;
+}
+function memberFamily(m) {
+  const spouse = isEmpty() ? null : m.spouse;
+  const inSchool = (c) => (schoolChildren(m).some((x) => x.name === c.name) ? pill('In School', 'info') : '');
+  return `<div class="space-y-4">
+    ${panel('Spouse', spouse ? facts([['Name', spouse.name], ['Phone', spouse.phone]]) : `<p class="text-sm text-muted-foreground">Payroll has no spouse for this member.</p>`)}
+    ${panel('Children', lineTable({
+    columns: [['Name', (c) => `<span class="font-medium">${esc(c.name)}</span>`], ['Gender', (c) => c.gender || 'N/A'], ['Date of Birth', (c) => dmy(c.born) || 'N/A'], ['School Scheme', (c) => inSchool(c) || '-']],
+    rows: rowsOr(m.children), none: 'Payroll has no children for this member.', phone: (c) => ({ title: c.name, subtitle: `${c.gender || 'N/A'} · born ${dmy(c.born) || 'N/A'}`, amounts: [['School Scheme', inSchool(c)]] }),
+  }))}
+    ${panel('Next of Kin', lineTable({
+    columns: [['Name', (x) => `<span class="font-medium">${esc(x.name)}</span>`], ['Relationship', (x) => esc(x.relationship)], ['Phone', (x) => esc(x.phone || 'N/A')], ['Address', (x) => esc(x.address || 'N/A')]],
+    rows: rowsOr(m.kin), none: 'Payroll has no next of kin for this member.', phone: (x) => ({ title: x.name, subtitle: x.relationship, amounts: [['Phone', esc(x.phone || 'N/A')], ['Address', esc(x.address || 'N/A')]] }),
+  }))}
+    ${waitingLine('Family details come from payroll. A mistake is corrected in payroll, and the next refresh brings it here.')}</div>`;
+}
+function memberDocuments(m) {
+  const onMember = (d) => sum(d.lines.filter((l) => BOOK.isMemberAcct(l.acct) && l.acct.endsWith(`~${m.id}`)), (l) => l.dr - l.cr);
+  const open = (d) => `<button type="button" data-act="doc-open" data-id="${d.id}" class="${btn.ghost}">Open</button>`;
+  return lineTable({
+    columns: [['Date', (d) => dmy(d.date)], ['Document', (d) => `<span class="font-mono text-xs">${d.no}</span>`], ['Fund', (d) => esc(BOOK.fund(d.fund).name)], ['Details', (d) => esc(d.narration), 'break-words'], ['On This Member (₦)', (d) => (onMember(d) ? sided(onMember(d)).replace('₦', '') : '-'), 'num'], ['Status', docPill], ['', open, 'text-right']],
+    rows: rowsOr(memberDocs(m)), none: 'No document names this member.',
+    phone: (d) => ({ title: d.narration, subtitle: `${dmy(d.date)} · ${d.no} · ${BOOK.fund(d.fund).name}`, amounts: [['On This Member', onMember(d) ? sided(onMember(d)) : ''], ['', `${docPill(d)} ${open(d)}`]] }),
+  });
+}
+function memberSchool(m) {
+  const rows = rowsOr(schoolChildren(m));
+  const from = (x) => pill(x.source === 'payroll' ? 'From Payroll' : 'Entered Here', x.source === 'payroll' ? 'neutral' : 'info');
+  return `<div class="mb-3 flex flex-wrap items-center gap-2"><p class="min-w-0 flex-1 text-sm text-muted-foreground">This member’s children in the school scheme.</p>${bIf('school.students', 'add', 'Add Child to School', 'primary', `data-act="parent-picker" data-id="${m.id}"`, 'plus')}</div>
+    <div class="mb-4">${lineTable({
+    columns: [['Child', (x) => `<span class="font-medium">${esc(x.name)}</span>`], ['Gender', (x) => x.gender || 'N/A'], ['Date of Birth', (x) => dmy(x.born) || 'N/A'], ['Details', from], ['', () => `<a href="#school" class="${btn.ghost}">Open</a>`, 'text-right']],
+    rows, none: 'No child of this member is in the school scheme.', phone: (x) => ({ title: x.name, subtitle: `${x.gender || 'N/A'} · born ${dmy(x.born) || 'N/A'}`, amounts: [['Details', from(x)], ['', `<a href="#school" class="${btn.ghost}">Open</a>`]] }),
+  })}</div>${waitingLine('Schools, fees, payments and claims come with the School module.')}`;
 }
 function memberAccountsView(m) {
   const rows = rowsOr(memberAccounts(BOOK, m));
@@ -85,8 +159,8 @@ function memberClaims(m) {
 function memberBeneficiaries(m) {
   const rows = rowsOr(m.beneficiaries.map((x, i) => ({ ...x, i })));
   const total = rows.reduce((t, x) => t + x.share, 0);
-  const may = can('members.register', 'edit');
-  return `<div class="mb-3 flex flex-wrap items-center gap-2"><p class="min-w-0 flex-1 text-sm text-muted-foreground">Who the member names to receive what is due to them.</p>${may ? b('Add Beneficiary', 'primary', 'data-act="ben-add"', 'plus') : ''}</div>
+  const may = can('members.beneficiaries', 'edit');
+  return `<div class="mb-3 flex flex-wrap items-center gap-2"><p class="min-w-0 flex-1 text-sm text-muted-foreground">Who the member names to receive what is due to them.</p>${bIf('members.beneficiaries', 'add', 'Add Beneficiary', 'primary', 'data-act="ben-add"', 'plus')}</div>
     ${rows.length && total < 100 ? `<div class="mb-3">${warnLine(`The shares add up to ${total}%: ${100 - total}% is not given to anyone.`)}</div>` : ''}
     <div class="mb-4">${lineTable({
     columns: [['Name', (x) => `<span class="font-medium">${esc(x.name)}</span>`], ['Relationship', (x) => esc(x.relationship)], ['Phone', (x) => esc(x.phone)], ['Share %', (x) => String(x.share), 'num'], ['', (x) => (may ? `<button type="button" data-act="ben-edit" data-i="${x.i}" class="${btn.ghost}">${ic('pencil')}Edit</button>` : ''), 'text-right']],
@@ -119,47 +193,69 @@ function memberStatement(m) {
 function viewMember(id) {
   const m = BOOK.member(id);
   if (!m) return pageHeader('Member Not Found') + `<div class="${CARD}">${empty('users', 'No Such Member')}</div>`;
-  const tab = tabNow('mTab', MEMBER_TABS);
-  const change = pendingChange(m);
-  const actions = bIf('members.register', 'edit', 'Edit', 'primary', `data-act="member-edit" data-id="${m.id}"`, 'pencil')
-    + (change ? '' : bIf('members.register', 'edit', 'Change Number', 'outline', `data-act="svc-change" data-id="${m.id}"`, 'refresh-cw'))
-    + bIf('members.register', 'edit', m.left ? 'Reinstate' : 'Record Leaving', 'outline', `data-act="${m.left ? 'member-back' : 'member-leave'}" data-id="${m.id}"`, m.left ? 'rotate-ccw' : 'log-out');
-  let banner = '';
-  if (change) {
-    const acts = ownEntry(change) ? b('Approve Change', 'primary', `disabled title="${OWN_TEXT}"`, 'shield-check')
-      : can('members.register', 'approve') ? `<button type="button" data-act="svc-reject" data-id="${change.id}" class="${btn.outline} text-destructive">${ic('x')}Reject</button>${b('Approve Change', 'primary', `data-act="svc-approve" data-id="${change.id}"`, 'shield-check')}` : '';
-    banner = `<div class="mb-4 space-y-2 rounded-card border border-warning/40 bg-warning-soft p-4"><p class="text-sm font-semibold text-warning">Change of service number waiting: ${esc(change.from)} to ${esc(change.to)}</p><p class="text-sm text-warning">Entered by ${esc(userName(change.enteredBy))} on ${dmy(change.on)}. ${esc(change.reason)}</p>${ownEntry(change) ? `<p class="text-sm text-warning">${OWN_TEXT}</p>` : ''}<div class="flex flex-wrap justify-end gap-2">${acts}</div></div>`;
-  }
-  const body = { details: memberDetails, accounts: memberAccountsView, contributions: memberContributions, loans: memberLoans, claims: memberClaims, beneficiaries: memberBeneficiaries, statement: memberStatement }[tab](m);
+  const tabs = memberTabs();
+  const tab = tabNow('mTab', tabs);
+  const mine = userOfMember(m) && userOfMember(m).username === ME.username;
+  const body = { details: memberDetails, family: memberFamily, accounts: memberAccountsView, contributions: memberContributions, loans: memberLoans, claims: memberClaims, documents: memberDocuments, school: memberSchool, statement: memberStatement, beneficiaries: memberBeneficiaries }[tab](m);
   return `<a href="#members" class="mb-2 inline-flex items-center gap-1 text-sm font-medium text-secondary hover:underline phone:h-tap">${ic('arrow-left')}Members</a>
-    <div class="mb-4 flex flex-wrap items-center gap-3">${avatar(memberName(m), 'h-14 w-14 text-lg')}<div class="min-w-0 flex-1"><h1 class="break-words text-2xl font-semibold tracking-tight">${esc(memberFull(m))}</h1><p class="text-sm text-muted-foreground">${esc(memberLine(m))}</p><div class="mt-1 flex flex-wrap gap-1.5">${memberState(m)}${sourcePill(m)}</div></div>
-      ${actions ? `<div class="flex flex-wrap gap-2 phone:w-full phone:[&>*]:flex-1">${actions}</div>` : ''}</div>${banner}${inTabs('mTab', MEMBER_TABS)}${body}`;
+    <div class="mb-3 flex items-center gap-4 phone:gap-3">${memberFace(m, 'h-20 w-20 text-2xl phone:h-16 phone:w-16 phone:text-xl')}<div class="min-w-0 flex-1"><h1 class="break-words text-2xl font-semibold tracking-tight">${esc(memberFull(m))}</h1><p class="text-sm text-muted-foreground">${esc(memberLine(m))}</p><div class="mt-1 flex flex-wrap gap-1.5">${memberState(m)}${sourcePill(m)}${toSettle(m) ? pill('Number to Settle', 'warning') : ''}</div></div></div>
+    <div class="mb-4">${refreshed()}</div>
+    ${mine ? `<div class="mb-4">${waitingLine('This is your own member record. You can read it, but you cannot approve anything about yourself.')}</div>` : ''}
+    ${inTabs('mTab', tabs)}${body}`;
 }
 
-// ---- adding and changing --------------------------------------------------------------------------------
-const serviceTaken = (svc) => BOOK.members.some((m) => m.svc === svc || m.former.some((x) => x.svc === svc)) || BOOK.serviceChanges.some((c) => c.status === 'waiting' && c.to === svc);
-function memberForm(m, errors = [], v = null) {
-  const x = v || (m ? { ...m, born: dmy(m.born), joined: dmy(m.joined), cls: String(m.cls) } : { source: 'navy', joined: dmy(TODAY) });
-  openDialog({
-    title: m ? 'Edit Member' : 'Add Member', size: 'lg',
-    body: `<form class="grid grid-cols-2 gap-4 phone:grid-cols-1" novalidate>${errors.length ? `<div class="col-span-2 phone:col-span-1">${warnLine(errors.join(' '), 'error')}</div>` : ''}
-      ${m ? facts([['Service Number', m.svc]]) : field('Service Number *', input('svc', x.svc || '', 'autocapitalize="characters"'), { hint: 'It cannot be typed over later: it is changed with Change Number.' })}
-      ${field('Surname *', input('surname', x.surname || ''))}${field('First Name *', input('first', x.first || ''))}${field('Other Names', input('other', x.other || ''), { optional: true })}
-      ${field('Rank *', optionsSelect('rank', RANKS.map((r) => [r[1], r[0]]), x.rank || ''))}${field('Class *', optionsSelect('cls', CLASSES.map((c) => [c.id, c.name]), x.cls || ''))}
-      ${field('Paid Through *', optionsSelect('source', [['navy', 'Navy Payroll'], ['ippis', 'IPPIS']], x.source, null))}${field('Gender *', optionsSelect('gender', [['Female', 'Female'], ['Male', 'Male']], x.gender || ''))}
-      ${field('Date of Birth *', input('born', x.born || '', 'placeholder="dd/mm/yyyy" inputmode="numeric"'))}${field('Joined the Scheme *', input('joined', x.joined || '', 'placeholder="dd/mm/yyyy" inputmode="numeric"'))}
-      ${field('Phone', input('phone', x.phone || '', 'type="tel"'), { optional: true })}${field('E-mail', input('email', x.email || '', 'type="email"'), { optional: true })}
-      ${field('Address', input('address', x.address || ''), { optional: true, cls: 'col-span-2 phone:col-span-1' })}
-      ${field('Bank', optionsSelect('bank', BANKS.map((bk) => [bk[0], bk[0]]), x.bank || ''), { optional: true })}${field('Account Number', input('account', x.account || '', 'inputmode="numeric" maxlength="10"'), { optional: true, hint: '10 digits.' })}</form>`,
-    foot: cancel() + b(m ? 'Save' : 'Add Member', 'primary', `data-act="member-save" data-id="${m ? m.id : ''}"`, 'check'),
-  });
+// ---- the refresh from payroll ---------------------------------------------------------------------------
+const openSettle = () => BOOK.refresh.settle.filter((x) => x.status === 'open');
+function viewRefresh() {
+  const r = BOOK.refresh;
+  const of = (key) => rowsOr(r[key]);
+  const counts = { added: of('added').length, changed: of('changed').length, left: of('left').length, renumbered: of('renumbered').length, settle: rowsOr(openSettle()).length };
+  const head = pageHeader('Refresh From Payroll', 'Members are copied from payroll every day, and whenever asked', bIf('members.refresh', 'add', 'Refresh Now', 'primary', 'data-act="refresh-now"', 'refresh-cw'));
+  if (isEmpty()) return head + `<div class="${CARD} overflow-hidden">${empty('refresh-cw', 'Not Refreshed Yet', 'No member has been read from payroll.')}</div>`;
+  const tabs = [['settle', 'To Settle', counts.settle], ['changed', 'Changed'], ['added', 'Added'], ['left', 'Left'], ['renumbered', 'Renumbered'], ['runs', 'Earlier Runs']];
+  const tab = tabNow('rfTab', tabs);
+  const who = (id) => { const m = BOOK.member(id); return `<span class="flex items-center gap-2">${memberFace(m, 'h-7 w-7 text-2xs', 'ring-0')}<a href="#members/${m.id}" class="min-w-0 font-medium text-secondary hover:underline">${esc(memberName(m))}</a></span>`; };
+  const mono = (v) => `<span class="font-mono text-xs">${esc(v)}</span>`;
+  const table = (rows, columns, phone, none) => lineTable({ columns, rows, phone, none });
+  const bodies = {
+    settle: () => (rowsOr(openSettle()).length ? `<div class="space-y-3">${r.settle.map((x, i) => (x.status === 'open' ? settleCard(x, i) : '')).join('')}</div>` : `<div class="${CARD}">${empty('circle-check', 'Nothing to Settle')}</div>`),
+    changed: () => table(of('changed'), [['Member', (x) => who(x.member)], ['What', (x) => esc(x.what)], ['Was', (x) => esc(x.was || 'N/A')], ['Now', (x) => esc(x.now || 'N/A')]],
+      (x) => ({ title: memberName(BOOK.member(x.member)), subtitle: x.what, amounts: [['Was', esc(x.was || 'N/A')], ['Now', esc(x.now || 'N/A')]] }), 'Nothing changed.'),
+    added: () => table(of('added'), [['Service No', (x) => mono(BOOK.member(x.member).svc)], ['Member', (x) => who(x.member)], ['Rank', (x) => esc(rankName(BOOK.member(x.member).rank))], ['Class', (x) => esc(className(BOOK.member(x.member).cls))]],
+      (x) => { const m = BOOK.member(x.member); return { title: memberName(m), subtitle: memberLine(m), amounts: [] }; }, 'Nobody was added.'),
+    left: () => table(of('left'), [['Service No', (x) => mono(BOOK.member(x.member).svc)], ['Member', (x) => who(x.member)], ['Date Left', (x) => dmy(x.date)]],
+      (x) => ({ title: memberName(BOOK.member(x.member)), subtitle: BOOK.member(x.member).svc, amounts: [['Date Left', dmy(x.date)]] }), 'Nobody left.'),
+    renumbered: () => table(of('renumbered'), [['Member', (x) => who(x.member)], ['Old Number', (x) => mono(x.from)], ['New Number', (x) => mono(x.to)]],
+      (x) => ({ title: memberName(BOOK.member(x.member)), subtitle: `${x.from} to ${x.to}`, amounts: [] }), 'No number changed.'),
+    runs: () => table(rowsOr(r.runs), [['Run', (x) => esc(x[0])], ['Started By', (x) => esc(x[1])], ['Added', (x) => String(x[2]), 'num'], ['Changed', (x) => String(x[3]), 'num'], ['Left', (x) => String(x[4]), 'num'], ['Renumbered', (x) => String(x[5]), 'num'], ['To Settle', (x) => String(x[6]), 'num'], ['Problem', (x) => (x[7] ? `<span class="text-error">${esc(x[7])}</span>` : '-')]],
+      (x) => ({ title: x[0], subtitle: x[7] || x[1], amounts: [['Added', String(x[2])], ['Changed', String(x[3])], ['Left', String(x[4])], ['Renumbered', String(x[5])], ['To Settle', String(x[6])]] }), 'No run yet.'),
+  };
+  const stat = (label, n, icon, tone) => tile(label, String(n), { icon, tone });
+  return head + `<p class="mb-3 text-sm">Last run ${esc(r.on)}, started by ${esc(r.by === 'Daily job' ? 'the daily job' : r.by)}.</p>`
+    + `<div class="mb-4 grid grid-cols-5 gap-3 phone:grid-cols-2">${[stat('Added', counts.added, 'user-plus', 'brand'), stat('Changed', counts.changed, 'pencil', 'blue'), stat('Left', counts.left, 'log-out', 'primary'), stat('Renumbered', counts.renumbered, 'refresh-cw', 'blue'), stat('To Settle', counts.settle, 'triangle-alert', 'red')].join('')}</div>`
+    + inTabs('rfTab', tabs) + bodies[tab]();
 }
-function svcChangeForm(m, error = '') {
+function settleCard(x, i) {
+  const m = BOOK.member(x.member);
+  const old = x.status === 'same' ? m.former[m.former.length - 1].svc : m.svc;
+  const side = (title, rows) => `<div class="min-w-0 rounded-card border border-border/70 p-3"><p class="mb-1 text-2xs font-semibold uppercase tracking-wider text-muted-foreground">${title}</p>${facts(rows)}</div>`;
+  const outcome = x.status === 'open'
+    ? (can('members.refresh', 'add') ? `<div class="flex justify-end">${b('Settle', 'primary', `data-act="settle-open" data-i="${i}"`, 'check')}</div>` : waitingLine('Waiting for someone who may settle it.'))
+    : waitingLine(x.status === 'same' ? `Settled by ${x.by} on ${dmy(TODAY)}: the same person. ${x.reason}` : `Settled by ${x.by} on ${dmy(TODAY)}: not the same person. Payroll has to correct its records. ${x.reason}`);
+  return panel(`${old} is no longer in payroll`, `<div class="space-y-3"><p class="text-sm">A record new to payroll, ${esc(x.record.svc)}, may be the same person. Nothing is guessed: until it is settled, the member stays as they were.</p>
+    <div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${side('Member Here', [['Service Number', old], ['Name', memberName(m)], ['Date of Birth', dmy(m.born)], ['Rank', rankName(m.rank)]])}${side('New in Payroll', [['Service Number', x.record.svc], ['Name', `${x.record.surname} ${x.record.first}`], ['Date of Birth', dmy(x.record.born)], ['Rank', rankName(x.record.rank)]])}</div>${outcome}</div>`);
+}
+function settleForm(i, error = '') {
+  const x = BOOK.refresh.settle[i];
+  const m = BOOK.member(x.member);
+  const choice = (v, title, sub) => `<label class="flex cursor-pointer items-start gap-3 rounded-card border border-border p-3 hover:bg-subtle"><input type="radio" name="settle" value="${v}" class="mt-1 accent-primary" /><span class="min-w-0"><b class="block text-sm font-semibold">${esc(title)}</b><span class="block text-xs text-muted-foreground">${esc(sub)}</span></span></label>`;
   openDialog({
-    title: 'Change Service Number',
-    body: `<form class="grid gap-4" novalidate>${error ? warnLine(error, 'error') : ''}<p class="text-sm">${esc(memberName(m))}, now ${esc(m.svc)}. The accounts and their history stay with the member, and payroll lines with the old number still match. A second person approves.</p>
-      ${field('New Service Number *', input('svc', '', 'autocapitalize="characters"'))}${field('Reason *', input('reason', ''))}</form>`,
-    foot: cancel() + b('Send for Approval', 'primary', `data-act="svc-save" data-id="${m.id}"`, 'check'),
+    title: 'Settle a Number',
+    body: `<form class="space-y-3" novalidate>${error ? warnLine(error, 'error') : ''}<p class="text-sm">${esc(memberName(m))}, ${esc(m.svc)}, and payroll’s new record ${esc(x.record.svc)}.</p>
+      ${choice('same', 'The same person', `The member takes ${x.record.svc} and keeps ${m.svc} as a former number. Accounts and history stay with the member.`)}
+      ${choice('not', 'Not the same person', 'Both stay as they are, for payroll to correct.')}
+      ${field('Reason *', input('reason', ''))}</form>`,
+    foot: cancel() + b('Settle', 'primary', `data-act="settle-go" data-i="${i}"`, 'check'),
   });
 }
 function benForm(m, i, error = '') {
@@ -176,101 +272,30 @@ function benForm(m, i, error = '') {
 }
 const routeMember = () => BOOK.member(route.split('/')[1]);
 
-// ---- uploads: all or nothing ----------------------------------------------------------------------------
-const NEW_MEMBERS = [['NN/9101', 'Effiong', 'Mercy', 'OS', 6], ['NN/9102', 'Lawson', 'Peter', 'SM', 5], ['NN/9103', 'Ibrahim', 'Sani', 'LS', 3]];
-const uploadDialog = (title, hint, act, files) => openDialog({ title, size: 'lg', body: `<div class="space-y-4">${b('Download Template', 'outline', 'data-act="download" data-what="the template file"', 'download')}${dropZone(hint)}${demoFiles(act, files)}</div>`, foot: cancel() });
-const rowsTable = (columns, rows, phone) => lineTable({ columns, rows, phone });
-const errorTable = (errors) => rowsTable([['Row', (r) => r[0]], ['Value', (r) => `<span class="font-mono text-xs">${esc(r[1])}</span>`], ['What Is Wrong', (r) => esc(r[2])]], errors, (r) => ({ title: r[2], subtitle: `Row ${r[0]} · ${r[1]}`, amounts: [] }));
-const badResult = (title, errors, again) => openDialog({ title, size: 'lg', body: `<div class="space-y-4">${warnLine(`${plural(errors.length, 'mistake')} in the file, so nothing was changed. Correct it and upload it again.`, 'error')}${errorTable(errors)}</div>`, foot: cancel('Close') + b('Upload Again', 'primary', `data-act="${again}"`, 'upload') });
-function uploadResult(kind) {
-  if (kind === 'bad') { badResult('Check Result', [['2', 'NN/9004', 'This service number is already a member’s.'], ['3', 'Sargent', 'This rank is not in the list of ranks.'], ['5', '31/02/1990', 'This is not a date.'], ['6', 'NN/9101', 'The number is also on row 4.']], 'member-upload'); return; }
-  const fresh = NEW_MEMBERS.filter(([svc]) => !serviceTaken(svc));
-  openDialog({
-    title: 'Check Result', size: 'lg',
-    body: `<div class="space-y-4">${fresh.length ? warnLine(`${plural(fresh.length, 'new member')}, no mistakes. All are added together.`, 'success') : warnLine('Every number in this file is already a member’s.', 'error')}${rowsTable([['Service No', (r) => `<span class="font-mono text-xs">${r[0]}</span>`], ['Name', (r) => esc(`${r[1]} ${r[2]}`)], ['Rank', (r) => esc(rankName(r[3]))], ['Class', (r) => esc(className(r[4]))]], fresh, (r) => ({ title: `${r[1]} ${r[2]}`, subtitle: `${r[0]} · ${rankName(r[3])} · ${className(r[4])}`, amounts: [] }))}</div>`,
-    foot: cancel() + (fresh.length ? b(`Add ${plural(fresh.length, 'Member')}`, 'primary', 'data-act="member-load"', 'check') : ''),
-  });
-}
-const NEW_NUMBERS = [['NN/9016', 'NN/8716'], ['NN/9024', 'NN/8724']];
-function svcResult(kind) {
-  if (kind === 'bad') { badResult('Check Result', [['2', 'NN/7777', 'No member has this old number.'], ['3', 'NN/9005', 'The new number is already another member’s.']], 'svc-upload'); return; }
-  openDialog({
-    title: 'Check Result', size: 'lg',
-    body: `<div class="space-y-4">${warnLine(`${plural(NEW_NUMBERS.length, 'change')}, no mistakes. A second person approves them on each member.`, 'success')}${rowsTable([['Old Number', (r) => `<span class="font-mono text-xs">${r[0]}</span>`], ['Member', (r) => esc(memberName(BOOK.memberBySvc(r[0])))], ['New Number', (r) => `<span class="font-mono text-xs">${r[1]}</span>`]], NEW_NUMBERS, (r) => ({ title: memberName(BOOK.memberBySvc(r[0])), subtitle: `${r[0]} to ${r[1]}`, amounts: [] }))}</div>`,
-    foot: cancel() + b('Send for Approval', 'primary', 'data-act="svc-load"', 'check'),
-  });
-}
-
 Object.assign(PART_ACT, {
   'member-open': (el) => { state.ui.mTab = 'details'; location.hash = `#members/${el.dataset.id}`; },
-  'member-add': () => memberForm(null),
-  'member-edit': (el) => memberForm(BOOK.member(el.dataset.id)),
-  'member-save': (el) => {
-    const m = el.dataset.id ? BOOK.member(el.dataset.id) : null;
-    const keys = ['svc', 'surname', 'first', 'other', 'rank', 'cls', 'source', 'gender', 'born', 'joined', 'phone', 'email', 'address', 'bank', 'account'];
-    const v = Object.fromEntries(keys.map((k) => [k, dlgValue(k)]));
-    v.svc = v.svc.toUpperCase();
-    const errors = [];
-    if ((!m && !v.svc) || !v.surname || !v.first || !v.rank || !v.cls || !v.gender) errors.push('Fill in every field marked *.');
-    if (!m && v.svc && serviceTaken(v.svc)) errors.push(`${v.svc} already belongs to a member.`);
-    if (!dmyToIso(v.born) || !dmyToIso(v.joined)) errors.push('Give each date as dd/mm/yyyy.');
-    if (v.account && !/^\d{10}$/.test(v.account)) errors.push('The account number is 10 digits.');
-    if (errors.length) { memberForm(m, errors, v); document.getElementById('dialog-body').scrollTop = 0; return; }
-    const head = { ...v, cls: Number(v.cls), born: dmyToIso(v.born), joined: dmyToIso(v.joined) };
-    delete head.svc;
-    if (m) { Object.assign(m, head); changed(`${memberName(m)} saved.`); return; }
-    const added = { id: BOOK.members.length + 1, svc: v.svc, former: [], left: '', dpf: true, beneficiaries: [], ...head };
-    BOOK.members.push(added);
-    changed(`${memberName(added)} added.`);
-    state.ui.mTab = 'details';
-    location.hash = `#members/${added.id}`;
-  },
-  'member-leave': (el) => {
-    const m = BOOK.member(el.dataset.id);
-    openDialog({ title: 'Record Leaving', size: 'sm', body: `<form class="grid gap-4" novalidate><p id="leave-error" class="hidden text-xs font-medium text-error" role="alert">Give the date as dd/mm/yyyy.</p><p class="text-sm">No contribution is expected after this date. The balances stay until a claim pays them.</p>${field('Date Left *', input('left', dmy(TODAY), 'inputmode="numeric"'))}</form>`, foot: cancel() + b('Record Leaving', 'primary', `data-act="member-leave-go" data-id="${m.id}"`, 'check') });
-  },
-  'member-leave-go': (el) => {
-    const m = BOOK.member(el.dataset.id);
-    const iso = dmyToIso(dlgValue('left'));
-    if (!iso) { document.getElementById('leave-error').classList.remove('hidden'); return; }
-    m.left = iso;
-    changed(`${memberName(m)} recorded as left.`);
-  },
-  'member-back': (el) => { const m = BOOK.member(el.dataset.id); ask('Reinstate Member', `<p>Make ${esc(memberName(m))} active again? Contributions are expected from them again.</p>`, 'Reinstate', () => { m.left = ''; changed(`${memberName(m)} is active.`); }); },
-  'member-upload': () => uploadDialog('Upload Members', 'Excel file in the template’s layout: one member on each row', 'member-file', [['good', 'new-members.xlsx', 'Three new members'], ['bad', 'members-draft.xlsx', 'A file with mistakes']]),
-  'member-file': (el) => uploadResult(el.dataset.file),
-  'member-load': () => {
-    const fresh = NEW_MEMBERS.filter(([svc]) => !serviceTaken(svc));
-    fresh.forEach(([svc, surname, first, rank, cls]) => BOOK.members.push({ id: BOOK.members.length + 1, svc, former: [], surname, first, other: '', rank, cls, source: 'navy', gender: first === 'Mercy' ? 'Female' : 'Male', born: '2000-01-15', joined: TODAY, left: '', phone: '', email: '', address: '', bank: '', account: '', dpf: true, beneficiaries: [] }));
-    changed(`${plural(fresh.length, 'member')} added.`);
-  },
-  'svc-change': (el) => svcChangeForm(BOOK.member(el.dataset.id)),
-  'svc-save': (el) => {
-    const m = BOOK.member(el.dataset.id);
-    const svc = dlgValue('svc').toUpperCase();
+  'linked-user': (el) => { location.hash = '#admin/users'; setTimeout(() => ACT['user-open']({ dataset: { id: el.dataset.id } }), 60); },
+  'refresh-now': () => ask('Refresh From Payroll', '<p>Read the members from payroll now? Payroll is only read; nothing is written to it.</p>', 'Refresh Now', () => {
+    const r = BOOK.refresh;
+    Object.assign(r, { on: NOW_TEXT, by: ME.fullName, added: [], changed: [], left: [], renumbered: [] });
+    r.runs.unshift([NOW_TEXT, ME.fullName, 0, 0, 0, 0, openSettle().length, '']);
+    changed('Refreshed. Nothing has changed since the last run.');
+  }, { icon: 'refresh-cw' }),
+  'settle-open': (el) => settleForm(Number(el.dataset.i)),
+  'settle-go': (el) => {
+    const i = Number(el.dataset.i);
+    const pickd = document.querySelector('#dialog-body [name="settle"]:checked');
     const reason = dlgValue('reason');
-    if (!svc || !reason) { svcChangeForm(m, 'Give the new number and the reason.'); return; }
-    if (serviceTaken(svc)) { svcChangeForm(m, `${svc} already belongs to a member.`); return; }
-    BOOK.serviceChanges.push({ id: BOOK.serviceChanges.length + 1, member: m.id, from: m.svc, to: svc, reason, status: 'waiting', enteredBy: ME.username, on: TODAY });
-    changed('Change sent for approval.');
+    if (!pickd || !reason) { settleForm(i, 'Choose one and give the reason.'); return; }
+    const x = BOOK.refresh.settle[i];
+    const m = BOOK.member(x.member);
+    const done = () => {
+      if (pickd.value === 'same') { m.former.push({ svc: m.svc, until: TODAY }); m.svc = x.record.svc; }
+      Object.assign(x, { status: pickd.value, by: ME.fullName, reason });
+      changed(pickd.value === 'same' ? `${memberName(m)} is now ${m.svc}.` : 'Left for payroll to correct.');
+    };
+    confirmIdentity(pickd.value === 'same' ? `Settle ${m.svc} and ${x.record.svc} as one person.` : `Settle ${m.svc} and ${x.record.svc} as two people.`, 'Settle', done);
   },
-  'svc-upload': () => uploadDialog('Change Service Numbers', 'Excel file: old number and new number on each row', 'svc-file', [['good', 'new-numbers.xlsx', 'Two changes'], ['bad', 'numbers-draft.xlsx', 'A file with mistakes']]),
-  'svc-file': (el) => svcResult(el.dataset.file),
-  'svc-load': () => {
-    NEW_NUMBERS.forEach(([from, to]) => { const m = BOOK.memberBySvc(from); if (m && !pendingChange(m) && !serviceTaken(to)) BOOK.serviceChanges.push({ id: BOOK.serviceChanges.length + 1, member: m.id, from, to, reason: 'From the file of new numbers.', status: 'waiting', enteredBy: ME.username, on: TODAY }); });
-    changed('Changes sent for approval.');
-  },
-  'svc-approve': (el) => {
-    const c = BOOK.serviceChanges.find((x) => x.id === Number(el.dataset.id));
-    const m = BOOK.member(c.member);
-    confirmIdentity(`Change the service number of ${memberName(m)} from ${c.from} to ${c.to}.`, 'Approve Change', () => {
-      m.former.push({ svc: m.svc, until: TODAY, by: c.enteredBy, approvedBy: ME.username });
-      m.svc = c.to;
-      c.status = 'approved';
-      changed(`${memberName(m)} is now ${c.to}.`);
-    });
-  },
-  'svc-reject': (el) => { const c = BOOK.serviceChanges.find((x) => x.id === Number(el.dataset.id)); askReason('Reject Change', 'The service number stays as it is.', 'Reject', () => { c.status = 'rejected'; changed('Change rejected.', 'info'); }); },
   'ben-add': () => benForm(routeMember(), null),
   'ben-edit': (el) => benForm(routeMember(), Number(el.dataset.i)),
   'ben-save': (el) => {

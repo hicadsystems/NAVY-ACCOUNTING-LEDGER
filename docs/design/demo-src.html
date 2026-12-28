@@ -368,13 +368,14 @@
   // the accounts screens: [screen, name, actions]
   const BOOKS_CATALOGUE = [
     ['Accounts', [['accounts.documents', 'Documents', ['view', 'add', 'edit', 'delete', 'approve']], ['accounts.chart', 'Chart of Accounts', ['view', 'add', 'edit', 'delete']], ['accounts.history', 'Account History', ['view']], ['accounts.trial', 'Trial Balance', ['view']], ['accounts.opening', 'Opening Balances', ['view', 'add', 'approve']], ['accounts.monthend', 'Month-End', ['view', 'add', 'approve']], ['accounts.yearend', 'Year-End', ['view', 'add', 'approve']], ['accounts.funds', 'Funds', ['view', 'add', 'edit']]]],
-    ['Members', [['members.register', 'Members', ['view', 'add', 'edit', 'approve']]]],
+    ['Members', [['members.register', 'Members', ['view']], ['members.refresh', 'Refresh From Payroll', ['view', 'add']], ['members.beneficiaries', 'Beneficiaries', ['view', 'add', 'edit']]]],
     ['Contributions', [['contributions.monthly', 'Monthly Contributions', ['view', 'add']], ['contributions.rates', 'Contribution Rates', ['view', 'add', 'approve']]]],
     ['Payroll', [['payroll.months', 'Payroll Months', ['view', 'add', 'approve']], ['payroll.codes', 'Pay Codes', ['view', 'edit']]]],
   ];
   const CATALOGUE = [
     ['Dashboard', [['dashboard.home', 'Dashboard', ['view']]]],
     ...BOOKS_CATALOGUE,
+    ['School', [['school.students', 'Students', ['view', 'add']]]],
     ['Static Tables', TABLE_TABS.map(([slug, tab]) => [`tables.${slug}`, tab, ['view', 'add', 'edit', 'delete']])],
     ['System Administration', [
       ['admin.roles', 'Manage Roles', ['view', 'add', 'edit', 'delete']],
@@ -394,7 +395,7 @@
     ['Approving Officer', 'Approves what another person entered', [...BASIC, ...bookGrants('view', 'approve')]],
     ['Auditor', 'Views everything; changes nothing', ALL.filter((p) => p.endsWith(':view'))],
     ['Loans Officer', "Handles members' loans", BASIC],
-    ['School Officer', 'Handles the school scheme', BASIC],
+    ['School Officer', 'Handles the school scheme', [...BASIC, 'members.register:view', 'school.students:view', 'school.students:add']],
   ].map(([name, description, grants, fullAccess]) => ({ name, description, grants: new Set(grants), fullAccess: !!fullAccess }));
 
   const STATE_LIST = ['Abia|AB', 'Adamawa|AD', 'Akwa Ibom|AK', 'Anambra|AN', 'Bauchi|BA', 'Bayelsa|BY', 'Benue|BE', 'Borno|BO', 'Cross River|CR', 'Delta|DE', 'Ebonyi|EB', 'Edo|ED', 'Ekiti|EK', 'Enugu|EN', 'FCT - Abuja|FC', 'Gombe|GO', 'Imo|IM', 'Jigawa|JI', 'Kaduna|KD', 'Kano|KN', 'Katsina|KT', 'Kebbi|KE', 'Kogi|KO', 'Kwara|KW', 'Lagos|LA', 'Nasarawa|NA', 'Niger|NI', 'Ogun|OG', 'Ondo|ON', 'Osun|OS', 'Oyo|OY', 'Plateau|PL', 'Rivers|RI', 'Sokoto|SO', 'Taraba|TA', 'Yobe|YO', 'Zamfara|ZA'].map((x) => x.split('|'));
@@ -443,11 +444,11 @@
   const LABEL = 'mb-1 block text-xs font-semibold text-muted-foreground';
   const TH = 'bg-subtle/70 px-4 py-2.5 text-left text-2xs font-semibold uppercase tracking-wider text-muted-foreground';
   const note = (text) => `<p class="rounded-card bg-info-soft px-4 py-3 text-sm text-info" role="note">${esc(text)}</p>`;
-  const avatar = (name, size = 'h-11 w-11 text-sm', extra = '') => `<span class="flex ${size} flex-none items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-brand-fill to-brand-deep font-semibold text-on-fill shadow-sm ring-2 ring-background ${extra}" aria-hidden="true">${esc(initialsOf(name))}</span>`;
+  const avatar = (name, size = 'h-11 w-11 text-sm', extra = '', photo = '') => `<span class="flex ${size} flex-none items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-brand-fill to-brand-deep font-semibold text-on-fill shadow-sm ring-2 ring-background ${extra}" aria-hidden="true">${photo ? `<img src="${esc(photo)}" alt="" class="h-full w-full object-cover" />` : esc(initialsOf(name))}</span>`;
   const field = (label, control, { optional = false, hint = '', cls = '' } = {}) => `<div class="min-w-0 ${cls}"><label class="${LABEL}">${esc(label)}${optional ? '<span class="font-normal"> (Optional)</span>' : ''}</label>${control}${hint ? `<p class="mt-1 text-xs text-muted-foreground">${esc(hint)}</p>` : ''}</div>`;
   const input = (name, value = '', extra = '') => `<input name="${esc(name)}" value="${esc(value)}" class="${INPUT}" autocomplete="off" ${extra} />`;
   const select = (name, list, chosen = '', placeholder = '-- Select --', extra = '') => `<select name="${esc(name)}" class="${INPUT}" ${extra}>${placeholder === null ? '' : `<option value="">${esc(placeholder)}</option>`}${list.map((v) => `<option value="${esc(v)}"${v === chosen ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
-  const facts = (rows) => `<dl class="text-sm">${rows.map(([k, v]) => `<div class="grid grid-cols-[minmax(min-content,2fr)_3fr] gap-x-3 border-b border-border py-2"><dt class="min-w-0 font-medium text-foreground">${esc(k)}</dt><dd class="min-w-0 break-words">${v ? esc(v) : 'N/A'}</dd></div>`).join('')}</dl>`;
+  const facts = (rows) => `<dl class="text-sm">${rows.map(([k, v]) => `<div class="grid grid-cols-[minmax(min-content,2fr)_3fr] gap-x-3 border-b border-border py-2"><dt class="min-w-0 font-medium text-foreground">${esc(k)}</dt><dd class="min-w-0 break-words">${v ? (v.html !== undefined ? v.html : esc(v)) : 'N/A'}</dd></div>`).join('')}</dl>`;
   const empty = (icon, title, text = '') => `<div class="flex flex-col items-center gap-3 px-4 py-10 text-center">
       <div class="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-muted to-subtle text-muted-foreground ring-8 ring-subtle">${ic(icon, 'icon h-6 w-6')}</div>
       <p class="text-sm font-medium">${esc(title)}</p>${text ? `<p class="-mt-2 max-w-sm text-sm text-muted-foreground">${esc(text)}</p>` : ''}</div>`;
@@ -546,7 +547,8 @@
   const MODULES = {
     dashboard: { label: 'Dashboard', short: 'Home', icon: 'layout-dashboard', href: 'dashboard', tabs: [] },
     accounts: { label: 'Accounts', short: 'Accounts', icon: 'book-open', href: 'accounts/documents', tabs: tabsOf([['accounts/documents', 'Documents', 'accounts.documents'], ['accounts/chart', 'Chart of Accounts', 'accounts.chart'], ['accounts/history', 'Account History', 'accounts.history'], ['accounts/trial-balance', 'Trial Balance', 'accounts.trial'], ['accounts/opening', 'Opening Balances', 'accounts.opening'], ['accounts/month-end', 'Month-End', 'accounts.monthend'], ['accounts/year-end', 'Year-End', 'accounts.yearend'], ['accounts/funds', 'Funds', 'accounts.funds']]) },
-    members: { label: 'Members', short: 'Members', icon: 'users', href: 'members', tabs: [], screen: 'members.register' },
+    members: { label: 'Members', short: 'Members', icon: 'users', href: 'members', tabs: tabsOf([['members', 'Register', 'members.register'], ['members/refresh', 'Refresh From Payroll', 'members.refresh']]), screen: 'members.register' },
+    profile: { label: 'My Profile', short: 'Profile', icon: 'circle-user', href: 'profile', tabs: [] },
     contributions: { label: 'Contributions', short: 'Contrib.', icon: 'database', href: 'contributions/monthly', tabs: tabsOf([['contributions/monthly', 'Monthly', 'contributions.monthly'], ['contributions/discrepancies', 'Discrepancies', 'contributions.monthly'], ['contributions/rates', 'Rates', 'contributions.rates']]) },
     payroll: { label: 'Payroll', short: 'Payroll', icon: 'refresh-cw', href: 'payroll/months', tabs: tabsOf([['payroll/months', 'Months', 'payroll.months'], ['payroll/codes', 'Pay Codes', 'payroll.codes']]) },
     loans: later('Loans', 'Loans', 'hand-coins', 'loans', 'The welfare and car refurbishing loans: applications, approvals, guarantors and repayments.'),
@@ -565,7 +567,7 @@
   const mayOpen = (key) => { const m = MODULES[key]; if (key === 'dashboard' || m.later) return true; return m.screen ? can(m.screen) : tabsFor(key).length > 0; };
   const hrefOf = (key) => (MODULES[key].tabs.length && tabsFor(key)[0] ? tabsFor(key)[0][0] : MODULES[key].href);
   const PAGES = {
-    dashboard: ['Dashboard', 'Home', 'dashboard.home'], members: ['Members', 'Members', 'members.register'],
+    dashboard: ['Dashboard', 'Home', 'dashboard.home'], members: ['Members', 'Members', 'members.register'], 'members/refresh': ['Refresh From Payroll', 'Refresh', 'members.refresh'], profile: ['My Profile', 'Profile', null],
     'accounts/documents': ['Documents', 'Documents', 'accounts.documents'], 'accounts/chart': ['Chart of Accounts', 'Chart', 'accounts.chart'], 'accounts/history': ['Account History', 'History', 'accounts.history'], 'accounts/trial-balance': ['Trial Balance', 'Trial Balance', 'accounts.trial'], 'accounts/opening': ['Opening Balances', 'Opening', 'accounts.opening'], 'accounts/month-end': ['Month-End', 'Month-End', 'accounts.monthend'], 'accounts/year-end': ['Year-End', 'Year-End', 'accounts.yearend'], 'accounts/funds': ['Funds', 'Funds', 'accounts.funds'],
     'contributions/monthly': ['Monthly Contributions', 'Monthly', 'contributions.monthly'], 'contributions/discrepancies': ['Discrepancies', 'Discrepancies', 'contributions.monthly'], 'contributions/rates': ['Contribution Rates', 'Rates', 'contributions.rates'],
     'payroll/months': ['Payroll Months', 'Payroll', 'payroll.months'], 'payroll/codes': ['Pay Codes', 'Pay Codes', 'payroll.codes'],
@@ -584,7 +586,8 @@
 
   const themeLabel = () => (currentTheme() === 'dark' ? `${ic('sun')}Light Mode` : `${ic('moon')}Dark Mode`);
   const menuItem = 'flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-subtle phone:min-h-12';
-  const accountItems = () => `<button type="button" role="menuitem" data-act="change-password" class="${menuItem}">${ic('key-round')}Change Password</button>
+  const accountItems = () => `<button type="button" role="menuitem" data-act="profile" class="${menuItem}">${ic('circle-user')}My Profile</button>
+    <button type="button" role="menuitem" data-act="change-password" class="${menuItem}">${ic('key-round')}Change Password</button>
     <button type="button" role="menuitem" data-act="lock" class="${menuItem}">${ic('lock-keyhole')}Lock Screen</button>
     <div class="my-1 h-px bg-border"></div>
     <button type="button" role="menuitem" data-act="theme" class="${menuItem}">${themeLabel()}</button>
@@ -608,7 +611,7 @@
       </nav>
       <div class="relative flex-none border-t border-sidebar-border p-2.5">
         <button type="button" data-act="account" aria-haspopup="menu" aria-label="Account" class="flex w-full items-center gap-2.5 rounded-ctl p-1 text-left hover:bg-sidebar-hover ${c ? 'justify-center' : ''}">
-          ${avatar(ME.fullName, 'h-9 w-9 text-xs', 'bg-none bg-sidebar-accent text-sidebar-accent-foreground shadow-none ring-0')}
+          ${avatar(ME.fullName, 'h-9 w-9 text-xs', 'bg-none bg-sidebar-accent text-sidebar-accent-foreground shadow-none ring-0', ME.photo)}
           ${c ? '' : `<span class="min-w-0 flex-1 leading-tight"><b class="block truncate text-sm font-semibold">${ME.username}</b><span class="block truncate text-2xs text-sidebar-muted">${ME.role}</span></span>${ic('chevron-up', 'icon text-sidebar-muted')}`}
         </button>
         <div id="account-menu" role="menu" class="absolute bottom-full left-2.5 z-40 mb-1 hidden w-56 rounded-card border border-border/70 bg-popover p-1 text-popover-foreground shadow-pop">${accountItems()}</div>
@@ -628,7 +631,7 @@
     $('#phone-header').innerHTML = `<span class="ml-1.5 flex h-9 w-9 flex-none items-center justify-center rounded-full bg-background p-0.5 ring-2 ring-sidebar-foreground/30"><img src="__CREST__" alt="" class="h-8 w-8 object-contain" /></span>
       <button type="button" data-act="fund-sheet" class="flex min-h-11 min-w-0 flex-1 flex-col items-start justify-center px-1 text-left" aria-label="Change Fund"><span class="w-full truncate text-base font-semibold leading-tight">${esc(pageInfo(route).short)}</span><span class="flex w-full items-center gap-1 text-2xs text-sidebar-muted"><span class="truncate">${esc(fundNow().name)} · ${esc(openMonth())}</span>${ic('chevron-down', 'icon h-3 w-3 flex-none')}</span></button>
       <button type="button" data-act="palette" class="${round}" aria-label="Search">${ic('search', 'icon h-5 w-5')}</button>
-      <button type="button" data-act="account-sheet" class="${round}" aria-label="Account">${avatar(ME.fullName, 'h-8 w-8 text-2xs', 'bg-none bg-sidebar-accent text-sidebar-accent-foreground shadow-none ring-0')}</button>`;
+      <button type="button" data-act="account-sheet" class="${round}" aria-label="Account">${avatar(ME.fullName, 'h-8 w-8 text-2xs', 'bg-none bg-sidebar-accent text-sidebar-accent-foreground shadow-none ring-0', ME.photo)}</button>`;
   }
   // the bar holds the four screens used most; More holds every module
   const barItems = () => [['dashboard', 'Home', 'house'], ...['accounts', 'members', 'payroll', 'tables'].filter(mayOpen).slice(0, 3).map((k) => [k, MODULES[k].short, MODULES[k].icon])];
@@ -696,30 +699,66 @@
         rows,
         act: 'user-open',
         emptyIcon: 'users', emptyTitle: 'No Accounts Found', emptyText: 'Change the search or the filters.',
-        columns: [['User Name', (u) => `<span class="font-semibold text-foreground">${esc(u.username)}</span>`], ['Name', (u) => esc(u.fullName)], ['Role', rolePill], ['Status', (u) => statusPill(u.active)]],
-        card: (u) => ({ avatar: avatar(u.fullName, 'h-10 w-10 text-xs'), title: u.fullName, subtitle: `${u.username} · ${u.role}`, aside: statusPill(u.active) }),
+        columns: [['User Name', (u) => `<span class="font-semibold text-foreground">${esc(u.username)}</span>`], ['Name', (u) => `<span class="flex items-center gap-2">${avatar(u.fullName, 'h-7 w-7 text-2xs', 'ring-0', userPhoto(u))}<span>${esc(u.fullName)}</span></span>`], ['Role', rolePill], ['Member', (u) => (u.member ? `<span class="font-mono text-xs">${esc(BOOK.member(u.member).svc)}</span>` : '-')], ['Status', (u) => statusPill(u.active)]],
+        card: (u) => ({ avatar: avatar(u.fullName, 'h-10 w-10 text-xs', '', userPhoto(u)), title: u.fullName, subtitle: `${u.username} · ${u.role}`, aside: statusPill(u.active) }),
       });
   }
-  const accountHead = (u) => `<div class="flex items-start gap-3">${avatar(u.fullName, 'h-12 w-12 text-base')}<div class="min-w-0"><div class="break-words text-xl font-semibold leading-tight">${esc(u.fullName)}</div><div class="text-sm text-muted-foreground">${esc(u.username)}</div><div class="mt-1.5 flex flex-wrap gap-1.5">${statusPill(u.active)}${rolePill(u)}</div></div></div>`;
+  const accountHead = (u) => `<div class="flex items-start gap-3">${avatar(u.fullName, 'h-12 w-12 text-base', '', userPhoto(u))}<div class="min-w-0"><div class="break-words text-xl font-semibold leading-tight">${esc(u.fullName)}</div><div class="text-sm text-muted-foreground">${esc(u.username)}</div><div class="mt-1.5 flex flex-wrap gap-1.5">${statusPill(u.active)}${rolePill(u)}</div></div></div>`;
   function userDialog(u) {
     const self = u.username === ME.username;
     const acts = self ? '' : `<button type="button" data-act="deactivate" data-id="${u.username}" class="${btn.outline} text-destructive">${ic('lock-keyhole')}Deactivate</button>${b('Reset Password', 'blue', `data-act="reset" data-id="${u.username}"`, 'key-round')}`;
     openDialog({
       title: 'Account',
-      body: `<div class="space-y-4">${accountHead(u)}${facts([['Role', u.role], ['E-mail', u.email], ['Phone', u.phone], ['Last Sign In', u.username === 'admin' ? '28/12/2026 10:12' : ''], ['Password', 'Chosen by the person'], ['Created', '26/12/2026']])}${self ? note('This is your own account: you cannot deactivate it or change its role.') : ''}</div>`,
+      body: `<div class="space-y-4">${accountHead(u)}${facts([['Role', u.role], ['Member', u.member ? { html: `<a href="#members/${u.member}" data-act="close" class="font-semibold text-secondary underline underline-offset-2">${esc(`${BOOK.member(u.member).svc} · ${memberName(BOOK.member(u.member))}`)}</a>` } : 'None'], ['E-mail', u.email], ['Phone', u.phone], ['Last Sign In', u.username === 'admin' ? '28/12/2026 10:12' : ''], ['Password', 'Chosen by the person'], ['Created', '26/12/2026']])}${self ? note('This is your own account: you cannot deactivate it or change its role.') : ''}</div>`,
       foot: acts + b('Edit', 'primary', `data-act="user-edit" data-id="${u.username}"`, 'pencil'),
     });
   }
-  function userForm(u) {
-    const self = !!u && u.username === ME.username;
-    const name = u ? field('User Name', `<div class="rounded-ctl border border-border bg-subtle px-3 py-2 text-sm font-semibold">${esc(u.username)}</div>`, { hint: 'The user name cannot be changed.' })
-      : field('User Name *', input('username', '', 'autocapitalize="none" spellcheck="false"'), { hint: 'What the person types to sign in: letters, digits, dots, hyphens or underscores.' });
+  // the account form keeps what was typed while the member is chosen or removed
+  let account = null;
+  function userForm(u, error = '') {
+    if (u !== undefined) account = { u, v: { username: u ? u.username : '', fullName: u ? u.fullName : '', role: u ? u.role : '', phone: u ? u.phone : '', email: u ? u.email : '', member: u ? u.member : null } };
+    const { u: was, v } = account;
+    const self = !!was && was.username === ME.username;
+    const m = v.member ? BOOK.member(v.member) : null;
+    const name = was ? field('User Name', `<div class="rounded-ctl border border-border bg-subtle px-3 py-2 text-sm font-semibold">${esc(was.username)}</div>`, { hint: 'The user name cannot be changed.' })
+      : field('User Name *', input('username', v.username, 'autocapitalize="none" spellcheck="false"'), { hint: 'What the person types to sign in: letters, digits, dots, hyphens or underscores.' });
+    const member = `<div class="col-span-2 min-w-0 phone:col-span-1"><label class="${LABEL}">Member<span class="font-normal"> (Optional)</span></label>
+      <div class="flex gap-2"><div class="min-w-0 flex-1">${searchSelect('member', 'member', m ? `m:${m.id}` : '', { then: 'user-member' })}</div>${m ? b('Remove', 'outline', 'data-act="user-unlink"', 'x') : ''}</div>
+      <p class="mt-1 text-xs text-muted-foreground">For a person who is also a member. One member has one account. A civilian or contractor has none.</p></div>`;
+    const full = m ? field('Full Name', `<div class="flex items-center gap-2 rounded-ctl border border-border bg-subtle px-3 py-1.5 text-sm">${avatar(memberName(m), 'h-6 w-6 text-2xs', 'ring-0', m.photo)}<span class="min-w-0 truncate font-semibold">${esc(`${m.first} ${m.surname}`)}</span></div>`, { hint: 'Name and photo come from the member’s record.' })
+      : field('Full Name *', input('fullName', v.fullName));
     openDialog({
-      title: u ? 'Edit Account' : 'Add Account', size: 'lg',
-      body: `<form class="grid grid-cols-2 gap-4 phone:grid-cols-1">${name}${field('Full Name *', input('fullName', u ? u.fullName : ''))}${field('Role *', select('role', roleNames(), u ? u.role : '', '-- Select --', self ? 'disabled' : ''), { hint: self ? 'You cannot change the role of your own account.' : '' })}${field('Phone', input('phone', u ? u.phone : '', 'type="tel"'), { optional: true })}${field('E-mail', input('email', u ? u.email : '', 'type="email"'), { optional: true, hint: 'Forgot Password sends its code here.', cls: 'col-span-2 phone:col-span-1' })}
-        ${u ? '' : '<div class="col-span-2 rounded-card bg-info-soft px-4 py-3 text-sm text-info phone:col-span-1" role="note">A one-time password is shown once the account is saved. The person chooses their own at first sign-in.</div>'}</form>`,
-      foot: cancel() + (u ? b('Save', 'primary', 'data-act="done" data-msg="Account updated. Demo only: nothing was saved."', 'check') : b('Add Account', 'primary', 'data-act="user-save"', 'check')),
+      title: was ? 'Edit Account' : 'Add Account', size: 'lg',
+      body: `<form class="grid grid-cols-2 gap-4 phone:grid-cols-1" novalidate>${error ? `<div class="col-span-2 phone:col-span-1">${warnLine(error, 'error')}</div>` : ''}${name}${full}${member}${field('Role *', select('role', roleNames(), v.role, '-- Select --', self ? 'disabled' : ''), { hint: self ? 'You cannot change the role of your own account.' : '' })}${field('Phone', input('phone', v.phone, 'type="tel"'), { optional: true })}${field('E-mail', input('email', v.email, 'type="email"'), { optional: true, hint: 'Forgot Password sends its code here.', cls: 'col-span-2 phone:col-span-1' })}
+        ${was ? '' : '<div class="col-span-2 rounded-card bg-info-soft px-4 py-3 text-sm text-info phone:col-span-1" role="note">A one-time password is shown once the account is saved. The person chooses their own at first sign-in.</div>'}</form>`,
+      foot: cancel() + b(was ? 'Save' : 'Add Account', 'primary', 'data-act="user-save"', 'check'),
     });
+  }
+  function readAccount() {
+    ['username', 'fullName', 'role', 'phone', 'email'].forEach((k) => { const el = $(`#dialog-body [name="${k}"]`); if (el) account.v[k] = el.value.trim(); });
+  }
+  function linkMember(id) {
+    readAccount();
+    const other = id && USERS.find((x) => x.member === id && x !== account.u);
+    if (other) { const m = BOOK.member(id); account.v.member = null; userForm(undefined, `${m.svc} ${memberName(m)} already has the account ${other.username}. One member has one account.`); return; }
+    account.v.member = id;
+    userForm();
+  }
+  function saveAccount() {
+    readAccount();
+    const { u, v } = account;
+    const m = v.member ? BOOK.member(v.member) : null;
+    if (m) v.fullName = `${m.first} ${m.surname}`;
+    if (!v.fullName || !v.role || (!u && !v.username)) { userForm(undefined, 'Fill in every field marked *.'); return; }
+    if (u) {
+      Object.assign(u, { fullName: v.fullName, role: v.role || u.role, phone: v.phone, email: v.email, member: v.member });
+      if (u.username === ME.username) syncMe();
+      closeDialog(); render(); toast('Account updated.');
+      return;
+    }
+    closeDialog();
+    toast('Account added. Demo only: nothing was saved.');
+    oneTimePassword('Account Added', v.username);
   }
 
   const count = (r) => r.grants.size;
@@ -864,7 +903,7 @@
   function signInAs(username) {
     const u = USERS.find((x) => x.username === username) || USERS[0];
     Object.assign(ME, { username: u.username, fullName: u.fullName, role: u.role });
-    $('#lock-initials').textContent = initialsOf(u.fullName);
+    syncMe();
     $('#lock-name').textContent = u.fullName;
     $('#lock-who').textContent = `${u.username} · ${u.role}`;
   }
@@ -1017,7 +1056,9 @@
     'user-add': () => userForm(null),
     'user-open': (el) => userDialog(userById(el.dataset.id)),
     'user-edit': (el) => userForm(userById(el.dataset.id)),
-    'user-save': () => { const name = ($('#dialog-body [name="username"]').value || 'the new user').trim(); closeDialog(); toast('Account added. Demo only: nothing was saved.'); oneTimePassword('Account Added', name); },
+    'user-save': saveAccount,
+    'user-member': (el) => linkMember(Number(el.value.slice(2))),
+    'user-unlink': () => linkMember(null),
     deactivate: (el) => { const u = userById(el.dataset.id); confirm('Deactivate Account', `Deactivate ${u.fullName} (${u.username})? Their sessions end now and they cannot sign in until the account is reactivated. Nothing is deleted.`, 'Deactivate', 'danger', `${u.username} deactivated. Demo only: nothing changed.`, 'lock-keyhole'); },
     reset: (el) => { const u = userById(el.dataset.id); openDialog({ title: 'Reset Password', size: 'sm', body: `<p class="text-sm leading-relaxed">Reset the password of ${esc(u.fullName)} (${u.username})? A one-time password is made, their sessions end now, and they choose a new password at next sign-in.</p>`, foot: cancel() + b('Reset Password', 'danger', `data-act="reset-do" data-id="${u.username}"`, 'key-round') }); },
     'reset-do': (el) => oneTimePassword('Password Reset', el.dataset.id),

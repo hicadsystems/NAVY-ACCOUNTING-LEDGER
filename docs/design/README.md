@@ -27,8 +27,9 @@ address also takes `?user=approver`, `?fund=DPF` and `?state=empty`. Nothing is 
 made-up books back.
 
 It has: Sign In, the lock, the shell and the Dashboard; Accounts (documents, chart, account history, trial
-balance, opening balances, month-end, year-end, funds); Members; Contributions; the Payroll link; the
-Static Tables; System Administration. Loans, Claims, NAVIP, Investments, School and Reports are in the menu
+balance, opening balances, month-end, year-end, funds); Members (read from payroll: the record, the family,
+everything linked to it, and Refresh From Payroll); Contributions; the Payroll link; choosing a student's
+parent; My Profile; the Static Tables; System Administration. Loans, Claims, NAVIP, Investments, School and Reports are in the menu
 as coming. The User Guide is not in it (the app's own guide is at `#guide`).
 
 A screen that designs a step whose rule is not yet known says "Waiting for an answer" on it. The list is in
@@ -39,9 +40,11 @@ When a screen changes in the app, or a module is added, change the demo with it.
     npm run demo:build
     node docs/design/check-data.js
     NODE_PATH=$(npm root -g) node docs/design/walkthrough.js
+    NODE_PATH=$(npm root -g) node docs/design/walkthrough.js buttons
 
-The walkthrough uses the Playwright installed on the machine and takes about four minutes (the limit is
-five). `SHOTS=<dir>` saves a picture of every page at both widths, light and dark.
+The walkthrough uses the Playwright installed on the machine. The first run opens every page and state and
+walks the flows; the second presses every button. Each must finish within five minutes. `SHOTS=<dir>` saves a
+picture of every page at both widths, light and dark.
 
 ## Layouts
 

@@ -15,6 +15,10 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const memberName = (m) => `${m.surname} ${m.first}`;
 const memberFull = (m) => `${m.surname} ${m.first}${m.other ? ` ${m.other}` : ''}`;
 const memberLine = (m) => `${m.svc} · ${rankName(m.rank)} · ${className(m.cls)}`;
+// an account's photo: the member's when payroll holds one, else the person's own upload
+const userPhoto = (u) => (u ? (u.member && BOOK.member(u.member).photo) || u.photo || '' : '');
+// a person named as who entered or approved something: their photo and name
+const byline = (username) => { const u = USERS.find((x) => x.username === username); return `<span class="inline-flex items-center gap-1.5 align-middle">${avatar(userName(username), 'h-5 w-5 text-[9px]', 'ring-0', userPhoto(u))}<span>${esc(userName(username))}</span></span>`; };
 
 // ---- who may do what ----------------------------------------------------------------------------------
 const roleNow = () => ROLES.find((r) => r.name === ME.role);
@@ -222,7 +226,7 @@ const PART_ACT = {
     hidden.value = el.dataset.value;
     box.querySelector('[data-pick-input]').value = el.dataset.title;
     closePicks();
-    if (box.dataset.then) PART_ACT[box.dataset.then](hidden);
+    if (box.dataset.then) ACT[box.dataset.then](hidden);
   },
   'confirm-how': (el) => { confirming.how = el.dataset.to; drawConfirm(); },
   'confirm-go': confirmGo,

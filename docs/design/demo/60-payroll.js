@@ -301,6 +301,7 @@ Object.assign(PART_ACT, {
     const x = batchById(el.dataset.id);
     confirmIdentity(`Reverse ${SOURCES[x.source]}, ${className(x.cls)}, ${period.label(x.period)}. The reversal posts into the open month.`, 'Approve Reversal', () => {
       reverseBatch(x);
+      state.ui.payMonth = x.period; // the list opens on the month just reversed
       location.hash = '#payroll/months';
       toast('Reversed. The month can be taken in again once payroll has published it.');
     });

@@ -1,12 +1,12 @@
 /* The route, render(), the fund in view, the demo's own controls and the events of the accounts screens. */
 const VIEWS = {
-  dashboard: viewDashboard, members: viewMembers,
+  dashboard: viewDashboard, members: viewMembers, 'members/refresh': viewRefresh, profile: viewProfile,
   'accounts/documents': viewDocuments, 'accounts/chart': viewChart, 'accounts/history': viewHistory, 'accounts/trial-balance': viewTrial, 'accounts/opening': viewOpening, 'accounts/month-end': viewMonthEnd, 'accounts/year-end': viewYearEnd, 'accounts/funds': viewFunds,
   'contributions/monthly': viewMonthly, 'contributions/discrepancies': viewDiscrepancies, 'contributions/rates': viewRates,
   'payroll/months': viewMonths, 'payroll/codes': viewCodes,
   'admin/users': viewUsers, 'admin/roles': viewRoles, 'admin/password': viewPassword, 'admin/audit': viewAudit, 'admin/settings': viewSettings,
 };
-const viewLater = (key) => pageHeader(MODULES[key].label) + `<div class="${CARD} overflow-hidden">${empty(MODULES[key].icon, 'Coming Later', MODULES[key].later)}</div>`;
+const viewLater = (key) => pageHeader(MODULES[key].label) + `<div class="${CARD} overflow-hidden">${empty(MODULES[key].icon, 'Coming Later', MODULES[key].later)}${key === 'school' && can('school.students', 'add') ? `<div class="flex justify-center pb-8">${b('Try Choosing a Student’s Parent', 'outline', 'data-act="parent-picker"', 'users')}</div>` : ''}</div>`;
 
 function viewFor(r) {
   if (r.startsWith('tables/') && TABLES[r.slice(7)]) return () => viewTable(r.slice(7));
@@ -40,7 +40,7 @@ function render() {
   else html = view();
   $('#view').innerHTML = stateBanner() + html;
   renderRail(route);
-  renderTabs(/^payroll\/batch\//.test(route) ? 'payroll/months' : route);
+  renderTabs(/^payroll\/batch\//.test(route) ? 'payroll/months' : /^members\/\d+$/.test(route) ? 'members' : route);
   renderPhoneHeader(route);
   renderBottomBar(route);
   renderFund();
@@ -109,7 +109,7 @@ document.addEventListener('change', (e) => {
     state.ui[el.dataset.ui] = el.value;
     state.page = {};
     setTimeout(render, 0);
-  } else if (el.dataset.then && PART_ACT[el.dataset.then]) PART_ACT[el.dataset.then](el);
+  } else if (el.dataset.then && ACT[el.dataset.then]) ACT[el.dataset.then](el);
   else if (el.dataset.demo === 'user' && el.value !== ME.username) {
     signInAs(el.value);
     setTimeout(() => { render(); demoControls(); }, 0);

@@ -23,19 +23,34 @@ const USERS = [
   ['loans', 'Chinedu Okeke', 'Loans Officer', 'loans@example.test', '08000000004'],
   ['school', 'Hadiza Bello', 'School Officer', 'school@example.test', '08000000005'],
   ['auditor', 'Tamuno Briggs', 'Auditor', 'auditor@example.test', '08000000006'],
-].map(([username, fullName, role, email, phone]) => ({ username, fullName, role, email, phone, active: true }));
+].map(([username, fullName, role, email, phone]) => ({ username, fullName, role, email, phone, active: true, member: null }));
+// who is also a member (index in the register): the account then takes its name and photo from the member.
+// The Administrator, the School's user and the Auditor are civilians.
+const USER_MEMBERS = { accountant: 16, approver: 5, loans: 24 };
 const userName = (u) => (USERS.find((x) => x.username === u) || {}).fullName || u || '';
 
 // ---- reference lists (Static Tables) ----------------------------------------------------------------
 // [name, short code, order]. The ratings' ranks are added to the list: contributions are fixed by rank.
-const RANKS = [['Ordinary Seaman', 'OS', '1'], ['Seaman', 'SM', '2'], ['Able Seaman', 'AB', '3'], ['Leading Seaman', 'LS', '4'], ['PO', 'PO', '5'], ['WO', 'WO', '6'], ['MWO', 'MWO', '7'], ['NWO', 'NWO', '8'], ['Midshipman', 'MID', '9'], ['Sub-Lieutenant', 'SLT', '10'], ['Lieutenant', 'LT', '11'], ['Lieutenant Commander', 'LCDR', '12'], ['Commander', 'CDR', '13'], ['Captain', 'CAPT', '14'], ['Commodore', 'CDRE', '15'], ['Rear Admiral', 'RADM', '16'], ['Vice Admiral', 'VADM', '17'], ['Admiral', 'ADM', '18']];
+const RANKS = [['Ordinary Seaman', 'OS', '1'], ['Seaman', 'SM', '2'], ['Able Seaman', 'AB', '3'], ['Leading Seaman', 'LS', '4'], ['Petty Officer', 'PO', '5'], ['Warrant Officer', 'WO', '6'], ['Master Warrant Officer', 'MWO', '7'], ['Navy Warrant Officer', 'NWO', '8'], ['Midshipman', 'MID', '9'], ['Sub-Lieutenant', 'SLT', '10'], ['Lieutenant', 'LT', '11'], ['Lieutenant Commander', 'LCDR', '12'], ['Commander', 'CDR', '13'], ['Captain', 'CAPT', '14'], ['Commodore', 'CDRE', '15'], ['Rear Admiral', 'RADM', '16'], ['Vice Admiral', 'VADM', '17'], ['Admiral', 'ADM', '18']];
 const rankName = (code) => (RANKS.find((r) => r[1] === code) || [code])[0];
 // [bank, bank code, branch]: made-up banks
 const BANKS = [['Demo Marine Bank', 'DMB', 'Apapa'], ['Harbour Trust Bank', 'HTB', 'Marina'], ['Anchor Savings Bank', 'ASB', 'Wuse'], ['Lagoon Commercial Bank', 'LCB', 'Victoria Island']];
 // the payroll classes (their names come from payroll itself in the app)
-const CLASSES = [[1, 'Commissioned'], [2, 'Warrant'], [3, 'Rate A'], [4, 'Rate B'], [5, 'Rate C'], [6, 'Trainees']].map(([id, name]) => ({ id, name }));
+const CLASSES = [[1, 'Officers'], [2, 'Warrant Officers'], [3, 'Rate A'], [4, 'Rate B'], [5, 'Rate C'], [6, 'Trainees']].map(([id, name]) => ({ id, name }));
 const className = (id) => (CLASSES.find((c) => c.id === id) || {}).name || '';
 const SOURCES = { navy: 'Navy Payroll', ippis: 'IPPIS' };
+
+/* A drawn head and shoulders for the member photos payroll holds: an illustration, never a real face. */
+function portrait(n, female) {
+  const skin = ['#8d5524', '#6b3f1f', '#a86b3c', '#5a3418', '#97602f'][n % 5];
+  const back = ['#c9d8ef', '#dde3ec', '#bfd6e8', '#e6dfd3'][n % 4];
+  const coat = ['#1b2f52', '#243b66', '#14233f'][n % 3];
+  const hair = female
+    ? `<path d="M26 52c-4-24 8-36 22-36s26 12 22 36l-7 2c2-14-3-24-15-24s-17 10-15 24z" fill="#1d1512"/><circle cx="48" cy="17" r="${7 + (n % 3)}" fill="#1d1512"/>`
+    : `<path d="M31 37c0-13 7-19 17-19s17 6 17 19c-4-6-9-9-17-9s-13 3-17 9z" fill="#1d1512"/>`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96"><rect width="96" height="96" fill="${back}"/><path d="M14 96c2-22 16-30 34-30s32 8 34 30z" fill="${coat}"/><path d="M40 68l8 10 8-10z" fill="#eef1f6"/><rect x="42" y="56" width="12" height="14" rx="5" fill="${skin}"/><ellipse cx="48" cy="42" rx="17" ry="20" fill="${skin}"/>${hair}<circle cx="41" cy="43" r="1.8" fill="#14100e"/><circle cx="55" cy="43" r="1.8" fill="#14100e"/><path d="M42 53q6 4 12 0" stroke="#14100e" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
 
 function buildBook() {
   // ---- funds ------------------------------------------------------------------------------------------
@@ -105,12 +120,49 @@ function buildBook() {
     });
   }));
   const at = (i) => members[i];
-  at(2).former = [{ svc: 'NN/8450', until: '2026-08-31', by: 'accountant', approvedBy: 'approver' }];
+  // the members who also sign in
+  Object.entries(USER_MEMBERS).forEach(([username, i]) => {
+    const u = USERS.find((x) => x.username === username);
+    const [first, surname] = u.fullName.split(' ');
+    Object.assign(at(i), { surname, first, other: '', gender: username === 'approver' ? 'Female' : 'Male', email: u.email, phone: u.phone });
+    u.member = at(i).id;
+  });
+  // what payroll may not give shows "N/A"; some have no photo
+  members.forEach((m, i) => {
+    const linked = Object.values(USER_MEMBERS).includes(i);
+    m.photo = i % 5 === 2 ? '' : portrait(i, m.gender === 'Female');
+    if (linked) return;
+    if (i % 11 === 6) m.born = '';
+    if (i % 13 === 8) m.gender = '';
+    if (i % 9 === 4) m.phone = '';
+    if (i % 10 === 7 && i !== 47) m.joined = '';
+  });
+  at(2).former = [{ svc: 'NN/8450', until: '2026-08-31' }];
   at(17).left = '2026-09-30';
   at(40).left = '2026-10-31';
   at(47).joined = '2026-10-01';
   [[0, 'Spouse', 'Chiamaka', 60], [0, 'Son', 'Tobi', 40], [1, 'Spouse', 'Yusuf', 100], [4, 'Mother', 'Hadiza', 50], [4, 'Sister', 'Blessing', 30], [6, 'Spouse', 'Ebere', 100], [13, 'Daughter', 'Adanna', 50], [13, 'Son', 'Chuka', 50], [20, 'Father', 'Bitrus', 100]].forEach(([i, relationship, first, share]) => {
     at(i).beneficiaries.push({ name: `${first} ${at(i).surname}`, relationship, share, phone: `0800000${String(5000 + i * 10 + at(i).beneficiaries.length)}`, address: at(i).address || 'Apapa, Lagos' });
+  });
+
+  // ---- family, from payroll: spouse, children and next of kin ----------------------------------------------
+  const isFemale = (first) => /^(Amara|Fatima|Halima|Ifeoma|Kemi|Maryam|Ngozi|Patience|Ruth|Victoria|Zainab|Aisha|Chika|Grace|Hauwa|Joy|Ladi|Rahila|Sade|Tola|Vera|Wuraola|Zara|Chiamaka|Hadiza|Blessing|Ebere|Adanna)$/.test(first);
+  members.forEach((m, i) => {
+    const named = m.beneficiaries;
+    const first = (b) => b.name.split(' ')[0];
+    const spouse = named.find((b) => b.relationship === 'Spouse');
+    const parents = named.filter((b) => ['Mother', 'Father', 'Sister'].includes(b.relationship));
+    const married = !!spouse || (!parents.length && i % 3 !== 2 && m.cls !== 6);
+    const spouseName = spouse ? spouse.name : married ? `${FIRSTS[(i * 5 + 3) % FIRSTS.length]} ${m.surname}` : '';
+    m.spouse = married ? { name: spouseName, phone: spouse ? spouse.phone : i % 4 === 1 ? '' : `0800000${String(3000 + i)}` } : null;
+    const own = named.filter((b) => ['Son', 'Daughter'].includes(b.relationship)).map((b) => first(b));
+    const more = married ? Array.from({ length: i % 4 }, (_, j) => FIRSTS[(i * 13 + j * 7 + 9) % FIRSTS.length]) : [];
+    m.children = [...new Set([...own, ...(own.length ? [] : more)])].map((name, j) => ({ name: `${name} ${m.surname}`, gender: isFemale(name) ? 'Female' : 'Male', born: (i + j) % 7 === 5 ? '' : `${2009 + ((i * 2 + j * 3) % 13)}-${String(1 + ((i + j * 5) % 12)).padStart(2, '0')}-${String(1 + ((i * 3 + j) % 28)).padStart(2, '0')}` }));
+    const kin = married
+      ? [{ name: spouseName, relationship: 'Spouse', phone: m.spouse.phone, address: m.address }]
+      : parents.length ? parents.map((b) => ({ name: b.name, relationship: b.relationship, phone: b.phone, address: b.address }))
+        : i % 6 === 5 ? [] : [{ name: `${FIRSTS[(i * 9 + 4) % FIRSTS.length]} ${m.surname}`, relationship: i % 2 ? 'Mother' : 'Father', phone: `0800000${String(3500 + i)}`, address: m.address }];
+    m.kin = kin;
   });
 
   // ---- contribution amounts by rank, each set taking effect from a month --------------------------------
@@ -207,6 +259,8 @@ function buildBook() {
   addDoc('NVP', 'journal', '2026-12-18', 'JV-ADJ-12', 'Move a sundry receipt to other income', [dr('2210-0001', K('15000.00')), cr('4090-0001', K('15000.00'))], { status: 'waiting', enteredBy: 'admin' });
   addDoc('NVP', 'journal', '2026-12-21', 'TR-1221', 'Transfer from the NHQ trustee account', [dr('1010-0001', K('250000.00')), cr('1020-0001', K('200000.00'))], { status: 'draft' });
   addDoc('NVP', 'journal', '2026-12-22', 'Reversal of VCH-1211', 'Reversal of office supplies paid twice', [cr('5020-0002', K('36750.00')), dr('1010-0001', K('36750.00'))], { status: 'waiting', reversalOf: supplies.id, reason: 'The same invoice was already paid from the cash float.' });
+  // about the approver's own member account: the approver may not approve it
+  addDoc('NVP', 'journal', '2026-12-23', 'JV-MEM-12', 'Move a contribution credited to the wrong member', [dr(memberAcct('2110', 6), K('6000.00')), cr(memberAcct('2110', 7), K('6000.00'))], { status: 'waiting' });
   addDoc('DPF', 'receipt', '2026-12-07', 'BA-DPF-12', 'Interest on deposit', [dr('1010-0002', K('22140.00')), cr('4010-0001', K('22140.00'))]);
   addDoc('WLF', 'payment', '2026-12-09', 'DMB-CHG-12', 'Bank charges for the month', [dr('5010-0001', K('1312.75')), cr('1010-0003', K('1312.75'))]);
 
@@ -286,7 +340,6 @@ function buildBook() {
   })));
 
   const book = { funds, fundRates, bsLines, mains, accounts, members, rates, loans, docs, payCodes, batches, counters, claims: [], openings: {}, periods: {}, monthEnd: {} };
-  book.serviceChanges = [{ id: 1, member: 11, from: 'NN/9011', to: 'NN/8711', reason: 'Payroll has given a new number.', status: 'waiting', enteredBy: 'accountant', on: '2026-12-21' }];
 
   // ---- the helpers every screen reads through -------------------------------------------------------------
   book.fund = (id) => funds.find((f) => f.id === id);
@@ -332,7 +385,42 @@ function buildBook() {
   const l19 = corrected.lines.find((l) => l.svc === 'NN/9020' && l.code === 'PL501');
   corrected.correction = { on: '2026-12-05', package: 'PKG-202611-3B', changes: [{ svc: l18.svc, name: l18.name, code: l18.code, was: l18.amount, now: l18.amount + K('250.00') }, { svc: l19.svc, name: l19.name, code: l19.code, was: l19.amount, now: 0n }] };
   batches.find((b) => b.period === '202611' && b.cls === 6 && b.source === 'navy').withdrawn = { on: '2026-12-07', reason: 'Payroll withdrew the published month to correct it.' };
+  refreshFromPayroll(book, at);
   return book;
+}
+
+// ---- members, as the last refresh from payroll left them ------------------------------------------------
+function refreshFromPayroll(book, at) {
+  // payroll gave one member a new number: the copy follows it and keeps the former one
+  Object.assign(at(10), { former: [{ svc: at(10).svc, until: '2026-12-28' }], svc: 'NN/8711' });
+  // and one person new to payroll, who starts in January
+  const added = {
+    id: book.members.length + 1, svc: 'NN/9049', former: [], surname: 'Okonkwo', first: 'Adaobi', other: '', rank: 'OS', cls: 6, source: 'navy', gender: 'Female', born: '', joined: '2027-01-01', left: '',
+    phone: '', email: '', address: '', bank: '', account: '', photo: '', dpf: true, beneficiaries: [], spouse: null, children: [], kin: [],
+  };
+  book.members.push(added);
+  book.refresh = {
+    on: '28/12/2026 06:00', by: 'Daily job',
+    added: [{ member: added.id }],
+    changed: [
+      { member: 6, what: 'Account Number', was: '1000021188', now: at(5).account },
+      { member: 10, what: 'Phone', was: '0800000077', now: at(9).phone },
+      { member: 22, what: 'Address', was: '', now: at(21).address },
+    ],
+    left: [{ member: 41, date: at(40).left }],
+    renumbered: [{ member: 11, from: 'NN/9011', to: 'NN/8711' }],
+    // a number that is gone, and a new record that may or may not be the same person: never guessed
+    settle: [{ member: 39, status: 'open', record: { svc: 'NN/9539', surname: at(38).surname, first: at(38).first, born: at(38).born, rank: at(38).rank, cls: at(38).cls } }],
+    runs: [
+      ['28/12/2026 06:00', 'Daily job', 1, 3, 1, 1, 1, ''],
+      ['27/12/2026 06:00', 'Daily job', 0, 0, 0, 0, 0, ''],
+      ['26/12/2026 06:00', 'Daily job', 0, 0, 0, 0, 0, 'Payroll could not be reached. Nothing was changed.'],
+      ['21/12/2026 14:12', 'Ibrahim Danjuma', 0, 2, 0, 0, 0, ''],
+    ],
+  };
+  // children in the school: from payroll's list, or entered when payroll does not have them
+  const child = (id, i, from) => ({ id, member: at(i).id, name: at(i).children[from].name, gender: at(i).children[from].gender, born: at(i).children[from].born, source: 'payroll' });
+  book.students = [child(1, 0, 0), child(2, 13, 0), child(3, 13, 1), child(4, 6, 0), { id: 5, member: at(1).id, name: `Halima ${at(1).surname}`, gender: 'Female', born: '2015-03-09', source: 'entered' }];
 }
 
 // ---- payroll: what a month's lines are, and what posting it would write ----------------------------------

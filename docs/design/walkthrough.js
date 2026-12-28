@@ -5,7 +5,8 @@
  * Walks through the design demo (demo.html, opened from the disk) with the Playwright installed on the machine:
  *
  *   npm run demo:build
- *   NODE_PATH=$(npm root -g) node docs/design/walkthrough.js
+ *   NODE_PATH=$(npm root -g) node docs/design/walkthrough.js            (1, 2 and 4 below)
+ *   NODE_PATH=$(npm root -g) node docs/design/walkthrough.js buttons    (3: every button)
  *
  * 1. Every page at 1440 and 390 px, light and dark: a heading, nothing scrolling sideways, nothing half filled in.
  * 2. Every page in its empty, loading, error and not-allowed states.
@@ -14,7 +15,8 @@
  *    drawn.
  * 4. The flows that carry the rules: the second person, Confirm It Is You, reversal, taking a payroll month in,
  *    the uploads, the printouts.
- * Any browser error fails it. SHOTS=<dir> saves a picture of each page. It must finish within five minutes.
+ * Any browser error fails it. SHOTS=<dir> saves a picture of each page. It is in two runs so that each one
+ * finishes within five minutes.
  */
 const fs = require('fs');
 const path = require('path');
@@ -35,7 +37,7 @@ const december = (source, cls) => batch((x) => x.period === '202612' && x.source
 const ROUTES = [
   'dashboard',
   ...['documents', 'chart', 'history', 'trial-balance', 'opening', 'month-end', 'year-end', 'funds'].map((s) => `accounts/${s}`),
-  'members', 'members/2', 'members/18',
+  'members', 'members/1', 'members/2', 'members/18', 'members/refresh', 'profile',
   ...['monthly', 'discrepancies', 'rates'].map((s) => `contributions/${s}`),
   'payroll/months', 'payroll/codes',
   `payroll/batch/${december('navy', 1)}`, `payroll/batch/${december('navy', 2)}`, `payroll/batch/${december('navy', 3)}`, `payroll/batch/${december('ippis', 3)}`,
@@ -205,6 +207,23 @@ async function confirmIt(tab) {
   await tab.page.fill('#confirm-value', 'anything');
   await act(tab, 'confirm-go');
 }
+// sign out and in as someone else, keeping what has been done so far
+async function signInAgain(tab, user, route) {
+  await act(tab, 'account');
+  await act(tab, 'sign-out');
+  await tab.page.fill('#username', user);
+  await tab.page.fill('#password', 'anything');
+  await tab.page.locator('#password').press('Enter');
+  await tab.page.evaluate((route) => { location.hash = `#${route}`; }, route);
+  await tab.page.waitForSelector('#view h1');
+}
+// the month is chosen in the app's own drop-down
+const chooseMonth = async (tab, key, month) => {
+  const box = `#view [data-ui="${key}"]`;
+  await press(tab.page, `${box} input[role="combobox"]`);
+  await press(tab.page, `.cdd-open .custom-dropdown-item:has-text("${month}")`); // the list is drawn outside the page
+  await tab.page.waitForTimeout(100);
+};
 const docId = (status, by) => BOOK.docs.find((d) => d.status === status && d.fund === 'NVP' && (!by || d.enteredBy === by)).id;
 
 async function flows(browser) {
@@ -261,15 +280,14 @@ async function flows(browser) {
   // a posted document is reversed, never edited
   const posted = BOOK.docs.find((d) => d.ref === 'VCH-1020' && d.fund === 'NVP').id;
   await go(tab, 'accounts/documents', 'accountant');
-  await page.evaluate(() => { state.ui.docMonth = '202610'; render(); }).catch(() => {});
-  if (await page.locator(`[data-act="doc-open"][data-id="${posted}"]`).count()) {
-    await act(tab, 'doc-open', `[data-id="${posted}"]`);
-    check(await page.locator('#dialog [data-act="doc-edit"]').count() === 0, 'a posted document cannot be edited');
-    await act(tab, 'doc-reverse');
-    await page.fill('#dialog textarea', 'Paid twice');
-    await act(tab, 'doc-reverse-go');
-    await toasted(tab, /approval/i, 'a reversal is sent for approval');
-  }
+  await chooseMonth(tab, 'docMonth', 'October 2026');
+  await act(tab, 'doc-open', `[data-id="${posted}"]`);
+  check(await page.locator('#dialog [data-act="doc-edit"]').count() === 0, 'a posted document cannot be edited');
+  await act(tab, 'doc-reverse');
+  await page.fill('#dialog [name="rev-reason"]', 'Paid twice');
+  await act(tab, 'doc-reverse-go');
+  await confirmIt(tab);
+  await toasted(tab, /approval/i, 'a reversal is sent for approval');
 
   // payroll: take a month in, give IPPIS its total, send, approve and post by a second person
   await go(tab, 'payroll/months', 'accountant');
@@ -295,6 +313,24 @@ async function flows(browser) {
   await act(tab, 'ask-go');
   await confirmIt(tab);
   await view(tab, /Reversal sent|Approve Reversal|another person/i, 'the reversal of a payroll month waits for a second person');
+
+  // the second person approves the reversal, and the month can be taken in again
+  const changed = batch((x) => x.correction);
+  await go(tab, `payroll/batch/${changed}`, 'accountant');
+  await act(tab, 'batch-reverse');
+  await page.fill('#dialog textarea', 'Payroll corrected the month');
+  await act(tab, 'ask-go');
+  await confirmIt(tab);
+  await signInAgain(tab, 'approver', `payroll/batch/${changed}`);
+  await act(tab, 'batch-rev-approve');
+  await confirmIt(tab);
+  await signInAgain(tab, 'accountant', 'payroll/months');
+  await chooseMonth(tab, 'payMonth', 'November 2026');
+  check(await page.locator(`#view [data-act="batch-take"][data-id="${changed}"]`).count() === 1, 'a reversed payroll month can be taken in again');
+  await act(tab, 'batch-take', `[data-id="${changed}"]`);
+  await act(tab, 'ask-go');
+  await page.waitForSelector('#view [data-act="batch-send"]');
+  await view(tab, /Being Checked/, 'and it is taken in again');
 
   // month-end says what blocks closing
   await go(tab, 'accounts/month-end', 'accountant');
@@ -346,12 +382,109 @@ async function flows(browser) {
   await tab.context.close();
 }
 
+// members are read from payroll, linked to everything that points at them, and to their user account
+async function people(browser) {
+  const tab = await open(browser, 'desktop');
+  const { page } = tab;
+
+  for (const route of ['members', 'members/2']) {
+    await go(tab, route, 'admin');
+    const names = await page.locator('#view button, #view a').allInnerTexts();
+    check(!names.some((t) => /^\s*(Add|Edit|Upload|Record|Change) .*(Member|Leaving|Number)/i.test(t)), `${route}: nobody can add or change a member, the Administrator included`, names.join(', '));
+  }
+  await view(tab, /From payroll, refreshed 28\/12\/2026 06:00/, 'a record says when it was refreshed from payroll');
+  for (const label of ['Accounts', 'Contributions', 'Loans', 'Claims', 'NAVIP', 'Documents', 'Children in School', 'User Account']) await view(tab, new RegExp(label), `the record links to ${label}`);
+  await act(tab, 'intab', '[data-to="family"]');
+  await view(tab, /Spouse[\s\S]*Next of Kin/, 'the family is shown from payroll');
+
+  await go(tab, 'members/refresh', 'admin');
+  await view(tab, /Added[\s\S]*Changed[\s\S]*Left[\s\S]*Renumbered[\s\S]*To Settle/i, 'the last refresh says what it did');
+  await act(tab, 'settle-open');
+  await act(tab, 'settle-go');
+  await dialog(tab, /give the reason/i, 'settling wants a choice and a reason');
+  await page.locator('#dialog [name="settle"]').first().check();
+  await page.fill('#dialog [name="reason"]', 'Same person, seen in payroll');
+  await act(tab, 'settle-go');
+  await confirmIt(tab);
+  await view(tab, /Nothing to Settle/, 'the number is settled');
+  await act(tab, 'refresh-now');
+  await act(tab, 'ask-go');
+  await page.waitForTimeout(1500);
+  await view(tab, /by you|started by|Last run/i, 'payroll can be read again on demand');
+
+  await go(tab, 'members/7', 'admin');
+  await act(tab, 'intab', '[data-to="school"]');
+  await act(tab, 'parent-picker');
+  await dialog(tab, /From payroll[\s\S]*A child payroll does not have/, 'the picker offers the children payroll has, or one it does not');
+  await page.locator('#dialog [name="child"]').first().check();
+  await act(tab, 'parent-save');
+  await view(tab, /From Payroll/, 'the child is in the school');
+  await go(tab, 'school', 'admin');
+  await act(tab, 'parent-picker');
+  await act(tab, 'parent-kind', '[data-to="civilian"]');
+  await dialog(tab, /Relationship/, 'a civilian parent or guardian is entered');
+
+  // one member, one account; name and photo come from the member
+  await go(tab, 'admin/users', 'admin');
+  await act(tab, 'user-open', '[data-id="school"]');
+  await act(tab, 'user-edit');
+  const pickMember = async (svc) => {
+    await page.locator('#dialog [data-pick-input]').first().fill(svc);
+    await press(page, `#dialog [data-act="pick"][data-title^="${svc}"]`);
+    await page.waitForTimeout(100);
+  };
+  await pickMember('NN/9006');
+  await dialog(tab, /already has the account approver/, 'a member with an account cannot be linked to a second one');
+  await pickMember('NN/9001');
+  await dialog(tab, /Name and photo come from the member/, 'the name and photo come from the member');
+  await act(tab, 'user-save');
+  await view(tab, /NN\/9001/, 'the account shows its member');
+
+  // seeing one's own record never lets one approve anything about oneself
+  await go(tab, 'members/6', 'approver');
+  await view(tab, /cannot approve anything about yourself/, 'own record: says so');
+  const own = BOOK.docs.find((d) => d.ref === 'JV-MEM-12');
+  await go(tab, 'accounts/documents', 'approver');
+  await act(tab, 'doc-open', `[data-id="${own.id}"]`);
+  await dialog(tab, /your own member record, so another person must approve/i, 'a document about yourself: says why it cannot be approved');
+  check(await page.locator('#dialog [data-act="doc-approve"]:not([disabled])').count() === 0, 'a document about yourself cannot be approved');
+
+  // My Profile
+  await go(tab, 'dashboard', 'approver');
+  await act(tab, 'account');
+  await act(tab, 'profile');
+  await view(tab, /Your photo comes from your member record/, 'a linked account shows the payroll photo');
+  await go(tab, 'profile', 'admin');
+  await act(tab, 'photo-upload');
+  await act(tab, 'photo-file', '[data-file="bad"]');
+  await dialog(tab, /not a picture/, 'a file that is not a picture is refused');
+  await act(tab, 'photo-file', '[data-file="good"]');
+  await page.locator('#crop-zoom').fill('2');
+  await page.locator('#crop-area').press('ArrowLeft');
+  await act(tab, 'photo-use');
+  check(await page.locator('#view img[src^="data:image/png"]').count() > 0, 'the cropped photo is shown');
+  await act(tab, 'photo-remove');
+  await act(tab, 'ask-go');
+  check(await page.locator('#view img[src^="data:image/png"]').count() === 0, 'the photo can be removed');
+  await page.fill('#view [name="my-email"]', 'new@example.test');
+  await act(tab, 'profile-save');
+  await confirmIt(tab);
+  await toasted(tab, /Saved/, 'changing the e-mail asks Confirm It Is You');
+  await act(tab, 'codes-new');
+  await confirmIt(tab);
+  await dialog(tab, /Save these now/, 'new recovery codes are shown once');
+  await looksRight(tab, 'people');
+  await tab.context.close();
+}
+
 (async () => {
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
   const browser = await chromium.launch();
   const timer = setTimeout(() => { console.log(`FAIL  still running after ${LIMIT_SECONDS} seconds`); process.exit(1); }, LIMIT_SECONDS * 1000);
   try {
-    for (const [name, part] of [['Every page', pages], ['Empty, loading, error and not allowed', states], ['Flows', flows], ['Every button', everyButton]]) {
+    const runs = process.argv[2] === 'buttons' ? [['Every button', everyButton]]
+      : [['Every page', pages], ['Empty, loading, error and not allowed', states], ['Flows', flows], ['Members, links and My Profile', people]];
+    for (const [name, part] of runs) {
       console.log(name);
       await part(browser);
       console.log(`  done at ${seconds()}s`);

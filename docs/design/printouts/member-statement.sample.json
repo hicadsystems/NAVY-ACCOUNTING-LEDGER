@@ -20,7 +20,7 @@
     },
     {
       "label": "Class",
-      "value": "Commissioned"
+      "value": "Officers"
     },
     {
       "label": "Account",
@@ -101,7 +101,7 @@
       {
         "date": "2026-07-23",
         "no": "PY20260001",
-        "details": "Navy Payroll deductions, Commissioned, July 2026",
+        "details": "Navy Payroll deductions, Officers, July 2026",
         "dr": "",
         "cr": "4000.00",
         "balance": "80,000.00 Cr"
@@ -109,7 +109,7 @@
       {
         "date": "2026-08-23",
         "no": "PY20260010",
-        "details": "Navy Payroll deductions, Commissioned, August 2026",
+        "details": "Navy Payroll deductions, Officers, August 2026",
         "dr": "",
         "cr": "4000.00",
         "balance": "84,000.00 Cr"
@@ -117,7 +117,7 @@
       {
         "date": "2026-09-23",
         "no": "PY20260019",
-        "details": "Navy Payroll deductions, Commissioned, September 2026",
+        "details": "Navy Payroll deductions, Officers, September 2026",
         "dr": "",
         "cr": "4000.00",
         "balance": "88,000.00 Cr"
@@ -125,7 +125,7 @@
       {
         "date": "2026-10-23",
         "no": "PY20260028",
-        "details": "Navy Payroll deductions, Commissioned, October 2026",
+        "details": "Navy Payroll deductions, Officers, October 2026",
         "dr": "",
         "cr": "4000.00",
         "balance": "92,000.00 Cr"
@@ -133,7 +133,7 @@
       {
         "date": "2026-11-23",
         "no": "PY20260037",
-        "details": "Navy Payroll deductions, Commissioned, November 2026",
+        "details": "Navy Payroll deductions, Officers, November 2026",
         "dr": "",
         "cr": "4000.00",
         "balance": "96,000.00 Cr"

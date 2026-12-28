@@ -66,6 +66,12 @@
         "credit": ""
       },
       {
+        "code": "2110-NN/8711",
+        "name": "Danladi Yemi",
+        "debit": "",
+        "credit": "370500.00"
+      },
+      {
         "code": "2110-NN/9001",
         "name": "Abubakar Amara",
         "debit": "",
@@ -97,7 +103,7 @@
       },
       {
         "code": "2110-NN/9006",
-        "name": "Amadi Ladi",
+        "name": "Adebayo Funmilayo",
         "debit": "",
         "credit": "312000.00"
       },
@@ -124,12 +130,6 @@
         "name": "Bassey Patience",
         "debit": "",
         "credit": "272000.00"
-      },
-      {
-        "code": "2110-NN/9011",
-        "name": "Danladi Yemi",
-        "debit": "",
-        "credit": "370500.00"
       },
       {
         "code": "2110-NN/9012",
@@ -163,7 +163,7 @@
       },
       {
         "code": "2110-NN/9017",
-        "name": "Ibe Ruth",
+        "name": "Danjuma Ibrahim",
         "debit": "",
         "credit": "115500.00"
       },
@@ -211,7 +211,7 @@
       },
       {
         "code": "2110-NN/9025",
-        "name": "Musa Aisha",
+        "name": "Okeke Chinedu",
         "debit": "",
         "credit": "83500.00"
       },

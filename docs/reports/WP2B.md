@@ -205,7 +205,45 @@ Each shows the rule the demo uses now. A figure changes if the answer differs.
 
 ## Checks run
 
-To be filled from the final run.
+On a 4-core cloud machine, on this branch:
+
+```
+$ npm run demo:build
+Wrote docs/design/demo.html (1482 KB)
+
+$ node docs/design/check-data.js
+check-data: 4857 checks on 49 members, 153 documents, 54 payroll months
+  NVP: trial balance ₦13,380,202.25 debit, ₦13,380,202.25 credit, 57 accounts
+  DPF: trial balance ₦5,723,995.52 debit, ₦5,723,995.52 credit, 45 accounts
+  WLF: trial balance ₦4,635,500.00 debit, ₦4,635,500.00 credit, 14 accounts
+  CRF: trial balance ₦0.00 debit, ₦0.00 credit, 0 accounts
+check-data: every figure agrees
+
+$ npm run check
+check: 480 files, no problems
+
+$ NODE_ENV=development npm run printouts:render
+(22 of 22 printed "ok")
+
+$ NODE_PATH=$(npm root -g) node docs/design/walkthrough.js all
+walkthrough all: 24 of 24 runs passed, 604 seconds
+```
+
+14,359 checks, none failed. That was four runs at a time: the longest run took 189 seconds (loans as
+Administrator; 95 seconds alone), flows 42 and 49 seconds, pages 107.
+
+**The walkthrough was rebuilt.** As first split, each run drove up to four tabs, and starting thirteen or five
+of them together took them past five minutes. Now a run is one tab (one part of the system, one person, one
+width), and `all` starts as many as the machine has cores. Starting all 24 at once by hand was not tried and
+would probably pass five minutes on a 4-core machine.
+
+`main` moved while this was built (My Profile). Merging it into a throwaway copy was clean, and there the demo
+built, `check-data.js`, `npm run check`, and the `flows`, `flows-benefits` and `pages` runs passed. The
+`buttons` and `states` runs were not repeated on the merged copy.
+
+Looked at by eye: the new pages at 1440 and 390 px, light and dark, a sample of dialogs, the previews, and page
+one of the new PDFs. That found wrapped figures on two printouts and a squeezed notice on the phone; all three
+are fixed.
 
 ## What was not checked
 

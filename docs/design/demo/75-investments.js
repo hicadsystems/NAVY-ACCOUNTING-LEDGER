@@ -53,7 +53,7 @@ function viewInvestments() {
 }
 function eventRow(e) {
   const i = invById(e.investment);
-  return `<div class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 last:border-0"><span class="min-w-0 flex-1"><b class="block text-sm font-semibold">${esc(EVENT_NAME[e.kind])} · ${esc(invName(i))}</b><span class="block text-xs text-muted-foreground">${esc(i.voucher)} · ${naira(i.amount)}${e.interest ? ` · interest ${naira(e.interest)}` : ''} · entered by ${esc(userName(e.enteredBy))} on ${dmy(e.enteredOn)}</span></span>
+  return `<div class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 last:border-0"><span class="min-w-0 flex-1 basis-48"><b class="block text-sm font-semibold">${esc(EVENT_NAME[e.kind])} · ${esc(invName(i))}</b><span class="block text-xs text-muted-foreground">${esc(i.voucher)} · ${naira(i.amount)}${e.interest ? ` · interest ${naira(e.interest)}` : ''} · entered by ${esc(userName(e.enteredBy))} on ${dmy(e.enteredOn)}</span></span>
     <span class="flex flex-wrap gap-2">${b('See', 'outline', `data-act="iv-open" data-id="${i.id}"`, 'eye')}${ownEntry(e) ? '<span class="self-center text-xs text-warning">Another person must approve it.</span>' : ''}${decide('investments.register', e, false, `data-act="ive-approve" data-id="${e.id}"`, `data-act="ive-reject" data-id="${e.id}"`)}</span></div>`;
 }
 

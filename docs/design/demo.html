@@ -1853,6 +1853,7 @@ return b}function i(a){var b=a.value;if("StringLiteral"===a.type&&"string"!=type
  *   parse('1,250.00')                    125000n     text to kobo
  *   toDecimal(125000n)                   '1250.00'   kobo to the database and JSON
  *   format(125000n)                      '₦1,250.00' kobo to a printout or a message
+ *   sided(-125000n)                      '1,250.00 Cr'  a balance as it is read: how much, and on which side
  *   add(a, b, c)  subtract(a, b)         kobo
  *   compare(a, b)                        -1, 0 or 1
  *   multiply(100000n, '0.075', 'half-up')  7500n     kobo times a rate, the rounding named every time
@@ -1908,6 +1909,12 @@ function format(kobo, { symbol = true } = {}) {
   const [naira, part] = toDecimal(absolute(check(kobo))).split('.');
   const grouped = naira.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return `${kobo < 0n ? '-' : ''}${symbol ? '₦' : ''}${grouped}.${part}`;
+}
+
+/** A balance (debits less credits) as it is read: '1,250.00 Dr', '1,250.00 Cr', and '0.00' when it is nil. */
+function sided(kobo) {
+  const text = format(absolute(check(kobo)), { symbol: false });
+  return kobo === 0n ? text : `${text} ${kobo < 0n ? 'Cr' : 'Dr'}`;
 }
 
 /** The total of any number of amounts (none is zero). */
@@ -1980,6 +1987,7 @@ module.exports = {
   parse,
   toDecimal,
   format,
+  sided,
   add,
   subtract,
   compare,
@@ -1999,6 +2007,8 @@ module.exports = {
  *   previous('202601')   '202512'
  *   compare(a, b)        -1, 0 or 1
  *   label('202612')      'December 2026'
+ *   firstDay('202612')   '2026-12-01'
+ *   lastDay('202612')    '2026-12-31'
  */
 const CODE = /^([1-9]\d{3})(0[1-9]|1[0-2])$/;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -2038,7 +2048,18 @@ function label(value) {
   return `${MONTHS[month - 1]} ${year}`;
 }
 
-module.exports = { PeriodError, parse, next, previous, compare, label };
+function firstDay(value) {
+  const { code } = parse(value);
+  return `${code.slice(0, 4)}-${code.slice(4)}-01`;
+}
+
+function lastDay(value) {
+  const { year, month } = parse(value);
+  // day 0 of the next month
+  return new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+}
+
+module.exports = { PeriodError, parse, next, previous, compare, label, firstDay, lastDay };
 
   return module.exports; })();
   // the made-up books, their sums and the printout data (docs/design/demo)
@@ -2812,7 +2833,7 @@ function seedSchool(book) {
   const classes = [...[1, 2, 3, 4, 5, 6].map((n) => ({ name: `Primary ${n}`, type: 'Primary', order: n })), ...['JSS 1', 'JSS 2', 'JSS 3', 'SS 1', 'SS 2', 'SS 3'].map((name, i) => ({ name, type: 'Secondary', order: i + 1 }))].map((c, i) => ({ ...c, id: i + 1, active: true }));
 
   // ---- school fees: session, term, category, parent's status, day or boarding ------------------------------
-  const FEES = { Primary: { Rating: ['25000', '62000'], Officer: ['30000', '75000'], Civilian: ['42000', '98000'] }, Secondary: { Rating: ['35000', '90000'], Officer: ['45000', '110000'], Civilian: ['62000', '140000'] } };
+  const FEES = { Primary: { 'Ratings': ['25000', '62000'], 'Officers': ['30000', '75000'], 'Civilians': ['42000', '98000'] }, Secondary: { 'Ratings': ['35000', '90000'], 'Officers': ['45000', '110000'], 'Civilians': ['62000', '140000'] } };
   const fees = [];
   [['2026/2027', 'First Term', '2026-08-18'], ['2026/2027', 'Second Term', '2026-12-10']].forEach(([session, term, on]) => Object.entries(FEES).forEach(([category, by_]) => Object.entries(by_).forEach(([parentStatus, amounts]) => ['Day', 'Boarding'].forEach((boarding, k) => {
     fees.push({ id: fees.length + 1, session, term, category, parentStatus, boarding, amount: K(amounts[k]), enteredBy: by, enteredOn: on });
@@ -2906,7 +2927,7 @@ function seedSchool(book) {
         const parts = text.replace(/\./g, '').split(' ').filter((w) => !['Mr', 'MRS', 'Alhaji'].includes(w) && w.length > 1);
         const surname = [0, 3].includes(oldCount) ? parts[0] : oldCount === 4 ? 'Eneh' : parts[parts.length - 1];
         oldCount += 1;
-        const s = student({ ...more, surname: surname[0] + surname.slice(1).toLowerCase(), first, gender: girl ? 'Female' : 'Male', oldParent: text, oldStatus: oldCount % 2 ? 'Rating' : 'Civilian' });
+        const s = student({ ...more, surname: surname[0] + surname.slice(1).toLowerCase(), first, gender: girl ? 'Female' : 'Male', oldParent: text, oldStatus: oldCount % 2 ? 'Ratings' : 'Civilians' });
         s.guardian = guardian(FAMILIES[(n + 4) % FAMILIES.length], BOYS[n % 16], 'Uncle');
       } else if (kind === 'civilian') {
         const family = FAMILIES[n % FAMILIES.length];
@@ -2928,8 +2949,8 @@ function seedSchool(book) {
     }
   });
   // the Approving Officer's own child, so that the screens show what they may not approve
-  const officer = USERS.find((u) => u.username === 'approver').member;
-  const theirs = memberChild(officer - 1, null, { school: 11, first: 'Tobi', born: '2017-05-14' });
+  const approverMember = USERS.find((u) => u.username === 'approver').member;
+  const theirs = memberChild(approverMember - 1, null, { school: 11, first: 'Tobi', born: '2017-05-14' });
   // and those who have left
   const FORMER = [[1, 'Graduated', '2026-07-24'], [1, 'Graduated', '2026-07-24'], [3, 'Graduated', '2026-07-24'], [9, 'Graduated', '2026-07-24'], [9, 'Suspended', '2026-05-12'], [2, 'Absconded', '2026-06-03'], [11, 'Graduated', '2026-07-24'], [4, 'Expelled', '2026-02-17'], [10, 'Death', '2026-03-30']];
   FORMER.forEach(([schoolId, reason, exit], k) => {
@@ -4095,8 +4116,8 @@ function ageOf(s) {
   return String(years);
 }
 
-/** A member's category as a parent: Officer or Rating, from the payroll class. */
-const memberParentStatus = (m) => (m.cls === 1 ? 'Officer' : 'Rating');
+/** A member's category as a parent, from the payroll class. */
+const memberParentStatus = (m) => (m.cls === 1 ? 'Officers' : 'Ratings');
 
 /** Who a student's parent is. A member's details are payroll's; a civilian's are entered here. */
 function parentOf(book, s) {
@@ -4106,7 +4127,7 @@ function parentOf(book, s) {
   }
   if (s.civilian) {
     const g = civilianById(book, s.civilian);
-    return { kind: 'civilian', name: civilianName(g), status: 'Civilian', phone: g.phone, email: g.email, address: g.address, record: g };
+    return { kind: 'civilian', name: civilianName(g), status: 'Civilians', phone: g.phone, email: g.email, address: g.address, record: g };
   }
   return { kind: s.oldParent ? 'old' : 'none', name: s.oldParent || '', status: s.oldStatus || '', phone: '', email: '', address: '' };
 }
@@ -4133,13 +4154,13 @@ function termAfter(t) {
 const feeRow = (book, session, term, category, parentStatus, boarding) => book.school.fees.find((f) => f.session === session && f.term === term && f.category === category && f.parentStatus === parentStatus && f.boarding === boarding);
 function feeFor(book, s, session, term) {
   const school = schoolById(book, s.school);
-  const row = feeRow(book, session, term, school.type, parentOf(book, s).status || 'Civilian', s.boarding);
+  const row = feeRow(book, session, term, school.type, parentOf(book, s).status || 'Civilians', s.boarding);
   return row ? row.amount : null;
 }
 // the combinations a term has no fee for
 function missingFees(book, session, term) {
   const out = [];
-  ['Primary', 'Secondary'].forEach((category) => ['Rating', 'Officer', 'Civilian'].forEach((ps) => ['Day', 'Boarding'].forEach((boarding) => {
+  ['Primary', 'Secondary'].forEach((category) => ['Ratings', 'Officers', 'Civilians'].forEach((ps) => ['Day', 'Boarding'].forEach((boarding) => {
     if (!feeRow(book, session, term, category, ps, boarding)) out.push({ category, parentStatus: ps, boarding });
   })));
   return out;
@@ -7443,7 +7464,7 @@ function studentForm(error = '') {
   const lockedAttr = locked ? 'disabled' : '';
   const classes = [...BOOK.school.classes].sort((a, c) => a.type.localeCompare(c.type) || a.order - c.order);
   const level = v.cls ? classById(BOOK, v.cls).type : '';
-  const parentStatus = sForm.kind === 'civilian' ? 'Civilian' : m ? memberParentStatus(m) : '';
+  const parentStatus = sForm.kind === 'civilian' ? 'Civilians' : m ? memberParentStatus(m) : '';
   const body = `<form class="space-y-5" novalidate>${error ? warnLine(error, 'error') : ''}
     ${grid(text('Registration Number *', 'reg', s ? 'disabled' : '') + text('Surname *', 'surname') + text('First Name *', 'first', lockedAttr) + text('Middle Name', 'other', '', { optional: true }))}
     <fieldset class="space-y-3 rounded-card border border-border p-3"><legend class="px-1 text-sm font-semibold">Parent</legend><div class="flex max-w-md gap-1 rounded-ctl bg-muted p-1">${seg('member', 'A Member')}${seg('civilian', 'A Civilian')}</div>${parent}</fieldset>
@@ -7529,8 +7550,8 @@ function statusForm(s, error = '', v = { date: dmy(TODAY), reason: '' }) {
 // ---- upload students, the old file's columns ------------------------------------------------------------
 const STUDENT_COLUMNS = ['Reg_Number', 'Surname', 'FirstName', 'MiddleName', 'Sex', 'Age', 'ClassCategory', 'ParentalStatus', 'School', 'CommencementDate', 'Class', 'PhoneNumber', 'Email'];
 const STUDENT_FILES = {
-  good: ['new-students-january.xlsx', [['SWS-2001', 'Bello', 'Amaka', '', 'F', '7', '', 'CIVILIAN', 'NNPS Onne', '11/01/2027', 'Primary 2', '', ''], ['SWS-2002', 'Coker', 'Femi', 'Ola', 'M', '12', 'Science', 'RATING', 'NNSS Okura', '11/01/2027', 'JSS 2', '08000007801', ''], ['SWS-2003', 'Essien', 'Nneka', '', 'F', '9', '', 'OFFICER', 'NNPS Borikiri', '11/01/2027', 'Primary 4', '', '']]],
-  bad: ['new-students-with-mistakes.xlsx', [['SWS-2004', 'Falana', 'Tayo', '', '', '8', '', 'CIVILIAN', 'NNPS Onne', '11/01/2027', 'Primary 3', '', ''], ['SWS-1001', 'Anozie', 'Gift', '', 'F', '13', '', 'RATING', 'NNSS Kuje', '11/01/2027', 'JSS 3', '', ''], ['SWS-2005', 'Dakuku', 'Sola', '', 'M', 'ten', '', 'RATING', 'NNPS Onitsha', '11/01/2027', 'Primary 5', '', ''], ['SWS-2006', 'Oko', 'Bisi', '', 'F', '14', '', 'SEAMAN', 'NNSS Ojo', '31/02/2027', 'Primary 6', '', ''], ['SWS-2006', 'Oko', 'Bisi', '', 'F', '14', '', 'RATING', 'NNSS Ojo', '11/01/2027', 'SS 1', '', '']]],
+  good: ['new-students-january.xlsx', [['SWS-2001', 'Bello', 'Amaka', '', 'F', '7', '', 'Civilians', 'NNPS Onne', '11/01/2027', 'Primary 2', '', ''], ['SWS-2002', 'Coker', 'Femi', 'Ola', 'M', '12', 'Science', 'Ratings', 'NNSS Okura', '11/01/2027', 'JSS 2', '08000007801', ''], ['SWS-2003', 'Essien', 'Nneka', '', 'F', '9', '', 'Officers', 'NNPS Borikiri', '11/01/2027', 'Primary 4', '', '']]],
+  bad: ['new-students-with-mistakes.xlsx', [['SWS-2004', 'Falana', 'Tayo', '', '', '8', '', 'Civilians', 'NNPS Onne', '11/01/2027', 'Primary 3', '', ''], ['SWS-1001', 'Anozie', 'Gift', '', 'F', '13', '', 'Ratings', 'NNSS Kuje', '11/01/2027', 'JSS 3', '', ''], ['SWS-2005', 'Dakuku', 'Sola', '', 'M', 'ten', '', 'Ratings', 'NNPS Onitsha', '11/01/2027', 'Primary 5', '', ''], ['SWS-2006', 'Oko', 'Bisi', '', 'F', '14', '', 'SEAMAN', 'NNSS Ojo', '31/02/2027', 'Primary 6', '', ''], ['SWS-2006', 'Oko', 'Bisi', '', 'F', '14', '', 'Ratings', 'NNSS Ojo', '11/01/2027', 'SS 1', '', '']]],
 };
 function readStudentFile(key) {
   const [name, raw] = STUDENT_FILES[key];
@@ -7543,14 +7564,17 @@ function readStudentFile(key) {
     if (!reg || !surname || !first) errors.push('Registration number, surname and first name are needed.');
     if (!['M', 'F'].includes(sex)) errors.push('Sex must be M or F.');
     if (!/^\d{1,2}$/.test(age)) errors.push('Age is not a number.');
-    if (!['RATING', 'OFFICER', 'CIVILIAN'].includes(status)) errors.push('Parental status must be RATING, OFFICER or CIVILIAN.');
+    // one or many, in any case: the old file writes one (RATING), the payroll classes many
+    const one = (x) => x.toUpperCase().replace(/S$/, '');
+    const parentStatus = PARENT_STATUSES.find((x) => one(x) === one(status));
+    if (!parentStatus) errors.push(`Parental status must be one of ${PARENT_STATUSES.join(', ')}.`);
     if (!school) errors.push(`No school is called ${schoolName}.`);
     else if (!grade) errors.push(`${cls} is not a class of a ${school.type.toLowerCase()} school.`);
     if (!dmyToIso(date)) errors.push('The date is not a date.');
     if (studentByReg(BOOK, reg)) errors.push('This registration number is already used.');
     if (seen.has(reg)) errors.push('The registration number is twice in the file.');
     seen.add(reg);
-    return { line: i + 2, reg, surname, first, other, gender: sex === 'F' ? 'Female' : 'Male', age, category, status, school, schoolName, grade, cls, date: dmyToIso(date), phone, email, errors };
+    return { line: i + 2, reg, surname, first, other, gender: sex === 'F' ? 'Female' : 'Male', age, category, status: parentStatus || status, school, schoolName, grade, cls, date: dmyToIso(date), phone, email, errors };
   });
   return { key, name, rows, bad: rows.filter((r) => r.errors.length) };
 }
@@ -7716,7 +7740,7 @@ Object.assign(PART_ACT, {
     if (result.bad.length) return;
     result.rows.forEach((r) => BOOK.school.students.push({
       id: BOOK.school.students.length + 1, reg: r.reg, surname: r.surname, first: r.first, other: r.other, gender: r.gender, born: '', age: r.age, email: r.email, phone: r.phone, school: r.school.id, cls: r.grade.id, category: r.category, boarding: 'Day',
-      status: 'active', enrolled: r.date, exit: '', exitReason: '', member: 0, civilian: 0, oldParent: '', oldStatus: r.status[0] + r.status.slice(1).toLowerCase(), source: 'entered', name: `${r.first} ${r.surname}`, guardian: 0, history: [{ on: TODAY, by: ME.username, what: 'Enrolled', reason: `From ${result.name}` }],
+      status: 'active', enrolled: r.date, exit: '', exitReason: '', member: 0, civilian: 0, oldParent: '', oldStatus: r.status, source: 'entered', name: `${r.first} ${r.surname}`, guardian: 0, history: [{ on: TODAY, by: ME.username, what: 'Enrolled', reason: `From ${result.name}` }],
     }));
     changed(`${countOf(result.rows.length, 'student')} saved. Link their parents in Static Table, To Link.`);
   },
@@ -7754,7 +7778,7 @@ function pickChild(value) {
  */
 const usedSchool = (id) => BOOK.school.students.some((s) => s.school === id) || BOOK.school.charges.some((c) => c.school === id);
 const FEE_CATEGORIES = ['Primary', 'Secondary'];
-const PARENT_STATUSES = ['Rating', 'Officer', 'Civilian'];
+const PARENT_STATUSES = ['Ratings', 'Officers', 'Civilians'];
 
 function viewSchoolSetup() {
   const waiting = rowsOr(BOOK.school.settings.filter((x) => x.status === 'waiting'));
@@ -8983,7 +9007,7 @@ function viewSchoolReports() {
     .map(([label, route_, key]) => tabLink(`${route_}:${key}`, label, btn.outline)).join('');
   return pageHeader('School Reports', 'On the screen, on paper and in Excel', actions) + inTabs('schRepTab', tabs) + body
     + `<div class="mt-5"><h2 class="mb-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">Printed From Their Own Pages</h2><div class="flex flex-wrap gap-2">${more}</div></div>`
-    + `<div class="mt-4">${openRule('S12, S17', 'The old printouts carry no signature lines, so none are printed. Which lists need signing, and by which officers, is not known.')}</div>`;
+    + `<div class="mt-4">${openRule('S12, S17', 'The old printouts carry no signature lines, so none are printed. Which lists need signing, and by whom, is not known.')}</div>`;
 }
 
 const rollFilters = () => ({ school: state.ui.schRollSchool || '', cls: state.ui.schRollClass || '', status: state.ui.schRollStatus || '', parentStatus: state.ui.schRollParent || '', sort: state.ui.schRollSort || 'name' });

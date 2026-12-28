@@ -128,7 +128,7 @@ function studentForm(error = '') {
   const lockedAttr = locked ? 'disabled' : '';
   const classes = [...BOOK.school.classes].sort((a, c) => a.type.localeCompare(c.type) || a.order - c.order);
   const level = v.cls ? classById(BOOK, v.cls).type : '';
-  const parentStatus = sForm.kind === 'civilian' ? 'Civilian' : m ? memberParentStatus(m) : '';
+  const parentStatus = sForm.kind === 'civilian' ? 'Civilians' : m ? memberParentStatus(m) : '';
   const body = `<form class="space-y-5" novalidate>${error ? warnLine(error, 'error') : ''}
     ${grid(text('Registration Number *', 'reg', s ? 'disabled' : '') + text('Surname *', 'surname') + text('First Name *', 'first', lockedAttr) + text('Middle Name', 'other', '', { optional: true }))}
     <fieldset class="space-y-3 rounded-card border border-border p-3"><legend class="px-1 text-sm font-semibold">Parent</legend><div class="flex max-w-md gap-1 rounded-ctl bg-muted p-1">${seg('member', 'A Member')}${seg('civilian', 'A Civilian')}</div>${parent}</fieldset>
@@ -214,8 +214,8 @@ function statusForm(s, error = '', v = { date: dmy(TODAY), reason: '' }) {
 // ---- upload students, the old file's columns ------------------------------------------------------------
 const STUDENT_COLUMNS = ['Reg_Number', 'Surname', 'FirstName', 'MiddleName', 'Sex', 'Age', 'ClassCategory', 'ParentalStatus', 'School', 'CommencementDate', 'Class', 'PhoneNumber', 'Email'];
 const STUDENT_FILES = {
-  good: ['new-students-january.xlsx', [['SWS-2001', 'Bello', 'Amaka', '', 'F', '7', '', 'CIVILIAN', 'NNPS Onne', '11/01/2027', 'Primary 2', '', ''], ['SWS-2002', 'Coker', 'Femi', 'Ola', 'M', '12', 'Science', 'RATING', 'NNSS Okura', '11/01/2027', 'JSS 2', '08000007801', ''], ['SWS-2003', 'Essien', 'Nneka', '', 'F', '9', '', 'OFFICER', 'NNPS Borikiri', '11/01/2027', 'Primary 4', '', '']]],
-  bad: ['new-students-with-mistakes.xlsx', [['SWS-2004', 'Falana', 'Tayo', '', '', '8', '', 'CIVILIAN', 'NNPS Onne', '11/01/2027', 'Primary 3', '', ''], ['SWS-1001', 'Anozie', 'Gift', '', 'F', '13', '', 'RATING', 'NNSS Kuje', '11/01/2027', 'JSS 3', '', ''], ['SWS-2005', 'Dakuku', 'Sola', '', 'M', 'ten', '', 'RATING', 'NNPS Onitsha', '11/01/2027', 'Primary 5', '', ''], ['SWS-2006', 'Oko', 'Bisi', '', 'F', '14', '', 'SEAMAN', 'NNSS Ojo', '31/02/2027', 'Primary 6', '', ''], ['SWS-2006', 'Oko', 'Bisi', '', 'F', '14', '', 'RATING', 'NNSS Ojo', '11/01/2027', 'SS 1', '', '']]],
+  good: ['new-students-january.xlsx', [['SWS-2001', 'Bello', 'Amaka', '', 'F', '7', '', 'Civilians', 'NNPS Onne', '11/01/2027', 'Primary 2', '', ''], ['SWS-2002', 'Coker', 'Femi', 'Ola', 'M', '12', 'Science', 'Ratings', 'NNSS Okura', '11/01/2027', 'JSS 2', '08000007801', ''], ['SWS-2003', 'Essien', 'Nneka', '', 'F', '9', '', 'Officers', 'NNPS Borikiri', '11/01/2027', 'Primary 4', '', '']]],
+  bad: ['new-students-with-mistakes.xlsx', [['SWS-2004', 'Falana', 'Tayo', '', '', '8', '', 'Civilians', 'NNPS Onne', '11/01/2027', 'Primary 3', '', ''], ['SWS-1001', 'Anozie', 'Gift', '', 'F', '13', '', 'Ratings', 'NNSS Kuje', '11/01/2027', 'JSS 3', '', ''], ['SWS-2005', 'Dakuku', 'Sola', '', 'M', 'ten', '', 'Ratings', 'NNPS Onitsha', '11/01/2027', 'Primary 5', '', ''], ['SWS-2006', 'Oko', 'Bisi', '', 'F', '14', '', 'SEAMAN', 'NNSS Ojo', '31/02/2027', 'Primary 6', '', ''], ['SWS-2006', 'Oko', 'Bisi', '', 'F', '14', '', 'Ratings', 'NNSS Ojo', '11/01/2027', 'SS 1', '', '']]],
 };
 function readStudentFile(key) {
   const [name, raw] = STUDENT_FILES[key];
@@ -228,14 +228,17 @@ function readStudentFile(key) {
     if (!reg || !surname || !first) errors.push('Registration number, surname and first name are needed.');
     if (!['M', 'F'].includes(sex)) errors.push('Sex must be M or F.');
     if (!/^\d{1,2}$/.test(age)) errors.push('Age is not a number.');
-    if (!['RATING', 'OFFICER', 'CIVILIAN'].includes(status)) errors.push('Parental status must be RATING, OFFICER or CIVILIAN.');
+    // one or many, in any case: the old file writes one (RATING), the payroll classes many
+    const one = (x) => x.toUpperCase().replace(/S$/, '');
+    const parentStatus = PARENT_STATUSES.find((x) => one(x) === one(status));
+    if (!parentStatus) errors.push(`Parental status must be one of ${PARENT_STATUSES.join(', ')}.`);
     if (!school) errors.push(`No school is called ${schoolName}.`);
     else if (!grade) errors.push(`${cls} is not a class of a ${school.type.toLowerCase()} school.`);
     if (!dmyToIso(date)) errors.push('The date is not a date.');
     if (studentByReg(BOOK, reg)) errors.push('This registration number is already used.');
     if (seen.has(reg)) errors.push('The registration number is twice in the file.');
     seen.add(reg);
-    return { line: i + 2, reg, surname, first, other, gender: sex === 'F' ? 'Female' : 'Male', age, category, status, school, schoolName, grade, cls, date: dmyToIso(date), phone, email, errors };
+    return { line: i + 2, reg, surname, first, other, gender: sex === 'F' ? 'Female' : 'Male', age, category, status: parentStatus || status, school, schoolName, grade, cls, date: dmyToIso(date), phone, email, errors };
   });
   return { key, name, rows, bad: rows.filter((r) => r.errors.length) };
 }
@@ -401,7 +404,7 @@ Object.assign(PART_ACT, {
     if (result.bad.length) return;
     result.rows.forEach((r) => BOOK.school.students.push({
       id: BOOK.school.students.length + 1, reg: r.reg, surname: r.surname, first: r.first, other: r.other, gender: r.gender, born: '', age: r.age, email: r.email, phone: r.phone, school: r.school.id, cls: r.grade.id, category: r.category, boarding: 'Day',
-      status: 'active', enrolled: r.date, exit: '', exitReason: '', member: 0, civilian: 0, oldParent: '', oldStatus: r.status[0] + r.status.slice(1).toLowerCase(), source: 'entered', name: `${r.first} ${r.surname}`, guardian: 0, history: [{ on: TODAY, by: ME.username, what: 'Enrolled', reason: `From ${result.name}` }],
+      status: 'active', enrolled: r.date, exit: '', exitReason: '', member: 0, civilian: 0, oldParent: '', oldStatus: r.status, source: 'entered', name: `${r.first} ${r.surname}`, guardian: 0, history: [{ on: TODAY, by: ME.username, what: 'Enrolled', reason: `From ${result.name}` }],
     }));
     changed(`${countOf(result.rows.length, 'student')} saved. Link their parents in Static Table, To Link.`);
   },

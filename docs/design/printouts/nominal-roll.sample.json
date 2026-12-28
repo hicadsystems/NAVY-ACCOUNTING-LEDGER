@@ -96,7 +96,7 @@
         "school": "NNSS Ojo",
         "type": "Secondary",
         "cls": "SS 3",
-        "status": "Officer"
+        "status": "Officers"
       },
       {
         "reg": "SWS-1076",
@@ -107,7 +107,7 @@
         "school": "NNPS Okokomaiko",
         "type": "Primary",
         "cls": "Primary 4",
-        "status": "Officer"
+        "status": "Officers"
       },
       {
         "reg": "SWS-1005",
@@ -118,7 +118,7 @@
         "school": "NNSS Ojo",
         "type": "Secondary",
         "cls": "JSS 1",
-        "status": "Officer"
+        "status": "Officers"
       },
       {
         "reg": "SWS-1007",
@@ -129,7 +129,7 @@
         "school": "NNSS Ojo",
         "type": "Secondary",
         "cls": "JSS 1",
-        "status": "Officer"
+        "status": "Officers"
       },
       {
         "reg": "SWS-1046",
@@ -140,7 +140,7 @@
         "school": "NNPS Ojo",
         "type": "Primary",
         "cls": "Primary 3",
-        "status": "Officer"
+        "status": "Officers"
       },
       {
         "reg": "SWS-1072",
@@ -151,7 +151,7 @@
         "school": "NNPS Oghara",
         "type": "Primary",
         "cls": "Primary 1",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1006",
@@ -162,7 +162,7 @@
         "school": "NNSS Ojo",
         "type": "Secondary",
         "cls": "JSS 1",
-        "status": "Officer"
+        "status": "Officers"
       },
       {
         "reg": "SWS-1022",
@@ -173,7 +173,7 @@
         "school": "NNSS Port Harcourt",
         "type": "Secondary",
         "cls": "SS 3",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1004",
@@ -184,7 +184,7 @@
         "school": "NNSS Port Harcourt",
         "type": "Secondary",
         "cls": "JSS 1",
-        "status": "Officer"
+        "status": "Officers"
       },
       {
         "reg": "SWS-1008",
@@ -195,7 +195,7 @@
         "school": "NNSS Ojo",
         "type": "Secondary",
         "cls": "SS 3",
-        "status": "Officer"
+        "status": "Officers"
       },
       {
         "reg": "SWS-1010",
@@ -206,7 +206,7 @@
         "school": "NNSS Ojo",
         "type": "Secondary",
         "cls": "JSS 3",
-        "status": "Officer"
+        "status": "Officers"
       },
       {
         "reg": "SWS-1047",
@@ -217,7 +217,7 @@
         "school": "NNPS Ojo",
         "type": "Primary",
         "cls": "Primary 5",
-        "status": "Officer"
+        "status": "Officers"
       },
       {
         "reg": "SWS-1036",
@@ -228,7 +228,7 @@
         "school": "NNSS Imeri",
         "type": "Secondary",
         "cls": "SS 2",
-        "status": "Officer"
+        "status": "Officers"
       },
       {
         "reg": "SWS-1016",
@@ -239,7 +239,7 @@
         "school": "NNSS Abeokuta",
         "type": "Secondary",
         "cls": "JSS 2",
-        "status": "Officer"
+        "status": "Officers"
       },
       {
         "reg": "SWS-1023",
@@ -250,7 +250,7 @@
         "school": "NNSS Calabar",
         "type": "Secondary",
         "cls": "JSS 2",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1051",
@@ -261,7 +261,7 @@
         "school": "NNPS Mobil Road",
         "type": "Primary",
         "cls": "Primary 5",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1073",
@@ -272,7 +272,7 @@
         "school": "NNPS Oghara",
         "type": "Primary",
         "cls": "Primary 1",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1034",
@@ -283,7 +283,7 @@
         "school": "NNSS Imeri",
         "type": "Secondary",
         "cls": "SS 2",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1039",
@@ -294,7 +294,7 @@
         "school": "NNSS Okura",
         "type": "Secondary",
         "cls": "SS 3",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1050",
@@ -305,7 +305,7 @@
         "school": "NNPS Mobil Road",
         "type": "Primary",
         "cls": "Primary 2",
-        "status": "Officer"
+        "status": "Officers"
       },
       {
         "reg": "SWS-1066",
@@ -316,7 +316,7 @@
         "school": "NNPS Borikiri",
         "type": "Primary",
         "cls": "Primary 1",
-        "status": "Officer"
+        "status": "Officers"
       },
       {
         "reg": "SWS-1049",
@@ -327,7 +327,7 @@
         "school": "NNPS Ojo",
         "type": "Primary",
         "cls": "Primary 5",
-        "status": "Officer"
+        "status": "Officers"
       },
       {
         "reg": "SWS-1014",
@@ -338,7 +338,7 @@
         "school": "NNSS Abeokuta",
         "type": "Secondary",
         "cls": "SS 2",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1054",
@@ -349,7 +349,7 @@
         "school": "NNPS Okokomaiko",
         "type": "Primary",
         "cls": "Primary 1",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1052",
@@ -360,7 +360,7 @@
         "school": "NNPS Mobil Road",
         "type": "Primary",
         "cls": "Primary 5",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1002",
@@ -371,7 +371,7 @@
         "school": "NNPS Ojo",
         "type": "Primary",
         "cls": "Primary 6",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1003",
@@ -382,7 +382,7 @@
         "school": "NNPS Ojo",
         "type": "Primary",
         "cls": "Primary 6",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1031",
@@ -393,7 +393,7 @@
         "school": "NNSS Ogbomoso",
         "type": "Secondary",
         "cls": "JSS 3",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1053",
@@ -404,7 +404,7 @@
         "school": "NNPS Mobil Road",
         "type": "Primary",
         "cls": "Primary 5",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1071",
@@ -415,7 +415,7 @@
         "school": "NNPS Pathfinder",
         "type": "Primary",
         "cls": "Primary 4",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1009",
@@ -426,7 +426,7 @@
         "school": "NNSS Ojo",
         "type": "Secondary",
         "cls": "JSS 1",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1056",
@@ -437,7 +437,7 @@
         "school": "NNPS Okokomaiko",
         "type": "Primary",
         "cls": "Primary 2",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1017",
@@ -448,7 +448,7 @@
         "school": "NNSS Abeokuta",
         "type": "Secondary",
         "cls": "JSS 3",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1055",
@@ -459,7 +459,7 @@
         "school": "NNPS Okokomaiko",
         "type": "Primary",
         "cls": "Primary 5",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1058",
@@ -470,7 +470,7 @@
         "school": "NNPS Okokomaiko",
         "type": "Primary",
         "cls": "Primary 2",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1044",
@@ -481,7 +481,7 @@
         "school": "NNPS Ojo",
         "type": "Primary",
         "cls": "Primary 6",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1069",
@@ -492,7 +492,7 @@
         "school": "NNPS Pathfinder",
         "type": "Primary",
         "cls": "Primary 4",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1020",
@@ -503,7 +503,7 @@
         "school": "NNSS Port Harcourt",
         "type": "Secondary",
         "cls": "JSS 2",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1019",
@@ -514,7 +514,7 @@
         "school": "NNSS Port Harcourt",
         "type": "Secondary",
         "cls": "SS 2",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1032",
@@ -525,7 +525,7 @@
         "school": "NNSS Imeri",
         "type": "Secondary",
         "cls": "SS 2",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1025",
@@ -536,7 +536,7 @@
         "school": "NNSS Calabar",
         "type": "Secondary",
         "cls": "SS 1",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1033",
@@ -547,7 +547,7 @@
         "school": "NNSS Imeri",
         "type": "Secondary",
         "cls": "SS 2",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1011",
@@ -558,7 +558,7 @@
         "school": "NNSS Ojo",
         "type": "Secondary",
         "cls": "JSS 1",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1015",
@@ -569,7 +569,7 @@
         "school": "NNSS Abeokuta",
         "type": "Secondary",
         "cls": "SS 2",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1026",
@@ -580,7 +580,7 @@
         "school": "NNSS Calabar",
         "type": "Secondary",
         "cls": "JSS 2",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1059",
@@ -591,7 +591,7 @@
         "school": "NNPS Calabar",
         "type": "Primary",
         "cls": "Primary 4",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1012",
@@ -602,7 +602,7 @@
         "school": "NNSS Ojo",
         "type": "Secondary",
         "cls": "JSS 1",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1065",
@@ -613,7 +613,7 @@
         "school": "NNPS Onne",
         "type": "Primary",
         "cls": "Primary 1",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1013",
@@ -624,7 +624,7 @@
         "school": "NNSS Ojo",
         "type": "Secondary",
         "cls": "JSS 1",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1075",
@@ -635,7 +635,7 @@
         "school": "NNPS Kuje",
         "type": "Primary",
         "cls": "Primary 5",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1028",
@@ -646,7 +646,7 @@
         "school": "NNSS Ogbomoso",
         "type": "Secondary",
         "cls": "SS 2",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1029",
@@ -657,7 +657,7 @@
         "school": "NNSS Ogbomoso",
         "type": "Secondary",
         "cls": "JSS 2",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1067",
@@ -668,7 +668,7 @@
         "school": "NNPS Borikiri",
         "type": "Primary",
         "cls": "Primary 4",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1018",
@@ -679,7 +679,7 @@
         "school": "NNSS Abeokuta",
         "type": "Secondary",
         "cls": "SS 2",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1024",
@@ -690,7 +690,7 @@
         "school": "NNSS Calabar",
         "type": "Secondary",
         "cls": "JSS 2",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1068",
@@ -701,7 +701,7 @@
         "school": "NNPS Borikiri",
         "type": "Primary",
         "cls": "Primary 4",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1070",
@@ -712,7 +712,7 @@
         "school": "NNPS Pathfinder",
         "type": "Primary",
         "cls": "Primary 1",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1074",
@@ -723,7 +723,7 @@
         "school": "NNPS Kuje",
         "type": "Primary",
         "cls": "Primary 2",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1048",
@@ -734,7 +734,7 @@
         "school": "NNPS Ojo",
         "type": "Primary",
         "cls": "Primary 6",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1035",
@@ -745,7 +745,7 @@
         "school": "NNSS Imeri",
         "type": "Secondary",
         "cls": "SS 3",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1045",
@@ -756,7 +756,7 @@
         "school": "NNPS Ojo",
         "type": "Primary",
         "cls": "Primary 6",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1064",
@@ -767,7 +767,7 @@
         "school": "NNPS Onne",
         "type": "Primary",
         "cls": "Primary 4",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1038",
@@ -778,7 +778,7 @@
         "school": "NNSS Okura",
         "type": "Secondary",
         "cls": "JSS 1",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1037",
@@ -789,7 +789,7 @@
         "school": "NNSS Okura",
         "type": "Secondary",
         "cls": "SS 1",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1027",
@@ -800,7 +800,7 @@
         "school": "NNSS Calabar",
         "type": "Secondary",
         "cls": "JSS 2",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1061",
@@ -811,7 +811,7 @@
         "school": "NNPS Calabar",
         "type": "Primary",
         "cls": "Primary 2",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1057",
@@ -822,7 +822,7 @@
         "school": "NNPS Okokomaiko",
         "type": "Primary",
         "cls": "Primary 1",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1040",
@@ -833,7 +833,7 @@
         "school": "NNSS Kuje",
         "type": "Secondary",
         "cls": "SS 3",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1062",
@@ -844,7 +844,7 @@
         "school": "NNPS Calabar",
         "type": "Primary",
         "cls": "Primary 2",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1063",
@@ -855,7 +855,7 @@
         "school": "NNPS Onne",
         "type": "Primary",
         "cls": "Primary 4",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1041",
@@ -866,7 +866,7 @@
         "school": "NNSS Kuje",
         "type": "Secondary",
         "cls": "JSS 3",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1042",
@@ -877,7 +877,7 @@
         "school": "NNSS Kuje",
         "type": "Secondary",
         "cls": "JSS 3",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1030",
@@ -888,7 +888,7 @@
         "school": "NNSS Ogbomoso",
         "type": "Secondary",
         "cls": "JSS 3",
-        "status": "Rating"
+        "status": "Ratings"
       },
       {
         "reg": "SWS-1021",
@@ -899,7 +899,7 @@
         "school": "NNSS Port Harcourt",
         "type": "Secondary",
         "cls": "SS 3",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1043",
@@ -910,7 +910,7 @@
         "school": "NNPS Ojo",
         "type": "Primary",
         "cls": "Primary 6",
-        "status": "Civilian"
+        "status": "Civilians"
       },
       {
         "reg": "SWS-1060",
@@ -921,7 +921,7 @@
         "school": "NNPS Calabar",
         "type": "Primary",
         "cls": "Primary 2",
-        "status": "Rating"
+        "status": "Ratings"
       }
     ],
     "empty": "No student."

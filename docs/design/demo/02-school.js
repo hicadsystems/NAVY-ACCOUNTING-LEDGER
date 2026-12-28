@@ -29,7 +29,7 @@ function seedSchool(book) {
   const classes = [...[1, 2, 3, 4, 5, 6].map((n) => ({ name: `Primary ${n}`, type: 'Primary', order: n })), ...['JSS 1', 'JSS 2', 'JSS 3', 'SS 1', 'SS 2', 'SS 3'].map((name, i) => ({ name, type: 'Secondary', order: i + 1 }))].map((c, i) => ({ ...c, id: i + 1, active: true }));
 
   // ---- school fees: session, term, category, parent's status, day or boarding ------------------------------
-  const FEES = { Primary: { Rating: ['25000', '62000'], Officer: ['30000', '75000'], Civilian: ['42000', '98000'] }, Secondary: { Rating: ['35000', '90000'], Officer: ['45000', '110000'], Civilian: ['62000', '140000'] } };
+  const FEES = { Primary: { 'Ratings': ['25000', '62000'], 'Officers': ['30000', '75000'], 'Civilians': ['42000', '98000'] }, Secondary: { 'Ratings': ['35000', '90000'], 'Officers': ['45000', '110000'], 'Civilians': ['62000', '140000'] } };
   const fees = [];
   [['2026/2027', 'First Term', '2026-08-18'], ['2026/2027', 'Second Term', '2026-12-10']].forEach(([session, term, on]) => Object.entries(FEES).forEach(([category, by_]) => Object.entries(by_).forEach(([parentStatus, amounts]) => ['Day', 'Boarding'].forEach((boarding, k) => {
     fees.push({ id: fees.length + 1, session, term, category, parentStatus, boarding, amount: K(amounts[k]), enteredBy: by, enteredOn: on });
@@ -123,7 +123,7 @@ function seedSchool(book) {
         const parts = text.replace(/\./g, '').split(' ').filter((w) => !['Mr', 'MRS', 'Alhaji'].includes(w) && w.length > 1);
         const surname = [0, 3].includes(oldCount) ? parts[0] : oldCount === 4 ? 'Eneh' : parts[parts.length - 1];
         oldCount += 1;
-        const s = student({ ...more, surname: surname[0] + surname.slice(1).toLowerCase(), first, gender: girl ? 'Female' : 'Male', oldParent: text, oldStatus: oldCount % 2 ? 'Rating' : 'Civilian' });
+        const s = student({ ...more, surname: surname[0] + surname.slice(1).toLowerCase(), first, gender: girl ? 'Female' : 'Male', oldParent: text, oldStatus: oldCount % 2 ? 'Ratings' : 'Civilians' });
         s.guardian = guardian(FAMILIES[(n + 4) % FAMILIES.length], BOYS[n % 16], 'Uncle');
       } else if (kind === 'civilian') {
         const family = FAMILIES[n % FAMILIES.length];
@@ -145,8 +145,8 @@ function seedSchool(book) {
     }
   });
   // the Approving Officer's own child, so that the screens show what they may not approve
-  const officer = USERS.find((u) => u.username === 'approver').member;
-  const theirs = memberChild(officer - 1, null, { school: 11, first: 'Tobi', born: '2017-05-14' });
+  const approverMember = USERS.find((u) => u.username === 'approver').member;
+  const theirs = memberChild(approverMember - 1, null, { school: 11, first: 'Tobi', born: '2017-05-14' });
   // and those who have left
   const FORMER = [[1, 'Graduated', '2026-07-24'], [1, 'Graduated', '2026-07-24'], [3, 'Graduated', '2026-07-24'], [9, 'Graduated', '2026-07-24'], [9, 'Suspended', '2026-05-12'], [2, 'Absconded', '2026-06-03'], [11, 'Graduated', '2026-07-24'], [4, 'Expelled', '2026-02-17'], [10, 'Death', '2026-03-30']];
   FORMER.forEach(([schoolId, reason, exit], k) => {

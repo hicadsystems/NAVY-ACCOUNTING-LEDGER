@@ -11,7 +11,7 @@ function viewSchoolReports() {
     .map(([label, route_, key]) => tabLink(`${route_}:${key}`, label, btn.outline)).join('');
   return pageHeader('School Reports', 'On the screen, on paper and in Excel', actions) + inTabs('schRepTab', tabs) + body
     + `<div class="mt-5"><h2 class="mb-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">Printed From Their Own Pages</h2><div class="flex flex-wrap gap-2">${more}</div></div>`
-    + `<div class="mt-4">${openRule('S12, S17', 'The old printouts carry no signature lines, so none are printed. Which lists need signing, and by which officers, is not known.')}</div>`;
+    + `<div class="mt-4">${openRule('S12, S17', 'The old printouts carry no signature lines, so none are printed. Which lists need signing, and by whom, is not known.')}</div>`;
 }
 
 const rollFilters = () => ({ school: state.ui.schRollSchool || '', cls: state.ui.schRollClass || '', status: state.ui.schRollStatus || '', parentStatus: state.ui.schRollParent || '', sort: state.ui.schRollSort || 'name' });

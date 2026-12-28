@@ -4,7 +4,7 @@
  */
 const usedSchool = (id) => BOOK.school.students.some((s) => s.school === id) || BOOK.school.charges.some((c) => c.school === id);
 const FEE_CATEGORIES = ['Primary', 'Secondary'];
-const PARENT_STATUSES = ['Rating', 'Officer', 'Civilian'];
+const PARENT_STATUSES = ['Ratings', 'Officers', 'Civilians'];
 
 function viewSchoolSetup() {
   const waiting = rowsOr(BOOK.school.settings.filter((x) => x.status === 'waiting'));

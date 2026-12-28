@@ -32,8 +32,8 @@ function ageOf(s) {
   return String(years);
 }
 
-/** A member's category as a parent: Officer or Rating, from the payroll class. */
-const memberParentStatus = (m) => (m.cls === 1 ? 'Officer' : 'Rating');
+/** A member's category as a parent, from the payroll class. */
+const memberParentStatus = (m) => (m.cls === 1 ? 'Officers' : 'Ratings');
 
 /** Who a student's parent is. A member's details are payroll's; a civilian's are entered here. */
 function parentOf(book, s) {
@@ -43,7 +43,7 @@ function parentOf(book, s) {
   }
   if (s.civilian) {
     const g = civilianById(book, s.civilian);
-    return { kind: 'civilian', name: civilianName(g), status: 'Civilian', phone: g.phone, email: g.email, address: g.address, record: g };
+    return { kind: 'civilian', name: civilianName(g), status: 'Civilians', phone: g.phone, email: g.email, address: g.address, record: g };
   }
   return { kind: s.oldParent ? 'old' : 'none', name: s.oldParent || '', status: s.oldStatus || '', phone: '', email: '', address: '' };
 }
@@ -70,13 +70,13 @@ function termAfter(t) {
 const feeRow = (book, session, term, category, parentStatus, boarding) => book.school.fees.find((f) => f.session === session && f.term === term && f.category === category && f.parentStatus === parentStatus && f.boarding === boarding);
 function feeFor(book, s, session, term) {
   const school = schoolById(book, s.school);
-  const row = feeRow(book, session, term, school.type, parentOf(book, s).status || 'Civilian', s.boarding);
+  const row = feeRow(book, session, term, school.type, parentOf(book, s).status || 'Civilians', s.boarding);
   return row ? row.amount : null;
 }
 // the combinations a term has no fee for
 function missingFees(book, session, term) {
   const out = [];
-  ['Primary', 'Secondary'].forEach((category) => ['Rating', 'Officer', 'Civilian'].forEach((ps) => ['Day', 'Boarding'].forEach((boarding) => {
+  ['Primary', 'Secondary'].forEach((category) => ['Ratings', 'Officers', 'Civilians'].forEach((ps) => ['Day', 'Boarding'].forEach((boarding) => {
     if (!feeRow(book, session, term, category, ps, boarding)) out.push({ category, parentStatus: ps, boarding });
   })));
   return out;

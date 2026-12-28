@@ -116,7 +116,7 @@ Fund type + member -> `GET api/Claimtype/GetPersonelClaim/{PersonID}/{fund}` (`C
 1. Loans where `PersonID == member && Status == "9" || Status == "10"` (line 200). Because `&&` binds first, **every member's status-10 loans are deducted from this claim**. No fund filter. The meaning of 9 and 10 is data in `loanStatus`: unknown.
 2. For each: interest = `int.Parse(type.Interest) * Amount / 100` (the **whole** interest, whatever has been paid); monthly = `Amount / Tenure`; left = `(Tenure - loancount) * monthly`; deduct interest + left. No rounding. A non-integer rate or tenure throws.
 
-Status `9` is what one loan upload writes (`W/Services/ProcesUpload.cs:269`, with `loancount` = months already paid). The same upload stores `Tenure` `-1` when the file's tenure differs from the loan type's (lines 119, 267); the formula then deducts (1 + months paid) × the loan amount. A tenure of 0 divides by zero.
+Status `9` is what a loan upload method with no caller wrote (`W/Services/ProcesUpload.cs:269`, with `loancount` = months already paid), so rows like it may be in the data. That method (`:267`) and the live upload (`:119`) store `Tenure` `-1` when the file's tenure differs from the loan type's; the formula then deducts (1 + months paid) × the loan amount. A tenure of 0 divides by zero.
 
 Deducted only for `NAVIP` in `GetClaim`. Nothing in the C# marks the loans settled.
 

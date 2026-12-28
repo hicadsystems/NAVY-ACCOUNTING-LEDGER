@@ -119,8 +119,8 @@ The `MMMM` part of a member account is taken from a configured account: the loan
 | 1 | `Vue/ChartofAccount/ChartofAccountComponent.vue:141-153` | main code + `-` + (last serial under that main account + 1), padded to 4; first is `0001` | new chart account |
 | 2 | `Vue/LoanRegister/CreateLoanRegisterComponent.vue:232-245` | same, padded to **5** | copy of the above; the method is never called |
 | 3 | `Vue/MainAccount/MainAccountComponent.vue:146-161`, `:185-219` | type + `10`, or last code starting with the type + 100; or the typed "Preferred Code" | new main code |
-| 4 | `W/Services/ProcesUpload.cs:210`, `:216-220` | first **5** characters of `loanacct` + service number; creates the `npf_Charts` row (description surname and other name, `mainAccountCode` = first 4, `subtype` "0", `ispersonel` true, no balance sheet code) | upload of existing loans |
-| 5 | `W/Services/ProcesUpload.cs:266` | same 5-character rule | stored as the loan register's account. The other upload method stores the control account itself (`:118`) |
+| 4 | `W/Services/ProcesUpload.cs:210`, `:216-220` | first **5** characters of `loanacct` + service number; would create the `npf_Charts` row (description surname and other name, `mainAccountCode` = first 4, `subtype` "0", `ispersonel` true, no balance sheet code) | **dead code**: the method holding it (`:186-286`) has no caller |
+| 5 | `W/Services/ProcesUpload.cs:266` | same 5-character rule | dead code (same method). The live upload stores the control account itself as the loan register's account (`:118`) |
 | 6 | `LoanRegisterController.cs:187` | first 5 + service number | the ledger row that is zeroed (2.2) |
 | 7 | `LoanRegisterController.cs:493`, `:504` | first 5 + service number | loan period look-ups |
 | 8 | `W/Controllers/Api/ReferenceTable/LoandiscprocessController.cs:46` | first 5 + service number | `pf_loandisc.loanact` |
@@ -136,7 +136,7 @@ No account code building was found in the school or claim C#; their posting is i
 
 ### 3.3 Consequences
 
-- A member account exists in `npf_Charts` only if the existing-loan upload created it (row 4 is the only C# that inserts one besides the chart screen). Lists that join the chart drop rows whose account is missing from it (`C/Repositories/FinancialDocRepo.cs:40-42`, `TrialBalanceReportRepository.cs:24-26`). Whether procedures create chart rows is **UNCONFIRMED**.
+- **No live C# creates a member account in `npf_Charts`** (row 4 is dead; the chart screen makes only `MMMM-NNNN` accounts). The member accounts on the server were made by procedures, by the old upload before it was disconnected, or by hand (**UNCONFIRMED**). Lists that join the chart drop rows whose account is missing from it (`C/Repositories/FinancialDocRepo.cs:40-42`, `TrialBalanceReportRepository.cs:24-26`).
 - The service number is part of the key of every member balance. The service number change upload changes only the person record (`W/Services/ChangeUpload.cs:29-41`), so balances would stay under the old number. That method also only acts when the old number is **not** found, and then fails on the empty record (`:32-35`).
 
 ## 4. Funds

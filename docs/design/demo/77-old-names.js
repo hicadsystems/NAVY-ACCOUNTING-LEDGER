@@ -35,7 +35,8 @@ const OLD_JOBS = [
   ['members', 'Active Personnel', 'members', { ui: { memberTab: 'active' }, also: ['Personnels', 'Person'] }],
   ['members', 'In-Active Personnel', 'members', { ui: { memberTab: 'left' }, also: ['Inactive Personels'] }],
   ['members', 'Beneficiary', 'members', {}],
-  ['tables', 'Relationship', 'tables/relationship', { also: ['Create Relationship'] }],
+  ['tables', 'Relationship', 'tables/relationship', {}],
+  ['tables', 'Create Relationship', 'tables/relationship', { may: ['tables.relationship', 'add'], act: act('row-add') }],
   // Contribution
   ['contributions', 'Contribution Generated', 'contributions/monthly', {}],
   ['contributions', 'Contribution Upload', 'contributions/monthly', { may: ['contributions.monthly', 'add'], act: act('contrib-upload'), also: ['Loan Disc Upload'] }],

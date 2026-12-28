@@ -705,12 +705,14 @@
   // ==========================================================================
   // Pages
   // ==========================================================================
+  // the old system says Create Relationship
+  const addWord = (slug) => (slug === 'relationship' ? 'Create' : 'Add');
   function viewTable(slug) {
     const [, , title, item] = TABLE_TABS.find(([s]) => s === slug);
     const t = TABLES[slug];
     const rows = rowsOr(t.rows.map((r, i) => ({ id: String(i), r }))).filter(({ r }) => matches(slug, ...r));
     const active = statusPill(true);
-    return pageHeader(title, 'Reference values the other screens pick from', b('Print List', 'blue', 'data-act="print"', 'printer') + b(`Add ${item}`, 'primary', 'data-act="row-add"', 'plus'))
+    return pageHeader(title, 'Reference values the other screens pick from', b('Print List', 'blue', 'data-act="print"', 'printer') + b(`${addWord(slug)} ${item}`, 'primary', 'data-act="row-add"', 'plus'))
       + toolbar(slug, `Search ${title.toLowerCase()}`, rows.length, ['entry', 'entries'])
       + list(slug, {
         rows,
@@ -727,7 +729,7 @@
     const fields = t.cols.map((c, j) => field(c, t.choices && t.choices[c] ? select(c, t.choices[c], r[j] || '') : input(c, r[j] || ''), { optional: (t.optional || []).includes(c), hint: (t.hints || {})[c] || '', cls: (t.hints || {})[c] ? 'col-span-2 phone:col-span-1' : '' })).join('')
       + field('Status', select('Status', ['Active', 'Inactive'], 'Active', null));
     openDialog({
-      title: i === null ? `Add ${item}` : `Edit ${item}`,
+      title: i === null ? `${addWord(slug)} ${item}` : `Edit ${item}`,
       body: `<form class="grid grid-cols-2 gap-4 phone:grid-cols-1">${fields}</form>`,
       foot: `${i === null ? '' : `<button type="button" data-act="row-delete" data-name="${esc(r[0])}" data-item="${esc(item)}" class="${btn.outline} text-destructive desk:mr-auto">${ic('trash-2')}Delete</button>`}${cancel()}${b('Save', 'primary', `data-act="done" data-msg="${esc(`${item} ${i === null ? 'added' : 'updated'}.`)} Demo only: nothing was saved."`, 'check')}`,
     });
@@ -769,7 +771,7 @@
     const m = v.member ? BOOK.member(v.member) : null;
     const name = was ? field('User Name', `<div class="rounded-ctl border border-border bg-subtle px-3 py-2 text-sm font-semibold">${esc(was.username)}</div>`, { hint: 'The user name cannot be changed.' })
       : field('User Name *', input('username', v.username, 'autocapitalize="none" spellcheck="false"'), { hint: 'What the person types to sign in: letters, digits, dots, hyphens or underscores.' });
-    const member = `<div class="col-span-2 min-w-0 phone:col-span-1"><label class="${LABEL}">Member<span class="font-normal"> (Optional)</span></label>
+    const member = `<div class="col-span-2 min-w-0 phone:col-span-1"><label class="${LABEL}">Personnel<span class="font-normal"> (Optional)</span></label>
       <div class="flex gap-2"><div class="min-w-0 flex-1">${searchSelect('member', 'member', m ? `m:${m.id}` : '', { then: 'user-member' })}</div>${m ? b('Remove', 'outline', 'data-act="user-unlink"', 'x') : ''}</div>
       <p class="mt-1 text-xs text-muted-foreground">For a person who is also a member. One member has one account. A civilian or contractor has none.</p></div>`;
     const full = m ? field('Full Name', `<div class="flex items-center gap-2 rounded-ctl border border-border bg-subtle px-3 py-1.5 text-sm">${avatar(memberName(m), 'h-6 w-6 text-2xs', 'ring-0', m.photo)}<span class="min-w-0 truncate font-semibold">${esc(`${m.first} ${m.surname}`)}</span></div>`, { hint: 'Name and photo come from the member’s record.' })

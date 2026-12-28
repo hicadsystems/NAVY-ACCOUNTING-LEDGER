@@ -755,7 +755,7 @@ const OLD_NAMES = [
   ['Fund Type', 'accounts/funds'], ['Create Fund Type', 'accounts/funds', { dialog: 'Create Fund Type' }],
   ['Open Balance', 'accounts/opening'], ['Open Balance Upload', 'accounts/opening'], ['Month End Processing', 'accounts/month-end'], ['Year End Processing', 'accounts/year-end'],
   ['Active Personnel', 'members', { tab: 'Active Personnel' }], ['In-Active Personnel', 'members', { tab: 'In-Active Personnel' }], ['Inactive Personels', 'members', { tab: 'In-Active Personnel' }],
-  ['Refresh From Payroll', 'members/refresh'], ['Beneficiary', 'members'], ['Relationship', 'tables/relationship'],
+  ['Refresh From Payroll', 'members/refresh'], ['Beneficiary', 'members'], ['Relationship', 'tables/relationship'], ['Create Relationship', 'tables/relationship', { dialog: 'Create Relationship' }],
   ['Contribution Generated', 'contributions/monthly'], ['Contribution Upload', 'contributions/monthly', { dialog: 'Contribution Upload' }], ['Contribution Discrepancy', 'contributions/discrepancies'],
   ['Pay Per-Rank', 'contributions/rates'], ['Payperrank List', 'contributions/rates'], ['Create Payperrank', 'contributions/rates', { dialog: 'Create Pay Per-Rank' }],
   ['Loan Register', 'loans'], ['Loan Application', 'loans', { dialog: 'Loan Application' }], ['Loan Application Upload', 'loans', { dialog: 'Loan Application Upload' }],

@@ -1,0 +1,98 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "portrait",
+  "title": "RECEIPT VOUCHER",
+  "ref": "R20260006",
+  "subtitle": "NAVIP  |  December 2026",
+  "facts": [
+    {
+      "label": "Date",
+      "value": "2026-12-07",
+      "kind": "date"
+    },
+    {
+      "label": "Reference",
+      "value": "BA-NVP-12"
+    },
+    {
+      "label": "Status",
+      "value": "Posted"
+    },
+    {
+      "label": "Total",
+      "value": "106225.75",
+      "kind": "money",
+      "nowrap": true
+    },
+    {
+      "label": "Narration",
+      "value": "Interest on money market deposit"
+    }
+  ],
+  "table": {
+    "columns": [
+      {
+        "label": "Account",
+        "key": "code",
+        "kind": "code",
+        "w": "17%"
+      },
+      {
+        "label": "Name",
+        "key": "name",
+        "kind": "name"
+      },
+      {
+        "label": "Remarks",
+        "key": "memo",
+        "w": "22%"
+      },
+      {
+        "label": "Debit",
+        "key": "dr",
+        "kind": "money",
+        "nowrap": true,
+        "w": "15%"
+      },
+      {
+        "label": "Credit",
+        "key": "cr",
+        "kind": "money",
+        "nowrap": true,
+        "w": "15%"
+      }
+    ],
+    "rows": [
+      {
+        "code": "1010-0001",
+        "name": "NAVIP Current Account, Demo Marine Bank",
+        "memo": "",
+        "dr": "106225.75",
+        "cr": ""
+      },
+      {
+        "code": "4010-0001",
+        "name": "Interest on Deposits",
+        "memo": "",
+        "dr": "",
+        "cr": "106225.75"
+      }
+    ],
+    "totals": {
+      "name": "Total",
+      "dr": "106225.75",
+      "cr": "106225.75"
+    }
+  },
+  "signatures": [
+    {
+      "role": "Prepared By",
+      "name": "Ibrahim Danjuma"
+    },
+    {
+      "role": "Approved By",
+      "name": "Funmilayo Adebayo"
+    }
+  ]
+}

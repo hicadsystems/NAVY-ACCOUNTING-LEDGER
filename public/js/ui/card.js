@@ -1,5 +1,5 @@
 /*
- * card: the ivory panel everything sits on.
+ * card: the white panel everything sits on.
  *
  *   card({ title, actions, body, padded, className, as })
  *     title    optional heading in a head band (with a divider under it)

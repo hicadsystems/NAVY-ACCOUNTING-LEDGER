@@ -13,7 +13,7 @@ Both are built from the Markdown by a script. Do not edit them by hand: change t
 
 - Introduction: `docs/README.md`
 - Part 1, Technical Guide: `docs/development/` (7 files)
-- Part 2, Runbooks: `docs/runbooks/` (6 files)
+- Part 2, Runbooks: `docs/runbooks/` (7 files)
 
 Within a part the README comes first, then the other files in the order the README mentions them. A file added to one of these folders later is picked up by the same rules.
 

@@ -8,7 +8,7 @@
 .bk-cover .crest { width: 46mm; height: auto; margin-bottom: 9mm; }
 .bk-cover .org { font-size: 13pt; font-weight: 700; letter-spacing: 0.18em; color: var(--ink); }
 .bk-cover h1 { font-family: var(--font-head); font-size: 40pt; line-height: 1.1; margin: 4mm 0 2mm; color: var(--navy); letter-spacing: 0.04em; }
-.bk-cover .rule { width: 34mm; height: 2pt; background: var(--teal); margin: 11mm 0 9mm; }
+.bk-cover .rule { width: 34mm; height: 2pt; background: var(--blue); margin: 11mm 0 9mm; }
 .bk-cover .doc { font-family: var(--font-head); font-size: 22pt; font-weight: 700; color: var(--ink); }
 .bk-cover .set { margin-top: 2mm; font-size: 11pt; color: var(--muted); }
 .bk-cover .for { margin: 14mm 0 0; display: grid; row-gap: 2.2mm; text-align: left; }
@@ -31,7 +31,7 @@
 .bk-part, .bk-file { break-before: page; }
 .bk-intro { break-before: auto; }
 .bk-part { padding-top: 22mm; }
-.bk-partno { font-size: 12pt; letter-spacing: 0.2em; text-transform: uppercase; color: var(--teal); font-weight: 700; }
+.bk-partno { font-size: 12pt; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); font-weight: 700; }
 .bk-parttitle { font-size: 30pt !important; margin: 3mm 0 6mm !important; }
 .bk-blurb { font-size: 11pt; color: var(--muted); max-width: 140mm; margin: 0 0 8mm; }
 .bk-contents { list-style: none; margin: 0; padding: 0; font-size: 10.5pt; }
@@ -43,9 +43,9 @@
 .bk-h1 { font-size: 22pt; margin: 1mm 0 4mm; }
 .bk-h2 { font-size: 18pt; margin: 1mm 0 4mm; padding-bottom: 1.5mm; border-bottom: 1.2pt solid var(--navy); }
 .bk-h3 { font-size: 13pt; margin: 8mm 0 2.5mm; padding-bottom: 1mm; border-bottom: 0.5pt solid var(--border); position: relative; }
-.bk-h3::after { content: ""; position: absolute; left: 0; bottom: -0.5pt; width: 14mm; height: 1.4pt; background: var(--teal); }
+.bk-h3::after { content: ""; position: absolute; left: 0; bottom: -0.5pt; width: 14mm; height: 1.4pt; background: var(--blue); }
 .bk-h4 { font-size: 11pt; margin: 6mm 0 2mm; color: var(--ink); }
-.bk-h5 { font-family: var(--font-text); font-size: 10pt; font-weight: 700; margin: 4mm 0 1.5mm; color: var(--ink); padding-left: 2.5mm; border-left: 2.2pt solid var(--teal); }
+.bk-h5 { font-family: var(--font-text); font-size: 10pt; font-weight: 700; margin: 4mm 0 1.5mm; color: var(--ink); padding-left: 2.5mm; border-left: 2.2pt solid var(--blue); }
 
 /* ---- text ---- */
 .book p { margin: 0 0 3mm; orphans: 2; widows: 2; }
@@ -63,7 +63,7 @@
 .bk-list .bk-list { margin: 1mm 0 1.5mm; }
 
 /* ---- notes ---- */
-.bk-note { margin: 3mm 0 4mm; padding: 2.4mm 3.4mm; border-left: 2.4pt solid var(--teal); background: rgba(28, 175, 154, 0.08); break-inside: avoid; }
+.bk-note { margin: 3mm 0 4mm; padding: 2.4mm 3.4mm; border-left: 2.4pt solid var(--blue); background: rgba(59, 125, 221, 0.08); break-inside: avoid; }
 .bk-note > :last-child { margin-bottom: 0; }
 
 /* ---- code: monospace, wrapped, never cut at the page edge ---- */

@@ -20,9 +20,9 @@ const SYSTEM = 'NAVY ACCOUNTING LEDGER';
 const FOOTER = `This is an automatic message from ${SYSTEM}. Please do not reply.`;
 const WIDTH = 600;
 
-// the light theme of public/css/input.css, written out: a mail program reads no style sheet. Nothing is white.
+// the light theme of public/css/input.css, written out: a mail program reads no style sheet.
 const C = {
-  page: '#edf3f8', card: '#faf9f0', ink: '#1d2939', muted: '#636e7b', border: '#d3d7db', brand: '#00756e', box: '#edf3f8',
+  page: '#f4f7fc', card: '#ffffff', ink: '#2d3561', muted: '#5c6570', border: '#dee2e6', brand: '#153d77', box: '#f4f7fc',
 };
 const FONT = "font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 

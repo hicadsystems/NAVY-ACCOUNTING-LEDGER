@@ -15,12 +15,12 @@ const {
 } = require('docx');
 const { levelOf } = require('./html');
 
-const NAVY = '00756E';
-const TEAL = '1CAF9A';
-const INK = '1D2939';
-const MUTED = '556070';
-const STRIPE = 'F5F7F9';
-const BORDER = 'D3D7DB';
+const NAVY = '153D77';
+const BLUE = '3B7DDD';
+const INK = '2D3561';
+const MUTED = '5C6570';
+const STRIPE = 'F4F7FC';
+const BORDER = 'CED4DA';
 const BODY = 'Arial';
 const HEAD = 'Georgia';
 const MONO = 'Courier New';
@@ -122,7 +122,7 @@ function blockNodes(file, bs, ctx, ind = { level: 0, left: 0, note: false }) {
     } else if (b.k === 'code') {
       out.push(...codeParagraphs(b).map((p) => p));
     } else if (b.k === 'note') {
-      // a note: its paragraphs with a teal bar and a tint
+      // a note: its paragraphs with a blue bar and a tint
       for (const inner of blockNodes(file, b.b, ctx, ind)) {
         if (inner instanceof Paragraph) out.push(inner);
         else out.push(inner);
@@ -155,8 +155,8 @@ function noteTable(file, b, ctx) {
     rows: [new TableRow({ cantSplit: true, children: [new TableCell({
       width: { size: TEXT_W, type: WidthType.DXA },
       margins: { top: 80, bottom: 40, left: 160, right: 120 },
-      shading: { type: ShadingType.CLEAR, fill: 'E8F7F4', color: 'auto' },
-      borders: { top: noBorder, bottom: noBorder, right: noBorder, left: { style: BorderStyle.SINGLE, size: 24, color: TEAL } },
+      shading: { type: ShadingType.CLEAR, fill: 'E2ECFA', color: 'auto' },
+      borders: { top: noBorder, bottom: noBorder, right: noBorder, left: { style: BorderStyle.SINGLE, size: 24, color: BLUE } },
       children: blockNodes(file, b.b, ctx),
     })] })],
   });
@@ -185,7 +185,7 @@ function cover(model, info, crest) {
     centre([new ImageRun({ type: 'png', data: crest, transformation: { width: 150, height: 150 } })], 360, 1700),
     centre([new TextRun({ text: 'NIGERIAN NAVY', font: BODY, size: 28, bold: true, color: INK, characterSpacing: 60 })], 120),
     centre([new TextRun({ text: 'NAVY ACCOUNTING LEDGER', font: HEAD, size: 52, bold: true, color: NAVY, characterSpacing: 20 })], 360),
-    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 360 }, border: { bottom: { style: BorderStyle.SINGLE, size: 18, color: TEAL, space: 1 } }, indent: { left: 3400, right: 3400 }, children: [] }),
+    new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 360 }, border: { bottom: { style: BorderStyle.SINGLE, size: 18, color: BLUE, space: 1 } }, indent: { left: 3400, right: 3400 }, children: [] }),
     centre([new TextRun({ text: 'Technical Handbook', font: HEAD, size: 46, bold: true, color: INK })], 60),
     centre([new TextRun({ text: 'Technical Guide · Runbooks', size: 22, color: MUTED })], 480),
     centre([new TextRun({ text: 'Date: ', size: 22, color: MUTED }), new TextRun({ text: info.date, size: 22, bold: true })], 60),
@@ -235,7 +235,7 @@ async function buildWord(model, info, crestFile) {
     styles: {
       default: { document: { run: { font: BODY, size: 20, color: INK }, paragraph: { spacing: { line: 300, lineRule: LineRuleType.AUTO } } } },
       paragraphStyles: [
-        headingStyle(1, 44, { before: 0, after: 200, border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: TEAL, space: 4 } } }),
+        headingStyle(1, 44, { before: 0, after: 200, border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: BLUE, space: 4 } } }),
         headingStyle(2, 34, { before: 0, after: 200, border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: NAVY, space: 3 } } }),
         headingStyle(3, 26, { before: 360, after: 120 }),
         headingStyle(4, 22, { before: 280, after: 100, color: INK }),

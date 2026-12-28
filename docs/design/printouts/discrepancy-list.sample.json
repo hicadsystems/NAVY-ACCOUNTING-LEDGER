@@ -1,0 +1,111 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "landscape",
+  "title": "CONTRIBUTION DISCREPANCY LIST",
+  "subtitle": "NAVIP  |  December 2026",
+  "facts": [
+    {
+      "label": "Fund",
+      "value": "NAVIP"
+    },
+    {
+      "label": "Month",
+      "value": "December 2026"
+    },
+    {
+      "label": "Members Listed",
+      "value": "4"
+    }
+  ],
+  "table": {
+    "columns": [
+      {
+        "label": "No",
+        "kind": "index",
+        "w": "4%"
+      },
+      {
+        "label": "Service No",
+        "key": "svc",
+        "kind": "code",
+        "w": "10%"
+      },
+      {
+        "label": "Name",
+        "key": "name",
+        "kind": "name"
+      },
+      {
+        "label": "Rank",
+        "key": "rank",
+        "w": "6%"
+      },
+      {
+        "label": "Expected",
+        "key": "expected",
+        "kind": "money",
+        "nowrap": true,
+        "w": "11%"
+      },
+      {
+        "label": "Received",
+        "key": "received",
+        "kind": "money",
+        "nowrap": true,
+        "w": "11%"
+      },
+      {
+        "label": "Last Month",
+        "key": "previous",
+        "kind": "money",
+        "nowrap": true,
+        "w": "11%"
+      },
+      {
+        "label": "What Is Different",
+        "key": "what",
+        "w": "23%"
+      }
+    ],
+    "rows": [
+      {
+        "svc": "NN/9016",
+        "name": "Garba Jide",
+        "rank": "MWO",
+        "expected": "3000.00",
+        "received": "2000.00",
+        "previous": "3000.00",
+        "what": "Less than the amount for the rank"
+      },
+      {
+        "svc": "NN/9023",
+        "name": "Lawal Kemi",
+        "rank": "LS",
+        "expected": "1750.00",
+        "received": "0.00",
+        "previous": "1750.00",
+        "what": "Nothing came from payroll"
+      },
+      {
+        "svc": "NN/9025",
+        "name": "Okeke Chinedu",
+        "rank": "PO",
+        "expected": "2000.00",
+        "received": "2000.00",
+        "previous": "1500.00",
+        "what": "Changed from last month by +500.00"
+      },
+      {
+        "svc": "NN/9036",
+        "name": "Oshodi Fatima",
+        "rank": "AB",
+        "expected": "1500.00",
+        "received": "2000.00",
+        "previous": "1500.00",
+        "what": "More than the amount for the rank"
+      }
+    ],
+    "empty": "Nothing is different this month."
+  }
+}

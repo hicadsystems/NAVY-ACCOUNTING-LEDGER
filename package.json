@@ -11,6 +11,7 @@
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "node --test tests/unit/*.test.js",
+    "test:db": "node --test tests/db/*.test.js",
     "check": "node scripts/check.js",
     "migrate": "node migrate.js up",
     "migrate:make": "node migrate.js make",
@@ -31,6 +32,7 @@
     "admin:create": "node scripts/admin-create.js",
     "admin:unlock": "node scripts/admin-unlock.js",
     "key:generate": "node scripts/key-generate.js",
+    "ledger:check": "node scripts/ledger-check.js",
     "cron:daily": "node scripts/cron/daily.js",
     "cron:backup": "node scripts/cron/backup.js",
     "backup:restore": "node scripts/backup/restore.js"

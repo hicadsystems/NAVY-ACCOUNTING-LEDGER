@@ -9,6 +9,8 @@
  *   money     money code never calls parseFloat, Number( or toFixed, and decimals are never read as numbers
  *   colour    the screens take their colours from the tokens: no hex value and no white
  *   inline    no inline event handler and no inline script
+ *   ledger    only src/modules/ledger touches the journal and the balances, and it never changes a journal row
+ *             (scripts/checks/ledger.js)
  *   names     no name of the system this app was made from
  *
  * It then runs the secrets check (scripts/checks/secrets.js: no key, token or password in what the branch adds) and
@@ -23,6 +25,7 @@ const fs = require('fs');
 const path = require('path');
 const secrets = require('./checks/secrets');
 const commits = require('./checks/commits');
+const ledger = require('./checks/ledger');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -173,6 +176,11 @@ for (const file of files) {
         }
       }
     }
+  }
+
+  if (kind && ledger.applies(file, kind)) {
+    const code = withoutComments(raw, kind);
+    for (const b of ledger.scan(file, code)) report('ledger', code.slice(0, b.index).split('\n').length - 1, b.found, b.why);
   }
 
   if (!NAMES_ALLOWED_IN.test(file)) {

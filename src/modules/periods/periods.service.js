@@ -31,7 +31,7 @@ async function checks(fundId, period, { whole = false } = {}, conn = null) {
     { key: 'waiting', title: 'Documents waiting for approval', count: count(docs.waiting), detail: 'Approve or reject them.', href: 'accounts/documents' },
     { key: 'draft', title: 'Drafts and rejected documents', count: count(docs.unfinished), detail: 'Send them for approval or discard them.', href: 'accounts/documents' },
     { key: 'balance', title: 'Trial balance debits equal credits', count: trial.agrees ? 0 : 1, detail: 'The difference must be found first.', href: 'accounts/trial-balance' },
-    { key: 'rebuild', title: 'Balances agree with the journal', count: rebuilt.problems.length, detail: 'Every balance is worked out again from the postings. Tell the administrator: the daily check names each difference.', href: '' },
+    { key: 'rebuild', title: whole ? 'Balances of every month agree with the journal' : 'Balances of this month agree with the journal', count: rebuilt.problems.length, detail: 'Every balance is worked out again from the postings. Tell the administrator: the daily check names each difference.', href: '' },
   ];
   return { list: list.map((c) => ({ ...c, blocks: true })), blocking: list.filter((c) => c.count > 0).length };
 }

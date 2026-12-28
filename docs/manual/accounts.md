@@ -94,7 +94,7 @@ The Chart of Accounts lists every account. One chart serves every fund; the bala
 
 ![The Chart of Accounts](shot:accounts-chart-list)
 
-An account belongs to a main account, and a main account falls on a line of the balance sheet. The first digit of a code is its class: 1 Assets, 2 Liabilities, 3 Accumulated Fund, 4 Income, 5 Expenses.
+An account belongs to a main account, and a main account falls on a line of the balance sheet. The first digit of a code is its class: 1 Assets, 2 Liabilities, 3 Capital and Reserves, 4 Income, 5 Expenses.
 
 ### Add an account {#accounts-add-account needs="accounts.chart add"}
 
@@ -174,7 +174,7 @@ Month-End closes the open month and opens the next. Closing posts nothing. Each 
 
 ![Month-End](shot:accounts-month-end-page)
 
-Four checks must be done first: no document waiting for approval, no draft or rejected document in the month, a trial balance that agrees, and balances that agree with the journal.
+Four checks must be done first: no document waiting for approval, no draft or rejected document in the month, a trial balance that agrees, and balances that agree with the journal. The page works out this month's balances again; sending and approving work out every month's.
 
 ### Send a month for closing {#accounts-send-month needs="accounts.monthend add"}
 

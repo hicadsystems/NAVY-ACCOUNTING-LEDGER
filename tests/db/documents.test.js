@@ -282,3 +282,30 @@ test('a closed month’s posting is put right by a reversal in the open month', 
   assert.equal(r.month, 'January 2027');
   await clean();
 });
+
+test('a balance of an earlier month that is wrong stops the close, though the page looks at the open month only', async () => {
+  // whatever the tests above left unposted in January goes first, so that only the balance can stop the close
+  for (const d of ok(await ada.get('/api/documents?month=202701'))) {
+    const x = ok(await ada.get(`/api/documents/${d.id}`));
+    if (x.status === 'waiting') ok(await cyn.post(`/api/documents/${d.id}/approve`, at(x)));
+    else if (['draft', 'rejected'].includes(x.status)) ok(await ada.del(`/api/documents/${d.id}`, at(x)));
+  }
+  const only = (r) => assert.match(no(r, 409, 'MONTH_NOT_READY').message, /^January 2027 cannot be closed yet: balances of every month agree with the journal \(1\)\.$/);
+  // ₦1.00 more on both sides of one December balance: the trial balance still agrees, the journal does not
+  const [row] = await db.query("SELECT account_id FROM account_balances WHERE fund_id = ? AND period = '202612' LIMIT 1", [w.funds.a]);
+  const add = (naira) => db.query("UPDATE account_balances SET debit = debit + ?, credit = credit + ? WHERE fund_id = ? AND account_id = ? AND period = '202612'", [naira, naira, w.funds.a, row.account_id]);
+  await add('1.00');
+  const page = ok(await ada.get('/api/periods/month-end'));
+  assert.equal(page.month, 'January 2027');
+  assert.deepEqual(page.checks.filter((c) => c.key === 'rebuild').map((c) => [c.title, c.count]), [['Balances of this month agree with the journal', 0]]);
+  only(await ada.post('/api/periods/month-end'));
+  await add('-1.00');
+  await clean();
+  ok(await ada.post('/api/periods/month-end'), 201);
+  // sent while all was right, then a balance goes wrong: the approval is refused as well
+  await add('1.00');
+  only(await ben.post('/api/periods/month-end/approve'));
+  await add('-1.00');
+  assert.equal(ok(await ben.post('/api/periods/month-end/approve')).open, 'February 2027');
+  await clean();
+});

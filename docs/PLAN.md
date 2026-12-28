@@ -178,7 +178,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 28/12/2026 | Online, on the server the online payroll uses | owner |
 | 28/12/2026 | CIRERMS's and NAVALPERS's rules apply here | owner |
 | 28/12/2026 | At most three sessions; the administrator checks and merges, and brings critical matters to the owner | owner |
-| 28/12/2026 | NPF stands for Non-Profit Funds; printouts and screens use that | owner |
+| 28/12/2026 | NPF stands for Non-Profit Funds; printouts and screens use that. Confirmed after being shown that the old system says Non-Public Fund | owner |
 | 28/12/2026 | The owner will provide the old database's script (Q1) | owner |
 | 28/12/2026 | Security and e-mail are taken from `office-internal-system` | owner |
 | 28/12/2026 | The old system is not reachable from outside, and has been out of use since May 2025 | owner |

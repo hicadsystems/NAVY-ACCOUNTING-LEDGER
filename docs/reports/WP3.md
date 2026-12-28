@@ -18,15 +18,15 @@ Each address is added after `demo.html`.
 | No. | Screen | Address | What to judge |
 | --- | --- | --- | --- |
 | 1 | School home | `?user=school#school` | The figures, the schools by level, what waits |
-| 2 | A student's page | `?user=school#school/students/1` | The tabs: details, payments, claim with fees paid from it, history |
-| 3 | Linking old parents | `?user=school#school/parents`, then the To Link tab | A match is proposed; a person confirms it |
-| 4 | Payment schedule | `?user=school#school/payments` | All schools or one; print and Excel in the upload's layout |
+| 2 | A student's page | `?user=school#school/students/1` | The old fields first; payments, claim with fees paid from it, history |
+| 3 | Linking old parents | `?user=school#school/setup`, then the To Link tab | A match is proposed; a person confirms it |
+| 4 | Print Payment Schedule | `?user=school#school/payments` | All schools or one; export to PDF and Excel |
 | 5 | Settling an upload | `?user=school#school/payments/4` | Missing, short, over and unknown, each with an action and a reason (S5) |
-| 6 | Approving an upload | `?user=approver#school/payments/3` | The posting shown before it is made |
-| 7 | A claim | `?user=approver#school/claims/4` | What is left; a fee larger than what is left (S4) |
-| 8 | Fee deductions | `?user=school#school/claims`, then the Fee Deductions tab | Per school with a voucher, the preview before it is sent (S3) |
-| 9 | Terms and sessions | `?user=school#school/terms` | What will move, and the checks that stop it (S7) |
-| 10 | Set-up accounts | `?user=approver#school/setup`, then the Accounts tab | Which accounts each step would move (Q12) |
+| 6 | Approving a Payment Update | `?user=approver#school/payments/3` | The posting shown before it is made |
+| 7 | A claim | `?user=approver#school/claims/4` | What is left of it and what has been paid from it |
+| 8 | Claim School Reimbursement | `?user=school#school/claims`, then that tab and its button | A school and a voucher number, the old columns, what each claim can still pay (S3, S4) |
+| 9 | Utility | `?user=school#school/terms` | Initiate Term: what will move and the checks that stop it (S7) |
+| 10 | Accounts | `?user=approver#school/setup`, then the Accounts tab | Which accounts each step would move (Q12) |
 
 A child of a member shows on the member's page too: `?user=school#members/1`, School tab.
 
@@ -41,7 +41,7 @@ A child of a member shows on the member's page too: `?user=school#members/1`, Sc
 | 5. The term's payments | Schedule, upload, discrepancies, actions with reasons, defaulters, late payment, posting approved by a second person, reversal |
 | 6. Claims | Put on claim, claim upload, fee deductions by school with a voucher or by upload, what is left, claim status; never more than what is left; approval posts at once |
 | 7. Terms and sessions | A preview of what will move, checks that stop it, a second person, no second run |
-| 8. Printouts | 10 templates in `docs/design/printouts/` with samples; added to the Reports page |
+| 8. Printouts | 10 templates in `docs/design/printouts/` with samples; added to the Reports page. The nominal roll, discrepancy and student list columns are in the old order |
 
 Whoever entered an upload, claim, deduction, term move or amount cannot approve it, and nobody approves what
 concerns their own child. Confirm It Is You comes before approving, posting, reversing and moving a term. Nothing
@@ -57,50 +57,76 @@ joined (01/06/2007). It now starts on the date of joining, and `check-data.js` r
 record. This changes two figures quoted in `WP2B.md`: the schedule's premiums are ₦452,000 (not ₦468,000) and
 its total ₦506,240 (not ₦524,160).
 
-## Old pages against new
+## The old menu's names and order (the owner's addition)
 
-`W/` is `NavyAccountWeb/`. The old pages are those of `docs/legacy/school.md`; the old repository was not opened
-for this package.
+The school was asked, part way through, to follow the old menu's names and order with our design unchanged.
 
-| Old page | In the demo (School menu) |
-| --- | --- |
-| School home (`Home/SchoolHome`) | Home. Schools come from the table, not 17 names in the code |
-| New Student | Students, New Student |
-| New Student Upload | Students, Upload Students |
-| Existing Students, and its list printout | Students, Current tab; Print List |
-| Former Students | Students, Former tab |
-| Student on Claim; Claim Payment Proposal (one page) | Claims, Students on Claim; Print Claim Report and Excel |
-| Initiate Claim | Claims, Put on Claim |
-| Claim Upload | Claims, Upload Claims (S13) |
-| Claim School Reimbursement | Claims, Fee Deductions, by school with a voucher number (S3) |
-| Reimbursement Upload | Claims, Fee Deductions, Upload Reimbursements (S3) |
-| Claim Status, and claim summary printout | Claims, Claim Status; Print Claim Summary |
-| Print Payment Schedule (all, one school; PDF, Excel) | Payments, Payment Schedule |
-| Payment Upload | Payments, Upload Payments |
-| Print Discrepancy Report, and its Excel export with no button | Payments, Discrepancies; print and Excel (S14) |
-| "Trash" a discrepancy | Record as Defaulter, with a reason; also correct, match, hold or drop |
-| Payment Update | Send for Approval, then Approve on the upload's page |
-| Defaulter for the year | Payments, Defaulters; print and Excel |
-| (none: a defaulter could not pay) | Payments, Defaulters, Record Late Payment (S6) |
-| Initiate Term, New session processing | Terms |
-| School | Set-Up, Schools |
-| (no screen: classes) | Set-Up, Classes |
-| School Fee, and its printout | Set-Up, School Fees; Print Fees |
-| (in the code: charge and claim sum) | Set-Up, Charge and Claim Sum (S1) |
-| (in procedures: accounts) | Set-Up, Accounts (Q12) |
-| Parent (broken link), Guardian | Parents: Parents, Guardians and To Link tabs |
-| Nominal Role (PDF, Excel) | Reports, Nominal Roll |
-| Students Fin Record (PDF) | Reports, Financial Record; also the student's page |
-| School summary (PDF, Excel) | Reports, School Summary; also the button on Home |
+- School stays one entry of the side menu. It opens the school's home, which is not a tab.
+- The tabs are **Student Records, Payment Processing, Claim Processing, Utility, Static Table, Reports**.
+- Each old job keeps its old name on the list tab, button or dialog title where it is now done.
+- In forms and lists the old fields and columns come first, with the old names in the old order, spelling
+  corrected; new ones follow.
+- Search Screens finds each job by its old name and opens its tab, and its dialog for someone who may use it.
+  It also finds the old spellings "Cliam Upload", "Cliam Reimbursment", "Nominal Role" and "Migreate", and
+  "Old Student List".
+- `walkthrough.js school-menu` checks the order of the tabs and every name in the table below, at both widths.
+
+The old screens are those of `docs/legacy/screens.md`; the old repository was not opened for this package.
+
+| Old menu | Old job | Where it is now |
+| --- | --- | --- |
+| Student Records | New Student | Student Records, button New Student |
+| | New Student Upload | Student Records, button New Student Upload |
+| | Existing Students (and its printout) | Student Records, tab Existing Students; Print List |
+| | Former Students | Student Records, tab Former Students |
+| | Student on Claim | Student Records, tab Student on Claim |
+| Payment Processing | Print Payment Schedule | Payment Processing, tab Print Payment Schedule; Export to PDF, Export to Excel |
+| | Payment Upload | Payment Processing, tab Payment Upload, button Payment Upload |
+| | Print Discrepancy Report | Payment Processing, tab Print Discrepancy Report; Export to PDF, Export to Excel |
+| | Payment Update | Payment Processing, tab Payment Update; button Payment Update on the upload, then a second person approves |
+| Claim Processing | Initiate Claim | Claim Processing, tab Claim Payment Proposal, button Initiate Claim |
+| | Claim Upload | The same tab, button Claim Upload (S13) |
+| | Claim Payment Proposal | Claim Processing, tab Claim Payment Proposal; Export to PDF, Export to Excel |
+| | Reimbursement Upload | Claim Processing, tab Claim School Reimbursement, button Reimbursement Upload (S3) |
+| | Claim School Reimbursement | The same tab, button Claim School Reimbursement: school and voucher number (S3) |
+| | Claim Status (and claim summary printout) | Claim Processing, tab Claim Status; Export to PDF |
+| Utility | Initiate Term | Utility, tab Initiate Term |
+| | New Session Processing | Utility, tab New Session Processing |
+| | Defaulter for the Year | Utility, tab Defaulter for the Year, filtered by Period; Export to PDF, Export to Excel |
+| Static Table | School | Static Table, tab School |
+| | School Fee | Static Table, tab School Fee |
+| | Parent | Static Table, tab Parent |
+| | Guardian | Static Table, tab Guardian |
+| Reports | Nominal Roll | Reports, tab Nominal Roll |
+| | Students Fin Record | Reports, tab Students Fin Record; also a button on the student's page |
+| | School Summary Reports | Reports, tab School Summary Reports; also a button on the school's home |
+
+No job of the old menu is gone.
+
+New, after the old ones: Static Table tabs To Link (old parent names waiting for a person), Class, Charge and
+Claim Sum, and Accounts; a late payment by a defaulter (S6); approval, rejection and reversal by a second person.
+
+Differences from the old forms and lists:
+
+| Where | Difference | Why |
+| --- | --- | --- |
+| Student form | Parent Name is picked from the member register, or entered for a civilian | The owner's decision on parents |
+| | Parental Status is shown, not chosen | It follows from the parent |
+| | Status is shown; it changes only with Change Status | A date and a reason are kept |
+| | Age is filled from payroll for a child picked from there | Payroll holds the date of birth (S16) |
+| | Day or Boarding is new | The fee table needs it |
+| Parental Status values | Ratings, Officers, Civilians, not RATING, OFFICER, CIVILIAN | The names of payroll's classes; the repository's name check refuses the old singular word. The student upload takes either form |
+| Guardian and Parent form | Surname, Other Names, Address, Phone Number, Email, Type of Account as before; Relationship is new | - |
+| Claim School Reimbursement | School Type is said once above the list, and To Pay and a note follow School Fee | One school at a time |
+| Removing a row from the discrepancy list | An action with a reason on the upload | Nothing disappears without a trace |
 
 Not carried, with the reason:
 
 | Old item | Reason |
 | --- | --- |
-| Hard delete of a school, fee, claim, payment or parent | Nothing is deleted once used: a school is made inactive, a posting is reversed |
+| Delete on a school, fee, claim, payment or parent | Nothing is deleted once used: a school is made inactive, a posting is reversed |
 | The payment API with no caller (`Add`, `Update`, `Delete` of a payment) | No page used it; payments come in by upload |
 | The fee column on classes | Nothing reads it (S13) |
-| Age typed for a child picked from payroll | Payroll has the date of birth, which gives the age (S16) |
 | Scaffold pages that change nothing, empty views, the print buttons that printed fund types | Nothing to carry |
 
 ## Rules nobody has confirmed
@@ -119,7 +145,7 @@ The demo shows the old rule as the working value. Files are in the old repositor
 | S7 | Term names, session format, what a new term and session move | First, Second, Third Term; `2026/2027`; a new term charges every active student; a new session also moves classes up and makes the last class leave | `W/Controllers/SRSesssionController.cs:27-56`; `W/Services/SessionService.cs:18-31` | Second Term 2026/2027 would raise 69 charges, ₦52,000 |
 | S8 | Should parents link to members | Answered by the owner: yes. A civilian parent is entered | `Vue/StudentRecord/AddOrUpdateRecord.vue:45-63` | - |
 | S9 | Is a guardian required; is it a different list from parents | Required on the form, as the old form; its own list. Uploaded students have none | `Vue/StudentRecord/AddOrUpdateRecord.vue:61-63`; `Vue/ParentRecord/ViewGuardian.vue:9,88-108` | - |
-| S10 | How are parents and guardians entered today | On the new pages; old names are offered for matching | `Vue/ParentRecord/CreateUpdateParent.vue:44,130,170`; `API/ParentRecordApiController.cs:110-112` | "Mr. Ogbu" waits on the To Link tab for a person to choose |
+| S10 | How are parents and guardians entered today | On the new pages; old names are offered for matching | `Vue/ParentRecord/CreateUpdateParent.vue:44,130,170`; `API/ParentRecordApiController.cs:110-112` | "Mr. Ogbu" waits in Static Table, To Link, for a person to choose |
 | S11 | Is the list of 17 schools complete | Those 17, as rows that can be added to | `W/Views/Home/SchoolHome.cshtml:38-367` | 8 secondary, 9 primary |
 | S12 | Signature lines on the lists, and whose | None | `W/Views/SRPaymentRecord/`, `W/Views/SRClaimRecord/` (none has any) | - |
 | S13 | Is the claim upload still used; is the class fee used | The upload is kept, checked before anything is saved; the class fee is not carried | `W/Controllers/SRClaimRecordController.cs:99-141` | - |
@@ -135,7 +161,7 @@ They are not old rules; say if any is wrong.
 | Choice | Why |
 | --- | --- |
 | Students have a day or boarding field, which the old form lacks | The fee table is by day or boarding, so no fee can be picked without it |
-| The parent's status (Rating, Officer, Civilian) comes from the member's class | It is payroll's, so it cannot drift |
+| The parent's status (Ratings, Officers, Civilians) comes from the member's class | It is payroll's, so it cannot drift |
 | Only Active students are charged when a term starts; students on claim are not | The old schedule lists active students |
 | The middle name is optional | The old form requires all three names; not every child has one |
 | The student upload has no parent or guardian columns | As the old file; they are linked afterwards |
@@ -150,6 +176,7 @@ CHECKS_GO_HERE
 
 ## Not checked
 
+- The old printouts' headings and column titles were not compared: no old PDF was available.
 - The demo is not the app: there is no server, database or posting engine behind it, and nothing is saved.
 - Excel downloads and file uploads are stand-ins: the demo names the columns and offers made-up files.
 - The printouts were rendered and looked at, not compared with a PDF from the old system, which was not run.
@@ -164,6 +191,8 @@ CHECKS_GO_HERE
   the records. The posting engine must do the same balanced, once-only postings.
 - Keys the database needs: registration number; one claim a student (S4); one charge a student, session and term;
   one term move from a given term; one voucher deduction a claim, session and term.
+- Keep the old menu's names, order and field order as the table above has them, and accept both `RATING` and
+  `Ratings` (and the other two) in the student upload, as the old files have the first.
 - The ten school templates move from `docs/design/printouts/` to `src/templates/printouts/` when the screens are
   built.
 - Old parent names are imported as text and linked only by a person.

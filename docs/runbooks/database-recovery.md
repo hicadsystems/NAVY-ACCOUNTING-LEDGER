@@ -5,7 +5,9 @@ The commands use the development names from `docker-compose.yml` (database and u
 
 ## Back up
 
-Before every deployment, and on a schedule.
+Before every deployment, and on a schedule. The nightly backup (`npm run cron:backup`) is encrypted and holds the
+uploaded files too: [Keys, mail and backups](keys-mail-and-backups.md) says how to make and restore it. The commands
+below are for a plain dump by hand, which is **not** encrypted.
 
 With Docker:
 

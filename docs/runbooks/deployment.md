@@ -2,22 +2,16 @@
 
 ## Read this first: what the seeds do
 
-`npm run seed`, which the Compose start command also runs, adds the Static Tables' starting values, **demo roles and
-demo accounts**. The demo accounts, the administrator `admin` among them, all use the password `Ledger@123`, which is
-public ([README](../../README.md#demo-accounts)). There is no separate seed for a real system, and the demo seed is
-what creates the first account.
+`npm run seed`, which the Compose start command also runs, adds the Static Tables' starting values. **Demo roles and
+demo accounts are added only when `NODE_ENV` is `development` or `test`** ([README](../../README.md#demo-accounts)).
+A production database therefore has no account: make the first administrator with `npm run admin:create`
+([Keys, mail and backups](keys-mail-and-backups.md#the-first-administrator)).
 
-Before the first deployment to a real environment, agree with the system's owner which seeds run there and what
-happens to the demo accounts. At the least, before anyone else can reach the system:
+A database that was once seeded as a development one still holds the demo accounts, whose password is public:
+deactivate every one before anyone else can reach the system.
 
-1. Sign in as `admin` and change its password.
-2. Create the real accounts ([User Guide, System Administration](../manual/system-administration.md)).
-3. Deactivate every demo account, `admin` too once a real administrator exists.
-
-A later seed run does not reactivate an account or change its password: it only adds rows that are missing. That
-also means that **what was removed comes back**: a privilege taken from a demo role, a demo role that was deleted, or
-a starting value deleted from a Static Table is added again. Give real people roles of your own, or do not run the
-seeds again.
+A later seed run only adds rows that are missing. That also means that **what was removed comes back**: a starting
+value deleted from a Static Table is added again.
 
 ## Before every deployment
 
@@ -26,19 +20,23 @@ seeds again.
    ([Uploads and storage](storage-and-uploads.md)).
 3. Run `npm run migrate:status` against the target. Nothing may be `CHANGED` or `MISSING`.
 4. Read the new migration files: what do they drop or rewrite?
-5. Check the settings: `NODE_ENV=production`, a long random `JWT_SECRET`, the database's own user and password, and a
-   mail server (`SMTP_HOST`), without which *Forgot password?* sends nothing.
+5. Check the settings: `NODE_ENV=production`, a long random `JWT_SECRET`, the encryption key, `BACKUP_KEY`, the
+   database's own user and password, and a mail server (`SMTP_HOST`), without which *Forgot password?* sends nothing
+   ([Keys, mail and backups](keys-mail-and-backups.md)).
+6. At the first deployment, set up the two nightly cron jobs
+   ([Keys, mail and backups](keys-mail-and-backups.md#the-nightly-jobs)).
 
 ## HTTPS and the reverse proxy
 
-Serve the system over HTTPS only. Installing it as an app needs HTTPS, and the session cookie is marked `Secure` only
-on an HTTPS request. The proxy in front of Node must:
+Serve the system over HTTPS only. Installing it as an app needs HTTPS, and in production the session cookie is
+`Secure`. The proxy in front of Node must:
 
-- pass `X-Forwarded-Proto` and `X-Forwarded-For`. The server trusts one proxy; without the client's address, every
-  failed password counts against the same address and the sign-in limit can stop everyone;
+- **be on the same machine** and reach the app over the loopback: only there are `X-Forwarded-Proto` and
+  `X-Forwarded-For` believed. It must pass both. Without the client's address (or from another machine, a container
+  network included), every failed password counts against the proxy's address and the sign-in limit can stop everyone;
 - not cache `/sw.js` or `/api/`.
 
-Run **one** server process: the sign-in limit is kept in its memory.
+Run **one** server process: the sign-in limits are kept in its memory.
 
 ## Docker Compose
 
@@ -58,9 +56,9 @@ read the log and follow [Migrations](migrations.md).
 
 ## Without Docker
 
-1. Deploy the release, `public/` and `docs/manual/` (the User Guide) included.
+1. Deploy the release, `public/`, `scripts/` and `docs/manual/` (the User Guide) included.
 2. `npm ci --omit=dev`.
-3. `npm run migrate:up`, and seeds only as agreed above.
+3. `npm run migrate:up`, and `npm run seed` for the Static Tables' starting values.
 4. Restart the Node process with your process manager.
 
 `public/css/output.css` and the icon sprite are committed, so nothing is built on the server. PDF printouts need a

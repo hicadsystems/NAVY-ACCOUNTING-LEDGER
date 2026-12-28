@@ -47,12 +47,16 @@ services:
       JWT_SECRET: change-this-secret-in-production
       JWT_EXPIRES_IN: 8h
       UPLOAD_DIR: ./storage/uploads
+      # two-step sign-in needs an encryption key: made at the first start and kept in its own volume (development only)
+      ENCRYPTION_KEY_FILE: ./storage/keys/encryption.key.json
     ports:
       - "3000:3000"
     volumes:
       - navy_ledger_uploads:/app/storage/uploads
-    command: sh -c "npm run migrate:up && npm run seed && npm start"
+      - navy_ledger_keys:/app/storage/keys
+    command: sh -c "node scripts/key-generate.js --if-missing && npm run migrate:up && npm run seed && npm start"
 
 volumes:
   navy_ledger_mysql_data:
   navy_ledger_uploads:
+  navy_ledger_keys:

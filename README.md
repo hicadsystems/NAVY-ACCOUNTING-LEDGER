@@ -5,7 +5,8 @@ investments and the school scheme. It replaces the old system, `AccountingLedger
 
 The plan and the status of the work: `docs/PLAN.md`. The rules the code follows: `CONVENTIONS.md`.
 
-What runs today is the base app: sign-in and forgotten password, the session lock, users, roles and privileges, the
+What runs today is the base app: sign-in with two steps (a password and an authenticator code) and forgotten
+password, the session lock, users, roles and privileges, the
 audit trail, settings, four static tables (Rank, States, Local Government, Relationship), printouts, the User Guide
 and the installable web app. The accounting modules are built on it, package by package.
 
@@ -15,7 +16,8 @@ Needs Node.js 20 or later and MySQL 8.
 
 ```bash
 npm ci
-cp .env.example .env          # set DB_USER, DB_PASSWORD, DB_NAME and JWT_SECRET
+cp .env.example .env          # set DB_USER, DB_PASSWORD, DB_NAME, JWT_SECRET; keep NODE_ENV=development on your machine
+npm run key:generate          # the encryption key for two-step sign-in
 npm run migrate:up            # create the tables
 npm run seed                  # static tables and the demo accounts
 npm start                     # http://localhost:3000
@@ -34,8 +36,11 @@ demo accounts included. Production is in `docs/runbooks/deployment.md`.
 
 ## Demo accounts
 
-**Demo only.** The seeds create these made-up people, all with the password `Ledger@123`, which is public. Never use
-them, or keep them, on a system holding real records.
+**Demo only.** With `NODE_ENV=development` or `test` the seeds create these made-up people, all with the password
+`Ledger@123`, which is public. A production database gets none: `npm run admin:create` makes its first administrator.
+
+At its first sign-in each account sets up two-step sign-in: scan the picture with an authenticator app (or type the key
+into it), enter the 6-digit code, and save the ten recovery codes shown once. Every later sign-in asks for a code.
 
 | User name | Role |
 |---|---|
@@ -52,11 +57,13 @@ them, or keep them, on a system holding real records.
 |---|---|
 | `PORT`, `HOST`, `NODE_ENV` | Where and how the server runs |
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_POOL_LIMIT` | The ledger's own database |
-| `JWT_SECRET`, `JWT_EXPIRES_IN` | Signing the session; use a long random secret in production |
+| `JWT_SECRET`, `JWT_EXPIRES_IN` | Signing the session; a long random secret, required outside development |
+| `ENCRYPTION_KEY_FILE` (or `ENCRYPTION_KEY_<n>`) | The key for two-step sign-in secrets; production does not start without it |
+| `BACKUP_KEY`, `BACKUP_DIR`, `BACKUP_KEEP_DAYS` | The nightly encrypted backup |
 | `SESSION_IDLE_MINUTES` | Minutes without use before the screen locks |
 | `UPLOAD_DIR`, `MAX_DOC_SIZE_MB`, `MAX_EXCEL_SIZE_MB` | Uploaded files |
 | `PDF_*` | Printouts (Chromium); see `.env.example` |
-| `SMTP_*`, `MAIL_FROM`, `MAIL_DIR` | E-mail for Forgot Password; without `SMTP_HOST` it is written to `storage/mail/` |
+| `SMTP_*`, `MAIL_FROM`, `MAIL_DIR` | E-mail; without `SMTP_HOST` development writes it to `storage/mail/` and production sends nothing |
 
 ## Commands
 
@@ -69,5 +76,8 @@ them, or keep them, on a system holding real records.
 | `npm run css:build`, `icons:build` | Rebuild the stylesheet and the icon sprite |
 | `npm run demo:build` | Rebuild the design demo, `docs/design/demo.html` |
 | `npm run guide:shots`, `guide:check` | The User Guide's pictures and checks |
+| `npm run key:generate`, `admin:create`, `admin:unlock` | The encryption key, the first administrator, a locked account |
+| `npm run cron:daily`, `cron:backup`, `backup:restore` | The nightly jobs and getting a backup back |
 
-More: `docs/development/` (how it is put together) and `docs/runbooks/` (running it).
+More: `docs/development/` (how it is put together) and `docs/runbooks/` (running it; keys, mail and backups in
+`docs/runbooks/keys-mail-and-backups.md`).

@@ -32,6 +32,16 @@ function samples(D, book) {
     D.registerData(book, ''),
     D.balanceSheetData(book, 'NVP', '202612'),
     D.surplusPrintData(book, 'NVP', '202612', 'year'),
+    D.paymentScheduleData(book, '2026/2027', 'First Term', 9),
+    D.schoolDiscrepancyData(book),
+    D.defaultersData(book, ''),
+    D.claimReportData(book, '2026/2027', 'First Term'),
+    D.claimSummaryData(book, book.school.claims[0].student),
+    D.nominalRollData(book, {}),
+    D.studentListData(book, 1),
+    D.studentRecordData(book, book.school.claims[0].student),
+    D.schoolFeesData(book, '2026/2027'),
+    D.schoolSummaryData(book),
   ];
 }
 

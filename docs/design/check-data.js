@@ -242,7 +242,7 @@ schoolBooks(book, 'as the demo opens');
   check(second.length === b.school.students.filter((s) => s.status === 'active').length, 'School: every active student is charged for the new term');
   schoolBooks(b, 'School, after the new term');
   b.school.deductions.filter((d) => d.status === 'posted').forEach((d) => { d.reversal = { enteredBy: 'school', reason: 'check' }; D.reverseDeduction(b, d, by, on); });
-  b.school.batches.filter((x) => x.status === 'posted').forEach((x) => { x.reversal = { enteredBy: 'school', reason: 'check' }; D.reverseBatch(b, x, by, on); });
+  b.school.batches.filter((x) => x.status === 'posted').forEach((x) => { x.reversal = { enteredBy: 'school', reason: 'check' }; D.reverseUpload(b, x, by, on); });
   const granted = b.school.claims.find((c) => c.doc);
   granted.reversal = { enteredBy: 'school', reason: 'check' };
   D.reverseClaim(b, granted, by, on);

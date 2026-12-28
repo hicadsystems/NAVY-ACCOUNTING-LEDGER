@@ -40,7 +40,7 @@ const TAB_SCREEN = { documents: 'accounts.documents', beneficiaries: 'members.be
 const memberTabs = () => MEMBER_TABS.filter(([k]) => !TAB_SCREEN[k] || can(TAB_SCREEN[k]));
 const shareTotal = (m) => m.beneficiaries.reduce((t, x) => t + x.share, 0);
 const userOfMember = (m) => USERS.find((u) => u.member === m.id);
-const schoolChildren = (m) => BOOK.students.filter((x) => x.member === m.id);
+const schoolChildren = (m) => childrenOfMember(BOOK, m.id);
 // every document with a line on one of the member's accounts, or that pays a claim of theirs
 const memberDocs = (m) => BOOK.docs.filter((d) => d.lines.some((l) => BOOK.isMemberAcct(l.acct) && l.acct.endsWith(`~${m.id}`)) || BOOK.payments.some((p) => p.kind === 'claim' && p.docs.includes(d.id) && p.items.some((id) => claimById(id).member === m.id)))
   .sort((a, b2) => b2.date.localeCompare(a.date) || b2.id - a.id);
@@ -71,7 +71,7 @@ function linkedPanel(m) {
     ${can('claims.register') ? row('shield-check', 'Claims', claims.length ? `${plural(claims.length, 'claim')}${paidClaims.length ? `, ${paidClaims.length} paid` : ''}` : 'No claim', paidClaims.length ? naira(sum(paidClaims, (c) => c.calc.due)) : '', tab('claims')) : ''}
     ${can('navip.records') ? row('shield-user', 'NAVIP', navipRec(m.id) ? 'Dates and schedule' : inNavip ? 'Contributes, no dates entered yet' : 'No NAVIP contribution yet', '', { href: `navip/${m.id}` }) : ''}
     ${can('accounts.documents') ? row('file-text', 'Documents', plural(memberDocs(m).length, 'document'), '', tab('documents')) : ''}
-    ${row('graduation-cap', 'Children in School', kids.length ? kids.map((k) => k.name.split(' ')[0]).join(', ') : 'None', kids.length ? String(kids.length) : '', tab('school'))}
+    ${row('graduation-cap', 'Children in School', kids.length ? kids.map((k) => k.first).join(', ') : 'None', kids.length ? String(kids.length) : '', tab('school'))}
     ${row('circle-user', 'User Account', user ? `${user.username} · ${user.role}` : 'No user account', '', user && can('admin.users') ? { act: `data-act="linked-user" data-id="${user.username}"` } : null)}
   </div>`, { cls: 'mb-4' });
 }
@@ -108,12 +108,19 @@ function memberDocuments(m) {
 }
 function memberSchool(m) {
   const rows = rowsOr(schoolChildren(m));
+  const spare = isEmpty() ? [] : childrenToPick(m, 0);
+  const open = (x) => (can('school.students') ? `<a href="#school/students/${x.id}" class="${btn.ghost}" aria-label="Open ${esc(studentName(x))}">Open</a>` : '');
   const from = (x) => pill(x.source === 'payroll' ? 'From Payroll' : 'Entered Here', x.source === 'payroll' ? 'neutral' : 'info');
-  return `<div class="mb-3 flex flex-wrap items-center gap-2"><p class="min-w-0 flex-1 text-sm text-muted-foreground">This member’s children in the school scheme.</p>${bIf('school.students', 'add', 'Add Child to School', 'primary', `data-act="parent-picker" data-id="${m.id}"`, 'plus')}</div>
-    <div class="mb-4">${lineTable({
-    columns: [['Child', (x) => `<span class="font-medium">${esc(x.name)}</span>`], ['Gender', (x) => x.gender || 'N/A'], ['Date of Birth', (x) => dmy(x.born) || 'N/A'], ['Details', from], ['', () => `<a href="#school" class="${btn.ghost}">Open</a>`, 'text-right']],
-    rows, none: 'No child of this member is in the school scheme.', phone: (x) => ({ title: x.name, subtitle: `${x.gender || 'N/A'} · born ${dmy(x.born) || 'N/A'}`, amounts: [['Details', from(x)], ['', `<a href="#school" class="${btn.ghost}">Open</a>`]] }),
-  })}</div>${waitingLine('Schools, fees, payments and claims come with the School module.')}`;
+  const add = ({ i, c }) => (can('school.students', 'add') ? `<button type="button" data-act="sch-student-new" data-member="${m.id}" data-child="${i}" class="${btn.ghost}" aria-label="Add ${esc(c.name)} to School">Add to School</button>` : '-');
+  return `<div class="mb-3 flex flex-wrap items-center gap-2"><p class="min-w-0 flex-1 text-sm text-muted-foreground">This member’s children in the school scheme, and payroll’s list beside them.</p>${bIf('school.students', 'add', 'New Student', 'primary', `data-act="sch-student-new" data-member="${m.id}"`, 'plus')}</div>
+    <div class="grid grid-cols-5 items-start gap-4 phone:grid-cols-1"><div class="col-span-3 min-w-0 phone:col-span-1">${panel('Children in the School', lineTable({
+    columns: [['Child', (x) => two(studentName(x), x.reg)], ['School', (x) => two(school_(x.school).name, gradeName(x.cls)), 'break-words'], ['Status', (x) => `${studentPill(x)}<span class="mt-1 block">${from(x)}</span>`], ['', open, 'text-right']],
+    rows, none: 'No child of this member is in the school scheme.', phone: (x) => ({ title: studentName(x), subtitle: `${school_(x.school).name} · ${gradeName(x.cls)} · ${x.reg}`, amounts: [['Status', studentPill(x)], ['Details', from(x)], ['', open(x)]] }),
+  }))}</div>
+    <div class="col-span-2 min-w-0 phone:col-span-1">${panel('Payroll’s Children Not in School', lineTable({
+    columns: [['Name', (x) => two(x.c.name, `${x.c.gender || 'N/A'} · born ${dmy(x.c.born) || 'N/A'}`)], ['', add, 'text-right']],
+    rows: spare, none: m.children.length ? 'Every child payroll has is in the school.' : 'Payroll has no children for this member.', phone: (x) => ({ title: x.c.name, subtitle: `${x.c.gender || 'N/A'} · born ${dmy(x.c.born) || 'N/A'}`, amounts: [['', add(x)]] }),
+  }))}</div></div>`;
 }
 function memberAccountsView(m) {
   const rows = rowsOr(memberAccounts(BOOK, m));

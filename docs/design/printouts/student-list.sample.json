@@ -1,0 +1,152 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "landscape",
+  "title": "STUDENT LIST",
+  "subtitle": "Welfare Schools Insurance Scheme  |  NNSS Ojo  |  Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "School",
+      "value": "NNSS Ojo"
+    },
+    {
+      "label": "Students",
+      "value": "10"
+    }
+  ],
+  "table": {
+    "dense": true,
+    "columns": [
+      {
+        "label": "Reg No",
+        "key": "reg",
+        "kind": "code",
+        "w": "11%"
+      },
+      {
+        "label": "Name",
+        "key": "name",
+        "kind": "name"
+      },
+      {
+        "label": "School",
+        "key": "school",
+        "w": "20%"
+      },
+      {
+        "label": "Class",
+        "key": "cls",
+        "w": "9%"
+      },
+      {
+        "label": "Sex",
+        "key": "sex",
+        "w": "6%"
+      },
+      {
+        "label": "Parent",
+        "key": "parent",
+        "w": "19%"
+      },
+      {
+        "label": "Phone",
+        "key": "phone",
+        "kind": "code",
+        "w": "12%"
+      }
+    ],
+    "rows": [
+      {
+        "reg": "SWS-1001",
+        "name": "Abubakar Tobi",
+        "school": "NNSS Ojo",
+        "cls": "SS 3",
+        "sex": "Male",
+        "parent": "Abubakar Amara Fatima",
+        "phone": "08000001000"
+      },
+      {
+        "reg": "SWS-1005",
+        "name": "Adewale Halima",
+        "school": "NNSS Ojo",
+        "cls": "JSS 1",
+        "sex": "Female",
+        "parent": "Adewale Halima",
+        "phone": "08000001001"
+      },
+      {
+        "reg": "SWS-1007",
+        "name": "Agbaje Amara",
+        "school": "NNSS Ojo",
+        "cls": "JSS 1",
+        "sex": "Female",
+        "parent": "Agbaje Wale Ola",
+        "phone": "08000001003"
+      },
+      {
+        "reg": "SWS-1006",
+        "name": "Aliyu Damilola",
+        "school": "NNSS Ojo",
+        "cls": "JSS 1",
+        "sex": "Female",
+        "parent": "Aliyu Efe",
+        "phone": "08000007000"
+      },
+      {
+        "reg": "SWS-1008",
+        "name": "Ayodele Emeka",
+        "school": "NNSS Ojo",
+        "cls": "SS 3",
+        "sex": "Male",
+        "parent": "Ayodele Bola",
+        "phone": "08000001007"
+      },
+      {
+        "reg": "SWS-1010",
+        "name": "Ayodele Lanre",
+        "school": "NNSS Ojo",
+        "cls": "JSS 3",
+        "sex": "Male",
+        "parent": "Ayodele Bola",
+        "phone": "08000001007"
+      },
+      {
+        "reg": "SWS-1009",
+        "name": "Fashola Nnamdi",
+        "school": "NNSS Ojo",
+        "cls": "JSS 1",
+        "sex": "Male",
+        "parent": "Fashola Chidi",
+        "phone": "08000001014"
+      },
+      {
+        "reg": "SWS-1011",
+        "name": "Kehinde Ibrahim",
+        "school": "NNSS Ojo",
+        "cls": "JSS 1",
+        "sex": "Male",
+        "parent": "Kehinde Adanna",
+        "phone": "08000006010"
+      },
+      {
+        "reg": "SWS-1012",
+        "name": "Mbah Bisi",
+        "school": "NNSS Ojo",
+        "cls": "JSS 1",
+        "sex": "Female",
+        "parent": "Mbah Seyi",
+        "phone": "08000006011"
+      },
+      {
+        "reg": "SWS-1013",
+        "name": "Nnamani Musa",
+        "school": "NNSS Ojo",
+        "cls": "JSS 1",
+        "sex": "Male",
+        "parent": "Nnamani Zainab",
+        "phone": "08000007007"
+      }
+    ],
+    "empty": "No student."
+  }
+}

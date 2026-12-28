@@ -1,0 +1,118 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "portrait",
+  "title": "STUDENT FINANCIAL RECORD",
+  "ref": "SWS-1007",
+  "subtitle": "Welfare Schools Insurance Scheme  |  NNSS Ojo  |  Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "Name",
+      "value": "Agbaje Amara"
+    },
+    {
+      "label": "School",
+      "value": "NNSS Ojo"
+    },
+    {
+      "label": "Class",
+      "value": "JSS 1"
+    },
+    {
+      "label": "Status",
+      "value": "On Claim"
+    },
+    {
+      "label": "Parent",
+      "value": "Agbaje Wale Ola"
+    },
+    {
+      "label": "Parent Status",
+      "value": "Officer"
+    }
+  ],
+  "groups": [
+    {
+      "heading": "Claim History",
+      "empty": "No claim.",
+      "columns": [
+        {
+          "label": "Date",
+          "key": "date",
+          "kind": "date",
+          "w": "13%"
+        },
+        {
+          "label": "Voucher No",
+          "key": "voucher",
+          "kind": "code",
+          "w": "20%"
+        },
+        {
+          "label": "Term",
+          "key": "term",
+          "kind": "name"
+        },
+        {
+          "label": "School Fee Paid",
+          "key": "amount",
+          "kind": "money",
+          "nowrap": true,
+          "w": "20%"
+        }
+      ],
+      "rows": [
+        {
+          "date": "2026-07-01",
+          "voucher": "Brought in",
+          "term": "Before 01/07/2026",
+          "amount": "70000.00"
+        },
+        {
+          "date": "2026-10-20",
+          "voucher": "SWS-PV-0001",
+          "term": "First Term 2026/2027",
+          "amount": "45000.00"
+        }
+      ],
+      "totals": {
+        "term": "Total",
+        "amount": "115000.00"
+      }
+    },
+    {
+      "heading": "Payment History",
+      "empty": "No charge.",
+      "columns": [
+        {
+          "label": "Term",
+          "key": "term",
+          "kind": "name"
+        },
+        {
+          "label": "Charged",
+          "key": "due",
+          "kind": "money",
+          "nowrap": true,
+          "w": "18%"
+        },
+        {
+          "label": "Paid",
+          "key": "paid",
+          "kind": "money",
+          "nowrap": true,
+          "w": "18%"
+        },
+        {
+          "label": "Owed",
+          "key": "owed",
+          "kind": "money",
+          "nowrap": true,
+          "w": "18%"
+        }
+      ],
+      "rows": [],
+      "totals": null
+    }
+  ]
+}

@@ -7,7 +7,7 @@ const openingSteps = (at) => `<ol class="${CARD} mb-4 grid grid-cols-4 gap-2 p-3
 // the made-up file for a fund with no balances yet: its bank, its trustee account and the loans out
 function sampleOpening(f) {
   const loanLines = f.loan ? [[5, '320000.00'], [11, '275000.00'], [23, '180000.00'], [28, '96000.00']].map(([id, v]) => ({ acct: BOOK.memberAcct(f.loan, id), dr: K(v), cr: 0n, memo: '' })) : [];
-  const lines = [{ acct: f.bank, dr: K('850000.00'), cr: 0n, memo: '' }, { acct: f.trustee, dr: K('150000.00'), cr: 0n, memo: '' }, ...loanLines];
+  const lines = [{ acct: f.bank, dr: K('850000.00'), cr: 0n, memo: '' }, ...(f.trustee ? [{ acct: f.trustee, dr: K('150000.00'), cr: 0n, memo: '' }] : []), ...loanLines];
   lines.push({ acct: f.surplus, dr: 0n, cr: sum(lines, (l) => l.dr), memo: '' });
   return lines;
 }

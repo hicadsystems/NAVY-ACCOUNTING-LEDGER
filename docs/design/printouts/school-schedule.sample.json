@@ -1,0 +1,134 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "landscape",
+  "title": "PAYMENT SCHEDULE",
+  "subtitle": "Welfare Schools Insurance Scheme  |  First Term 2026/2027  |  Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "School",
+      "value": "NNPS Ojo"
+    },
+    {
+      "label": "Term",
+      "value": "First Term 2026/2027"
+    },
+    {
+      "label": "Students",
+      "value": "8"
+    }
+  ],
+  "table": {
+    "columns": [
+      {
+        "label": "No",
+        "kind": "index",
+        "w": "5%"
+      },
+      {
+        "label": "Reg No",
+        "key": "reg",
+        "kind": "code",
+        "w": "11%"
+      },
+      {
+        "label": "Name",
+        "key": "name",
+        "kind": "name"
+      },
+      {
+        "label": "School",
+        "key": "school",
+        "w": "20%"
+      },
+      {
+        "label": "City",
+        "key": "city",
+        "w": "12%"
+      },
+      {
+        "label": "Type",
+        "key": "type",
+        "w": "9%"
+      },
+      {
+        "label": "Amount",
+        "key": "amount",
+        "kind": "money",
+        "nowrap": true,
+        "w": "12%"
+      }
+    ],
+    "rows": [
+      {
+        "reg": "SWS-1046",
+        "name": "Agbaje Halima",
+        "school": "NNPS Ojo",
+        "city": "Ojo",
+        "type": "Primary",
+        "amount": "500.00"
+      },
+      {
+        "reg": "SWS-1047",
+        "name": "Ayodele Tunde",
+        "school": "NNPS Ojo",
+        "city": "Ojo",
+        "type": "Primary",
+        "amount": "500.00"
+      },
+      {
+        "reg": "SWS-1049",
+        "name": "Danladi Umaru",
+        "school": "NNPS Ojo",
+        "city": "Ojo",
+        "type": "Primary",
+        "amount": "500.00"
+      },
+      {
+        "reg": "SWS-1002",
+        "name": "Eze Adanna",
+        "school": "NNPS Ojo",
+        "city": "Ojo",
+        "type": "Primary",
+        "amount": "500.00"
+      },
+      {
+        "reg": "SWS-1003",
+        "name": "Eze Chuka",
+        "school": "NNPS Ojo",
+        "city": "Ojo",
+        "type": "Primary",
+        "amount": "500.00"
+      },
+      {
+        "reg": "SWS-1044",
+        "name": "Ikpe Bisi",
+        "school": "NNPS Ojo",
+        "city": "Ojo",
+        "type": "Primary",
+        "amount": "500.00"
+      },
+      {
+        "reg": "SWS-1048",
+        "name": "Okafor Funke",
+        "school": "NNPS Ojo",
+        "city": "Ojo",
+        "type": "Primary",
+        "amount": "500.00"
+      },
+      {
+        "reg": "SWS-1045",
+        "name": "Okeke Musa",
+        "school": "NNPS Ojo",
+        "city": "Ojo",
+        "type": "Primary",
+        "amount": "500.00"
+      }
+    ],
+    "totals": {
+      "name": "Total",
+      "amount": "4000.00"
+    },
+    "empty": "No student is on the schedule."
+  }
+}

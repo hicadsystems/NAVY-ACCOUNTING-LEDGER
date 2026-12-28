@@ -10,9 +10,8 @@ const VIEWS = {
   navip: viewNavip, 'navip/schedule': viewNavipSchedule, 'navip/amounts': viewNavipAmounts,
   investments: viewInvestments, 'investments/shares': viewStocks,
   reports: viewReports, 'reports/balance-sheet': viewBalanceSheet, 'reports/surplus': viewSurplus,
+  school: viewSchool, 'school/students': viewStudents, 'school/parents': viewParents, 'school/payments': viewSchoolPayments, 'school/claims': viewSchoolClaims, 'school/terms': viewSchoolTerms, 'school/setup': viewSchoolSetup, 'school/reports': viewSchoolReports,
 };
-const viewLater = (key) => pageHeader(MODULES[key].label) + `<div class="${CARD} overflow-hidden">${empty(MODULES[key].icon, 'Coming Later', MODULES[key].later)}${key === 'school' && can('school.students', 'add') ? `<div class="flex justify-center pb-8">${b('Try Choosing a Student’s Parent', 'outline', 'data-act="parent-picker"', 'users')}</div>` : ''}</div>`;
-
 function viewFor(r) {
   if (r.startsWith('tables/') && TABLES[r.slice(7)]) return () => viewTable(r.slice(7));
   const member = /^members\/(\d+)$/.exec(r);
@@ -21,7 +20,8 @@ function viewFor(r) {
   if (batch) return () => viewBatch(batch[1]);
   const record = /^(loans|claims|navip)\/(\d+)$/.exec(r);
   if (record) return () => ({ loans: viewLoan, claims: viewClaim, navip: viewNavipRecord }[record[1]])(record[2]);
-  if (MODULES[r] && MODULES[r].later) return () => viewLater(r);
+  const school = /^school\/(students|payments|claims)\/(\d+)$/.exec(r);
+  if (school) return () => ({ students: viewStudent, payments: viewPaymentBatch, claims: viewSchoolClaim }[school[1]])(school[2]);
   return VIEWS[r] || null;
 }
 
@@ -127,7 +127,7 @@ document.addEventListener('submit', (e) => { if (e.target.id === 'confirm-form')
 
 function start() {
   // the walkthrough reads the books through this, to prove what an action did and did not post
-  window.ledgerDemo = { BOOK, trialBalance, loanBalance };
+  window.ledgerDemo = { BOOK, trialBalance, loanBalance, chargeFigures, claimLeft };
   const q = new URLSearchParams(location.search);
   if (q.get('user')) signInAs(q.get('user'));
   if (BOOK.fund(q.get('fund'))) state.fund = q.get('fund');

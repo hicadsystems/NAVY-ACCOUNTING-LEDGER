@@ -39,7 +39,17 @@ const REPORTS = [
     ['Investment Register', 'Deposits and shares, with what is due', 'investments', 'investments.register'],
     ['Shares', 'Companies and units held', 'investments/shares', 'investments.register'],
   ]],
-  ['School', [['School Scheme', 'Comes with the school module', '', 'school.students']]],
+  ['School', [
+    ['Nominal Roll', 'Students by school, class, status and parent', 'school/reports:roll', 'school.reports'],
+    ['Student Financial Record', 'One student’s charges, payments and claim', 'school/reports:record', 'school.reports'],
+    ['School Summary', 'Strength, insured and on claim', 'school/reports:summary', 'school.reports'],
+    ['Payment Schedule', 'Who is to pay this term', 'school/payments:schedule', 'school.payments'],
+    ['School Discrepancies', 'Missing, short, over and unknown', 'school/payments:diffs', 'school.payments'],
+    ['Defaulters', 'Who has not paid', 'school/payments:defaulters', 'school.payments'],
+    ['Claim Payment Report', 'School fees to be paid from claims', 'school/claims:claims', 'school.claims'],
+    ['Claim Summary', 'One student’s claim', 'school/claims:status', 'school.claims'],
+    ['School Fees', 'By session, term, category and type', 'school/setup:fees', 'school.setup'],
+  ]],
   ['Administration', [
     ['Static Tables', 'Ranks, states, local governments, banks, relationships', 'tables/rank', 'tables.rank'],
     ['Audit Trail', 'Every action and change', 'admin/audit', 'admin.audit'],
@@ -140,7 +150,7 @@ function figureDialog(code) {
 
 Object.assign(PART_ACT, {
   'report-go': (el) => {
-    const key = el.dataset.to === 'loans/reports' ? 'lrTab' : 'crTab';
+    const key = { 'loans/reports': 'lrTab', 'claims/reports': 'crTab', 'school/reports': 'schRepTab', ...tabKeys }[el.dataset.to];
     state.ui[key] = el.dataset.tab;
     if (location.hash === `#${el.dataset.to}`) render();
   },

@@ -132,7 +132,8 @@ function batchLines(book, b) {
     const student = action && action.kind === 'match' ? studentById(book, action.student) : studentByReg(book, row.reg);
     const charge = student ? chargeFor(book, student.id, b.session, b.term) : null;
     const expected = charge ? (b.status === 'draft' || b.status === 'waiting' ? owedOn(charge) : (b.expected || {})[`r${row.n}`] || 0n) : 0n;
-    const state = !student || !expected ? 'unknown' : amount === expected ? 'matched' : amount < expected ? 'short' : 'over';
+    // a payment made later may be part of what is owed
+    const state = !student || !expected ? 'unknown' : amount === expected || (b.later && amount < expected) ? 'matched' : amount < expected ? 'short' : 'over';
     return { key: `r${row.n}`, n: row.n, reg: row.reg, schoolName: row.school, amount, was: row.amount, student, charge, expected, state, action };
   });
   const have = new Set(lines.filter((l) => l.student && l.charge).map((l) => l.student.id));
@@ -221,7 +222,7 @@ function reverseDocs(book, ids, on, reason, by, enteredBy) {
     return back.id;
   });
 }
-function reverseBatch(book, b, by, on) {
+function reverseUpload(book, b, by, on) {
   const { reason, enteredBy } = b.reversal;
   const figures = batchFigures(book, b);
   figures.lines.forEach((l) => {

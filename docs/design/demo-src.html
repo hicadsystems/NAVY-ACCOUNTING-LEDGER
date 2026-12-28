@@ -377,10 +377,11 @@
     ['Investments', [['investments.register', 'Investments and Shares', ['view', 'add', 'edit', 'approve']]]],
     ['Reports', [['reports.statements', 'Balance Sheet, Surplus and Deficit', ['view']]]],
   ];
+  const SCHOOL_CATALOGUE = [['school.home', 'School Home', ['view']], ['school.students', 'Students', ['view', 'add', 'edit']], ['school.parents', 'Parents and Guardians', ['view', 'add', 'edit']], ['school.payments', 'School Payments', ['view', 'add', 'approve']], ['school.claims', 'School Claims', ['view', 'add', 'approve']], ['school.terms', 'Terms and Sessions', ['view', 'add', 'approve']], ['school.setup', 'Schools, Classes and Fees', ['view', 'add', 'edit', 'approve']], ['school.reports', 'School Reports', ['view']]];
   const CATALOGUE = [
     ['Dashboard', [['dashboard.home', 'Dashboard', ['view']]]],
     ...BOOKS_CATALOGUE,
-    ['School', [['school.students', 'Students', ['view', 'add']]]],
+    ['School', SCHOOL_CATALOGUE],
     ['Static Tables', TABLE_TABS.map(([slug, tab]) => [`tables.${slug}`, tab, ['view', 'add', 'edit', 'delete']])],
     ['System Administration', [
       ['admin.roles', 'Manage Roles', ['view', 'add', 'edit', 'delete']],
@@ -394,13 +395,14 @@
   const VIEW_TABLES = TABLE_TABS.map(([slug]) => `tables.${slug}:view`);
   const BASIC = ['dashboard.home:view', ...VIEW_TABLES];
   const bookGrants = (...actions) => BOOKS_CATALOGUE.flatMap(([, screens]) => screens.flatMap(([s, , has]) => has.filter((a) => actions.includes(a)).map((a) => `${s}:${a}`)));
+  const schoolGrants = (...actions) => SCHOOL_CATALOGUE.flatMap(([s, , has]) => has.filter((a) => actions.includes(a)).map((a) => `${s}:${a}`));
   const ROLES = [
     ['Administrator', 'Full access to every module and screen', ALL, true],
     ['Accountant', 'Enters and checks the accounts', [...BASIC, ...bookGrants('view', 'add', 'edit', 'delete'), ...TABLE_TABS.flatMap(([s]) => ['add', 'edit', 'delete'].map((a) => `tables.${s}:${a}`))]],
-    ['Approving Officer', 'Approves what another person entered', [...BASIC, ...bookGrants('view', 'approve')]],
+    ['Approving Officer', 'Approves what another person entered', [...BASIC, ...bookGrants('view', 'approve'), ...schoolGrants('view', 'approve')]],
     ['Auditor', 'Views everything; changes nothing', ALL.filter((p) => p.endsWith(':view'))],
     ['Loans Officer', "Handles members' loans", [...BASIC, 'members.register:view', ...['loans.register:view', 'loans.register:add', 'loans.payments:view', 'loans.payments:add', 'loans.repayments:view', 'loans.repayments:add', 'loans.types:view', 'loans.reports:view']]],
-    ['School Officer', 'Handles the school scheme', [...BASIC, 'members.register:view', 'school.students:view', 'school.students:add']],
+    ['School Officer', 'Handles the school scheme', [...BASIC, 'members.register:view', ...schoolGrants('view', 'add', 'edit')]],
   ].map(([name, description, grants, fullAccess]) => ({ name, description, grants: new Set(grants), fullAccess: !!fullAccess }));
 
   const STATE_LIST = ['Abia|AB', 'Adamawa|AD', 'Akwa Ibom|AK', 'Anambra|AN', 'Bauchi|BA', 'Bayelsa|BY', 'Benue|BE', 'Borno|BO', 'Cross River|CR', 'Delta|DE', 'Ebonyi|EB', 'Edo|ED', 'Ekiti|EK', 'Enugu|EN', 'FCT - Abuja|FC', 'Gombe|GO', 'Imo|IM', 'Jigawa|JI', 'Kaduna|KD', 'Kano|KN', 'Katsina|KT', 'Kebbi|KE', 'Kogi|KO', 'Kwara|KW', 'Lagos|LA', 'Nasarawa|NA', 'Niger|NI', 'Ogun|OG', 'Ondo|ON', 'Osun|OS', 'Oyo|OY', 'Plateau|PL', 'Rivers|RI', 'Sokoto|SO', 'Taraba|TA', 'Yobe|YO', 'Zamfara|ZA'].map((x) => x.split('|'));
@@ -548,7 +550,6 @@
   const ADMIN_TABS = [['admin/users', 'Manage Users', 'Users', 'Accounts that can sign in'], ['admin/roles', 'Manage Roles', 'Roles', 'What each role may open and change'], ['admin/password', 'Manage Password', 'Password', 'Reset a password for someone who cannot sign in'], ['admin/audit', 'Audit Trail', 'Audit', 'Every action and change, newest first'], ['admin/settings', 'Settings', 'Settings', 'Values the business may change']];
   // [route, tab label, screen]
   const tabsOf = (list_) => list_.map(([route_, label, screen]) => [route_, label, screen]);
-  const later = (label, short, icon, key, when) => ({ label, short, icon, href: key, tabs: [], later: when });
   const MODULES = {
     dashboard: { label: 'Dashboard', short: 'Home', icon: 'layout-dashboard', href: 'dashboard', tabs: [] },
     accounts: { label: 'Accounts', short: 'Accounts', icon: 'book-open', href: 'accounts/documents', tabs: tabsOf([['accounts/documents', 'Documents', 'accounts.documents'], ['accounts/chart', 'Chart of Accounts', 'accounts.chart'], ['accounts/history', 'Account History', 'accounts.history'], ['accounts/trial-balance', 'Trial Balance', 'accounts.trial'], ['accounts/opening', 'Opening Balances', 'accounts.opening'], ['accounts/month-end', 'Month-End', 'accounts.monthend'], ['accounts/year-end', 'Year-End', 'accounts.yearend'], ['accounts/funds', 'Funds', 'accounts.funds']]) },
@@ -560,7 +561,7 @@
     claims: { label: 'Claims', short: 'Claims', icon: 'file-text', href: 'claims', tabs: tabsOf([['claims', 'Register', 'claims.register'], ['claims/payments', 'Payments', 'claims.payments'], ['claims/types', 'Types and Amounts', 'claims.types'], ['claims/reports', 'Reports', 'claims.reports']]) },
     navip: { label: 'NAVIP', short: 'NAVIP', icon: 'shield-user', href: 'navip', tabs: tabsOf([['navip', 'Records', 'navip.records'], ['navip/schedule', 'Schedule', 'navip.records'], ['navip/amounts', 'Amounts', 'navip.records']]) },
     investments: { label: 'Investments', short: 'Invest.', icon: 'trending-up', href: 'investments', tabs: tabsOf([['investments', 'Register', 'investments.register'], ['investments/shares', 'Shares', 'investments.register']]) },
-    school: later('School', 'School', 'graduation-cap', 'school', 'The school scheme.'),
+    school: { label: 'School', short: 'School', icon: 'graduation-cap', href: 'school', tabs: tabsOf([['school', 'Home', 'school.home'], ['school/students', 'Students', 'school.students'], ['school/parents', 'Parents', 'school.parents'], ['school/payments', 'Payments', 'school.payments'], ['school/claims', 'Claims', 'school.claims'], ['school/terms', 'Terms', 'school.terms'], ['school/setup', 'Set-Up', 'school.setup'], ['school/reports', 'Reports', 'school.reports']]) },
     reports: { label: 'Reports', short: 'Reports', icon: 'chart-column', href: 'reports', tabs: [] },
     tables: { label: 'Static Tables', short: 'Tables', icon: 'database', href: 'tables/rank', tabs: TABLE_TABS.map(([slug, tab]) => [`tables/${slug}`, tab, `tables.${slug}`]) },
     admin: { label: 'System Administration', short: 'Admin', icon: 'shield-user', href: 'admin/users', tabs: ADMIN_TABS.map(([route_, tab]) => [route_, tab, `admin.${route_.split('/')[1]}`]) },
@@ -569,7 +570,7 @@
   const moduleOf = (r) => (MODULES[r.split('/')[0]] ? r.split('/')[0] : 'dashboard');
   // what of a module this person may open
   const tabsFor = (key) => MODULES[key].tabs.filter(([, , screen]) => can(screen));
-  const mayOpen = (key) => { const m = MODULES[key]; if (key === 'dashboard' || key === 'reports' || m.later) return true; return m.screen ? can(m.screen) : tabsFor(key).length > 0; };
+  const mayOpen = (key) => { const m = MODULES[key]; if (key === 'dashboard' || key === 'reports') return true; return m.screen ? can(m.screen) : tabsFor(key).length > 0; };
   const hrefOf = (key) => (MODULES[key].tabs.length && tabsFor(key)[0] ? tabsFor(key)[0][0] : MODULES[key].href);
   const PAGES = {
     dashboard: ['Dashboard', 'Home', 'dashboard.home'], members: ['Members', 'Members', 'members.register'], 'members/refresh': ['Refresh From Payroll', 'Refresh', 'members.refresh'], profile: ['My Profile', 'Profile', null],
@@ -580,10 +581,11 @@
     claims: ['Claims', 'Claims', 'claims.register'], 'claims/payments': ['Claim Payments', 'Payments', 'claims.payments'], 'claims/types': ['Claim Types', 'Types', 'claims.types'], 'claims/reports': ['Claim Reports', 'Reports', 'claims.reports'],
     navip: ['NAVIP', 'NAVIP', 'navip.records'], 'navip/schedule': ['NAVIP Schedule', 'Schedule', 'navip.records'], 'navip/amounts': ['NAVIP Amounts', 'Amounts', 'navip.records'],
     investments: ['Investments', 'Invest.', 'investments.register'], 'investments/shares': ['Shares', 'Shares', 'investments.register'],
+    school: ['School', 'School', 'school.home'], 'school/students': ['Students', 'Students', 'school.students'], 'school/parents': ['Parents and Guardians', 'Parents', 'school.parents'], 'school/payments': ['School Payments', 'Payments', 'school.payments'], 'school/claims': ['School Claims', 'Claims', 'school.claims'], 'school/terms': ['Terms and Sessions', 'Terms', 'school.terms'], 'school/setup': ['School Set-Up', 'Set-Up', 'school.setup'], 'school/reports': ['School Reports', 'Reports', 'school.reports'],
     reports: ['Reports', 'Reports', null], 'reports/balance-sheet': ['Balance Sheet', 'Balance Sheet', 'reports.statements'], 'reports/surplus': ['Surplus and Deficit', 'Surplus', 'reports.statements'],
   };
   // one record of a module has no tab of its own: it sits under the tab it was opened from
-  const DETAIL = [[/^members\/\d+$/, 'members', 'Member', 'members.register'], [/^payroll\/batch\/\d+$/, 'payroll/months', 'Payroll Month', 'payroll.months'], [/^loans\/\d+$/, 'loans', 'Loan', 'loans.register'], [/^claims\/\d+$/, 'claims', 'Claim', 'claims.register'], [/^navip\/\d+$/, 'navip', 'NAVIP Record', 'navip.records']];
+  const DETAIL = [[/^members\/\d+$/, 'members', 'Member', 'members.register'], [/^payroll\/batch\/\d+$/, 'payroll/months', 'Payroll Month', 'payroll.months'], [/^loans\/\d+$/, 'loans', 'Loan', 'loans.register'], [/^claims\/\d+$/, 'claims', 'Claim', 'claims.register'], [/^navip\/\d+$/, 'navip', 'NAVIP Record', 'navip.records'], [/^school\/students\/\d+$/, 'school/students', 'Student', 'school.students'], [/^school\/payments\/\d+$/, 'school/payments', 'Payment Upload', 'school.payments'], [/^school\/claims\/\d+$/, 'school/claims', 'Claim', 'school.claims']];
   const pageInfo = (r) => {
     const t = TABLE_TABS.find(([slug]) => `tables/${slug}` === r);
     if (t) return { title: t[2], short: t[1], screen: `tables.${t[0]}` };
@@ -591,7 +593,6 @@
     if (a) return { title: a[1], short: a[2], subtitle: a[3], screen: `admin.${r.split('/')[1]}` };
     const d = DETAIL.find(([re]) => re.test(r));
     if (d) return { title: d[2], short: d[2] === 'Payroll Month' ? 'Payroll' : d[2], screen: d[3] };
-    if (MODULES[r] && MODULES[r].later) return { title: MODULES[r].label, short: MODULES[r].label, screen: null };
     const p = PAGES[r] || PAGES.dashboard;
     return { title: p[0], short: p[1], screen: p[2] };
   };
@@ -619,7 +620,7 @@
       </a>
       <nav aria-label="Modules" class="ledger-scroll flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2.5 pb-3">${AREAS.filter(([, keys]) => keys.some(mayOpen)).map(([label, keys]) => `
         <div class="flex-none text-2xs font-semibold uppercase tracking-widest text-sidebar-muted ${c ? 'mx-2 mb-1 mt-2 h-px bg-sidebar-border' : 'px-2 pb-1 pt-3'}">${c ? '' : label}</div>
-        ${keys.filter(mayOpen).map((k) => { const m = MODULES[k]; const on = k === current; return `<a href="#${hrefOf(k)}" ${on ? 'aria-current="page"' : ''} title="${c ? m.label : ''}" class="relative flex min-h-9 items-center gap-3 rounded-ctl px-2.5 py-2 text-sm transition-colors ${c ? 'justify-center' : ''} ${on ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-md shadow-black/10' : 'text-sidebar-foreground hover:bg-sidebar-hover'}">${ic(m.icon, 'icon h-[18px] w-[18px]')}${c ? '' : `<span class="min-w-0 flex-1 leading-snug">${m.label}</span>${m.later ? '<span class="rounded-full border border-sidebar-border px-1.5 text-2xs text-sidebar-muted">Soon</span>' : ''}`}</a>`; }).join('')}`).join('')}
+        ${keys.filter(mayOpen).map((k) => { const m = MODULES[k]; const on = k === current; return `<a href="#${hrefOf(k)}" ${on ? 'aria-current="page"' : ''} title="${c ? m.label : ''}" class="relative flex min-h-9 items-center gap-3 rounded-ctl px-2.5 py-2 text-sm transition-colors ${c ? 'justify-center' : ''} ${on ? 'bg-sidebar-accent font-semibold text-sidebar-accent-foreground shadow-md shadow-black/10' : 'text-sidebar-foreground hover:bg-sidebar-hover'}">${ic(m.icon, 'icon h-[18px] w-[18px]')}${c ? '' : `<span class="min-w-0 flex-1 leading-snug">${m.label}</span>`}</a>`; }).join('')}`).join('')}
       </nav>
       <div class="relative flex-none border-t border-sidebar-border p-2.5">
         <button type="button" data-act="account" aria-haspopup="menu" aria-label="Account" class="flex w-full items-center gap-2.5 rounded-ctl p-1 text-left hover:bg-sidebar-hover ${c ? 'justify-center' : ''}">
@@ -646,7 +647,7 @@
       <button type="button" data-act="account-sheet" class="${round}" aria-label="Account">${avatar(ME.fullName, 'h-8 w-8 text-2xs', 'bg-none bg-sidebar-accent text-sidebar-accent-foreground shadow-none ring-0', ME.photo)}</button>`;
   }
   // the bar holds the four screens used most; More holds every module
-  const barItems = () => [['dashboard', 'Home', 'house'], ...['accounts', 'members', 'payroll', 'tables'].filter(mayOpen).slice(0, 3).map((k) => [k, MODULES[k].short, MODULES[k].icon])];
+  const barItems = () => [['dashboard', 'Home', 'house'], ...['accounts', 'members', 'payroll', 'school', 'tables'].filter(mayOpen).slice(0, 3).map((k) => [k, MODULES[k].short, MODULES[k].icon])];
   function renderBottomBar(route) {
     const items = barItems();
     const cur = items.some(([k]) => k === moduleOf(route)) ? moduleOf(route) : 'more';
@@ -663,7 +664,7 @@
       title: 'More',
       body: AREAS.filter(([, keys]) => keys.some(mayOpen)).map(([label, keys]) => `<div class="mb-4"><div class="mb-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground">${label}</div>
         <div class="grid grid-cols-4 gap-2">${keys.filter(mayOpen).map((k) => `<a href="#${hrefOf(k)}" data-act="close" aria-label="${MODULES[k].label}" class="relative flex min-w-0 flex-col items-center gap-1.5 rounded-card p-2 text-center text-2xs font-medium hover:bg-muted">
-          <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-fill to-brand-deep text-on-fill shadow-md shadow-brand-fill/30 ${MODULES[k].later ? 'opacity-50' : ''}">${ic(MODULES[k].icon, 'icon h-6 w-6')}</span>${MODULES[k].short}${MODULES[k].later ? '<span class="-mt-1 text-muted-foreground">Soon</span>' : ''}</a>`).join('')}</div></div>`).join(''),
+          <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-fill to-brand-deep text-on-fill shadow-md shadow-brand-fill/30">${ic(MODULES[k].icon, 'icon h-6 w-6')}</span>${MODULES[k].short}</a>`).join('')}</div></div>`).join(''),
     });
   }
 
@@ -999,7 +1000,7 @@
   let at = 0;
   const screens = () => [['Dashboard', 'dashboard', 'layout-dashboard'],
     ...(can('members.register') ? [['Members', 'members', 'users']] : []),
-    ...['accounts', 'contributions', 'payroll', 'loans', 'claims', 'navip', 'investments', 'tables', 'admin'].flatMap((k) => tabsFor(k).map(([href, tab]) => [`${MODULES[k].short === 'Tables' ? 'Tables' : MODULES[k].label === 'System Administration' ? 'Admin' : MODULES[k].label} · ${tab}`, href, MODULES[k].icon])),
+    ...['accounts', 'contributions', 'payroll', 'loans', 'claims', 'navip', 'investments', 'school', 'tables', 'admin'].flatMap((k) => tabsFor(k).map(([href, tab]) => [`${MODULES[k].short === 'Tables' ? 'Tables' : MODULES[k].label === 'System Administration' ? 'Admin' : MODULES[k].label} · ${tab}`, href, MODULES[k].icon])),
     ['Reports', 'reports', 'chart-column'], ...(can('reports.statements') ? [['Reports · Balance Sheet', 'reports/balance-sheet', 'chart-column'], ['Reports · Surplus and Deficit', 'reports/surplus', 'chart-column']] : []),
     ['User Guide', 'guide', 'book-open']];
   const found = () => { const q = $('#palette-input').value.trim().toLowerCase(); return screens().filter(([l]) => !q || l.toLowerCase().includes(q)).slice(0, q ? 8 : 6); };

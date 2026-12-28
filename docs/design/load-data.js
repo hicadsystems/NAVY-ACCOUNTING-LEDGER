@@ -4,7 +4,7 @@ const path = require('node:path');
 const money = require('../../src/shared/money');
 const period = require('../../src/shared/period');
 
-const SCRIPTS = ['demo/00-data.js', 'demo/01-benefits.js', 'demo/02-school.js', 'demo/05-books.js', 'demo/06-benefit-sums.js', 'demo/07-print-data.js', 'demo/08-benefit-print.js', 'demo/09-school-sums.js'];
+const SCRIPTS = ['demo/00-data.js', 'demo/01-benefits.js', 'demo/02-school.js', 'demo/05-books.js', 'demo/06-benefit-sums.js', 'demo/07-print-data.js', 'demo/08-benefit-print.js', 'demo/09-school-sums.js', 'demo/09a-school-print.js'];
 const NAMES = [
   'TODAY', 'USERS', 'RANKS', 'BANKS', 'CLASSES', 'SOURCES', 'rankName', 'className', 'userName', 'sum', 'buildBook', 'classifyBatch', 'postingFor', 'postBatch',
   'postedLines', 'balances', 'balanceOf', 'totalUnder', 'trialBalance', 'history', 'surplus', 'sided', 'memberAccounts', 'statement', 'contributionMonth',
@@ -13,7 +13,8 @@ const NAMES = [
   'simpleInterest', 'navipSchedule', 'balanceSheet', 'surplusStatement', 'headsAt', 'percentAsFactor', 'divideEven', 'testsFailed', 'voucherData', 'trialData', 'historyData', 'statementData', 'payrollData', 'discrepancyData',
   'claimSteps', 'loanApplicationData', 'loanApprovalData', 'scheduleData', 'receivablesData', 'batchData', 'claimVoucherData', 'claimCalcData', 'claimScheduleSheet', 'navipData', 'registerData', 'balanceSheetData', 'surplusPrintData', 'dmy', 'naira', 'memberName', 'memberFull',
   'SCHOOL_FUND', 'SCH_ACCT', 'claimAcct', 'studentName', 'studentById', 'schoolById', 'currentTerm', 'termAfter', 'owedOn', 'chargesWhere', 'chargeFigures', 'heldTotal', 'claimPaidOut', 'claimLeft', 'claimFree', 'deductionPlan',
-  'batchLines', 'batchFigures', 'rowEffect', 'batchPosting', 'approveBatch', 'reverseBatch', 'approveClaim', 'reverseClaim', 'approveDeduction', 'reverseDeduction', 'movePlan', 'approveMove', 'parentProposals', 'schoolSummary', 'studentRecord', 'feeFor',
+  'batchLines', 'batchFigures', 'rowEffect', 'batchPosting', 'approveBatch', 'reverseUpload', 'approveClaim', 'reverseClaim', 'approveDeduction', 'reverseDeduction', 'movePlan', 'approveMove', 'parentProposals', 'schoolSummary', 'studentRecord', 'feeFor',
+  'paymentScheduleData', 'schoolDiscrepancyData', 'defaultersData', 'claimReportData', 'claimSummaryData', 'nominalRollData', 'studentListData', 'studentRecordData', 'schoolFeesData', 'schoolSummaryData',
 ];
 
 function loadData() {

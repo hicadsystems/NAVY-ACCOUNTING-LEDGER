@@ -1,50 +1,132 @@
 /*
- * The member's side of the School: who a student's parent is. A parent is a member, or a parent or guardian
- * record for a civilian. A member's child is picked from payroll's children, or entered when payroll does not
- * have them. Schools, fees and claims come with the School module.
+ * School: the shared pieces of its pages, and its home page. The records, sums and postings are in 02-school.js and
+ * 09-school-sums.js; School Officers enter, a second person approves, and nobody approves what concerns their own
+ * child.
  */
-let picking = null; // { kind: 'member' | 'civilian', member: id, child: index | 'new' | '' }
+const school_ = (id) => schoolById(BOOK, id);
+const student_ = (id) => studentById(BOOK, id);
+const gradeName = (id) => classById(BOOK, id).name;
+const studentPill = (s) => pill(...STUDENT_STATUS[s.status]);
+const studentLink = (s) => `<a href="#school/students/${s.id}" data-act="close" class="font-semibold text-secondary underline underline-offset-2">${esc(studentName(s))}</a>`;
+const termKey = (t) => `${t.session}|${t.term}`;
+const termOf = (key) => { const [session, term] = key.split('|'); return { session, term }; };
+const termChoices = () => [...BOOK.school.terms].reverse().map((t) => [termKey(t), termLabel(t)]);
+const termShown = (key) => (BOOK.school.terms.some((t) => termKey(t) === state.ui[key]) ? termOf(state.ui[key]) : currentTerm(BOOK));
+const schoolChoices = () => schoolsSorted(BOOK).filter((s) => s.active).map((s) => [s.id, s.name]);
+const schoolFilter = (key, all = 'All Schools') => picker(key, [['', all], ...schoolsSorted(BOOK).map((s) => [s.id, s.name])], state.ui[key] || '', 'School', 'w-56');
+const countOf = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const printIt = (title, [template, data]) => showPdf(title, template, data);
+const excelNote = (what, columns) => openDialog({
+  title: `${what} as Excel`, size: 'md',
+  body: `<p class="mb-3 text-sm text-muted-foreground">The file has one row for each line on the screen, in these columns.</p><ul class="flex flex-wrap gap-1.5">${columns.map((c) => `<li>${pill(c, 'neutral')}</li>`).join('')}</ul>`,
+  foot: cancel('Close') + b('Download Excel', 'primary', `data-act="download" data-what="${esc(what)} as an Excel file"`, 'download'),
+});
 
-const notInSchool = (m) => m.children.map((c, i) => ({ c, i })).filter(({ c }) => !BOOK.students.some((x) => x.member === m.id && x.name === c.name));
-const childFields = () => `<div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${field('Child’s Name *', input('child-name', ''), { cls: 'col-span-2 phone:col-span-1' })}${field('Gender *', optionsSelect('child-gender', [['Female', 'Female'], ['Male', 'Male']], ''))}${field('Date of Birth *', input('child-born', '', 'placeholder="dd/mm/yyyy" inputmode="numeric"'))}</div>`;
-
-function parentPicker(error = '') {
-  const { kind } = picking;
-  const m = picking.member ? BOOK.member(picking.member) : null;
-  const seg = (k, t) => `<button type="button" data-act="parent-kind" data-to="${k}" aria-pressed="${kind === k}" class="flex-1 rounded-md px-3 py-1.5 text-sm font-medium phone:h-tap ${kind === k ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}">${t}</button>`;
-  const choice = (value, title, sub) => `<label class="flex cursor-pointer items-start gap-3 rounded-card border border-border p-3 hover:bg-subtle"><input type="radio" name="child" value="${value}" data-then="parent-child" class="mt-1 accent-primary"${String(picking.child) === String(value) ? ' checked' : ''} /><span class="min-w-0"><b class="block text-sm font-semibold">${esc(title)}</b><span class="block text-xs text-muted-foreground">${esc(sub)}</span></span></label>`;
-  const childChoice = !m ? '' : `<fieldset class="space-y-2"><legend class="${LABEL}">Child *</legend>
-      ${notInSchool(m).map(({ c, i }) => choice(i, c.name, `From payroll · born ${dmy(c.born) || 'N/A'}`)).join('') || '<p class="text-xs text-muted-foreground">Payroll has no other child of this member.</p>'}
-      ${choice('new', 'A child payroll does not have', 'Enter the child here.')}</fieldset>${picking.child === 'new' ? childFields() : ''}`;
-  const body = kind === 'member'
-    ? `${field('Member *', searchSelect('parent-member', 'member', m ? `m:${m.id}` : '', { then: 'parent-member' }))}${childChoice}`
-    : `<div class="grid grid-cols-2 gap-3 phone:grid-cols-1">${field('Surname *', input('surname', ''))}${field('Other Names *', input('others', ''))}${field('Relationship to the Child *', optionsSelect('relationship', TABLES.relationship.rows.map((r) => [r[0], r[0]]), ''))}${field('Phone *', input('phone', '', 'type="tel"'))}${field('Address', input('address', ''), { optional: true, cls: 'col-span-2 phone:col-span-1' })}</div>${childFields()}`;
-  openDialog({
-    title: 'Student’s Parent', size: 'lg',
-    body: `<form class="space-y-4" novalidate>${error ? warnLine(error, 'error') : ''}<div class="flex gap-1 rounded-ctl bg-muted p-1">${seg('member', 'A Member')}${seg('civilian', 'Parent or Guardian (Civilian)')}</div>${body}</form>`,
-    foot: cancel() + b(kind === 'member' ? 'Add Child to School' : 'Continue', 'primary', 'data-act="parent-save"', 'check'),
-  });
+// ---- who may approve ------------------------------------------------------------------------------------
+const CHILD_TEXT = 'This concerns your own child, so another person must approve it.';
+const aboutChild = (studentIds) => !!myMember() && studentIds.some((id) => (student_(id) || {}).member === myMember());
+// Reject and Approve for a school record, `x` having who entered it
+function schoolDecide(screen, x, studentIds, approve, reject, label = 'Approve') {
+  if (!can(screen, 'approve')) return '';
+  const blocked = x.enteredBy === ME.username ? OWN_TEXT : aboutChild(studentIds) ? CHILD_TEXT : '';
+  if (blocked) return b(label, 'primary', `disabled title="${blocked}"`, 'shield-check');
+  return `<button type="button" ${reject} class="${btn.outline} text-destructive">${ic('x')}Reject</button>${b(label, 'primary', approve, 'shield-check')}`;
+}
+const schoolNote = (screen, x, studentIds) => (x.enteredBy === ME.username ? ownNote() : aboutChild(studentIds) ? warnLine(CHILD_TEXT) : can(screen, 'approve') ? '' : waitingLine('Waiting for a second person who may approve.'));
+/** The box of a record that waits: what, who entered it, why it cannot be approved, and the buttons. */
+function waitingBox(screen, title, x, studentIds, approve, reject, label) {
+  return `<div class="mb-4 space-y-2 rounded-card border border-warning/40 bg-warning-soft p-4"><p class="text-sm font-semibold text-warning">${esc(title)}</p>
+    <p class="text-sm text-warning">Entered by ${esc(userName(x.enteredBy))}${x.enteredOn ? ` on ${dmy(x.enteredOn)}` : ''}.${x.enteredBy === ME.username ? ` ${OWN_TEXT}` : aboutChild(studentIds) ? ` ${CHILD_TEXT}` : ''}${x.reason && x.status === 'posted' ? ` Reason: ${esc(x.reason)}` : ''}</p>
+    <div class="flex flex-wrap justify-end gap-2">${schoolDecide(screen, x, studentIds, approve, reject, label)}</div></div>`;
+}
+// entering a reversal: the reason now, a second person after
+function askReversal(what, record) {
+  askReason(`Reverse ${what}`, 'A second person approves the reversal. The opposite posting is then made; nothing is deleted.', 'Send for Approval', (reason) => {
+    record.reversal = { enteredBy: ME.username, enteredOn: TODAY, reason };
+    changed('Reversal sent for approval.');
+  }, { variant: 'danger', icon: 'refresh-cw' });
 }
 
+// ---- what waits for a second person ----------------------------------------------------------------------
+const deductionTotal = (d) => sum(d.rows, (r) => r.amount);
+const deductionName = (d) => (d.kind === 'voucher' ? `${school_(d.school).name} · ${d.voucher}` : `${d.file} · ${d.voucher}`);
+function schoolWaiting() {
+  const items = [];
+  const add = (title, sub, value, by, href) => items.push({ title, sub, value, by, href });
+  const data = BOOK.school;
+  data.batches.forEach((x) => {
+    if (x.status === 'waiting') add('Payment upload', `${x.no} · ${x.label}`, naira(batchFigures(BOOK, x).control), x.enteredBy, `school/payments/${x.id}`);
+    if (x.reversal) add('Payment upload reversal', `${x.no} · ${x.label}`, naira(batchFigures(BOOK, x).control), x.reversal.enteredBy, `school/payments/${x.id}`);
+  });
+  data.claims.forEach((c) => {
+    if (c.status === 'waiting') add('Student put on claim', `${c.no} · ${studentName(student_(c.student))}`, naira(c.amount), c.enteredBy, `school/claims/${c.id}`);
+    if (c.reversal) add('Claim reversal', `${c.no} · ${studentName(student_(c.student))}`, naira(c.amount), c.reversal.enteredBy, `school/claims/${c.id}`);
+  });
+  data.deductions.forEach((d) => {
+    if (d.status === 'waiting') add('Fees from claims', deductionName(d), naira(deductionTotal(d)), d.enteredBy, `school/claims:deductions`);
+    if (d.reversal) add('Fee deduction reversal', deductionName(d), naira(deductionTotal(d)), d.reversal.enteredBy, `school/claims:deductions`);
+  });
+  data.settings.filter((x) => x.status === 'waiting').forEach((x) => add(x.kind === 'charge' ? 'Termly charge' : 'Claim sum', `From ${dmy(x.from)}`, '', x.enteredBy, 'school/setup:amounts'));
+  if (data.move) add(data.move.kind === 'session' ? 'New session' : 'New term', `${data.move.term} ${data.move.session}`, naira(movePlan(BOOK, data.move.starts).total), data.move.enteredBy, 'school/terms');
+  return items;
+}
+// a link to one tab of a page: "school/claims:deductions"
+const tabKeys = { 'school/claims': 'schClaimTab', 'school/setup': 'schSetupTab', 'school/payments': 'schPayTab' };
+const tabLink = (href, label, cls) => {
+  const [route_, tab] = href.split(':');
+  return `<a href="#${route_}" ${tab ? `data-act="sch-go" data-key="${tabKeys[route_]}" data-tab="${tab}" data-to="${route_}"` : ''} class="${cls}">${label}</a>`;
+};
+const waitingList = (items) => items.map((w) => tabLink(w.href, `${avatar(userName(w.by), 'h-8 w-8 text-2xs', 'ring-0', userPhoto(USERS.find((u) => u.username === w.by)))}<span class="min-w-0 flex-1"><b class="block truncate text-sm font-semibold">${esc(w.title)}</b><span class="block truncate text-xs text-muted-foreground">${esc(w.sub)} · entered by ${esc(w.by === ME.username ? 'you' : userName(w.by))}</span></span>${w.value ? `<span class="whitespace-nowrap text-sm font-medium tabular-nums">${esc(w.value)}</span>` : ''}${ic('chevron-right', 'icon flex-none text-muted-foreground')}`, 'flex w-full items-center gap-3 border-t border-border px-4 py-2.5 text-left first:border-t-0 hover:bg-subtle')).join('');
+
+// ---- the figures of the home page, also the School Officer's dashboard -------------------------------------
+function schoolTiles() {
+  const term = currentTerm(BOOK);
+  const f = chargeFigures(BOOK, { session: term.session, term: term.term });
+  const current = BOOK.school.students.filter((s) => s.status !== 'inactive');
+  const defaulters = defaulterCharges(BOOK);
+  const waiting = schoolWaiting().length;
+  return tiles([
+    tile('Students', String(current.length), { icon: 'users', sub: `In ${countOf(new Set(current.map((s) => s.school)).size, 'school')}`, href: 'school/students' }),
+    tile('On Claim', String(current.filter((s) => s.status === 'onclaim').length), { icon: 'hand-coins', tone: 'blue', sub: `${naira(sum(BOOK.school.claims, (c) => claimLeft(BOOK, c)))} left on claims`, href: 'school/claims' }),
+    tile('Defaulters', String(new Set(defaulters.map((c) => c.student)).size), { icon: 'triangle-alert', tone: 'red', sub: `${naira(sum(defaulters, owedOn))} owed`, href: 'school/payments' }),
+    tile('Charge Due', naira(f.due), { icon: 'file-text', sub: termLabel(term), href: 'school/payments' }),
+    tile('Received', naira(f.received), { icon: 'database', tone: 'primary', sub: `${naira(f.owed)} still owed`, href: 'school/payments' }),
+    tile('Waiting for Approval', String(waiting), { icon: 'shield-check', tone: 'red', sub: 'Needs a second person' }),
+  ], 'grid-cols-3');
+}
+
+function viewSchool() {
+  const term = currentTerm(BOOK);
+  const head = pageHeader('School', `${SCHEME_NAME} · ${termLabel(term)}`, b('Print School Summary', 'blue', 'data-act="sch-summary-print"', 'printer'));
+  if (isEmpty()) return head + `<div class="${CARD} overflow-hidden">${empty('graduation-cap', 'No School Records Yet', 'Add the schools in Set-Up, then the students.')}</div>`;
+  const waiting = schoolWaiting();
+  const rows = schoolsSorted(BOOK).map((school) => {
+    const mine = BOOK.school.students.filter((s) => s.school === school.id && s.status !== 'inactive');
+    const f = chargeFigures(BOOK, { school: school.id, session: term.session, term: term.term });
+    return { school, students: mine.length, onclaim: mine.filter((s) => s.status === 'onclaim').length, f };
+  });
+  const open = (r) => `<button type="button" data-act="sch-school-open" data-id="${r.school.id}" class="text-left font-medium text-secondary underline underline-offset-2">${esc(r.school.name)}</button>`;
+  const total = (of) => sum(rows, (r) => of(r));
+  const table = lineTable({
+    columns: [['School', open], ['Level', (r) => r.school.type], ['Students', (r) => String(r.students), 'num'], ['On Claim', (r) => String(r.onclaim), 'num'], ['Charge Due (₦)', (r) => amount(r.f.due) || '-', 'num'], ['Received (₦)', (r) => amount(r.f.received) || '-', 'num'], ['Owed (₦)', (r) => amount(r.f.owed) || '-', 'num']],
+    rows, none: 'No school yet.',
+    phone: (r) => ({ title: r.school.name, subtitle: `${r.school.type} · ${countOf(r.students, 'student')} · ${r.onclaim} on claim`, amounts: [['Charge Due', amount(r.f.due)], ['Received', amount(r.f.received)], ['Owed', amount(r.f.owed)]] }),
+    foot: ['Total', '', String(rows.reduce((n, r) => n + r.students, 0)), String(rows.reduce((n, r) => n + r.onclaim, 0)), amount(total((r) => r.f.due)), amount(total((r) => r.f.received)), amount(total((r) => r.f.owed))],
+  });
+  return head + schoolTiles()
+    + `<div class="space-y-4">${panel('Waiting for Approval', waiting.length ? waitingList(waiting) : empty('circle-check', 'Nothing Is Waiting'), { pad: false })}
+      ${panel(`Schools, ${termLabel(term)}`, table)}
+      ${openRule('S17', `The old system’s headings call this the ${SCHEME_NAME}; the API calls it Student Insurance. That name is used until one is chosen.`)}</div>`;
+}
+
+Object.assign(PICK, {
+  student: (q) => BOOK.school.students.filter((s) => `${s.reg} ${studentName(s)}`.toLowerCase().includes(q))
+    .map((s) => ({ value: `s:${s.id}`, title: `${s.reg} · ${studentName(s)}`, sub: `${school_(s.school).name} · ${gradeName(s.cls)} · ${STUDENT_STATUS[s.status][0]}` })),
+});
+
 Object.assign(PART_ACT, {
-  'parent-picker': (el) => { picking = { kind: 'member', member: el.dataset.id ? Number(el.dataset.id) : 0, child: '' }; parentPicker(); },
-  'parent-kind': (el) => { picking.kind = el.dataset.to; picking.child = ''; parentPicker(); },
-  'parent-member': (el) => { picking.member = Number(el.value.slice(2)); picking.child = ''; parentPicker(); },
-  'parent-child': (el) => { picking.child = el.value === 'new' ? 'new' : Number(el.value); parentPicker(); },
-  'parent-save': () => {
-    const child = { name: dlgValue('child-name'), gender: dlgValue('child-gender'), born: dmyToIso(dlgValue('child-born')) };
-    const full = child.name && child.gender && child.born;
-    if (picking.kind === 'civilian') {
-      if (!dlgValue('surname') || !dlgValue('others') || !dlgValue('relationship') || !dlgValue('phone') || !full) { parentPicker('Fill in every field marked *, with the date as dd/mm/yyyy.'); return; }
-      closeDialog();
-      toast('Demo only: the rest of the student’s record comes with the School module.', 'info');
-      return;
-    }
-    const m = picking.member ? BOOK.member(picking.member) : null;
-    if (!m || picking.child === '') { parentPicker('Choose the member and the child.'); return; }
-    if (picking.child === 'new' && !full) { parentPicker('Give the child’s name, gender and date of birth as dd/mm/yyyy.'); return; }
-    const from = picking.child === 'new' ? { ...child, source: 'entered' } : { ...m.children[picking.child], source: 'payroll' };
-    BOOK.students.push({ id: BOOK.students.length + 1, member: m.id, name: from.name, gender: from.gender, born: from.born, source: from.source });
-    changed(`${from.name} added to the school scheme.`);
-  },
+  'sch-waiting': (el) => { const [route_, tab] = el.dataset.id.split(':'); if (tab) state.ui[tabKeys[route_]] = tab; state.page = {}; location.hash = `#${route_}`; },
+  'sch-go': (el) => { state.ui[el.dataset.key] = el.dataset.tab; state.page = {}; if (route === el.dataset.to) render(); },
+  'sch-school-open': (el) => { state.ui.schStSchool = el.dataset.id; state.ui.schStTab = 'current'; location.hash = '#school/students'; },
+  'sch-summary-print': () => printIt('School Summary', schoolSummaryData(BOOK)),
 });

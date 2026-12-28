@@ -94,17 +94,21 @@ const PICK = {
     ...BOOK.accounts.filter((a) => a.active && `${a.code} ${a.name}`.toLowerCase().includes(q)).map((a) => ({ value: a.code, title: `${a.code} · ${a.name}`, sub: BOOK.classOf(a.code) })),
     ...(fundNow().contribution || fundNow().loan ? BOOK.members.filter((m) => `${fundNow().contribution || fundNow().loan}-${m.svc} ${m.svc} ${memberFull(m)}`.toLowerCase().includes(q))
       .map((m) => { const c = fundNow().contribution || fundNow().loan; return { value: BOOK.memberAcct(c, m.id), title: `${c}-${m.svc} · ${memberName(m)}`, sub: BOOK.mains.find((x) => x.code === c).name }; }) : []),
+    // the School's fund has an account for each student who has had a claim
+    ...(fundNow().id === SCHOOL_FUND ? BOOK.school.claims.map((c) => studentById(BOOK, c.student)).filter((s) => `2310-${s.reg} ${studentName(s)}`.toLowerCase().includes(q))
+      .map((s) => ({ value: claimAcct(s.id), title: `2310-${s.reg} · ${studentName(s)}`, sub: BOOK.mains.find((x) => x.code === '2310').name })) : []),
   ],
 };
 const pickTitle = (kind, value) => {
   if (!value) return '';
   if (kind === 'member') { const m = BOOK.member(value.slice(2)); return `${m.svc} · ${memberName(m)}`; }
+  if (kind === 'student') { const s = studentById(BOOK, value.slice(2)); return `${s.reg} · ${studentName(s)}`; }
   return `${BOOK.acctCode(value)} · ${BOOK.acctName(value)}`;
 };
 // name is the hidden field; `then` names an action run when something is chosen
 const searchSelect = (name, kind, value = '', { placeholder = '', then = '', attrs = '' } = {}) => `<div class="relative min-w-0" data-pick="${kind}" data-then="${then}">
     <input type="hidden" name="${esc(name)}" value="${esc(value)}" ${attrs} />
-    <input type="text" role="combobox" aria-expanded="false" autocomplete="off" spellcheck="false" data-pick-input value="${esc(pickTitle(kind, value))}" placeholder="${esc(placeholder || (kind === 'member' ? 'Service number or name' : 'Account number or name'))}" class="${INPUT}" aria-label="${kind === 'member' ? 'Member' : 'Account'}" />
+    <input type="text" role="combobox" aria-expanded="false" autocomplete="off" spellcheck="false" data-pick-input value="${esc(pickTitle(kind, value))}" placeholder="${esc(placeholder || (kind === 'member' ? 'Service number or name' : 'Account number or name'))}" class="${INPUT}" aria-label="${{ member: 'Member', student: 'Student', account: 'Account' }[kind]}" />
     <div data-pick-list class="absolute inset-x-0 top-full z-30 mt-1 hidden max-h-64 overflow-y-auto rounded-card border border-border bg-popover p-1 text-popover-foreground shadow-pop"></div>
   </div>`;
 function searchPick(el) {

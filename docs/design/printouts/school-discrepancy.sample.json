@@ -1,0 +1,114 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "landscape",
+  "title": "PAYMENT DISCREPANCIES",
+  "subtitle": "Welfare Schools Insurance Scheme  |  Uploads not yet posted  |  Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "Upload",
+      "value": "All open uploads"
+    },
+    {
+      "label": "Differences",
+      "value": "4"
+    },
+    {
+      "label": "Still to Settle",
+      "value": "4"
+    }
+  ],
+  "table": {
+    "columns": [
+      {
+        "label": "No",
+        "kind": "index",
+        "w": "5%"
+      },
+      {
+        "label": "Reg No",
+        "key": "reg",
+        "kind": "code",
+        "w": "11%"
+      },
+      {
+        "label": "Name",
+        "key": "name",
+        "kind": "name"
+      },
+      {
+        "label": "School",
+        "key": "school",
+        "w": "20%"
+      },
+      {
+        "label": "What",
+        "key": "what",
+        "w": "10%"
+      },
+      {
+        "label": "Expected",
+        "key": "expected",
+        "kind": "money",
+        "nowrap": true,
+        "w": "10%"
+      },
+      {
+        "label": "Paid",
+        "key": "paid",
+        "kind": "money",
+        "nowrap": true,
+        "w": "10%"
+      },
+      {
+        "label": "Action",
+        "key": "action",
+        "w": "17%"
+      }
+    ],
+    "rows": [
+      {
+        "reg": "SWS-1034",
+        "name": "Danbaba Halima",
+        "school": "NNSS Imeri",
+        "what": "Short",
+        "expected": "1000.00",
+        "paid": "600.00",
+        "action": "Not settled"
+      },
+      {
+        "reg": "SWS-1035",
+        "name": "Okafor Ladi",
+        "school": "NNSS Imeri",
+        "what": "Over",
+        "expected": "1000.00",
+        "paid": "1500.00",
+        "action": "Not settled"
+      },
+      {
+        "reg": "SWS-9120",
+        "name": "Not found",
+        "school": "NNSS Imeri",
+        "what": "Unknown Student",
+        "expected": "0.00",
+        "paid": "1000.00",
+        "action": "Not settled"
+      },
+      {
+        "reg": "SWS-1033",
+        "name": "Kehinde Emeka",
+        "school": "NNSS Imeri",
+        "what": "Missing",
+        "expected": "1000.00",
+        "paid": "0.00",
+        "action": "Not settled"
+      }
+    ],
+    "totals": {
+      "name": "Total",
+      "expected": "3000.00",
+      "paid": "3100.00"
+    },
+    "empty": "No difference."
+  }
+}

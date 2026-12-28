@@ -7,7 +7,7 @@ const CHART_TABS = [['accounts', 'Accounts'], ['mains', 'Main Accounts'], ['memb
 const ACCOUNT_KINDS = ['GL Account', 'Customers', 'Brokers', 'Bank', 'Insurance Coys', 'Mgt Expenses', 'Tech Expenses', 'Assets', 'Income'];
 const bal = (v) => `<span class="tabular-nums">${esc(sided(v))}</span>`;
 const usedAccount = (code) => BOOK.docs.some((d) => d.lines.some((l) => l.acct === code));
-const mainUnder = (code) => BOOK.accounts.filter((a) => BOOK.mainOf(a.code) === code).length + (BOOK.funds.some((f) => f.contribution === code || f.loan === code) ? BOOK.members.length : 0);
+const mainUnder = (code) => BOOK.accounts.filter((a) => BOOK.mainOf(a.code) === code).length + (BOOK.funds.some((f) => f.contribution === code || f.loan === code) ? BOOK.members.length : 0) + (code === '2310' ? BOOK.school.claims.length : 0);
 
 function viewChart() {
   const f = fundNow();
@@ -31,6 +31,16 @@ function viewChart() {
       columns: [['Code', (m) => `<span class="font-mono text-xs">${m.code}</span>`], ['Main Account', (m) => esc(m.name)], ['Class', (m) => BOOK.classOf(m.code)], ['Kind', (m) => m.kind], [`Balance, ${f.name}`, (m) => bal(totalUnder(all, m.code)), NUM]],
       card: (m) => ({ title: m.name, subtitle: `${m.code} · ${BOOK.classOf(m.code)}`, aside: bal(totalUnder(all, m.code)) }),
     });
+  }
+  if (tab === 'members' && f.id === SCHOOL_FUND) {
+    const rows = rowsOr(BOOK.school.claims).filter((c) => all[claimAcct(c.student)] !== undefined).map((c) => ({ id: String(c.student), s: studentById(BOOK, c.student), acct: claimAcct(c.student) }))
+      .filter((r) => matches('memberAccounts', `2310-${r.s.reg}`, studentName(r.s)));
+    return head + `<p class="mb-3 text-sm text-muted-foreground">${esc(f.name)} keeps no member accounts. Each student on claim has one on <b class="text-foreground">2310 ${esc(BOOK.mains.find((x) => x.code === '2310').name)}</b>: that code and the registration number.</p>`
+      + toolbar('memberAccounts', 'Search number or name', rows.length, ['account', 'accounts']) + list('memberAccounts', {
+        rows, act: 'student-account', emptyIcon: 'users', emptyTitle: 'No Student Accounts', emptyText: 'A student gets an account when a claim is granted.',
+        columns: [['Account', (r) => `<span class="font-mono text-xs">2310-${r.s.reg}</span>`], ['Student', (r) => esc(studentName(r.s))], ['School', (r) => esc(school_(r.s.school).name)], [`Balance, ${f.name}`, (r) => bal(all[r.acct] || 0n), NUM]],
+        card: (r) => ({ title: studentName(r.s), subtitle: `2310-${r.s.reg}`, aside: bal(all[r.acct] || 0n) }),
+      });
   }
   if (tab === 'members') {
     const control = f.contribution || f.loan;
@@ -153,6 +163,7 @@ Object.assign(PART_ACT, {
     if (mainUnder(m.code)) { refuseDelete('Main Account', `${m.code} ${m.name} has accounts under it.`); return; }
     ask('Delete Main Account', `<p>Delete ${esc(m.code)} ${esc(m.name)}?</p>`, 'Delete', () => { BOOK.mains.splice(BOOK.mains.indexOf(m), 1); changed(`${m.code} deleted.`); }, { variant: 'danger', icon: 'trash-2' });
   },
+  'student-account': (el) => { state.ui.histAcct = claimAcct(el.dataset.id); location.hash = '#accounts/history'; },
   'member-account': (el) => { const f = fundNow(); state.ui.histAcct = BOOK.memberAcct(f.contribution || f.loan, el.dataset.id); location.hash = '#accounts/history'; },
   'bsline-open': (el) => { const l = BOOK.bsLines.find((x) => x.code === el.dataset.id); if (can('accounts.chart', 'edit')) lineForm(l); else openDialog({ title: 'Balance Sheet Line', body: facts([['Code', l.code], ['Name', l.name], ['Main Accounts', BOOK.mains.filter((m) => m.line === l.code).map((m) => `${m.code} ${m.name}`).join(', ')]]), foot: cancel('Close') }); },
   'bsline-add': () => lineForm(null),
@@ -181,7 +192,10 @@ function chartPrint(tab) {
   if (tab === 'accounts') printList('Chart of Accounts', [['Code', 'code'], ['Account'], ['Class'], balance], [...BOOK.accounts].sort((x, y) => x.code.localeCompare(y.code)).map((a) => [a.code, a.name, BOOK.classOf(a.code), sided(all[a.code] || 0n)]), facts);
   if (tab === 'mains') printList('Main Accounts', [['Code', 'code'], ['Main Account'], ['Class'], ['Kind'], balance], BOOK.mains.map((m) => [m.code, m.name, BOOK.classOf(m.code), m.kind, sided(totalUnder(all, m.code))]), facts);
   if (tab === 'lines') printList('Balance Sheet Lines', [['Code', 'code'], ['Line'], ['Main Accounts'], balance], BOOK.bsLines.map((l) => { const under = BOOK.mains.filter((m) => m.line === l.code); return [l.code, l.name, under.map((m) => m.code).join(', ') || '-', sided(sum(under, (m) => totalUnder(all, m.code)))]; }), facts);
-  if (tab === 'members') {
+  if (tab === 'members' && f.id === SCHOOL_FUND) {
+    const rows = BOOK.school.claims.filter((c) => all[claimAcct(c.student)] !== undefined).map((c) => [studentById(BOOK, c.student), all[claimAcct(c.student)]]);
+    printList('Student Accounts', [['Account', 'code'], ['Student'], ['School'], balance], rows.map(([s, v]) => [`2310-${s.reg}`, studentName(s), school_(s.school).name, sided(v)]), facts);
+  } else if (tab === 'members') {
     const control = f.contribution || f.loan;
     const rows = BOOK.members.map((m) => [m, BOOK.memberAcct(control, m.id)]).filter(([, acct]) => all[acct] !== undefined);
     printList('Member Accounts', [['Account', 'code'], ['Member'], ['Rank'], balance], rows.map(([m, acct]) => [`${control}-${m.svc}`, memberName(m), rankName(m.rank), sided(all[acct])]), facts);

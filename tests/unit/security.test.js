@@ -20,6 +20,7 @@ const { tarWriter, readEntries, splitName } = require('../../src/shared/backup/t
 const backup = require('../../src/shared/backup');
 const { requestHeaderCheck, trustLoopbackProxy } = require('../../src/middleware/protect');
 const { requireConfirmed } = require('../../src/middleware/auth');
+const accessRules = require('../../src/modules/access/access.rules');
 
 test('a value is encrypted under the current key, with a fresh IV, and comes back', () => {
   const a = aesGcm.encrypt('JBSWY3DPEHPK3PXP');
@@ -110,4 +111,19 @@ test('a sensitive action needs a confirmation no older than its minutes', async 
   assert.equal(await run(guard, req(0)), 'passed');
   assert.equal(await run(guard, req(299)), 'passed');
   for (const ago of [300, 3600, null, undefined, -10]) assert.equal(await run(guard, req(ago)), 'REAUTH_REQUIRED', String(ago));
+});
+
+test('a person reaches no role or account that holds more than their own', () => {
+  const holder = { fullAccess: false, privileges: new Set(['admin.users:view', 'admin.users:edit']) };
+  const own = [{ screen: 'admin.users', action: 'view' }];
+  const more = [...own, { screen: 'tables.rank', action: 'add' }];
+  assert.deepEqual(accessRules.missing(holder, more), [{ screen: 'tables.rank', action: 'add' }]);
+  assert.ok(accessRules.withinReach(holder, false, own));
+  assert.ok(!accessRules.withinReach(holder, false, more));
+  // the Administrator role is out of reach whatever its grants say, and nobody signed in is within none
+  assert.ok(!accessRules.withinReach(holder, true, own));
+  assert.ok(!accessRules.withinReach(null, false, []));
+  const admin = { fullAccess: true, privileges: new Set() };
+  assert.ok(accessRules.withinReach(admin, true, more));
+  assert.deepEqual(accessRules.missing(admin, more), []);
 });

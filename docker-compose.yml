@@ -44,6 +44,8 @@ services:
       DB_USER: navy_ledger
       DB_PASSWORD: navy_ledger_password
       DB_NAME: navy_ledger
+      # the database is another container on this private network (.env.example)
+      DB_ALLOW_PUBLIC_KEY_RETRIEVAL: "true"
       JWT_SECRET: change-this-secret-in-production
       JWT_EXPIRES_IN: 8h
       UPLOAD_DIR: ./storage/uploads

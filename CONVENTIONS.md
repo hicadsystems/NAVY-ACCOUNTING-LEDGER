@@ -169,8 +169,11 @@ A new module folder is **money code** to `npm run check` until `scripts/check.js
 - **Every write is audited inside its transaction:** `audit.record(tx, actor, { action, table, recordId, before,
   after })`. Passwords, codes, tokens and hashes are never kept. The trail is read only.
 - **Two people** (Money rule 8): an approval route checks on the server that the approver did not enter the record.
-- **Only a full-access role makes, edits or resets an administrator**, and nobody gives a role a privilege their own
-  role lacks.
+- **Only a full-access role makes, edits or resets an administrator.**
+- **Nobody reaches beyond their own role** (`modules/access/access.rules`, 403 `BEYOND_OWN_ROLE`): a person who is not
+  an administrator gives no privilege their role lacks, edits or deletes no role already holding one, and does not give
+  such a role to an account or change an account that has it (edit, deactivate, reactivate, Reset Password, Reset 2FA,
+  Unlock). A new route that changes an account or a role asks the same, inside its transaction.
 - **Two-step sign-in** is asked of everyone. A new or reset account chooses its password and sets up its authenticator
   before anything else opens; the server refuses every other route until then. A code is accepted once; recovery codes
   are kept as hashes; the secret is encrypted with `src/shared/crypto` (use it for any other value that must be kept

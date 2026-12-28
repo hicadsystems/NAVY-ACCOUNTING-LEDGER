@@ -6,13 +6,19 @@
  *
  * Only a full-access role (an administrator) makes an administrator or changes an administrator's account: edit,
  * deactivate, reactivate, Reset Password, Reset 2FA and Unlock all answer 403 ADMINISTRATORS_ONLY to anyone else.
+ *
+ * Nobody else reaches beyond their own role (modules/access/access.rules): an account whose role holds a privilege
+ * theirs lacks is not given that role by them, and none of the changes above is theirs to make on it (403
+ * BEYOND_OWN_ROLE). Each account and role is sent to the screen with whether the person asking may.
  */
 const db = require('../../db');
 const audit = require('../../shared/audit');
 const password = require('../../shared/password');
 const { initials } = require('../../shared/initials');
 const usersRepo = require('./users.repo');
-const { validationError, notFound, conflict, forbidden } = require('../../shared/errors');
+const accessRepo = require('../access/access.repo');
+const accessRules = require('../access/access.rules');
+const { validationError, notFound, conflict, forbidden, AppError } = require('../../shared/errors');
 
 const PAGE_SIZE = 25;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -24,7 +30,7 @@ const text = (v, max) => {
   return s ? s.slice(0, max) : null;
 };
 
-function toDto(r) {
+function toDto(r, beyond) {
   return {
     id: r.id,
     username: r.username,
@@ -33,6 +39,8 @@ function toDto(r) {
     roleId: r.role_id,
     role: r.role_name,
     fullAccess: !!r.full_access,
+    // may the person asking change this account?
+    mayChange: !beyond.has(r.role_id),
     email: r.email || null,
     phone: r.phone || null,
     isActive: !!r.is_active,
@@ -58,7 +66,17 @@ function auditRow(r) {
   };
 }
 
-async function list(query = {}) {
+/** The ids of the roles the signed-in person may neither give nor change an account of. */
+async function rolesBeyond(actor) {
+  const holder = await accessRules.holderOf(actor.userId);
+  if (holder.fullAccess) return new Set();
+  const [roles, grants] = await Promise.all([usersRepo.listRoles(), accessRepo.listRolePrivilegeRows()]);
+  return new Set(roles
+    .filter((r) => !accessRules.withinReach(holder, !!r.full_access, grants.filter((g) => g.role_id === r.id)))
+    .map((r) => r.id));
+}
+
+async function list(query, actor) {
   const page = Math.max(1, Number.parseInt(query.page, 10) || 1);
   const pageSize = Math.min(100, Math.max(1, Number.parseInt(query.pageSize, 10) || PAGE_SIZE));
   const roleId = Number.parseInt(query.roleId, 10) || null;
@@ -66,28 +84,29 @@ async function list(query = {}) {
   if (query.active === '1' || query.active === 'true') active = true;
   if (query.active === '0' || query.active === 'false') active = false;
   const { items, total } = await usersRepo.list({ q: text(query.q, 100), roleId, active }, { page, pageSize });
-  return { items: items.map(toDto), page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
+  const beyond = await rolesBeyond(actor);
+  return { items: items.map((r) => toDto(r, beyond)), page, pageSize, total, totalPages: Math.max(1, Math.ceil(total / pageSize)) };
 }
 
-async function get(idRaw) {
+async function get(idRaw, actor) {
   const row = await usersRepo.findById(Number.parseInt(idRaw, 10) || 0);
   if (!row) throw notFound('Account not found.');
-  return toDto(row);
+  return toDto(row, await rolesBeyond(actor));
 }
 
 /** The choices for the dialogs and filters. */
-async function meta() {
-  const roles = await usersRepo.listRoles();
-  return { roles: roles.map((r) => ({ id: r.id, name: r.name, fullAccess: !!r.full_access })) };
+async function meta(actor) {
+  const [roles, beyond] = await Promise.all([usersRepo.listRoles(), rolesBeyond(actor)]);
+  return { roles: roles.map((r) => ({ id: r.id, name: r.name, fullAccess: !!r.full_access, givable: !beyond.has(r.id) })) };
 }
 
 /** Finds one account by its user name, for Manage Password. */
-async function lookup(term) {
+async function lookup(term, actor) {
   const t = text(term, 50);
   if (!t) throw validationError('Enter a user name.', { q: 'Enter a user name.' });
   const row = await usersRepo.findByUsername(t);
   if (!row) throw notFound(`No account has the user name "${t}".`, 'ACCOUNT_NOT_FOUND');
-  return toDto(row);
+  return toDto(row, await rolesBeyond(actor));
 }
 
 /**
@@ -119,12 +138,24 @@ async function parseFields(body, { current = null } = {}, conn = null) {
   return f;
 }
 
-/** Refuses a person who is not an administrator when any of `targets` (accounts or roles) is one. */
-async function assertMayReach(actor, targets, conn) {
-  if (!targets.some((t) => t && t.full_access)) return;
-  const self = await usersRepo.findById(actor.userId, conn);
-  if (self && self.full_access) return;
-  throw forbidden('Only an administrator may add an administrator or change an administrator\'s account.', 'ADMINISTRATORS_ONLY');
+/**
+ * Refuses a change that is not the signed-in person's to make: `account` is the account being changed, `giving` the
+ * role it is about to get. Called inside the change's transaction.
+ */
+async function assertMayReach(actor, { account = null, giving = null }, conn) {
+  const holder = await accessRules.holderOf(actor.userId, conn);
+  if (holder.fullAccess) return;
+  if ((account && account.full_access) || (giving && giving.full_access)) {
+    throw forbidden('Only an administrator may add an administrator or change an administrator\'s account.', 'ADMINISTRATORS_ONLY');
+  }
+  const beyond = async (roleId) => accessRules.missing(holder, await accessRepo.listRoleGrants(roleId, conn, { share: true })).length > 0;
+  if (account && await beyond(account.role_id)) {
+    throw forbidden(`The ${account.role_name} role holds privileges your own role lacks, so this account is not yours to change. Ask an administrator.`, 'BEYOND_OWN_ROLE');
+  }
+  if (giving && await beyond(giving.id)) {
+    const message = `You can only give a role whose privileges your own role has. ${giving.name} holds more.`;
+    throw new AppError(403, 'BEYOND_OWN_ROLE', message, { roleId: message });
+  }
 }
 
 const duplicateUsername = () => conflict('That user name is already in use.', 'DUPLICATE_USERNAME', { username: 'That user name is already in use.' });
@@ -136,7 +167,7 @@ async function create(body, actor) {
   const isActive = !['false', '0'].includes(String(body.isActive));
   const id = await db.transaction(async (tx) => {
     const f = await parseFields(body, {}, tx.connection);
-    await assertMayReach(actor, [await usersRepo.findRole(f.roleId, tx.connection)], tx.connection);
+    await assertMayReach(actor, { giving: await usersRepo.findRole(f.roleId, tx.connection) }, tx.connection);
     if (await usersRepo.findByUsername(f.username, tx.connection)) throw duplicateUsername();
     let newId;
     try {
@@ -152,7 +183,7 @@ async function create(body, actor) {
     await audit.record(tx, actor, { action: 'INSERT', table: 'users', recordId: after.username, changes });
     return newId;
   });
-  return { user: await get(id), oneTimePassword: oneTime };
+  return { user: await get(id, actor), oneTimePassword: oneTime };
 }
 
 async function update(idRaw, body, actor) {
@@ -161,7 +192,8 @@ async function update(idRaw, body, actor) {
     const before = await usersRepo.findById(id, tx.connection, { lock: true });
     if (!before) throw notFound('Account not found.');
     const f = await parseFields(body, { current: before }, tx.connection);
-    await assertMayReach(actor, [before, await usersRepo.findRole(f.roleId, tx.connection)], tx.connection);
+    const giving = f.roleId === before.role_id ? null : await usersRepo.findRole(f.roleId, tx.connection);
+    await assertMayReach(actor, { account: before, giving }, tx.connection);
     if (f.roleId !== before.role_id) {
       if (id === actor.userId) {
         throw conflict('You cannot change the role of your own account.', 'SELF_ROLE_CHANGE', { roleId: 'You cannot change your own role.' });
@@ -176,7 +208,7 @@ async function update(idRaw, body, actor) {
     const after = await usersRepo.findById(id, tx.connection);
     await audit.record(tx, actor, { action: 'UPDATE', table: 'users', recordId: before.username, before: auditRow(before), after: auditRow(after) });
   });
-  return get(id);
+  return get(id, actor);
 }
 
 /** Deactivates (active = false) or reactivates an account. Deactivating ends its sessions. */
@@ -185,7 +217,7 @@ async function setActive(idRaw, active, actor) {
   await db.transaction(async (tx) => {
     const before = await usersRepo.findById(id, tx.connection, { lock: true });
     if (!before) throw notFound('Account not found.');
-    await assertMayReach(actor, [before], tx.connection);
+    await assertMayReach(actor, { account: before }, tx.connection);
     if (!!before.is_active === active) {
       throw conflict(active ? 'This account is already active.' : 'This account is already deactivated.', 'NO_CHANGE');
     }
@@ -200,7 +232,7 @@ async function setActive(idRaw, active, actor) {
     const after = await usersRepo.findById(id, tx.connection);
     await audit.record(tx, actor, { action: 'UPDATE', table: 'users', recordId: before.username, before: auditRow(before), after: auditRow(after) });
   });
-  return get(id);
+  return get(id, actor);
 }
 
 /**
@@ -214,7 +246,7 @@ async function resetPassword(idRaw, actor) {
   const username = await db.transaction(async (tx) => {
     const target = await usersRepo.findById(id, tx.connection, { lock: true });
     if (!target) throw notFound('Account not found.');
-    await assertMayReach(actor, [target], tx.connection);
+    await assertMayReach(actor, { account: target }, tx.connection);
     if (id === actor.userId) throw conflict('Use Change Password in the account menu for your own account.', 'SELF_RESET');
     if (!target.is_active) throw conflict('This account is deactivated. Reactivate it before resetting its password.', 'ACCOUNT_INACTIVE');
     await usersRepo.setOneTimePassword(id, passwordHash, tx.connection);
@@ -231,7 +263,7 @@ async function resetPassword(idRaw, actor) {
     });
     return target.username;
   });
-  return { user: await get(id), username, oneTimePassword: oneTime };
+  return { user: await get(id, actor), username, oneTimePassword: oneTime };
 }
 
 /**
@@ -243,7 +275,7 @@ async function resetTwoFactor(idRaw, actor) {
   await db.transaction(async (tx) => {
     const target = await usersRepo.findById(id, tx.connection, { lock: true });
     if (!target) throw notFound('Account not found.');
-    await assertMayReach(actor, [target], tx.connection);
+    await assertMayReach(actor, { account: target }, tx.connection);
     if (id === actor.userId) throw conflict('You cannot reset the 2FA of your own account. Ask another administrator.', 'SELF_RESET_2FA');
     if (!target.is_active) throw conflict('This account is deactivated. Reactivate it before resetting its 2FA.', 'ACCOUNT_INACTIVE');
     await usersRepo.clearTwoFactor(id, tx.connection);
@@ -258,7 +290,7 @@ async function resetTwoFactor(idRaw, actor) {
       ],
     });
   });
-  return get(id);
+  return get(id, actor);
 }
 
 /** Unlock: an account locked by too many failed sign-ins opens now, before its lockout ends. */
@@ -267,7 +299,7 @@ async function unlock(idRaw, actor) {
   await db.transaction(async (tx) => {
     const target = await usersRepo.findById(id, tx.connection, { lock: true });
     if (!target) throw notFound('Account not found.');
-    await assertMayReach(actor, [target], tx.connection);
+    await assertMayReach(actor, { account: target }, tx.connection);
     if (!target.is_locked_out) throw conflict('This account is not locked.', 'NOT_LOCKED');
     await usersRepo.unlock(id, tx.connection);
     await audit.record(tx, actor, {
@@ -277,7 +309,7 @@ async function unlock(idRaw, actor) {
       changes: [{ field: 'Account', from: 'Locked after failed sign-ins', to: 'Open (unlocked by an administrator)' }],
     });
   });
-  return get(id);
+  return get(id, actor);
 }
 
 module.exports = { list, get, meta, lookup, create, update, setActive, resetPassword, resetTwoFactor, unlock };

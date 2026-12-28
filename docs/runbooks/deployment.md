@@ -23,6 +23,9 @@ value deleted from a Static Table is added again.
 5. Check the settings: `NODE_ENV=production`, a long random `JWT_SECRET`, the encryption key, `BACKUP_KEY`, the
    database's own user and password, and a mail server (`SMTP_HOST`), without which *Forgot password?* sends nothing
    ([Keys, mail and backups](keys-mail-and-backups.md)).
+   A database on **another machine**, reached without TLS, also needs `DB_ALLOW_PUBLIC_KEY_RETRIEVAL=true`, or MySQL 8
+   refuses the app's password after the database restarts. Set it only on a private network. A database on the same
+   machine needs nothing.
 6. At the first deployment, set up the two nightly cron jobs
    ([Keys, mail and backups](keys-mail-and-backups.md#the-nightly-jobs)).
 

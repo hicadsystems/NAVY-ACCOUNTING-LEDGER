@@ -2,7 +2,9 @@
  * admin-users (admin.users): Manage Users. Search and filter the accounts (by role and by active
  * state), 25 a page from the server; a row opens the account in a dialog (a bottom sheet on a phone)
  * with its full details and, with the grants, Edit, Reset Password, Reset 2FA, Unlock and Deactivate or
- * Reactivate. Only an administrator changes an administrator's account or gives the Administrator role.
+ * Reactivate. Only an administrator changes an administrator's account or gives the Administrator role, and nobody else
+ * changes an account, or gives a role, holding a privilege their own role lacks: the server says which (mayChange,
+ * givable), and neither is offered.
  * Add Account and Edit are a dialog too. A new account gets a random one-time password, shown once.
  * Nothing is deleted: an account is deactivated, which ends its sessions.
  *
@@ -28,15 +30,15 @@ import { openDialog } from '../ui/dialog.js';
 import { confirmDialog } from '../ui/confirm.js';
 import { toast } from '../ui/toast.js';
 import {
-  accountHead, rowTooltip, showOneTimePassword, stamp, dateOnly, statusPill, twoFactorText, lockedUntil, resetTwoFactor, unlockAccount,
+  accountHead, rowTooltip, showOneTimePassword, stamp, dateOnly, statusPill, twoFactorText, lockedUntil, resetTwoFactor, unlockAccount, outOfReach,
 } from './admin-common.js';
 
 export async function mountAdminUsers(outlet, { info } = {}) {
   const allow = { add: can('admin.users', 'add'), edit: can('admin.users', 'edit'), reset: can('admin.password', 'edit') };
   const me = getUser() || {};
   const meta = (await api.get('/api/users/meta')).data;
-  // only an administrator gives the Administrator role
-  const givable = meta.roles.filter((r) => me.fullAccess || !r.fullAccess);
+  // the roles this person may give (the Administrator role is an administrator's to give)
+  const givable = meta.roles.filter((r) => r.givable);
 
   const addBtn = allow.add ? button({ label: 'Add Account', icon: 'user-plus', variant: 'primary', onClick: () => openForm(null) }) : null;
   const header = pageHeader({ title: info ? info.title : 'Manage Users', subtitle: info ? info.subtitle : '', actions: addBtn ? [addBtn] : null });
@@ -82,8 +84,8 @@ export async function mountAdminUsers(outlet, { info } = {}) {
   // ---- the account's dialog
   function openAccount(u) {
     const isSelf = u.id === me.id;
-    // an administrator's account is changed by an administrator only
-    const reach = me.fullAccess || !u.fullAccess;
+    // an administrator's account, or one whose role holds more than yours, is not yours to change
+    const reach = u.mayChange;
     const locked = lockedUntil(u);
     const rows = [
       ['Role', u.role],
@@ -99,7 +101,7 @@ export async function mountAdminUsers(outlet, { info } = {}) {
       accountHead(u),
       facts(rows),
       isSelf ? h('p', { className: 'rounded-card bg-info-soft px-4 py-3 text-sm text-info', role: 'note', text: 'This is your own account: you cannot deactivate it or change its role.' }) : null,
-      reach ? null : h('p', { className: 'rounded-card bg-info-soft px-4 py-3 text-sm text-info', role: 'note', text: 'Only an administrator may change an administrator’s account.' }),
+      reach ? null : h('p', { className: 'rounded-card bg-info-soft px-4 py-3 text-sm text-info', role: 'note', text: outOfReach(u) }),
     ]);
     const dlg = openDialog({ title: 'Account', size: 'md', body });
     const actions = [];

@@ -2,7 +2,8 @@
 
 /*
  * Walk-through of the security and e-mail package: start-up refusals, the first sign-in, two-step sign-in, recovery
- * codes, lockout and Unlock, Forgot Password, Reset 2FA, the idle lock, the request header, the headers, the
+ * codes, lockout and Unlock, Forgot Password, Reset 2FA, the idle lock, the request header, the headers, what a
+ * person may not do to a role or account holding more than their own, what the database driver hands over, the
  * address a request is believed to come from, the throttles, the daily jobs, the first administrator of a production
  * database, and the encrypted backup restored into an empty database.
  *
@@ -339,7 +340,7 @@ async function productionAndBackup() {
   console.log('\nA production database: no demo account, admin:create, admin:unlock');
   const prod = `${config.db.database}_secprod`;
   const empty = `${config.db.database}_secrestore`;
-  const server = await mysql.createConnection({ host: config.db.host, port: config.db.port, user: config.db.user, password: config.db.password });
+  const server = await mysql.createConnection({ host: config.db.host, port: config.db.port, user: config.db.user, password: config.db.password, allowPublicKeyRetrieval: true });
   const q = async (sql, params) => (await server.query(sql, params))[0];
   try {
     for (const name of [prod, empty]) {
@@ -749,6 +750,186 @@ async function throttles(server) {
   check(stopped === 301, 'the public sign-in routes have a rate limit of 300 in 15 minutes for an address', `${stopped}`);
 }
 
+// ---- the database driver -----------------------------------------------------------------------------------------
+
+/** What money and dates arrive as (CONVENTIONS, Money): a newer driver must not change it. */
+async function driver() {
+  console.log('\nThe database driver');
+  const got = await db.transaction(async (tx) => {
+    await tx.query('CREATE TEMPORARY TABLE sec_types (amount DECIMAL(18,2), units DECIMAL(18,0), day DATE, at DATETIME, stamp TIMESTAMP NULL, none DECIMAL(18,2))');
+    await tx.query("INSERT INTO sec_types VALUES ('9999999999999999.99', '123456789012345678', '2026-12-28', '2026-12-28 23:30:00', '2026-12-28 23:30:00', NULL)");
+    const [plain] = await tx.query('SELECT * FROM sec_types');
+    const [sums] = await tx.query("SELECT SUM(amount) AS total, AVG(amount) AS mean, MAX(day) AS last_day, CAST('0.10' AS DECIMAL(10,2)) AS tenth FROM sec_types");
+    const [prepared] = await tx.connection.execute('SELECT amount, day FROM sec_types');
+    await tx.query('DROP TEMPORARY TABLE sec_types');
+    return { plain, sums, prepared: prepared[0] };
+  });
+  const { plain, sums, prepared } = got;
+  check(plain.amount === '9999999999999999.99' && plain.units === '123456789012345678' && plain.none === null, 'a DECIMAL arrives as its exact text', JSON.stringify(plain));
+  check(sums.total === '9999999999999999.99' && sums.mean === '9999999999999999.990000' && sums.tenth === '0.10', 'so do SUM, AVG and CAST', JSON.stringify(sums));
+  check(prepared.amount === '9999999999999999.99' && prepared.day === '2026-12-28', 'and through a prepared statement', JSON.stringify(prepared));
+  check(plain.day === '2026-12-28' && sums.last_day === '2026-12-28', 'a DATE arrives as yyyy-mm-dd text', `${plain.day} ${sums.last_day}`);
+  check([plain.at, plain.stamp].every((v) => v instanceof Date && v.toISOString() === '2026-12-28T23:30:00.000Z'), 'a DATETIME and a TIMESTAMP arrive as dates, read as UTC', `${plain.at} ${plain.stamp}`);
+
+  // the driver gives MySQL 8's password exchange over an open connection only to a database on this machine
+  const flag = (host, set) => script(['-e', "process.stdout.write(String(require('./src/config').db.allowPublicKeyRetrieval))"], { DB_HOST: host, DB_ALLOW_PUBLIC_KEY_RETRIEVAL: set }).out;
+  check(flag('127.0.0.1', '') === 'true' && flag('localhost', '') === 'true', 'a database on this machine needs no setting');
+  check(flag('db.example.test', '') === 'false' && flag('10.0.0.5', '') === 'false' && flag('127.example.test', '') === 'false', 'one on another machine is not asked for its key unless told');
+  check(flag('10.0.0.5', 'true') === 'true', 'and is, when the setting says so');
+}
+
+// ---- nobody reaches beyond their own role ------------------------------------------------------------------------
+
+/**
+ * A keeper of accounts and roles who does not hold the Rank privileges, an account whose role does (the approver) and
+ * one whose role does not (the junior). Every route is refused on the first and works on the second.
+ */
+async function reach(browser, admin, plainRole) {
+  console.log('\nNobody reaches beyond their own role');
+  const role = async (name, grants) => {
+    const id = (await rows('INSERT INTO roles (name, description, full_access) VALUES (?, ?, 0)', [name, 'security walk-through'])).insertId;
+    for (const [screen, actions] of Object.entries(grants)) {
+      for (const action of actions) await rows('INSERT INTO role_privileges (role_id, privilege_id) SELECT ?, id FROM privileges WHERE screen = ? AND action = ?', [id, screen, action]);
+    }
+    return id;
+  };
+  const home = { 'dashboard.home': ['view'] };
+  const keeperRole = await role(`SEC Keeper ${TAG}`, { ...home, 'admin.users': ['view', 'add', 'edit'], 'admin.password': ['view', 'edit'], 'admin.roles': ['view', 'add', 'edit', 'delete'] });
+  const approverRole = await role(`SEC Approver ${TAG}`, { ...home, 'tables.rank': ['view', 'add'] });
+  const spareRole = await role(`SEC Spare ${TAG}`, { ...home, 'tables.rank': ['view'] });
+
+  const keeper = await setUpByApi(await newAccount(admin, keeperRole, `sec.keeper.${TAG}`));
+  const approver = await setUpByApi(await newAccount(admin, approverRole, `sec.approver.${TAG}`));
+  const junior = await setUpByApi(await newAccount(admin, plainRole, `sec.junior.${TAG}`));
+  const k = keeper.client;
+
+  const state = async () => JSON.stringify([
+    await rows('SELECT password_hash, full_name, email, phone, role_id, is_active, totp_enabled_at, locked_until FROM users WHERE id = ?', [approver.id]),
+    await rows('SELECT COUNT(*) AS n FROM user_sessions WHERE user_id = ? AND ended_at IS NULL', [approver.id]),
+    await rows("SELECT role_id, privilege_id FROM role_privileges WHERE role_id IN (?, ?) ORDER BY role_id, privilege_id", [approverRole, spareRole]),
+    await rows("SELECT id, name FROM roles WHERE name LIKE 'SEC %' ORDER BY id"),
+  ]);
+  const beyond = (res) => res.status === 403 && res.code === 'BEYOND_OWN_ROLE';
+  const fields = (who, roleId, more = {}) => ({ fullName: `SEC ${who.username}`, email: `${who.username}@example.test`, roleId, ...more });
+
+  await rows('UPDATE users SET locked_until = NOW() + INTERVAL 15 MINUTE WHERE id = ?', [approver.id]);
+  const before = await state();
+  const refused = async (label, send) => {
+    const res = await send();
+    check(beyond(res), `refused: ${label}`, `${res.status} ${res.text}`);
+  };
+  const added = await k.post('/api/users', { username: `sec.new.${TAG}`, ...fields({ username: `sec.new.${TAG}` }, approverRole) });
+  check(beyond(added) && !!added.body.error.fields.roleId, 'refused: a new account with a role that holds more', added.text);
+  await refused('giving that role to another account', () => k.call('PUT', `/api/users/${junior.id}`, fields(junior, approverRole)));
+  await refused('changing the approver’s e-mail', () => k.call('PUT', `/api/users/${approver.id}`, fields(approver, approverRole, { email: 'taken@example.test' })));
+  await refused('moving the approver to a lesser role', () => k.call('PUT', `/api/users/${approver.id}`, fields(approver, plainRole)));
+  await refused('deactivating the approver', () => k.post(`/api/users/${approver.id}/deactivate`));
+  await refused('Reset Password', () => k.post(`/api/users/${approver.id}/reset-password`));
+  await k.post('/api/auth/confirm', { password: keeper.password });
+  await refused('Reset 2FA', () => k.post(`/api/users/${approver.id}/reset-2fa`));
+  await refused('Unlock', () => k.post(`/api/users/${approver.id}/unlock`));
+  await refused('editing a role that holds more', () => k.call('PUT', `/api/access/roles/${approverRole}`, { name: `SEC Approver ${TAG}`, privileges: home }));
+  await refused('deleting a role that holds more', () => k.call('DELETE', `/api/access/roles/${spareRole}`));
+  await refused('a new role with a privilege the keeper lacks', () => k.post('/api/access/roles', { name: `SEC Grab ${TAG}`, privileges: { ...home, 'tables.rank': ['view'] } }));
+  check((await state()) === before, 'and nothing changed');
+
+  await admin.post(`/api/users/${approver.id}/deactivate`);
+  await refused('reactivating the approver', () => k.post(`/api/users/${approver.id}/reactivate`));
+  check((await rows('SELECT is_active AS a FROM users WHERE id = ?', [approver.id]))[0].a === 0, 'and it stays deactivated');
+  const byAdmin = await admin.post(`/api/users/${approver.id}/reactivate`);
+  const edited = await admin.call('PUT', `/api/users/${approver.id}`, fields(approver, approverRole, { phone: '08030000000' }));
+  check(byAdmin.status === 200 && edited.status === 200, 'an administrator is not held back', `${byAdmin.text} ${edited.text}`);
+
+  // what the screens are told
+  const seen = (await k.get(`/api/users/lookup?q=${approver.username}`)).body.data;
+  const listed = (await k.get(`/api/users?q=sec.&page=1`)).body.data;
+  const may = (who) => (listed.find((u) => u.username === who.username) || {}).mayChange;
+  const roles = (await k.get('/api/users/meta')).body.data.roles;
+  const givable = (id) => roles.find((r) => r.id === id).givable;
+  const roleList = (await k.get(`/api/access/roles?q=SEC`)).body.data;
+  const mayRole = (id) => roleList.find((r) => r.id === id).mayChange;
+  check(seen.mayChange === false && may(approver) === false && may(junior) === true && may(keeper) === true, 'each account says whether the keeper may change it');
+  check(!givable(approverRole) && givable(plainRole) && givable(keeperRole) && roles.filter((r) => r.fullAccess).every((r) => !r.givable), 'the roles say which the keeper may give');
+  check(!mayRole(approverRole) && !mayRole(spareRole) && mayRole(plainRole), 'and which the keeper may edit');
+
+  // within the keeper's own role everything still works
+  const works = async (label, send, status = 200) => {
+    const res = await send();
+    check(res.status === status, `allowed: ${label}`, `${res.status} ${res.text}`);
+    return res;
+  };
+  await works('editing the junior', () => k.call('PUT', `/api/users/${junior.id}`, fields(junior, plainRole, { phone: '08030000001' })));
+  await works('deactivating', () => k.post(`/api/users/${junior.id}/deactivate`));
+  await works('reactivating', () => k.post(`/api/users/${junior.id}/reactivate`));
+  await works('Reset 2FA', () => k.post(`/api/users/${junior.id}/reset-2fa`));
+  await rows('UPDATE users SET locked_until = NOW() + INTERVAL 15 MINUTE WHERE id = ?', [junior.id]);
+  await works('Unlock', () => k.post(`/api/users/${junior.id}/unlock`));
+  await works('Reset Password', () => k.post(`/api/users/${junior.id}/reset-password`));
+  const made = await works('a new role within their own', () => k.post('/api/access/roles', { name: `SEC Made ${TAG}`, privileges: home }), 201);
+  await works('editing it', () => k.call('PUT', `/api/access/roles/${made.body.data.id}`, { name: `SEC Made ${TAG}`, description: 'edited', privileges: home }));
+  await works('deleting it', () => k.call('DELETE', `/api/access/roles/${made.body.data.id}`));
+
+  await rows('UPDATE users SET locked_until = NOW() + INTERVAL 15 MINUTE WHERE id = ?', [approver.id]);
+  for (const [viewport, theme] of [[DESKTOP, 'light'], [DESKTOP, 'dark'], [PHONE, 'light'], [PHONE, 'dark']]) {
+    await reachScreens(browser, { keeper, approver, junior }, viewport, theme);
+  }
+}
+
+/** The keeper's screens do not offer what the server would refuse. */
+async function reachScreens(browser, { keeper, approver, junior }, viewport, theme) {
+  const where = `${viewport.width < 700 ? 'phone' : 'desktop'}-${theme}`;
+  const person = await open(browser, { viewport, theme });
+  const { page } = person;
+  await codeSignIn(page, keeper);
+  const has = async (dlg, name) => (await dlg.getByRole('button', { name, exact: true }).count()) > 0;
+
+  let dlg = await openAccount(page, approver.username);
+  const none = [];
+  for (const name of ['Edit', 'Deactivate', 'Unlock', 'Reset 2FA', 'Reset Password']) if (await has(dlg, name)) none.push(name);
+  check(!none.length && /holds privileges yours does not/.test(await dlg.innerText()), `${where}: the approver’s account has no buttons and says why`, none.join(', '));
+  await shot(page, `12-beyond-account-${where}`);
+  dlg = await openAccount(page, junior.username);
+  check((await has(dlg, 'Edit')) && (await has(dlg, 'Deactivate')) && (await has(dlg, 'Reset Password')), `${where}: the junior’s account has its buttons`);
+  await dlg.getByRole('button', { name: 'Edit', exact: true }).click();
+  await dialogOf(page).locator('.custom-dropdown-wrapper[name="roleId"] input:not(.custom-dropdown-hidden)').first().click();
+  const options = page.locator('.custom-dropdown-list:visible .custom-dropdown-item:not(.cdd-placeholder)');
+  await options.first().waitFor();
+  const offered = (await options.allTextContents()).map((n) => n.trim());
+  check(offered.includes('SEC Plain') && !offered.some((n) => /SEC Approver|SEC Spare|Administrator/.test(n)), `${where}: the role list leaves out what may not be given`, offered.join(', '));
+
+  await page.goto(`${BASE}/app.html#admin/password`);
+  await page.locator('#app-main input[name="q"]').fill(approver.username);
+  await page.locator('#app-main button[type="submit"]').click();
+  await page.locator('[data-result]').getByRole('button', { name: 'Reset Password' }).waitFor();
+  const result = page.locator('[data-result]');
+  check((await result.getByRole('button', { name: 'Reset Password' }).isDisabled()) && !(await has(result, 'Unlock')) && !(await has(result, 'Reset 2FA'))
+    && /holds privileges yours does not/.test(await result.innerText()), `${where}: Manage Password offers nothing on the approver`);
+  check(await noSideScroll(page), `${where}: Manage Password: no sideways scroll`);
+
+  const openRole = async (name) => {
+    await page.goto('about:blank');
+    await page.goto(`${BASE}/app.html#admin/roles`);
+    await page.waitForSelector('#app-main h1');
+    await page.locator('#app-main input[type="search"]').fill(name);
+    const row = (viewport.width < 700 ? page.locator('#app-main .desk\\:hidden > div > button') : page.locator('#app-main table tbody tr[tabindex]')).filter({ hasText: name }).first();
+    await row.click();
+    await dialogOf(page).locator('[data-grid]').waitFor();
+    return dialogOf(page);
+  };
+  dlg = await openRole(`SEC Approver ${TAG}`);
+  // the footer's buttons: the privilege grid has a Delete of its own on every screen
+  const foot = await dlg.locator('button').evaluateAll((all) => all.filter((b) => !b.closest('[data-grid]')).map((b) => b.textContent.trim()));
+  check(!foot.includes('Save') && !foot.includes('Delete') && foot.includes('Close') && (await dlg.locator('input[name="name"]').isDisabled()), `${where}: a role that holds more opens to read only`);
+  await shot(page, `13-beyond-role-${where}`);
+  dlg = await openRole('SEC Plain');
+  const rank = dlg.locator('[data-screen="tables.rank"] button');
+  check((await has(dlg, 'Save')) && (await rank.count()) > 0 && (await rank.evaluateAll((all) => all.every((b) => b.disabled))), `${where}: in a role to edit, the privileges the keeper lacks cannot be pressed`);
+  check(await noSideScroll(page), `${where}: the role dialog: no sideways scroll`);
+
+  check(!person.errors.length, `${where}: no browser errors for the keeper`, person.errors.join(' | '));
+  await person.context.close();
+}
+
 async function main() {
   let browser = null;
   try {
@@ -763,8 +944,10 @@ async function main() {
     await requests(admin);
     await codes(admin, plainRole);
     await daily();
+    await driver();
     await productionAndBackup();
     browser = await chromium.launch();
+    await reach(browser, admin, plainRole);
     for (const [vp, theme] of [[DESKTOP, 'light'], [DESKTOP, 'dark'], [PHONE, 'light'], [PHONE, 'dark']]) {
       await screens(browser, admin, plainRole, vp, theme);
     }

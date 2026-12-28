@@ -10,6 +10,7 @@
  *   lockedUntil(user)            'HH:MM' (with the date when not today) a locked account opens again, or null
  *   resetTwoFactor(user)         asks, then Reset 2FA; resolves the changed account, or null
  *   unlockAccount(user)          Unlock; resolves the changed account, or null
+ *   outOfReach(user)             why an account the person may not change (mayChange false) is not theirs
  */
 import { icon } from '../core/icons.js';
 import { formatDisplayDate } from '../core/dates.js';
@@ -120,6 +121,10 @@ export function lockedUntil(u) {
   const time = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
   return at.toDateString() === new Date().toDateString() ? time : `${time} on ${pad(at.getDate())}/${pad(at.getMonth() + 1)}/${at.getFullYear()}`;
 }
+
+export const outOfReach = (u) => (u.fullAccess
+  ? 'Only an administrator may change an administrator’s account.'
+  : `The ${u.role} role holds privileges yours does not, so you cannot change this account. Ask an administrator.`);
 
 export const twoFactorText = (u) => (u.twoFactorEnabled ? 'On' : 'Set up at next sign-in');
 

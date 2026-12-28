@@ -33,6 +33,12 @@ if (!forDevelopment && weakJwtSecret) {
     : 'FATAL: NODE_ENV is not set. Set NODE_ENV=development for local use, or NODE_ENV=production with a strong JWT_SECRET. Refusing to start on a default or weak session key.');
 }
 
+// MySQL 8's password exchange needs the server's public key on a connection without TLS, and mysql2 asks before it
+// fetches one: whoever sits on the path could hand over their own. On this machine nobody does; a database reached
+// over a network says so itself (DB_ALLOW_PUBLIC_KEY_RETRIEVAL=true, for a private network only).
+const dbHost = process.env.DB_HOST || '127.0.0.1';
+const dbOnThisMachine = /^(localhost|::1|127(\.\d{1,3}){3})$/i.test(dbHost);
+
 const uploadRoot = process.env.UPLOAD_DIR
   ? path.resolve(ROOT_DIR, process.env.UPLOAD_DIR)
   : path.join(ROOT_DIR, 'storage', 'uploads');
@@ -48,7 +54,8 @@ const config = Object.freeze({
   publicDir: path.join(ROOT_DIR, 'public'),
 
   db: Object.freeze({
-    host: process.env.DB_HOST || '127.0.0.1',
+    host: dbHost,
+    allowPublicKeyRetrieval: dbOnThisMachine || process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL === 'true',
     port: toInt(process.env.DB_PORT, 3306),
     user: process.env.DB_USER || 'root',
     password: process.env.DB_PASSWORD || '',

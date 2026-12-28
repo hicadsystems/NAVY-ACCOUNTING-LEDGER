@@ -15,21 +15,21 @@ const noStore = (res) => res.set('Cache-Control', 'no-store');
 
 // GET /api/users?q=&roleId=&active=1|0&page=1
 router.get('/', requirePrivilege('admin.users', 'view'), asyncHandler(async (req, res) => {
-  const r = await usersService.list(req.query);
+  const r = await usersService.list(req.query, req.actor);
   res.json({ data: r.items, meta: { page: r.page, pageSize: r.pageSize, total: r.total, totalPages: r.totalPages } });
 }));
 
-router.get('/meta', requirePrivilege('admin.users', 'view'), asyncHandler(async (_req, res) => {
-  res.json({ data: await usersService.meta() });
+router.get('/meta', requirePrivilege('admin.users', 'view'), asyncHandler(async (req, res) => {
+  res.json({ data: await usersService.meta(req.actor) });
 }));
 
 // Manage Password: one account by user name
 router.get('/lookup', requirePrivilege('admin.password', 'view'), asyncHandler(async (req, res) => {
-  res.json({ data: await usersService.lookup(req.query.q) });
+  res.json({ data: await usersService.lookup(req.query.q, req.actor) });
 }));
 
 router.get('/:id', requirePrivilege('admin.users', 'view'), asyncHandler(async (req, res) => {
-  res.json({ data: await usersService.get(req.params.id) });
+  res.json({ data: await usersService.get(req.params.id, req.actor) });
 }));
 
 router.post('/', requirePrivilege('admin.users', 'add'), asyncHandler(async (req, res) => {

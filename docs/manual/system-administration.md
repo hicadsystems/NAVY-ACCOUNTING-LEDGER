@@ -9,6 +9,8 @@ System Administration is for the people who look after who may use NAVY ACCOUNTI
 
 Every person who signs in has one **account**, with a user name, a full name and one **role**. A role is a set of **privileges**. A privilege is one action (**View**, **Add**, **Edit**, **Delete** or **Approve**) on one screen. The server checks the privileges on every request, and the screens hide what a person may not use.
 
+Nobody can reach beyond their own role. Unless you are an administrator, an account or a role that holds a privilege you lack is yours to read but not to change: the buttons are not shown, and that role is not among the ones you can give.
+
 ## Manage Users {#admin-users screen=admin.users}
 
 The page lists the accounts with the user name, the name, the role and the status. Search by user name, name or e-mail, and filter by role and by status.
@@ -21,7 +23,7 @@ The page lists the accounts with the user name, the name, the role and the statu
 2. Press **Add Account**.
 3. Type the **User Name**. It is what the person types to sign in: 3 to 50 letters, digits, dots, hyphens or underscores. It cannot be changed later.
 4. Type the **Full Name**.
-5. Choose the **Role**.
+5. Choose the **Role**. The list has the roles you may give.
 6. Type the **Phone** and **E-mail** if you have them. They are optional. Forgot Password sends its code to the e-mail address.
 7. Press **Add Account**.
 8. Read the one-time password. It is shown once. Give it to the person, then press **I Have Noted It**.
@@ -39,7 +41,7 @@ The person chooses their own password at the first sign-in, then sets up two-ste
 3. Change the name, the **Role**, the phone or the e-mail.
 4. Press **Save**.
 
-You cannot change the role of your own account. The last active administrator cannot be moved to another role. Only an administrator may change an administrator's account: others see the account without its buttons.
+You cannot change the role of your own account. The last active administrator cannot be moved to another role. Only an administrator may change an administrator's account, or give that role. An account whose role holds a privilege yours lacks cannot be changed by you either, its e-mail address included: you see it without its buttons.
 
 ### Deactivate or reactivate an account {#admin-deactivate-account needs="admin.users edit"}
 
@@ -76,6 +78,8 @@ Do this when someone has lost their phone and their recovery codes, or changed p
 
 You cannot reset your own: ask another administrator.
 
+Resetting a password, unlocking and resetting two-step sign-in are not offered for an account whose role holds a privilege yours lacks.
+
 ## Manage Roles {#admin-roles screen=admin.roles}
 
 The page lists the roles with their description, the number of users and the access. The **Administrator** role holds every privilege and is shown as **Full Access**.
@@ -92,7 +96,7 @@ The page lists the roles with their description, the number of users and the acc
 
 ### Add a role {#admin-add-role needs="admin.roles add"}
 
-You can give a role only the privileges your own role holds.
+You can give a role only the privileges your own role holds: the others are faded and cannot be pressed.
 
 1. Press **Add Role**.
 2. Type the **Role Name**. A **Description** is optional.
@@ -106,7 +110,7 @@ You can give a role only the privileges your own role holds.
 3. Press **Save**. The change applies from the users' next request. Nobody is signed out.
 4. {needs="admin.roles delete"} To remove a role no one uses, press the role, press **Delete** and confirm.
 
-The **Administrator** role cannot be edited or deleted. A role that still has users cannot be deleted.
+The **Administrator** role cannot be edited or deleted. A role that holds a privilege yours lacks opens to read only. A role that still has users cannot be deleted.
 
 > **Tip:** Give a role only what its people need. A person who may not open a screen never sees its menu, tab or buttons, and the server refuses the request.
 

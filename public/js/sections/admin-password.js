@@ -9,7 +9,8 @@
  *
  * Needs admin.password view to open and edit to reset. Nobody resets their own password or 2FA here: the
  * password is Change Password in the account menu, and another administrator resets your 2FA. Only an
- * administrator resets an administrator's account.
+ * administrator resets an administrator's account, and nobody else resets or unlocks one whose role holds a privilege
+ * their own role lacks (the account's mayChange).
  */
 import { api } from '../core/api.js';
 import { can } from '../core/access.js';
@@ -24,7 +25,7 @@ import { field, textInput, setFieldErrors, clearFieldErrors } from '../ui/field.
 import { confirmDialog } from '../ui/confirm.js';
 import { toast } from '../ui/toast.js';
 import {
-  accountHead, showOneTimePassword, stamp, twoFactorText, lockedUntil, resetTwoFactor, unlockAccount,
+  accountHead, showOneTimePassword, stamp, twoFactorText, lockedUntil, resetTwoFactor, unlockAccount, outOfReach,
 } from './admin-common.js';
 
 export function mountAdminPassword(outlet, { info } = {}) {
@@ -81,8 +82,8 @@ export function mountAdminPassword(outlet, { info } = {}) {
   function showAccount(u) {
     const isSelf = u.id === me.id;
     let why = null;
-    const reach = me.fullAccess || !u.fullAccess;
-    if (!reach) why = 'Only an administrator may change an administrator’s account.';
+    const reach = u.mayChange;
+    if (!reach) why = outOfReach(u);
     else if (!canReset) why = 'You may look accounts up but not reset passwords.';
     else if (isSelf) why = 'This is your own account. Use Change Password in the account menu.';
     else if (!u.isActive) why = 'This account is deactivated. Reactivate it in Manage Users before resetting its password.';

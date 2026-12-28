@@ -167,7 +167,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP1S | On `main`, 28/12/2026. A route that changes an account or a role asks `modules/access/access.rules`. The payroll connection (WP6) needs TLS or the same public-key decision as `DB_ALLOW_PUBLIC_KEY_RETRIEVAL` |
 | WP2A | On `main`, 28/12/2026, approved by the owner |
 | WP1P | On `main`, 28/12/2026. The linked member's panel and photo come with WP5 (`src/shared/account-photo.js`) |
-| WP2B | Running from 28/12/2026 |
+| WP2B | Built and checked on `design-loans-claims`, 28/12/2026; the owner is looking at the demo |
 | WP4 | Running from 28/12/2026; it finishes when the database script has come |
 | WP3, WP5 to WP13 | Waiting |
 

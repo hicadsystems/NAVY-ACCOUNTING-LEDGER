@@ -12,7 +12,7 @@ A question that has been answered moves to `docs/PLAN.md` section 10.
 | Q8 | Member balances may be wrong in the old system (F3, F4): which is the truth, the balance table or the history | WP11 |
 | Q9 | Payroll publishes net pay and staff count only, so section 5's comparison with "payroll's own totals" cannot be per deduction. Proposed: total the lines read per code, and compare IPPIS with an outside figure entered by staff | WP6 |
 | Q10 | Proposed for money rule 4: the source key also covers each payroll line, since a class transfer can repeat one | WP4 |
-| Q11 | The old system has not been used since May 2025. How have contributions, loans, claims and school payments been recorded since, and where are those records | WP11; the opening balances |
+| Q11 | The old system stopped completely in May 2025; the owner is not sure any records were kept since. To find out from the accounts office before go-live. Proposed: load the balances at the stop, recover later contributions and loan repayments from payroll where it has them, and enter the rest from bank statements and paper | WP11; the opening balances |
 | Q12 | School: the pages show the steps, but no code names the fund or the accounts, or says what puts a student on claim. The owner does not know; look in the database script first, then ask the school desk | Posting in WP9, not its design |
 
 The module questions are in `docs/legacy/differences.md` section 4; F1 to F10 come first. The database script may answer

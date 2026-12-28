@@ -66,7 +66,7 @@ export async function mountOpening(outlet, { info }) {
 
   function drawWaiting(o, head) {
     const buttons = [];
-    if (can(SCREEN, 'approve') && !o.own) buttons.push(button({ label: 'Reject', icon: 'x', className: 'text-destructive', onClick: reject }));
+    if (can(SCREEN, 'approve') && !o.own) buttons.push(button({ label: 'Reject', icon: 'x', className: '!text-destructive', onClick: reject }));
     if (can(SCREEN, 'approve') || o.own) buttons.push(button({ label: 'Approve and Load', icon: 'shield-check', variant: 'primary', disabled: o.own, attrs: { title: o.own ? OWN : undefined }, onClick: approve }));
     const pages = pager({ onPage: (n) => { page = n; load(); } });
     pages.update({ page: o.page, pageSize: o.pageSize, total: o.count, totalPages: o.totalPages });

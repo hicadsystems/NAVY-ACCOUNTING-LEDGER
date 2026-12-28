@@ -94,13 +94,15 @@ export const documentLines = (lines, total, { memo = true } = {}) => lineTable({
 // ---- a page's own filters, each with its label above ----
 
 /** controls: [{ name, label, options, value, className } | { node, className }]. onChange(name, value). */
+/** On the box round a select that always has a value: no button to clear it. */
+export const NO_CLEAR = '[&_.custom-dropdown-clear]:!hidden';
 export function filterRow(controls, onChange) {
-  const el = h('div', { className: 'mb-4 flex flex-wrap items-end gap-3 rounded-card border border-border/60 bg-card/75 p-3 shadow-card backdrop-blur-md' }, controls.map((c) => h('div', { className: cx('min-w-0 phone:w-full', c.className || 'w-52') },
+  const el = h('div', { className: 'mb-4 flex flex-wrap items-end gap-3 rounded-card border border-border/60 bg-card/75 p-3 shadow-card backdrop-blur-md' }, controls.map((c) => h('div', { className: cx('min-w-0 phone:w-full', NO_CLEAR, c.className || 'w-52') },
     c.node || field({ label: c.label, control: selectInput({ name: c.name, options: c.options, value: c.value, placeholder: null }) }))));
   const last = Object.fromEntries(controls.filter((c) => c.name).map((c) => [c.name, String(c.value)]));
   el.addEventListener('change', (e) => {
     const name = e.target.getAttribute && e.target.getAttribute('name');
-    if (!(name in last) || last[name] === String(e.target.value)) return;
+    if (!e.target.value || !(name in last) || last[name] === String(e.target.value)) return;
     last[name] = String(e.target.value);
     onChange(name, last[name]);
   });
@@ -123,7 +125,7 @@ export function accountSelect({ name = 'account', value = null, usable = true, l
 
 /** Runs a server call from a dialog's button: the button waits, and a refusal is told and leaves the dialog open. */
 export async function attempt(buttons, work) {
-  const all = [buttons].flat().filter(Boolean);
+  const all = [buttons].flat().filter((b) => b && !b.disabled); // one that was off stays off
   all.forEach((b) => { b.disabled = true; });
   try {
     return { done: await work() };

@@ -36,8 +36,6 @@ function open(name) {
     await onServer(`CREATE DATABASE \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
     // eslint-disable-next-line global-require
     await require('../../src/db/migrator').migrateUp();
-    // the demo funds and chart make way for the small world below
-    for (const table of ['fund_rates', 'fund_periods', 'funds', 'accounts', 'main_accounts', 'balance_sheet_lines']) await db.query(`DELETE FROM ${table}`);
   }
 
   async function drop() {

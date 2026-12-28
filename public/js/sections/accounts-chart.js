@@ -20,7 +20,7 @@ import { confirmDialog } from '../ui/confirm.js';
 import { openPdfPreview } from '../ui/pdf-preview.js';
 import { toast } from '../ui/toast.js';
 import { getFund } from '../shell/fund.js';
-import { activePill, attempt, encode, mono, note, num, plural, sided } from './accounts-common.js';
+import { NO_CLEAR, activePill, attempt, encode, mono, note, num, plural, sided } from './accounts-common.js';
 
 const SCREEN = 'accounts.chart';
 const STATUS = [{ value: '1', label: 'Active' }, { value: '0', label: 'Inactive' }];
@@ -40,8 +40,6 @@ export async function mountChart(outlet, { info }) {
   const actions = h('div', { className: 'contents' });
   const body = h('div');
   const tabs = inPageTabs({ tabs: Object.entries(TITLES).map(([key, label]) => ({ key, label })), active: tab, onChange: (key) => { tab = key; draw(); } });
-  outlet.replaceChildren(pageHeader({ title: info.title, subtitle: `One chart for every fund; balances are ${fund.name}'s`, actions: [print, actions] }), tabs.el, body);
-  draw();
 
   function draw() {
     const add = { accounts: ['Add Account', () => accountForm()], mains: ['Add Main Account', () => mainForm()], lines: ['Add Line', () => lineForm()] }[tab];
@@ -103,6 +101,9 @@ export async function mountChart(outlet, { info }) {
     current = { search: () => '', reload: () => lv.reload() };
   };
 
+  outlet.replaceChildren(pageHeader({ title: info.title, subtitle: `One chart for every fund; balances are ${fund.name}'s`, actions: [print, actions] }), tabs.el, body);
+  draw();
+
   const eachFund = (rows) => rows.map((r) => [r.fund, sided(r.balance)]);
   const read = async (url) => {
     try { return (await api.get(url)).data; } catch (err) { toast(err.message || 'Could not open it.', 'error'); return null; }
@@ -136,7 +137,7 @@ export async function mountChart(outlet, { info }) {
 
   function deleteButton(dlg, { title, what, url }) {
     const b = button({
-      label: 'Delete', icon: 'trash-2', variant: 'outline', className: 'text-destructive desk:mr-auto',
+      label: 'Delete', icon: 'trash-2', variant: 'outline', className: '!text-destructive desk:mr-auto',
       onClick: async () => {
         if (!(await confirmDialog({ title, message: `Delete ${what}? This cannot be undone.`, confirmLabel: 'Delete', danger: true }))) return;
         const { error } = await attempt(b, () => api.del(url));
@@ -152,7 +153,7 @@ export async function mountChart(outlet, { info }) {
   /** One form for the three: fields are nodes; `save(body)` returns the message to show. */
   function openForm({ title, size = 'md', fields, extra = null, save }) {
     const form = h('form', { className: 'grid gap-4', novalidate: true, autocomplete: 'off' }, fields);
-    const dlg = openDialog({ title, size, body: form, initialFocus: 'input:not([type="hidden"]):not([disabled])' });
+    const dlg = openDialog({ title, size, body: form, initialFocus: '[name="code"], [name="name"]' });
     const go = button({ label: 'Save', icon: 'check', variant: 'primary', onClick: () => submit() });
     dlg.setFooter([extra ? extra(dlg) : null, button({ label: 'Cancel', onClick: () => dlg.close() }), go]);
     form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
@@ -184,7 +185,7 @@ export async function mountChart(outlet, { info }) {
       fields: [
         a ? facts([['Code', a.code]]) : field({ label: 'Main Account *', control: selectInput({ name: 'mainId', options: choices.mains.map((m) => ({ value: m.id, label: m.text })) }), hint: 'The code is the main account and the next free number.' }),
         field({ label: 'Name *', control: textInput({ name: 'name', value: a ? a.name : '', maxlength: 150 }), hint: a ? 'The code cannot be changed.' : '' }),
-        a ? field({ label: 'Status', control: selectInput({ name: 'active', options: STATUS, value: a.active ? '1' : '0', placeholder: null }), hint: 'An inactive account cannot be chosen in a new document.' }) : null,
+        a ? field({ label: 'Status', control: selectInput({ name: 'active', options: STATUS, value: a.active ? '1' : '0', placeholder: null }), className: NO_CLEAR, hint: 'An inactive account cannot be chosen in a new document.' }) : null,
       ],
       save: async (v) => {
         const { data } = a ? await api.put(`${base}/accounts/${a.id}`, { name: v('name'), active: v('active') }) : await api.post(`${base}/accounts`, { mainId: v('mainId'), name: v('name') });
@@ -206,7 +207,7 @@ export async function mountChart(outlet, { info }) {
         field({ label: 'Balance Sheet Line *', control: selectInput({ name: 'lineId', options: choices.lines.map((l) => ({ value: l.id, label: `${l.code} ${l.name}` })), value: m ? m.lineId : '' }) }),
         field({ label: 'Kind *', control: selectInput({ name: 'kind', options: choices.kinds, value: m ? m.kind : '' }) }),
         field({ label: 'Short Code', optional: true, control: textInput({ name: 'shortCode', value: m ? m.shortCode : '', maxlength: 10 }) }),
-        m ? field({ label: 'Status', control: selectInput({ name: 'active', options: STATUS, value: m.active ? '1' : '0', placeholder: null }), hint: 'No account under an inactive main account can be chosen in a new document.' }) : null,
+        m ? field({ label: 'Status', control: selectInput({ name: 'active', options: STATUS, value: m.active ? '1' : '0', placeholder: null }), className: NO_CLEAR, hint: 'No account under an inactive main account can be chosen in a new document.' }) : null,
       ],
       save: async (v) => {
         const values = { class: v('class'), name: v('name'), lineId: v('lineId'), kind: v('kind'), shortCode: v('shortCode'), active: v('active') };

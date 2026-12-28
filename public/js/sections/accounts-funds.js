@@ -17,7 +17,7 @@ import { openDialog } from '../ui/dialog.js';
 import { openPdfPreview } from '../ui/pdf-preview.js';
 import { toast } from '../ui/toast.js';
 import { changeFund, getFund, reloadFunds } from '../shell/fund.js';
-import { activePill, attempt, encode, lineTable, mono, monthOptions, note } from './accounts-common.js';
+import { NO_CLEAR, activePill, attempt, encode, lineTable, mono, monthOptions, note } from './accounts-common.js';
 
 const SCREEN = 'accounts.funds';
 const FIELDS = [
@@ -83,7 +83,7 @@ export async function mountFunds(outlet, { info }) {
     const form = h('form', { className: 'grid grid-cols-2 gap-4 phone:grid-cols-1', novalidate: true, autocomplete: 'off' }, [
       f ? facts([['Code', f.code]]) : field({ label: 'Code *', control: textInput({ name: 'code', maxlength: 3, className: 'uppercase' }), hint: 'Three letters. It never changes.' }),
       field({ label: 'Name *', control: textInput({ name: 'name', value: f ? f.name : '', maxlength: 100 }) }),
-      f ? null : field({ label: 'First Open Month *', control: selectInput({ name: 'start', options: monthOptions(c.months), value: c.thisMonth, placeholder: null }), hint: 'It cannot be changed afterwards.' }),
+      f ? null : field({ label: 'First Open Month *', control: selectInput({ name: 'start', options: monthOptions(c.months), value: c.thisMonth, placeholder: null }), className: NO_CLEAR, hint: 'It cannot be changed afterwards.' }),
       ...FIELDS.map(([key, label, kind]) => field({ label, control: selectInput({ name: key, options: options(kind, key), value: chosen[key] || '' }), hint: key === 'contribution' ? 'Give this one, or the loan account.' : '' })),
     ]);
     formDialog({
@@ -96,7 +96,7 @@ export async function mountFunds(outlet, { info }) {
     const c = await read(`${base}/choices`);
     if (!c) return;
     const form = h('form', { className: 'grid gap-4', novalidate: true, autocomplete: 'off' }, [
-      field({ label: 'From *', control: selectInput({ name: 'from', options: monthOptions(c.months), value: f.period, placeholder: null }) }),
+      field({ label: 'From *', control: selectInput({ name: 'from', options: monthOptions(c.months), value: f.period, placeholder: null }), className: NO_CLEAR }),
       field({ label: 'Interest *', control: textInput({ name: 'interest', maxlength: 100 }) }),
       field({ label: 'Rate % a Year *', control: textInput({ name: 'rate', inputmode: 'decimal', maxlength: 8 }) }),
     ]);
@@ -104,7 +104,7 @@ export async function mountFunds(outlet, { info }) {
   }
 
   function formDialog({ title, size, form, save, after = () => {} }) {
-    const dlg = openDialog({ title, size, body: form, initialFocus: 'input:not([type="hidden"]), [name]' });
+    const dlg = openDialog({ title, size, body: form, initialFocus: '[name="code"], [name="name"], [name="interest"]' });
     const go = button({ label: 'Save', icon: 'check', variant: 'primary', onClick: () => submit() });
     dlg.setFooter([button({ label: 'Cancel', onClick: () => dlg.close() }), go]);
     form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });

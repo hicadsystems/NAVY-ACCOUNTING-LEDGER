@@ -75,13 +75,13 @@ export async function openDocument(id, { onChange = () => {} } = {}) {
 
     const buttons = [];
     const add = (options) => { const b = button(options); buttons.push(b); return b; };
-    if (['draft', 'rejected'].includes(d.status) && may('delete')) add({ label: 'Discard', icon: 'trash-2', variant: 'outline', className: 'text-destructive desk:mr-auto', onClick: discard });
+    if (['draft', 'rejected'].includes(d.status) && may('delete')) add({ label: 'Discard', icon: 'trash-2', variant: 'outline', className: '!text-destructive desk:mr-auto', onClick: discard });
     add({ label: 'Print Voucher', icon: 'printer', variant: 'blue', onClick: () => printDocument(d) });
     if (d.canEdit && may('edit')) add({ label: 'Edit', icon: 'pencil', variant: 'outline', onClick: () => { dlg.close(); openDocumentForm({ document: d, onSaved: onChange }); } });
     if (d.status === 'draft' && may('add')) add({ label: 'Send for Approval', icon: 'check', variant: 'primary', disabled: !d.canSend, onClick: send });
     if (d.status === 'waiting') {
       const stopped = d.own ? OWN : d.aboutMe ? ABOUT : '';
-      if (may('approve') && !stopped) add({ label: 'Reject', icon: 'x', variant: 'outline', className: 'text-destructive', onClick: reject });
+      if (may('approve') && !stopped) add({ label: 'Reject', icon: 'x', variant: 'outline', className: '!text-destructive', onClick: reject });
       if (may('approve') || stopped) add({ label: 'Approve and Post', icon: 'shield-check', variant: 'primary', disabled: !!stopped, attrs: { title: stopped || undefined }, onClick: approve });
     }
     if (d.canReverse && may('add')) add({ label: 'Reverse', icon: 'rotate-ccw', variant: 'outline', onClick: () => { dlg.close(); openReversal(d, onChange); } });

@@ -3,8 +3,8 @@
  * page draws, and every page about a fund is drawn again when it changes.
  *
  *   getFund()          { id, code, name, period: '202612' } or null       openMonth()   'December 2026'
- *   setFunds({ fund, funds })      onFundChange(fn)      updateFund(changes)   (a closed month, a new name)
- *   reloadFunds()      asks the server again (a fund was added)
+ *   setFunds({ fund, funds })      onFundChange(fn)
+ *   reloadFunds()      asks the server again (a month was closed, a fund was added)
  *   changeFund(id)     works in another fund, on the server first
  *   renderFund()       the pill in the desktop top bar, with a menu of the funds
  *   fundTitle(text)    the phone header's title with the fund under it: a tap opens Change Fund

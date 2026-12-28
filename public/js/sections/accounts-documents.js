@@ -51,7 +51,7 @@ export async function mountDocuments(outlet, { info, query = {} }) {
     ],
     load: ({ page }) => { const v = tb.values(); return api.get(`/api/documents?${encode({ q: v.q, month: v.month || 'all', kind: v.kind, status, page })}`); },
     onPick: (d) => openDocument(d.id, { onChange: () => again() }),
-    card: { title: (d) => d.narration, subtitle: (d) => `${d.number} · ${formatDisplayDate(d.date)} · ${formatMoney(d.amount)}`, aside: (d) => docPill(d.status) },
+    card: { title: (d) => d.narration, subtitle: (d) => `${formatMoney(d.amount)} · ${formatDisplayDate(d.date)} · ${d.number}`, aside: (d) => docPill(d.status) },
     empty: { icon: 'file-text', title: 'No Documents', text: `Nothing here in ${fund.name}. Choose another month, type or tab, or clear the search.` },
     onLoaded: ({ meta }) => {
       tb.setCount(meta.total);

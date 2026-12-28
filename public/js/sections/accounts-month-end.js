@@ -48,7 +48,7 @@ export async function mountMonthEnd(outlet) {
     const buttons = [];
     const add = (o) => buttons.push(button(o));
     if (m.request) {
-      if (can(SCREEN, 'approve') && !m.request.own) add({ label: 'Reject', icon: 'x', className: 'text-destructive', onClick: () => reject(m) });
+      if (can(SCREEN, 'approve') && !m.request.own) add({ label: 'Reject', icon: 'x', className: '!text-destructive', onClick: () => reject(m) });
       if (can(SCREEN, 'approve') || m.request.own) add({ label: 'Approve and Close Month', icon: 'shield-check', variant: 'primary', disabled: m.request.own, attrs: { title: m.request.own ? OWN : undefined }, onClick: () => approve(m) });
     } else if (can(SCREEN, 'add')) add({ label: `Send ${m.month} for Closing`, icon: 'check', variant: 'primary', disabled: m.blocking > 0, onClick: () => send(m) });
 

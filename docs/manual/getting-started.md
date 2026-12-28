@@ -20,9 +20,10 @@ You sign in with a user name and a password, then a 6-digit code from an authent
 1. Open NAVY ACCOUNTING LEDGER in your browser. The sign-in page opens.
 2. Type your user name in **User Name**.
 3. Type your password in **Password**. Press the eye at the right of the box to see what you typed.
-4. Press **Sign In**. The **Two-Step Check** opens.
-5. Open the authenticator app on your phone and type its 6-digit code in **Code**.
-6. Press **Verify**. The Dashboard opens, or the first screen your role may use.
+4. Choose the fund you will work in, in **Fund**. Leave **The Fund I Last Worked In** to go on where you were.
+5. Press **Sign In**. The **Two-Step Check** opens.
+6. Open the authenticator app on your phone and type its 6-digit code in **Code**.
+7. Press **Verify**. The Dashboard opens, or the first screen your role may use.
 
 ![The code step](shot:getting-started-two-step-check)
 
@@ -102,6 +103,7 @@ Every screen has the same parts, so once you know them you can find your way any
 3. The search bar is at the top. It finds screens. See *Searching* below.
 4. The account button is at the bottom of the sidebar. It shows your user name and your role.
 5. Press the button at the top left, next to the search bar, to fold the sidebar to icons. Press it again to open it.
+6. The fund you are working in and its open month are in the top bar. See [Change the fund](#getting-started-change-fund).
 
 ![The layout on a desktop](shot:getting-started-layout-desktop)
 
@@ -109,7 +111,7 @@ Every screen has the same parts, so once you know them you can find your way any
 
 1. The header is at the top. It shows the page title, a magnifier for search and your account.
 2. Under the header, a row of chips lists the pages of the module. Swipe the row to see more.
-3. The bar at the bottom has **Home**, **Tables**, **Users**, **Audit** and **More**. You see only the items your role may open.
+3. The bar at the bottom has **Home**, **Accounts**, **Tables**, **Users** and **More**. You see only the items your role may open.
 4. Press **More** to see every module you may use, as tiles. Press a tile to open that module.
 
 ![The layout on a phone](shot:getting-started-layout-phone)
@@ -117,6 +119,18 @@ Every screen has the same parts, so once you know them you can find your way any
 ![The More sheet on a phone](shot:getting-started-more-sheet)
 
 > **Tip:** On a phone, a list's filters are folded away. Press **Filter** beside its search box to open them.
+
+## The Fund You Work In {#getting-started-fund}
+
+Each fund keeps its own books and its own open month. You work in one fund at a time, and every accounting page shows that fund only. The open month is the only month that can be posted to.
+
+### Change the fund {#getting-started-change-fund}
+
+1. On a desktop, press the fund's name in the top bar. On a phone, press the page title at the top.
+2. Press the fund you want. The one you are in is ticked.
+3. The page is drawn again for that fund.
+
+If the page says **The Fund Has Changed**, you changed the fund in another tab. Press **Load the Page Again**. Nothing was saved from the old page.
 
 ## Searching {#getting-started-search}
 

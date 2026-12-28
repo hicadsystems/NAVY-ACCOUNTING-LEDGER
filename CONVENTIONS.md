@@ -85,6 +85,41 @@ as text. No arithmetic on amounts happens in the browser.
 **Periods** go through `src/shared/period.js`: `parse('202612')`, `next`, `previous`, `compare`, `label`
 (`December 2026`). A period column is `CHAR(6)`.
 
+## Posting
+
+**One way into the books.** A module posts through `src/modules/ledger/ledger.api.js` and nothing else; `npm run check`
+refuses the journal, balance and source key tables named anywhere outside `src/modules/ledger`. The header of that file
+holds every call and what it refuses.
+
+A module keeps its own record (a loan, a claim, a batch) and posts at the moment a second person approves it:
+
+```js
+await ledger.transaction(async (tx) => {
+  const loan = await repo.lock(id, tx.connection);              // 1. your row first, FOR UPDATE
+  if (loan.status !== 'waiting') throw conflict('It is no longer waiting for approval.');
+  const at = { fundId: loan.fund_id, kind: 'payment', date };
+  const done = await ledger.post(tx, req.actor, {               // 2. req.actor is who approves
+    ...at, number: await ledger.nextNumber(tx, at), reference, narration,
+    sourceKey: `loan:${loan.id}`,                               // it can never post twice
+    enteredBy: loan.entered_by, changedBy: loan.changed_by,     // neither may approve
+    lines: [{ accountId, debit: '250000.00' }, { accountId: bankId, credit: '250000.00' }],
+  });
+  if (!done.posted) throw conflict(`Already posted as ${done.number}.`);
+  await repo.markPosted(loan.id, done.entryId, tx.connection);  // 3. your row, in the same transaction
+});
+```
+
+- **Lock in this order:** your own row, then what the engine locks (open month, number, accounts, balances). `transaction`
+  runs the work again when MySQL breaks a deadlock, so the work changes only the database: mail and files come after.
+- **Which accounts** come from the fund (`funds`: bank, trustee, income, interest, surplus; control mains for
+  members), never from a code written in a program.
+- **Undo** with `ledger.reverse`, approved by a second person like anything else. The source key is free from then on.
+- **A member's account** is `ledger.openMemberAccount(tx, actor, { fundId, memberId, type })`.
+- **Read** balances, history and the trial balance through the same file. A balance is debits less credits.
+- **The fund** of a request is `req.fund`, set by `requireFund` from the session. Never take a fund from the browser.
+- **Test it** with `tests/db/harness.js` (a database of its own) against figures worked out by hand, and end with
+  `ledger.check()` finding no difference.
+
 ## Backend layering
 
 | File | Does | Never does |
@@ -254,10 +289,12 @@ seed. A table holding money or a rate is a module's own screen, not a Static Tab
 
 ## Checks
 
-- `npm test`: unit tests (Node's runner, `tests/unit/`). Every money rule has one.
+- `npm test`: unit tests (Node's runner, `tests/unit/`). `npm run test:db`: the engine and its routes against a real
+  MySQL, in databases of their own. `npm run test:speed`: the books with 200,000 lines. Every money rule has a test.
+- `npm run ledger:check`: every balance worked out again from the journal; also every night.
 - `npm run check` (`scripts/check.js`) fails on a stored procedure, function, trigger or view; `parseFloat`,
   `Number(` or `toFixed` in money code, or `decimalNumbers: true`; a hex or literal white colour in `public/`; an inline
-  handler or script; the names of the system this app was made from; a secret in the lines a branch adds
+  handler or script; a ledger table named outside `src/modules/ledger`; the names of the system this app was made from; a secret in the lines a branch adds
   (`scripts/checks/secrets.js`); and a commit message with a co-author or session line (`scripts/checks/commits.js`).
 - Walkthroughs in `tests/e2e/` drive the app in a browser (see each file's header). Each prints its time and fails
   over 5 minutes.

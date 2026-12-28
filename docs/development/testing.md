@@ -3,6 +3,9 @@
 | Command | What it does |
 |---|---|
 | `npm test` | Unit tests |
+| `npm run test:db` | The money rules and the accounting routes against a real MySQL |
+| `npm run test:speed` | How fast the accounting pages answer with 200,000 journal lines |
+| `npm run ledger:check` | Every balance worked out again from the journal of the database in `.env` |
 | `npm run check` | The code rules a machine can hold the project to |
 | `npm run guide:check` | The User Guide's chapters and pictures |
 | `node tests/e2e/<name>-walkthrough.js` | A walkthrough of the running app in a browser |
@@ -16,6 +19,24 @@ cover the money and period helpers, the Excel helper, the settings rules, the en
 request header and confirmation guards, and mail. **Every money rule has a test** with
 figures worked out by hand in the test.
 
+## Database tests
+
+`npm run test:db` runs `tests/db/*.test.js`. Each file makes a database of its own beside the one in `.env`
+(`<DB_NAME>_test_<name>`), runs the migrations in it and drops it at the end, so the files run side by side and the
+database user must be allowed to create databases. The figures are worked out by hand in the tests.
+
+- `engine.test.js`: the money rules, named by their numbers in the plan.
+- `concurrency.test.js`: many postings, approvals and numbers at the same moment.
+- `random.test.js`: thousands of random postings and reversals, compared with a plain addition kept beside them. It
+  prints its seed; `SEED=<number> npm run test:db` repeats a run.
+- `reading.test.js`: history, trial balance and the figures of the pages.
+- `documents.test.js`, `setup.test.js`: documents, month-end, opening balances, funds and the chart through the real
+  routes.
+- `guards.test.js`: every route refuses without the privilege, for the wrong fund and for a locked session.
+
+`npm run test:speed` fills a database of its own with 100,000 entries, times every accounting page and fails when one
+takes over a second. `npm run test:speed -- --plans` also prints how MySQL answers each query.
+
 ## `npm run check`
 
 `scripts/check.js` reads every file Git tracks or would track, prints each breach as `file:line` and exits 1 when
@@ -25,6 +46,7 @@ there is one. Comments are ignored by the code rules.
 |---|---|---|
 | `sql` | `.sql` files, and JavaScript in `src/`, `scripts/` and `migrate.js` | Creating or altering a stored procedure, function, trigger or view; `DELIMITER`; `CALL` |
 | `money` | Money code | `parseFloat`, `Number(`, `toFixed` |
+| `ledger` | `src/` and `scripts/`, outside `src/modules/ledger` | A ledger table named: every module posts and reads through `ledger.api.js` |
 | `money` | `src/` and `migrate.js` | `decimalNumbers: true` |
 | `colour` | `public/` (not `choices.js`, `output.css` or `icons.svg`) | A hex colour or white. The theme colour `meta` tags are exempt |
 | `inline` | Pages and templates, and JavaScript in `public/js/` and `src/` | An inline event handler, or a `<script>` without `src` |
@@ -50,6 +72,7 @@ NODE_PATH=$(npm root -g) node tests/e2e/<name>-walkthrough.js
 | `access-walkthrough.js` | Sign in, users, roles and privileges, the audit trail, the session lock, sign out |
 | `system-admin-walkthrough.js` | The System Administration screens and Change Password |
 | `static-tables-walkthrough.js` | The Static Tables |
+| `ledger-walkthrough.js` | The accounting pages: documents, opening balances, month-end, the books, funds and chart, who may do what. It makes its own database and server |
 | `installable-walkthrough.js` | Installing the app, the offline page, the update message |
 | `demo-walkthrough.js` | A quick pass through the whole app on the demo data |
 | `security-walkthrough.js` | Two-step sign-in, lockout, Reset 2FA, the request header, start-up refusals, the daily run, backup and restore. It starts its own servers |

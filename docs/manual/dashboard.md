@@ -1,6 +1,6 @@
 ---
 title: Dashboard
-summary: The first page after you sign in.
+summary: The first page after you sign in, with the figures of the fund you work in.
 order: 10
 module: dashboard
 ---
@@ -9,7 +9,7 @@ The Dashboard is the first page after you sign in.
 
 ## The Dashboard {#dashboard-home-page screen=dashboard.home}
 
-The Dashboard shows no figures yet. It says **Nothing to Show Yet**. Figures appear here once the accounting modules are in use.
+The Dashboard shows the fund you work in: its cash, what it holds for members or has lent them, its surplus this year, and what is waiting for a second person. Under the figures are the documents waiting for approval, what still stops the month from being closed, and the documents posted last. A person whose role has no accounting page sees **Nothing for Your Role Yet**.
 
 ![The Dashboard](shot:dashboard-overview)
 
@@ -18,8 +18,17 @@ The Dashboard shows no figures yet. It says **Nothing to Show Yet**. Figures app
 1. On a desktop, press **Dashboard** in the sidebar. You can also press the crest at the top of the sidebar.
 2. On a phone, press **Home** at the bottom of the screen.
 
+### Go from a figure to what is behind it {#dashboard-figures needs="accounts.documents view"}
+
+1. {needs="accounts.trial view"} Press **Cash at Bank and Trustee** to open the Trial Balance.
+2. {needs="accounts.yearend view"} Press **Surplus This Year** to open Year-End.
+3. Press **Waiting for Approval** to list the documents that need a second person.
+4. Press a document under the figures to open it.
+
+If the page says **Opening Balances Are Not Loaded**, the fund's books have not been started. See [Opening Balances](#accounts/opening).
+
 ```shot dashboard-overview
 open: #dashboard
-as: admin
+as: accountant
 crop: #app-main
 ```

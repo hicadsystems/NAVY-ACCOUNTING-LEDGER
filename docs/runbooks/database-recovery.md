@@ -1,88 +1,69 @@
 # Database Recovery
 
-Back up, restore, and what to do when the database is unavailable. The commands use the default credentials from `docker-compose.yml` (`navpers` / `navpers_password`, root password `root_password`). Use your own values wherever the environment differs.
+The commands use the development names from `docker-compose.yml` (database and user `navy_ledger`, password
+`navy_ledger_password`). Use your own values, and do not leave a real password in the shell history.
 
-## Back up MySQL
+## Back up
 
-Do this before every deployment, and on a schedule.
+Before every deployment, and on a schedule.
 
-Docker Compose:
-
-```bash
-docker compose exec db mysqldump -unavpers -pnavpers_password \
-  --single-transaction --routines=false --triggers=false navpers \
-  > navpers-backup.sql
-```
-
-Local MySQL:
+With Docker:
 
 ```bash
-mysqldump -h127.0.0.1 -unavpers -p \
-  --single-transaction --routines=false --triggers=false navpers \
-  > navpers-backup.sql
+docker compose exec -T db mysqldump -unavy_ledger -pnavy_ledger_password \
+  --single-transaction --no-tablespaces navy_ledger > ledger-backup.sql
 ```
 
-Check the backup is real: the file should be more than a few kilobytes, and its last line should be a `-- Dump completed on ...` comment.
+Without:
 
 ```bash
-tail -n 2 navpers-backup.sql
+mysqldump -h127.0.0.1 -unavy_ledger -p \
+  --single-transaction --no-tablespaces navy_ledger > ledger-backup.sql
 ```
 
-Keep backups somewhere other than the machine that runs the database. Store credentials outside shell history in production. **Test restoring a backup into a spare database periodically**: a backup you have never restored is a hope, not a backup. A backup includes the `migrations` table, so a restored database knows which migrations it has had.
-
-Uploaded files are not in the database dump. Back them up too ([Uploads and storage](storage-and-uploads.md)), and keep the two backups from the same time together.
-
-## Restore MySQL
-
-Stop application writes first.
-
-Docker:
+Check it: the last line is a `-- Dump completed on ...` comment.
 
 ```bash
-docker compose stop app
-docker compose exec -T db mysql -uroot -proot_password navpers < navpers-backup.sql
-docker compose start app
+tail -n 1 ledger-backup.sql
 ```
 
-Local:
+- Keep backups on another machine, protected like the database: they hold everything, password hashes included.
+- **Restore a backup into a spare database from time to time.** A backup never restored is only a hope.
+- Uploaded files are not in the dump ([Uploads and storage](storage-and-uploads.md)). Back up both at the same time.
 
-```bash
-mysql -h127.0.0.1 -unavpers -p navpers < navpers-backup.sql
-```
+## Restore
 
-The dump drops and recreates each table, so restoring replaces what is there.
+A dump replaces the tables it holds but leaves any table made since. Restore into an empty database.
 
-Then confirm:
+1. Stop the application (`docker compose stop app`, or your process manager).
+2. Keep a backup of the present database, even a damaged one.
+3. As the MySQL administrator, empty the database:
+   ```sql
+   DROP DATABASE navy_ledger;
+   CREATE DATABASE navy_ledger CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   ```
+   The user's grant on the database stays.
+4. Load the backup:
+   ```bash
+   docker compose exec -T db mysql -unavy_ledger -pnavy_ledger_password navy_ledger < ledger-backup.sql
+   mysql -h127.0.0.1 -unavy_ledger -p navy_ledger < ledger-backup.sql     # without Docker
+   ```
+5. `npm run migrate:status`: the backup carries the `migrations` table, so anything newer than the backup is
+   `PENDING`. Run `npm run migrate:up` if the running code needs it.
+6. Start the application, check `/api/health` and sign in.
+7. Record what was lost: everything saved after the backup was taken.
 
-```bash
-docker compose exec app npm run migrate:status      # or: npm run migrate:status
-curl -i http://localhost:3000/api/health
-```
+A restore also brings back the accounts, roles and passwords as they were then. Review accounts deactivated since.
 
-Every migration should be `APPLIED` (or `PENDING`, if the backup is older than the code, in which case the next start applies them). Sign in and look at recent records on a screen you know.
+## The database is unavailable
 
-Note that the application container runs `npm run seed` each time it starts. That re-creates any missing demo rows and privileges; see the warning in [Deployment](deployment.md).
+`/api/health` answers 503 `DB_UNAVAILABLE`, or the server exits with `Database connection failed`.
 
-## Full Docker volume recovery
+1. Is MySQL running? `docker compose ps`, or your service manager. Read its log: `docker compose logs --tail=200 db`.
+2. Is the disk full?
+3. Are `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD` and `DB_NAME` right? Test with
+   `mysql -h<host> -u<user> -p <name> -e "SELECT 1"`.
+4. Too many connections? Each server process holds up to `DB_POOL_LIMIT` (10).
 
-For a complete volume restore, stop Compose, attach the intended backup to a disposable restore container, and replace the named volume only after validating the backup outside the live system. Do not use `docker compose down -v` as a recovery shortcut: it deletes the database and the uploads volumes.
-
-Before replacing a volume:
-
-1. Stop `app` and `db`.
-2. Confirm the real volume names with `docker volume ls` and the mount points in `docker-compose.yml` (`navpers_mysql_data` and `navpers_uploads`, prefixed by the Compose project name).
-3. Keep the current volume as an archive or a named copy.
-4. Restore with an approved, database-specific procedure.
-
-## Database unavailable
-
-Symptoms: `/api/health` answers `503 DB_UNAVAILABLE`; other API calls answer `500`; the log shows `ECONNREFUSED`. See [Troubleshooting](incident-troubleshooting.md#the-server-is-up-but-the-database-is-not).
-
-1. Check the container or process state: `docker compose ps`.
-2. Read the database log: `docker compose logs --tail=200 db`.
-3. Check disk space and memory on the host. A full disk is a common cause.
-4. Check the credentials and host the application is using.
-5. Ping it: `docker compose exec db mysqladmin ping -h 127.0.0.1 -unavpers -pnavpers_password`.
-6. Restart **only the database service**, and only after you understand why it stopped: `docker compose restart db`.
-7. Do not restart the application for this. It reconnects by itself when the database returns.
-8. Do not run migrations until the database is stable.
+The running server reconnects by itself when the database returns. A server that could not reach the database at
+start-up has exited: start it again.

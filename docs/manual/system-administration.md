@@ -1,17 +1,17 @@
 ---
 title: System Administration
-summary: Manage accounts, roles and their privileges, reset passwords, read the Audit Trail and set the due rules.
+summary: Manage accounts, roles and their privileges, reset passwords, read the Audit Trail and see the settings.
 order: 120
 module: admin
 ---
 
-System Administration is for the people who look after who may use NAVPERS and what they may do. It has five pages: **Manage Users**, **Manage Roles**, **Manage Password**, **Audit Trail** and **Settings**.
+System Administration is for the people who look after who may use NAVY ACCOUNTING LEDGER and what they may do. It has five pages: **Manage Users**, **Manage Roles**, **Manage Password**, **Audit Trail** and **Settings**.
 
-Every person has one **account**. The account belongs to an officer, and its user name is the officer's Service Number. Every account has one **role**. A role is a set of **privileges**. A privilege is one action (**View**, **Add**, **Edit**, **Delete** or **Approve**) on one screen. The server checks the privileges on every request, and the screens hide what a person may not use.
+Every person who signs in has one **account**, with a user name, a full name and one **role**. A role is a set of **privileges**. A privilege is one action (**View**, **Add**, **Edit**, **Delete** or **Approve**) on one screen. The server checks the privileges on every request, and the screens hide what a person may not use.
 
 ## Manage Users {#admin-users screen=admin.users}
 
-The page lists the accounts with the user name, the name, the role and the status. Search by name or number, and filter by role and by active state.
+The page lists the accounts with the user name, the name, the role and the status. Search by user name, name or e-mail, and filter by role and by status.
 
 ![Manage Users](shot:admin-users-list)
 
@@ -19,16 +19,16 @@ The page lists the accounts with the user name, the name, the role and the statu
 
 1. Open [Manage Users](#admin/users).
 2. Press **Add Account**.
-3. Find the **Officer**. Type the Service Number or name. Officers that already have an account are not listed. The Service Number becomes the user name.
-4. Choose the **Role**.
-5. Choose the **Specialisation** if the person should see only one department's batches and approvals. It is optional.
-6. Type the **Phone** and **E-mail** if you have them. They are optional.
+3. Type the **User Name**. It is what the person types to sign in: 3 to 50 letters, digits, dots, hyphens or underscores. It cannot be changed later.
+4. Type the **Full Name**.
+5. Choose the **Role**.
+6. Type the **Phone** and **E-mail** if you have them. They are optional. Forgot Password sends its code to the e-mail address.
 7. Press **Add Account**.
-8. Read the one-time password. It is shown once. Give it to the person.
+8. Read the one-time password. It is shown once. Give it to the person, then press **I Have Noted It**.
 
 The person chooses their own password at the first sign-in.
 
-> **Important:** The one-time password is shown only once and is kept nowhere. Write it down only to give it to the person, and never share it by any other way.
+> **Important:** The one-time password is shown only once and is kept nowhere. Write it down only to give it to the person.
 
 ![The Add Account dialog](shot:admin-add-account-dialog)
 
@@ -36,19 +36,23 @@ The person chooses their own password at the first sign-in.
 
 1. Press the account in the list.
 2. Press **Edit**.
-3. Change the **Role**, the **Specialisation**, the phone or the e-mail.
+3. Change the name, the **Role**, the phone or the e-mail.
 4. Press **Save**.
+
+You cannot change the role of your own account. The last active administrator cannot be moved to another role.
 
 ### Deactivate or reactivate an account {#admin-deactivate-account needs="admin.users edit"}
 
 1. Press the account.
-2. Press **Deactivate**. The dialog says the person's sessions end now and they cannot sign in until the account is reactivated.
+2. Press **Deactivate**. The box says the person's sessions end now and they cannot sign in until the account is reactivated.
 3. Press **Deactivate** again to confirm.
 4. To bring the account back, press the account and press **Reactivate**, then confirm.
 
-Nothing is deleted. An officer who is retired has the account turned off by the system.
+Nothing is deleted. You cannot deactivate your own account, or the last active administrator.
 
-### Reset a password from the account {#admin-reset-from-account needs="admin.users edit"}
+![An account](shot:admin-account-dialog)
+
+### Reset a password from the account {#admin-reset-from-account needs="admin.users edit, admin.password edit"}
 
 1. Press the account.
 2. Press **Reset Password**.
@@ -60,11 +64,13 @@ The page lists the roles with their description, the number of users and the acc
 
 ![Manage Roles](shot:admin-roles-list)
 
-### Read a role {#admin-read-role needs="admin.roles view"}
+### Read a role {#admin-read-role}
 
 1. Open [Manage Roles](#admin/roles).
-2. Press a role. The privilege grid opens. Every module's screens are grouped under the module, with only the actions each screen has.
+2. Press a role. The privilege grid opens. The screens are grouped under their module, with only the actions each screen has.
 3. A pressed button is a privilege the role holds.
+
+![A role's privileges](shot:admin-role-grid)
 
 ### Add a role {#admin-add-role needs="admin.roles add"}
 
@@ -77,70 +83,51 @@ The page lists the roles with their description, the number of users and the acc
 
 1. Press the role.
 2. Press privileges to turn them on or off. **Clear** turns off a module's.
-3. Press **Save**.
-4. {needs="admin.roles delete"} To remove a role no one uses, press **Delete** and confirm.
+3. Press **Save**. The change applies from the users' next request. Nobody is signed out.
+4. {needs="admin.roles delete"} To remove a role no one uses, press the role, press **Delete** and confirm.
+
+The **Administrator** role cannot be edited or deleted. A role that still has users cannot be deleted.
 
 > **Tip:** Give a role only what its people need. A person who may not open a screen never sees its menu, tab or buttons, and the server refuses the request.
 
 ## Manage Password {#admin-password screen=admin.password}
 
-Use this page when someone cannot sign in because they forgot their password. It finds the account without opening Manage Users.
+Use this page when someone cannot sign in because they forgot their password.
 
 ![Manage Password](shot:admin-password-page)
 
 ### Reset a password {#admin-reset-password needs="admin.password edit"}
 
 1. Open [Manage Password](#admin/password).
-2. Find the **Officer**. Only officers that have an account are listed.
-3. Press the **Reset Password** button and confirm.
-4. Read the one-time password. It is shown once.
-5. Give it to the person.
+2. Type the person's **User Name** and press **Find**.
+3. Check that the name shown is the right person.
+4. Press **Reset Password** and confirm.
+5. Read the one-time password. It is shown once. Give it to the person.
 
-A one-time password is made and kept nowhere. The person's sessions end now. At the next sign-in they choose their own password before anything else opens.
+A one-time password is made and kept nowhere. The person's sessions end now. At the next sign-in they choose their own password before anything else opens. You cannot reset your own password here: use **Change Password** in the account menu.
 
 ## Audit Trail {#admin-audit screen=admin.audit}
 
-The Audit Trail records every action and every saved change: who, when, what, which table and record, and what changed field by field. It also records every sign in, sign out, lock and unlock. It lists the newest first, 25 to a page.
-
-The **Officer** column shows the officer a change belongs to: a change to the officer's record, documents, postings, promotions, appraisals, cases or retirement. A sign in, a change to an account, a static table or a setting has no officer and shows **-**. Entries made before the column was added show **-** too.
+The Audit Trail records actions and saved changes: who, when, what, which table and record, and what changed field by field. It also records sign in, sign out, lock and unlock. It lists the newest first, 25 to a page. Nothing in it can be edited or deleted here.
 
 ![The Audit Trail](shot:admin-audit-page)
 
-### Search the Audit Trail {#admin-search-audit needs="admin.audit view"}
+### Search the Audit Trail {#admin-search-audit}
 
 1. Open [Audit Trail](#admin/audit).
 2. Choose an **Action** or a **Table**.
-3. Find an officer in **Officer** to see only the changes that belong to that officer. Type a user name in **Performed By**, or a part of a record's key in **Record Key**.
+3. Type a user name in **Performed By**, or a part of a record's key in **Record Key**.
 4. Type dates in **From** and **To**, as dd/mm/yyyy.
 5. Press **Search**. Press **Reset** to clear the filters.
-6. Press a row to see the entry: who, the time, the table and record, the officer, the address, and **What Changed** with the **Before** and **After** of each field.
+6. Press a row to see the entry: who, the time, the table and record, the address, and **What Changed** with the **Before** and **After** of each field.
+
+![An audit entry](shot:admin-audit-entry)
 
 ## Settings {#admin-settings screen=admin.settings}
 
-Settings holds the numbers behind the due rules. There is one card each for **Appointment**, **Promotion** and **Exit / Retirement**. A note at the top says they are stand-in rules until the real ones are confirmed. A change applies at once, everywhere the rule is used, and the Audit Trail keeps it.
-
-Each card has two parts, each with its own **Edit**: a table with one value for each rank, then the colour bands of the pill. Under them, **Changes** lists every change made to the card, or says **No change since the starting values were set**.
+Settings lists the values the business may change without a change to the system. There are none yet, so the page says **No Settings Yet**.
 
 ![Settings](shot:admin-settings-page)
-
-### Change a rule {#admin-change-setting needs="admin.settings edit"}
-
-1. Open [Settings](#admin/settings).
-2. Find the card and the part to change: the values by rank, or the colour bands.
-3. Press **Edit** beside that part.
-4. Change the numbers. Each must be a whole number in the range the line under the field gives.
-5. Press **Save**.
-6. Read the list of changes in **Change ... Settings?**, then press **Change**.
-
-| Card | The values by rank | The colour bands |
-|---|---|---|
-| **Appointment** | **Months on a Ship** before an officer is due | **Duration on current ship**: green up to, amber up to; above it the pill is red |
-| **Promotion** | **Months in Rank** before an officer is due, counted from the Seniority Date. An Admiral has no next rank | **Months in Rank**: green up to, amber up to; above it the pill is red |
-| **Exit / Retirement** | The **Age** and the **Years of Service** at which an officer is due; either one makes the officer due. Years count from the Date of Commission | **Age and Years of Service**: where amber and red start, for the age and for the years |
-
-Below the value that makes an officer due, the figure shows without a colour.
-
-If the dialog refuses a number, read the line under the field. For example, the amber limit must be higher than the green limit. If nothing changed, the dialog closes and says **Nothing has changed**.
 
 ```shot admin-users-list
 open: #admin/users
@@ -156,8 +143,21 @@ open: #admin/users
 as: admin
 do:
   - click: button "Add Account"
-  - wait: button "Add Account"
+  - wait: label "Full Name *"
 crop: modal
+```
+
+```shot admin-account-dialog
+open: #admin/users
+as: admin
+do:
+  - click: text "Chinedu Okeke"
+  - wait: button "Edit"
+crop: modal
+marks:
+  1: button "Deactivate" | Stop the account signing in
+  2: button "Reset Password" | A new one-time password
+  3: button "Edit" | Change it
 ```
 
 ```shot admin-roles-list
@@ -169,11 +169,26 @@ marks:
   1: button "Add Role" | Add a role
 ```
 
+```shot admin-role-grid
+open: #admin/roles
+as: admin
+do:
+  - click: text "Accountant"
+  - wait: button "Save"
+crop: modal
+```
+
 ```shot admin-password-page
 open: #admin/password
 as: admin
+do:
+  - fill: label "User Name" = accountant
+  - click: button "Find"
+  - wait: button "Reset Password"
 crop: #app-main
-height: 440
+marks:
+  1: button "Find" | Find the account
+  2: button "Reset Password" | Make a one-time password
 ```
 
 ```shot admin-audit-page
@@ -183,9 +198,18 @@ crop: #app-main
 height: 560
 ```
 
+```shot admin-audit-entry
+open: #admin/audit
+as: admin
+do:
+  - click: css #app-main tbody tr, #app-main div.space-y-2 > button
+  - wait: heading "What Changed"
+crop: modal
+```
+
 ```shot admin-settings-page
 open: #admin/settings
 as: admin
 crop: #app-main
-height: 560
+height: 440
 ```

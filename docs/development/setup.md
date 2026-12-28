@@ -2,140 +2,76 @@
 
 ## Prerequisites
 
-- Node.js 20 or later (`node >=20`)
-- npm
-- MySQL 8.0.14 or later, or the Docker Compose MySQL service
-- Docker Desktop if using Compose
-- Playwright only for browser walk-through tests
-- Chromium or Chrome for local PDF generation
+- Node.js 20 or later, and npm
+- MySQL 8, or Docker with Compose
+- Chromium or Chrome for PDF printouts (or the one that comes with the `@sparticuz/chromium` package, on Linux)
+- Playwright, only for the browser walkthroughs and the guide's pictures
 
-## Docker setup
+## With Node and your own MySQL
 
-Create `.env`, although Docker Compose supplies database variables directly:
+Create an empty database and a user for it, as the MySQL administrator (use your own password):
+
+```sql
+CREATE DATABASE navy_ledger CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'navy_ledger'@'localhost' IDENTIFIED BY 'change_me';
+GRANT ALL PRIVILEGES ON navy_ledger.* TO 'navy_ledger'@'localhost';
+```
+
+Then:
 
 ```bash
-cp .env.example .env
+npm ci
+cp .env.example .env          # set DB_USER, DB_PASSWORD, DB_NAME and JWT_SECRET
+npm run migrate:up
+npm run seed
+npm start                     # http://localhost:3000
+```
+
+`npm run dev` restarts the server when a file changes.
+
+## With Docker
+
+```bash
 docker compose up --build
 ```
 
-Open `http://localhost:3000`.
+Open `http://localhost:3000`. The application container runs the migrations and the seeds before it starts. This is
+a development set-up: it uses the database passwords and the placeholder `JWT_SECRET` written in
+`docker-compose.yml`, and it publishes MySQL on port 3306. Never put it on a network others can reach; see
+[Deployment](../runbooks/deployment.md).
 
-This Compose configuration is suitable for local demonstration and development. It uses development environment values and a placeholder JWT secret. Before internet-facing deployment, replace the Compose environment values with approved secrets and set `NODE_ENV=production`; do not expose the Compose ports or credential placeholders publicly.
+The data lives in the volumes `navy_ledger_mysql_data` and `navy_ledger_uploads`. `docker compose down` keeps them;
+`docker compose down -v` deletes them.
 
-The Compose setup provides:
+The image holds a **copy** of the code taken when it was built. After a change run `docker compose up --build`.
 
-- MySQL on port `3306`
-- the Node application on port `3000`
-- persistent MySQL data in `navpers_mysql_data`
-- persistent uploads in `navpers_uploads`
-- migrations and seeds before application startup
+## Signing in
 
-Stop the stack:
+The seeds make demo accounts, one for each role, with the password `Ledger@123`: see the
+[project README](../../README.md#demo-accounts). They are for development only.
 
-```bash
-docker compose down
-```
+## Settings
 
-Do not use `docker compose down -v` unless deleting the MySQL and upload volumes is intentional.
-
-## Local Node and MySQL setup
-
-Create an empty database and a user for it. Run this as the MySQL administrator (use your own password):
-
-```sql
-CREATE DATABASE navpers CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'navpers'@'%' IDENTIFIED BY 'navpers_password';
-GRANT ALL ON navpers.* TO 'navpers'@'%';
-```
-
-Create configuration:
+Every setting and its default is in `src/config/index.js`; `.env.example` explains them. The list is in the
+[runbook index](../runbooks/README.md#settings). Variables already set in the shell win over `.env`, so you can run a
+second copy without editing it:
 
 ```bash
-cp .env.example .env
+DB_NAME=ledger_test PORT=3002 npm run migrate:up
+DB_NAME=ledger_test PORT=3002 npm start
 ```
 
-Set `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, and a `JWT_SECRET`. A minimal working `.env` for development:
+With `NODE_ENV=production` the server refuses to start without a real `JWT_SECRET`.
 
-```text
-NODE_ENV=development
-PORT=3000
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_USER=navpers
-DB_PASSWORD=navpers_password
-DB_NAME=navpers
-JWT_SECRET=any-long-random-text-for-local-use
-```
-
-Use a long, private random `JWT_SECRET` in any shared or production environment.
-
-Install and initialise:
-
-```bash
-npm install
-npm run migrate:up
-npm run seed
-npm start
-```
-
-For source reloads:
-
-```bash
-npm run dev
-```
-
-## Required environment settings
-
-Core settings are in `.env.example`. Important groups are:
-
-- `NODE_ENV`, `HOST`, `PORT`
-- `DB_*`
-- `JWT_SECRET`, `JWT_EXPIRES_IN`
-- `SESSION_IDLE_MINUTES`, `SESSION_SERVER_GRACE_SECONDS`
-- `UPLOAD_DIR` and upload size limits
-- `PDF_CHROMIUM_PATH` and PDF limits
-- `SMTP_*`, `MAIL_FROM` and `MAIL_DIR` (optional: Forgot Password e-mails a code; with no `SMTP_HOST` the message is written to `storage/mail/` instead)
-
-`NODE_ENV=production` requires a `JWT_SECRET` that is not the development placeholder.
-
-## First sign-in
-
-After seeding, use the administrator account documented in the root README:
-
-- Username: `HICO001`
-- Password: `Admin@123`
-
-Change the default password outside demonstration environments. The sign-in page shows no demo accounts; *Forgot password?* e-mails a one-time code (see the README, *Passwords*).
-
-## Health check
-
-```bash
-curl http://localhost:3000/api/health
-```
-
-A healthy response reports database connectivity:
-
-```json
-{"data":{"status":"ok","database":"connected"}}
-```
-
-Docker Compose also has a database health check.
+With no `SMTP_HOST`, the code that *Forgot password?* e-mails is written to a file in `storage/mail/`.
 
 ## Check your setup
 
 1. `npm run migrate:status` lists every migration as `APPLIED`.
-2. `curl http://localhost:3000/api/health` answers `200` as above.
-3. Open `http://localhost:3000`, sign in as `HICO001`, and open a few screens.
-4. In the Roles screen (**Manage Roles**) you can see the roles used in this documentation: Administrator, Records Officer, Auditor and others.
+2. `curl http://localhost:3000/api/health` answers `{"data":{"status":"ok","database":"connected"}}`.
+3. Sign in as `admin` and open a few screens.
+4. `npm test` and `npm run check` pass.
 
-If any step fails, see [Troubleshooting](../runbooks/incident-troubleshooting.md#the-server-will-not-start).
+If a step fails, see [Troubleshooting](../runbooks/incident-troubleshooting.md#the-server-will-not-start).
 
-## Docker and code changes
-
-The Docker image contains a **copy** of the code taken when the image was built. After changing code, run `docker compose up --build`. Developing with Node directly (`npm run dev` or `npm start`) avoids this: the browser files are read from disk, and `npm run dev` restarts the server on change.
-
-The Compose start command also runs `npm run seed` every time. The seeds load demo data; see [Deployment](../runbooks/deployment.md#read-this-first-what-the-seeds-do).
-
-## Next
-
-Build your first feature with [Creating and Maintaining Modules](modules.md).
+Next: [Creating and Maintaining Modules](modules.md).

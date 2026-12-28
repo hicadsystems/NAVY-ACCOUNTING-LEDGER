@@ -28,34 +28,13 @@ const fs = require('fs');
 const path = require('path');
 const lib = require('./lib');
 
-/* The demo accounts a picture can be taken as: its `as:`. They are the ones in README.md's demo credentials. */
-const ACCOUNTS = {
-  admin: ['HICO001', 'Admin@123'],          // Administrator: every privilege
-  officer: ['NN/0005', 'Officer@123'],          // Officer: View My Details only
-  records: ['NN/0121', 'Officer@123'],      // Records Officer
-  navigation: ['NN/0122', 'Officer@123'],   // Records Officer tied to the Navigation specialisation
-  clerk: ['NN/0006', 'Clerk@123'],            // Records Clerk
-  auditor: ['NN/0123', 'Auditor@123'],      // Auditor
-  tables: ['NN/0124', 'Tables@123'],        // Static Tables
-  discipline: ['NN/0009', 'Admin@123'],       // Disciplinary Actions
-  initiator: ['NN/0010', 'Admin@123'],        // Disciplinary Initiator
-  retirement: ['NN/0061', 'Admin@123'],        // Retirement
-  appointment: ['NN/0019', 'Admin@123'],         // Appointment
-  'appointment-marine': ['NN/0020', 'Admin@123'], // Appointment, Marine Propulsion department
-  approver: ['NN/0021', 'Admin@123'],         // Appointment Approver
-  promotion: ['NN/0042', 'Admin@123'],      // Promotion
-  'promotion-approver': ['NN/0043', 'Admin@123'],
-  'promotion-gunnery': ['NN/0044', 'Admin@123'], // Promotion, Gunnery department
-  special: ['NN/0081', 'Admin@123'],          // Provisional Appointment
-  'special-officer': ['NN/0082', 'Admin@123'],
-  appraisal: ['NN/0096', 'Admin@123'],        // Career & Advancement
-  'appraisal-officer': ['NN/0097', 'Admin@123'],
-  report: ['NN/0112', 'Admin@123'],           // Report
-};
+/* The demo accounts a picture can be taken as: its `as:`. They are the ones the demo seed makes (README.md, "Demo accounts"). */
+const DEMO_PASSWORD = 'Ledger@123';
+const ACCOUNTS = Object.fromEntries(['admin', 'accountant', 'approver', 'loans', 'school', 'auditor'].map((name) => [name, [name, DEMO_PASSWORD]]));
 
 const SIZES = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
 /* The moment every picture shows (the browser's clock; what the server computes follows the server's own day). */
-const PICTURE_TIME = new Date('2026-11-26T10:00:00+01:00');
+const PICTURE_TIME = new Date('2026-12-28T10:00:00+01:00');
 const WAIT_MS = 8000;
 /* A screen that makes a PDF takes longer (the guide's book is made twice); a wait step and a settle allow for it. */
 const SETTLE_MS = 45000;
@@ -106,7 +85,7 @@ async function login(origin, account) {
   const [username, password] = ACCOUNTS[account];
   const res = await fetch(`${origin}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
   if (!res.ok) throw new Error(`${account} could not sign in (${res.status}): is the app running on a fresh seeded database?`);
-  const cookie = /navalpers_session=([^;]+)/.exec(res.headers.get('set-cookie') || '');
+  const cookie = /navy_ledger_session=([^;]+)/.exec(res.headers.get('set-cookie') || '');
   if (!cookie) throw new Error(`${account}: the sign-in set no session`);
   return decodeURIComponent(cookie[1]);
 }
@@ -608,11 +587,11 @@ async function takeDevice(browser, origin, shot, device) {
     locale: 'en-GB',
     timezoneId: 'Africa/Lagos',
     serviceWorkers: 'block',
-    storageState: session ? { cookies: [{ name: 'navalpers_session', value: session, domain: host, path: '/', httpOnly: true, secure: false, sameSite: 'Lax', expires: Math.floor(Date.now() / 1000) + 3600 }], origins: [] } : undefined,
+    storageState: session ? { cookies: [{ name: 'navy_ledger_session', value: session, domain: host, path: '/', httpOnly: true, secure: false, sameSite: 'Lax', expires: Math.floor(Date.now() / 1000) + 3600 }], origins: [] } : undefined,
   });
   try {
     await ctx.clock.setFixedTime(PICTURE_TIME);
-    await ctx.addInitScript(() => { try { window.localStorage.setItem('navalpers-theme', 'light'); } catch (_) { /* storage off */ } });
+    await ctx.addInitScript(() => { try { window.localStorage.setItem('ledger-theme', 'light'); } catch (_) { /* storage off */ } });
     const page = await ctx.newPage();
     page.setDefaultTimeout(WAIT_MS);
     const requests = watchRequests(page);
@@ -636,11 +615,9 @@ async function takeDevice(browser, origin, shot, device) {
       area = ab ? { left: ab.x, right: ab.x + ab.width, ...(pb ? { top: pb.y, bottom: pb.y + pb.height } : {}) } : null;
     }
     const covered = await drawMarks(page, spec.marks, area);
-    // what lies behind a dialog is hidden (the scrim then shows as plain colour, with no words cut across it); the round
-    // button over a phone's page is left out of a page's picture
+    // what lies behind a dialog is hidden (the scrim then shows as plain colour, with no words cut across it)
     const dialogOpen = await page.locator('[role=dialog]:visible').count();
-    if (spec.crop === 'modal' && dialogOpen) await page.addStyleTag({ content: '#shell, #fab { visibility: hidden !important; }' });
-    else if (device === 'phone' && !['page', 'viewport', 'modal'].includes(spec.crop)) await page.addStyleTag({ content: '#fab { display: none !important; }' });
+    if (spec.crop === 'modal' && dialogOpen) await page.addStyleTag({ content: '#shell { visibility: hidden !important; }' });
     const clip = await clipOf(page, spec.crop, covered, spec.height);
     const out = {};
     for (const theme of lib.THEMES) {

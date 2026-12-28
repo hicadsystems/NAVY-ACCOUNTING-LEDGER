@@ -1,6 +1,6 @@
 # Architecture
 
-## Runtime flow
+## How a request travels
 
 ```text
 Browser
@@ -9,17 +9,15 @@ Browser
            |
            v
 Express /api routes
-  middleware/auth.js
-  middleware/access.js
-  module routes
+  middleware/auth.js        who is signed in
+  middleware/access.js      may they do this
+  <module>.routes.js
            |
            v
-Module service
-  validation and business rules
+<module>.service.js         validation, rules, transaction, audit
            |
            v
-Module repository
-  parameterised MySQL queries
+<module>.repo.js            parameterised SQL
            |
            v
 MySQL 8
@@ -27,84 +25,85 @@ MySQL 8
 
 ## Server entry points
 
-- `src/server.js` verifies database connectivity, synchronises the privilege catalogue, starts HTTP listening, starts scheduled changes, and handles graceful shutdown.
-- `src/app.js` applies security middleware, mounts modules, probes `/api/health`, serves static browser assets, and supplies 404/error handlers.
-- `src/config/index.js` loads `.env` and exposes a frozen configuration object.
+- `src/server.js` checks the database, syncs the privilege catalogue from the module manifests, starts listening and
+  shuts down cleanly on `SIGTERM` and `SIGINT`.
+- `src/app.js` sets the security headers, answers `/api/health`, mounts the modules, serves PDF.js, the service worker
+  and `public/`, and ends with the 404 and error handlers.
+- `src/config/index.js` reads `.env` into one frozen object.
 
-## Module structure
+## Modules
 
-Each feature is a folder in `src/modules/`. The server **finds modules by itself** at start-up: any folder containing `<folder>/<folder>.module.js` is mounted. There is no list to edit, and a manifest that is not named after its folder is silently ignored. The step-by-step build is in [Creating and Maintaining Modules](modules.md).
+Every folder in `src/modules/` with a manifest `<folder>/<folder>.module.js` is mounted. There is no list to edit, and
+a manifest with another name is silently ignored.
 
-Each feature module follows module-first organisation:
-
-```text
-src/modules/<module>/
-  <module>.module.js
-  <module>.routes.js
-  <module>.service.js
-  <module>.repo.js
-  additional helper files
-```
-
-Layer responsibilities:
-
-| Layer | Responsibility | Must not contain |
+| Module | Path | What it does |
 |---|---|---|
-| Routes | HTTP parsing, privileges, file middleware, response shape | SQL or business decisions |
-| Services | Validation, workflow rules, transactions, audit decisions | Direct `req`/`res` handling |
-| Repositories | Parameterised SQL and data mapping | Business policy |
+| `auth` | `/api/auth` | Sign in and out, the session lock, change and forgotten password |
+| `dashboard` | none | Its privilege only; the screen shows no figures yet |
+| `users` | `/api/users` | Accounts, and resetting a password |
+| `access` | `/api/access` | Roles and privileges |
+| `audit` | `/api/audit` | Reading the audit trail |
+| `settings` | `/api/settings` | The values the business may change (there are none yet) |
+| `tables` | `/api/tables` | The Static Tables, one engine driven by `tables.config.js` |
+| `lookups` | `/api/lookups` | Dropdown rows for signed-in people |
+| `guide` | `/api/guide` | The User Guide, its search, pictures and PDF book |
 
-Use `asyncHandler` for route promises. Services throw `AppError` types from `src/shared/errors.js`; `src/middleware/error.js` maps them to API responses.
+| File | Does | Must not |
+|---|---|---|
+| `<module>.routes.js` | Read the request, check the privilege, call the service, send the answer | Hold SQL or business decisions |
+| `<module>.service.js` | Validation, rules, transactions, audit | Touch `req` or `res`, write SQL |
+| `<module>.repo.js` | Parameterised SQL | Decide business policy |
 
 ## Database access
 
-Use `src/db/index.js`:
+`src/db/index.js`:
 
-- `db.query(sql, params, conn)` for a parameterised statement
-- `db.transaction(callback)` for multiple writes that must commit or roll back together
-- `db.ping()` for database readiness
+- `db.query(sql, params, conn)`: one parameterised statement.
+- `db.transaction(async (tx) => ...)`: writes that are saved together or not at all, with their audit row.
+- `db.ping()`: is the database there.
 
-Never build SQL from unvalidated input. Only validated identifiers or sort fields may leave allowlists.
+`DECIMAL` columns arrive as strings (`decimalNumbers: false`) and `DATE` columns as `YYYY-MM-DD` text.
 
-## Authentication and access
+## Money and periods
 
-The browser sends an HttpOnly cookie or, when supported, a Bearer token. `requireAuth` resolves the session, user, role, privileges, lock state, and password-change state on every request.
+`src/shared/money.js` works in `BigInt` kobo: text in, text out, and every rounding named at the call.
+`src/shared/period.js` handles accounting periods written `YYYYMM`. `public/js/core/money.js` only formats an amount
+for the screen. The rules are in [CONVENTIONS.md](../../CONVENTIONS.md#money).
 
-Privileges use a `screen:action` key, such as `notices.board:add`. Screen IDs are declared in each module's manifest and must be spelt identically in the route guards and in `public/js/core/nav.js`. Actions are `view`, `add`, `edit`, `delete`, and `approve`. The privilege catalogue is rebuilt from the manifests whenever the server starts; it only ever adds entries, so retired privileges must be deleted by a migration.
+## Sign-in and access
 
-A module route must declare a privilege guard unless the module manifest marks it public. Module loading rejects unguarded routes.
+The session is an HttpOnly cookie, `navy_ledger_session`, holding a signed token that names a `user_sessions` row. A
+Bearer token is accepted for browsers that refuse the cookie. `requireAuth` reads the session, user, role and
+privileges on **every** request, so a change of role or a deactivated account applies at once. It answers 423 for a
+locked session and 403 `PASSWORD_CHANGE_REQUIRED` for an account that must still choose its password.
 
-## Frontend structure
+A privilege is `screen:action`, with the actions `view`, `add`, `edit`, `delete` and `approve`. Manifests declare them;
+the server adds them to the catalogue at start-up and gives them to the Administrator role. It only ever adds, so a
+retired privilege is deleted by a migration. A module's route without a privilege guard stops the server from
+starting. `auth` and `guide` are marked `public` and guard themselves.
 
-- `public/app.html` is the application shell.
-- `public/js/core/nav.js` is the navigation and screen catalogue.
-- `public/js/sections/app-shell.js` selects and mounts screen modules.
-- `public/js/core/api.js` is the shared request client.
-- `public/js/ui/` contains reusable components.
-- `public/js/shell/` contains shell, search, lock, and session UI.
+Failed password attempts are counted per client address: 25 within 15 minutes are refused with 429. The count is kept
+in memory, so it assumes one server process.
 
-A screen is a JavaScript file, not an HTML page. New screens are registered in the navigation catalogue (`AREAS` for the menu, `PAGES` for routes) and mapped to their privilege screen ID. See [Frontend](frontend.md#how-screens-are-served).
+## The browser
 
-## Shared operations
+`public/app.html` is the shell. `public/js/core/nav.js` is the one catalogue of areas, modules, tabs and pages;
+`core/router.js` follows the hash; `sections/app-shell.js` loads each page's section file. `js/core/api.js` makes every
+request, `js/ui/` holds the components and `js/shell/` the rail, phone bars, search, session, lock and guide panel.
+See [Frontend](frontend.md).
 
-Cross-cutting helpers live outside feature modules:
+## Shared helpers (`src/shared/`)
 
-- audit trail
-- dates
-- password policy
-- Excel generation
-- printout rendering
-- upload validation
-- scheduled changes
-- application settings
+`money`, `period`, `audit`, `password`, `errors`, `dates`, `initials`, `excel`, `settings/`, `mail/`, `printouts/`.
+Uploaded files are checked and stored by `src/middleware/upload.js`. The upload and Excel helpers have no screen
+using them yet.
 
-## Responses and errors
-
-Every API answers in one envelope:
+## Answers and errors
 
 ```json
 { "data": {}, "meta": { "page": 1, "pageSize": 25, "total": 0, "totalPages": 1 } }
-{ "error": { "code": "VALIDATION_ERROR", "message": "Check the notice and try again.", "fields": { "title": "Enter a title." } } }
+{ "error": { "code": "VALIDATION_ERROR", "message": "Check the values and try again.", "fields": { "name": "Enter a name." } } }
 ```
 
-`meta` appears on paged lists; `fields` appears on validation errors. The error codes and their statuses are listed in [Creating and Maintaining Modules](modules.md#9-reference). The messages a person sees on screen come from the server, so the service writes them for people.
+`meta` appears on paged lists and `fields` on validation errors. Services throw the errors of `src/shared/errors.js`,
+and `src/middleware/error.js` turns them into answers. The messages a person reads come from the server.

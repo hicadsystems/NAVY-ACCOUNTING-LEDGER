@@ -1,75 +1,45 @@
 'use strict';
-/* Renders every printout template here to pdf/<name>.pdf with Chromium.
-   Run:  npm run printouts:render   (one name renders one:  npm run printouts:render -- appointment-letter)
-   Each <name>.hbs is filled with <name>.sample.json, written next to this script, and loaded from disk,
-   so the stylesheet, the crest and the fonts all come from this folder: nothing is fetched from the internet.
-   Needs Handlebars (npm i --no-save handlebars; the app's renderer adds it as a dependency) and Playwright's Chromium. */
+/*
+ * Renders the printouts that have sample data here, to PDF, with the app's own renderer
+ * (src/shared/printouts) and templates (src/templates/printouts), so what comes out is what the app prints.
+ *
+ *   npm run printouts:render                        every <name>.sample.json in this folder
+ *   npm run printouts:render -- static-table-list   one of them
+ *
+ * No database or running app is needed. The PDFs go to PRINTOUTS_OUT if set, else to a
+ * navy-ledger-printouts folder in the system's temp folder; each path is printed.
+ */
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
-const { execSync } = require('child_process');
+const { renderPdf, close } = require('../../../src/shared/printouts');
 
-function load(name) {
-  try { return require(name); } catch (_) { /* try the global folder */ }
-  const root = execSync('npm root -g').toString().trim();
-  return require(path.join(root, name));
-}
-
-const Handlebars = require('handlebars');
-const { chromium } = load('playwright');
-const registerHelpers = require('./helpers');
-
-const DIR = __dirname;
-const OUT = path.join(DIR, 'pdf');
-const BUILD = path.join(DIR, '.build');
-registerHelpers(Handlebars);
-
-for (const f of fs.readdirSync(path.join(DIR, 'partials'))) {
-  Handlebars.registerPartial(path.basename(f, '.hbs'), fs.readFileSync(path.join(DIR, 'partials', f), 'utf8'));
-}
-
-const footerFont = `data:font/woff2;base64,${fs.readFileSync(path.join(DIR, 'fonts', 'inter-latin-400-normal.woff2')).toString('base64')}`;
-const footerTpl = Handlebars.compile(fs.readFileSync(path.join(DIR, 'partials', 'footer.hbs'), 'utf8'));
+const OUT = path.resolve(process.env.PRINTOUTS_OUT || path.join(os.tmpdir(), 'navy-ledger-printouts'));
 
 async function main() {
   const only = process.argv.slice(2);
-  const names = fs.readdirSync(DIR).filter((f) => f.endsWith('.hbs')).map((f) => path.basename(f, '.hbs'))
-    .filter((n) => !only.length || only.includes(n)).sort();
+  const all = fs.readdirSync(__dirname).filter((f) => f.endsWith('.sample.json')).map((f) => f.slice(0, -'.sample.json'.length)).sort();
+  const unknown = only.filter((n) => !all.includes(n));
+  if (unknown.length) throw new Error(`No sample data for: ${unknown.join(', ')}. There is: ${all.join(', ')}.`);
+  const names = only.length ? only : all;
   fs.mkdirSync(OUT, { recursive: true });
-  fs.mkdirSync(BUILD, { recursive: true });
-  const browser = await chromium.launch();
   let failed = 0;
   try {
     for (const name of names) {
       try {
-        const data = JSON.parse(fs.readFileSync(path.join(DIR, `${name}.sample.json`), 'utf8'));
-        const html = Handlebars.compile(fs.readFileSync(path.join(DIR, `${name}.hbs`), 'utf8'))(data);
-        const file = path.join(BUILD, `${name}.html`);
-        // the page sits in this folder's .build, so link the folder's files by an absolute base
-        fs.writeFileSync(file, html.replace('<head>', `<head><base href="file://${DIR}/">`));
-        const page = await browser.newPage();
-        const problems = [];
-        page.on('requestfailed', (r) => problems.push(`failed: ${r.url()}`));
-        page.on('pageerror', (e) => problems.push(String(e)));
-        await page.goto(`file://${file}`, { waitUntil: 'load' });
-        await page.evaluate(() => document.fonts.ready);
-        const footer = footerTpl({ generatedBy: data.generatedBy, generatedAt: Handlebars.helpers.datetime(data.generatedAt), fontData: footerFont });
-        await page.pdf({
-          path: path.join(OUT, `${name}.pdf`), format: 'A4', printBackground: true, preferCSSPageSize: true,
-          displayHeaderFooter: true, headerTemplate: '<span></span>', footerTemplate: footer, tagged: true,
-        });
-        await page.close();
-        if (problems.length) throw new Error(problems.join('; '));
-        console.log(`ok   ${name}`);
+        const data = JSON.parse(fs.readFileSync(path.join(__dirname, `${name}.sample.json`), 'utf8'));
+        const file = path.join(OUT, `${name}.pdf`);
+        fs.writeFileSync(file, await renderPdf(name, data));
+        console.log(`ok   ${file}`);
       } catch (e) {
         failed += 1;
         console.error(`FAIL ${name}: ${e.message}`);
       }
     }
   } finally {
-    await browser.close();
-    fs.rmSync(BUILD, { recursive: true, force: true });
+    await close();
   }
-  if (failed) { console.error(`${failed} failed`); process.exit(1); }
-  console.log(`${names.length} PDFs in ${path.relative(process.cwd(), OUT)}`);
+  if (failed) throw new Error(`${failed} of ${names.length} failed.`);
 }
-main();
+
+main().catch((e) => { console.error(e.message); process.exit(1); });

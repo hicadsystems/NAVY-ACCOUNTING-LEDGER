@@ -4,39 +4,38 @@ summary: Sign in, find your way around, search, lock your screen, print, and use
 order: 0
 ---
 
-NAVPERS is the Nigerian Navy's officers records system. This chapter is for anyone who has never used it.
-It shows you how to sign in, find your way around and use this guide.
+NAVY ACCOUNTING LEDGER is the Nigerian Navy's fund accounting system. This chapter is for anyone who has never
+used it. It shows you how to sign in, find your way around and use this guide.
 
 You see only the screens your role may use. Your screen may show fewer items than the pictures here.
 
 ## Signing In {#getting-started-signing-in}
 
-Your user name is your Service Number. An administrator gives you a password the first time.
+You sign in with a user name and a password. An administrator gives you both the first time.
 
 ![The sign-in page](shot:getting-started-sign-in-page)
 
 ### Sign in {#getting-started-sign-in}
 
-1. Open NAVPERS in your browser. The sign-in page opens.
-2. Type your Service Number in **Username or Service Number**.
+1. Open NAVY ACCOUNTING LEDGER in your browser. The sign-in page opens.
+2. Type your user name in **User Name**.
 3. Type your password in **Password**. Press the eye at the right of the box to see what you typed.
 4. Press **Sign In**.
 5. The Dashboard opens, or the first screen your role may use.
 
-> **Tip:** Type your Service Number as it is on your record, for example `NN/0005`. Capital letters are filled in for you.
-
 > **Important:** Never share your password, and never write it where others can read it. Sign out when you leave your desk.
 
-If the page says the user name or password is wrong, check both and try again. After many wrong tries it asks you to wait 15 minutes.
+If the page says **Invalid username or password.**, check both and try again. After many wrong tries it asks you to wait 15 minutes.
+If it says your account has been deactivated, ask your administrator.
 
 ### Forgot your password {#getting-started-forgot-password}
 
-If you cannot remember your password, NAVPERS can e-mail you a code. The code works for 10 minutes and only once.
+If you cannot remember your password, the system can e-mail you a code. The code works for 10 minutes and only once.
 
 1. On the sign-in page, press **Forgot password?** above the password box.
-2. Type your Service Number in **Service Number**.
+2. Type your user name in **User Name**.
 3. Press **Send Code**.
-4. Read the message on the page. It says the same for every Service Number, so it does not tell you whether the e-mail was sent. Open your e-mail and find the message from NAVPERS.
+4. Read the message on the page. It says the same for every user name, so it does not tell you whether an e-mail was sent. Open your e-mail and look for the message.
 5. Type the 6 digits of the code in **Code**.
 6. Type your new password in **New Password** and again in **Confirm New Password**. The box shows each rule as you type.
 7. Press **Reset Password**.
@@ -46,13 +45,13 @@ If you cannot remember your password, NAVPERS can e-mail you a code. The code wo
 
 If the page says **That code is not right, or it has expired**, check the 6 digits. A code stops working after 5 wrong tries. Press **Send a new code** to get another one. You can ask for 3 codes in an hour.
 
-No e-mail on your account? Ask your administrator to reset your password. The administrator gives you a one-time password, and you choose your own at your next sign-in.
+No e-mail address on your account? Ask your administrator to reset your password. The administrator gives you a one-time password, and you choose your own at your next sign-in.
 
 > **Important:** When your password is reset, every place you were signed in is signed out. If you did not ask for a code, ignore the e-mail. Your password has not changed.
 
 ### Choose your own password {#getting-started-first-password}
 
-A new account, or one that an administrator reset, has a one-time password. It works once.
+A new account, or one that an administrator reset, has a one-time password.
 
 1. Sign in with the password you were given.
 2. The **Choose a New Password** box opens before anything else.
@@ -74,10 +73,10 @@ Every screen has the same parts, so once you know them you can find your way any
 
 ### On a desktop {#getting-started-layout-desktop-task}
 
-1. The sidebar is at the left. It lists the modules, such as **Personal Records** and **Appointment**. Press a name to open it.
+1. The sidebar is at the left. It lists the modules, such as **Dashboard** and **Static Tables**. Press a name to open it.
 2. The module tabs are under the top bar. Each tab is one page of the module. Press a tab to open that page.
-3. The search bar is at the top. It finds screens and officers. See *Searching* below.
-4. The account button is at the bottom of the sidebar. It shows your Service Number and your role.
+3. The search bar is at the top. It finds screens. See *Searching* below.
+4. The account button is at the bottom of the sidebar. It shows your user name and your role.
 5. Press the button at the top left, next to the search bar, to fold the sidebar to icons. Press it again to open it.
 
 ![The layout on a desktop](shot:getting-started-layout-desktop)
@@ -86,45 +85,41 @@ Every screen has the same parts, so once you know them you can find your way any
 
 1. The header is at the top. It shows the page title, a magnifier for search and your account.
 2. Under the header, a row of chips lists the pages of the module. Swipe the row to see more.
-3. The bar at the bottom has **Home**, **Officers**, **Documents**, **My Details** and **More**. You see only the items your role may open.
+3. The bar at the bottom has **Home**, **Tables**, **Users**, **Audit** and **More**. You see only the items your role may open.
 4. Press **More** to see every module you may use, as tiles. Press a tile to open that module.
 
 ![The layout on a phone](shot:getting-started-layout-phone)
 
 ![The More sheet on a phone](shot:getting-started-more-sheet)
 
-> **Tip:** On a phone, a record opens with a back arrow at the top left. Press it to return to the list.
-
-> **Tip:** On a phone, a list's filters are folded away. Press **Filters** above the list, or **Filter** beside its search box, to open them, and press it again to fold them away.
+> **Tip:** On a phone, a list's filters are folded away. Press **Filter** beside its search box to open them.
 
 ## Searching {#getting-started-search}
 
-The search finds any screen you may open. If you may open the officers lists, it also finds an officer by Service Number or name.
+The search finds any screen you may open, and this guide.
 
-### Search for a screen or an officer {#getting-started-search-find}
+### Search for a screen {#getting-started-search-find}
 
 1. On a desktop, hold `Ctrl` and press `K`. On a phone, press the magnifier at the top.
-2. Type a few letters of what you want, for example `report`.
-3. {needs="officers.list view, officers.edit view"} To find an officer, type its Service Number or any part of its name.
-4. Press the arrow keys to move down the list, then press `Enter`. You can also press a result.
-5. Press `Esc` to close the search without choosing.
+2. Type a few letters of the screen you want, for example `users`.
+3. Press the arrow keys to move down the list, then press `Enter`. You can also press a result.
+4. Press `Esc` to close the search without choosing.
 
 ![The search open on a screen name](shot:getting-started-search)
 
 ## The Account Menu {#getting-started-account-menu}
 
-Press the account button to open the menu. It holds everything that belongs to you, in three groups: your details, password and lock; the look, this guide and the app; and Sign Out.
+Press the account button to open the menu. It holds what belongs to you, in three groups: your password and the lock; the look, this guide and the app; and Sign Out.
 
 ![The account menu](shot:getting-started-account-menu)
 
 | Item | What it does |
 | --- | --- |
-| {needs="officers.my-details view"} **View My Details** | Opens your own service record. You can read it but not change it here. |
 | **Change Password** | Lets you choose a new password. |
 | **Lock Screen** | Hides your work until you type your password. |
 | **Dark Mode** | Changes the colours for dim light. The item then reads **Light Mode**. |
 | **User Guide** | Opens this guide. |
-| **Download App** | Installs NAVPERS on this device. It shows only when your browser offers it, and not once NAVPERS is installed. See [Installing NAVPERS](#getting-started-installing). |
+| **Download App** | Installs the system on this device. It shows only when your browser offers it. See [Installing the app](#getting-started-installing). |
 | **Sign Out** | Ends your session. |
 
 ### Change your password {#getting-started-change-password}
@@ -143,54 +138,54 @@ If the box says **The passwords do not match.**, type the new password again in 
 2. Press **Dark Mode**. The screen changes at once.
 3. To go back, open the account menu and press **Light Mode**.
 
-On a desktop, the moon button at the top right does the same. NAVPERS remembers your choice on this device.
+On a desktop, the moon button at the top right does the same. Your choice is remembered on this device.
 
-## Installing NAVPERS {#getting-started-installing}
+## Installing the app {#getting-started-installing}
 
-You can install NAVPERS on your computer or phone. It then opens in its own window, with the crest as its icon, from the Start menu, the desktop or the home screen. Installing needs no app store and no installer file. NAVPERS still works through the server, so you need a network connection, and nothing about any officer is kept on your device. You sign in as you always do.
+You can install NAVY ACCOUNTING LEDGER on your computer or phone. It then opens in its own window, with the crest as its icon. Installing needs no app store and no installer file. The app still works through the server, so you need a network connection. You sign in as you always do.
 
-> **Note:** Installing works only when the address of NAVPERS starts with `https://`. Your administrator sets this up. If your browser never offers to install, ask your administrator.
+> **Note:** Installing works only when the address starts with `https://`. Your administrator sets this up. If your browser never offers to install, ask your administrator.
 
 ### Install on a computer {#getting-started-install-computer}
 
-1. Open NAVPERS in Chrome or Edge and sign in.
+1. Open the system in Chrome or Edge and sign in.
 2. Press the install icon at the right end of the address bar. Or open the account menu and press **Download App**.
 3. Press **Install** in the box the browser shows.
-4. NAVPERS opens in its own window. Next time, open it from the Start menu or the desktop.
+4. The app opens in its own window. Next time, open it from the Start menu or the desktop.
 
 ### Install on an Android phone {#getting-started-install-android}
 
-1. Open NAVPERS in Chrome and sign in.
+1. Open the system in Chrome and sign in.
 2. Open the account menu at the top right and press **Download App**. Or open the browser menu and press **Install app**.
 3. Press **Install**.
-4. NAVPERS appears on your home screen with the crest. Press it to open.
+4. The app appears on your home screen with the crest. Press it to open.
 
 ### Install on an iPhone or iPad {#getting-started-install-iphone}
 
-An iPhone or iPad does not offer **Download App**, so you add NAVPERS yourself. Use Safari.
+An iPhone or iPad does not offer **Download App**, so you add the app yourself. Use Safari.
 
-1. Open NAVPERS in Safari and sign in.
+1. Open the system in Safari and sign in.
 2. Press **Share**, the square with an arrow.
 3. Scroll down and press **Add to Home Screen**.
 4. Press **Add**.
-5. NAVPERS appears on your home screen with the crest. Press it to open.
+5. The app appears on your home screen with the crest. Press it to open.
 
 ### When a new version is ready {#getting-started-install-update}
 
-NAVPERS updates itself with the server. When a new version is ready, a message at the bottom of the screen says **A new version of NAVPERS is ready.**
+The app updates itself with the server. When a new version is ready, a message at the bottom of the screen says **A new version of NAVY ACCOUNTING LEDGER is ready.**
 
 1. Finish what you are typing, and save it.
 2. Press **Reload**.
-3. NAVPERS reloads and opens the new version.
+3. The new version opens.
 
-NAVPERS never reloads by itself, so you never lose what you are typing. If you ignore the message, you carry on with the old version until you press **Reload** or close and open NAVPERS again.
+The app never reloads by itself, so you never lose what you are typing.
 
-> **Tip:** If your network is down, NAVPERS shows **You Are Offline**. Check your network and press **Try Again**.
+> **Tip:** If your network is down, the app shows **You Are Offline**. Check your network and try again.
 
 ## The Lock Screen {#getting-started-lock-screen}
 
-NAVPERS locks your screen after 15 minutes without use, so nobody reads your work while you are away.
-The administrator can set a different time. The work you had open is still there when you unlock.
+Your screen locks after 15 minutes without use, so nobody reads your work while you are away.
+The administrator of the server can set a different time. The work you had open is still there when you unlock.
 
 ![The lock screen](shot:getting-started-lock-screen)
 
@@ -208,7 +203,7 @@ The administrator can set a different time. The work you had open is still there
 
 ## Previewing and Printing {#getting-started-pdf-preview}
 
-Lists and reports open as a PDF in a preview, on the same screen. You never leave NAVPERS to read them.
+Lists open as a PDF in a preview, on the same screen.
 
 ![A PDF in the preview](shot:getting-started-pdf-preview)
 
@@ -256,7 +251,7 @@ On a desktop you can read the guide without leaving the page you are on.
 
 ### Go back to the guide {#getting-started-guide-back}
 
-Some steps name a screen, such as [Current Officers List](#officers/current). Press it to open that screen.
+Some steps name a screen, such as [Dashboard](#dashboard). Press it to open that screen.
 
 1. Press the name of the screen in the step.
 2. The screen opens. A chip with **Back to Guide** stays at the bottom of the screen.
@@ -266,8 +261,10 @@ Some steps name a screen, such as [Current Officers List](#officers/current). Pr
 
 1. Open the guide page.
 2. Press **Download PDF** at the top right.
-3. Wait while the book is made. It opens in the preview. See [Previewing and Printing](#getting-started-pdf-preview).
-4. Press **Download PDF** in the preview to save it.
+3. Choose the pictures the book carries: desktop or mobile, light or dark mode.
+4. Press **Make PDF**.
+5. Wait while the book is made. It opens in the preview. See [Previewing and Printing](#getting-started-pdf-preview).
+6. Press **Download PDF** in the preview to save it.
 
 The book has a cover, a table of contents with page numbers, and every chapter you may read, with its pictures.
 
@@ -276,7 +273,7 @@ open: /
 as: guest
 crop: div:has(> #login-form)
 marks:
-  1: label "Username or Service Number" | Your Service Number
+  1: label "User Name" | Your user name
   2: label "Password" | Your password
   3: button "Sign In" | Press to sign in
   4: button "Forgot password?" | Press if you forgot your password
@@ -287,7 +284,7 @@ open: /
 as: guest
 do:
   - click: button "Forgot password?"
-  - fill: label "Service Number" = NN/0005
+  - fill: css #forgot-username = accountant
   - click: button "Send Code"
   - wait: button "Reset Password"
 crop: div:has(> #reset-form)
@@ -298,7 +295,7 @@ marks:
 ```
 
 ```shot getting-started-layout-desktop
-open: #officers/current
+open: #tables/states
 as: admin
 device: desktop
 marks:
@@ -309,7 +306,7 @@ marks:
 ```
 
 ```shot getting-started-layout-phone
-open: #officers/current
+open: #tables/states
 as: admin
 device: phone
 marks:
@@ -319,14 +316,14 @@ marks:
 ```
 
 ```shot getting-started-more-sheet
-open: #officers/current
+open: #tables/states
 as: admin
 device: phone
 do:
   - click: button "More"
 crop: modal
 marks:
-  1: link "Appointment" | A module: press it to open
+  1: link "System Administration" | A module: press it to open
 ```
 
 ```shot getting-started-search
@@ -335,11 +332,11 @@ as: admin
 do:
   - desktop press: Control+k
   - phone click: button "Search"
-  - fill: role combobox "Search officers and screens" = report
+  - fill: role combobox "Search screens" = users
   - wait: css #palette-item-0
 crop: modal
 marks:
-  1: role combobox "Search officers and screens" | Type here
+  1: role combobox "Search screens" | Type here
   2: css #palette-item-0 | The first result
 ```
 
@@ -351,12 +348,11 @@ do:
   - wait: menuitem "Sign Out"
 crop: modal
 marks:
-  1: menuitem "View My Details" | Your own record
-  2: menuitem "Change Password" | Choose a new password
-  3: menuitem "Lock Screen" | Hide your work
-  4: menuitem "Dark Mode" | Change the colours
-  5: menuitem "User Guide" | Open this guide
-  6: menuitem "Sign Out" | End your session
+  1: menuitem "Change Password" | Choose a new password
+  2: menuitem "Lock Screen" | Hide your work
+  3: menuitem "Dark Mode" | Change the colours
+  4: menuitem "User Guide" | Open this guide
+  5: menuitem "Sign Out" | End your session
 ```
 
 ```shot getting-started-lock-screen
@@ -374,7 +370,7 @@ marks:
 ```
 
 ```shot getting-started-pdf-preview
-open: #disciplinary/pending
+open: #tables/states
 as: admin
 do:
   - click: button "Print List"
@@ -411,7 +407,7 @@ marks:
 ```
 
 ```shot getting-started-guide-panel
-open: #officers/current
+open: #tables/states
 as: admin
 device: desktop
 do:

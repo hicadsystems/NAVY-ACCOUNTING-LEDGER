@@ -1,6 +1,6 @@
 # Writing the User Guide
 
-The User Guide is read inside NAVPERS (account menu, **User Guide**; `Ctrl+H` on a desktop) and downloaded as a PDF book. Its
+The User Guide is read inside NAVY ACCOUNTING LEDGER (account menu, **User Guide**; `Ctrl+H` on a desktop) and downloaded as a PDF book. Its
 source is this folder: one Markdown file for each chapter and its pictures. The server reads the files, cuts them to what the
 signed-in person's privileges allow, and sends only that to the page, the panel, the search, the pictures and the book. This
 page is for whoever writes a chapter, a person or a program.
@@ -19,41 +19,41 @@ and line. The server logs the same mistakes when it reads the chapters, and in d
 
 ~~~md
 ---
-title: Disciplinary Action
-summary: Open a case, conclude it, cancel it, correct it, and print the report.
-order: 80
-module: disciplinary
+title: System Administration
+summary: Manage accounts and roles.
+order: 120
+module: admin
 ---
 
 An introduction, if the chapter needs one.
 
-## Pending Cases {#disciplinary-pending-cases screen=disciplinary.pending}
+## Manage Roles {#admin-roles screen=admin.roles}
 
 What the page is for, in a sentence or two.
 
-![The Pending Cases list](shot:disciplinary-pending-list)
+![The list of roles](shot:admin-roles-list)
 
-### Conclude a case {#disciplinary-conclude needs="disciplinary.pending approve"}
+### Change a role {#admin-edit-role needs="admin.roles edit"}
 
-1. Open [Pending Cases](#disciplinary/pending).
-2. Press a row. The case opens.
-3. {needs="disciplinary.pending delete"} Press **Cancel Case** to stop the case instead.
-4. Press **Conclude**.
+1. Open [Manage Roles](#admin/roles).
+2. Press a role. The privilege grid opens.
+3. {needs="admin.roles delete"} Press **Delete** to remove a role no one uses.
+4. Press **Save**.
 
-> **Tip:** The sanction is chosen from the list the Static Tables hold.
+> **Tip:** Give a role only what its people need.
 
-```shot disciplinary-pending-list
-open: #disciplinary/pending
-as: discipline
+```shot admin-roles-list
+open: #admin/roles
+as: admin
 marks:
-  1: row 1 | A case: press it to open
+  1: row 1 | A role: press it to open
 ```
 ~~~
 
 - **Front matter** (`---` lines): `title` and `summary` are required; `order` puts the chapter in the contents (Getting Started is 0,
   the others follow the sidebar's order); `module` is the module's key in `public/js/core/nav.js`.
 - **Sections** are `## Title {#slug screen=<screen id>}`: one for each page of the app. `screen` is the screen id from `nav.js`
-  (`officers.list`, `admin.users`). A section goes only to someone who may open that screen. A section about no one screen has no `screen`.
+  (`tables.states`, `admin.users`). A section goes only to someone who may open that screen. A section about no one screen has no `screen`.
 - **Tasks** are `### Title {#slug needs="<screen> <action>"}`: one job, its steps. A task, a section, a paragraph, a note, a list item, a table
   row or a step can start with `{needs="..."}` (or carry `needs` in its heading) and then goes only to someone who holds **every** privilege it
   names, separated by commas. A privilege is a screen id and one action: `view`, `add`, `edit`, `delete` or `approve`
@@ -61,10 +61,10 @@ marks:
 - **Slugs** are two or more lower-case words joined by hyphens, begin with the chapter's name, and are unique in the whole guide. A section's or
   task's slug is its address: `#guide/<slug>`, and with `?step=3` that step.
 - **Steps** are a numbered list, one action each. Steps a reader does not receive are not counted: the others are numbered again.
-- **Bold is a name as it reads on screen** (**Conclude**, **Username or Service Number**), never emphasis. Keys are `code` (`Ctrl`, `K`).
-- **Links**: `[Pending Cases](#disciplinary/pending)` opens a screen (the words are the screen's name; to a screen the reader may not open
+- **Bold is a name as it reads on screen** (**Conclude**, **User Name**), never emphasis. Keys are `code` (`Ctrl`, `K`).
+- **Links**: `[Manage Roles](#admin/roles)` opens a screen (the words are the screen's name; to a screen the reader may not open
   it becomes plain words, and one pressed in a step leaves a **Back to Guide** chip that returns to the same step);
-  `[Conclude a case](#disciplinary-conclude)` goes to another part of the guide; `https://...` opens a page outside.
+  `[Change a role](#admin-edit-role)` goes to another part of the guide; `https://...` opens a page outside.
 - **Notes**: `> **Tip:** ...`, `> **Important:** ...` or a plain `> ...`.
 - **Tables** are pipe tables, for a form's fields (Field, What to enter, Needed). The first cell of a row can start with `{needs="..."}`.
 - **Pictures**: `![What it shows](shot:<id>)` on a line of its own or on a step. Its spec is a fenced block, ` ```shot <id> `, anywhere in the same file.
@@ -73,8 +73,8 @@ marks:
 
 | Key | What it says |
 |---|---|
-| `open` | `#officers/current` (an app route), or `/` (a page, signed out, with `as: guest`) |
-| `as` | The demo account: `admin`, `officer`, `records`, `navigation`, `clerk`, `auditor`, `tables`, `discipline`, `initiator`, `retirement`, `appointment`, `appointment-marine`, `approver`, `promotion`, `promotion-approver`, `promotion-gunnery`, `training`, `training-viewer`, `special`, `special-officer`, `appraisal`, `appraisal-officer`, `report` or `guest` (one table, at the top of `shoot.js`, from README's demo credentials) |
+| `open` | `#tables/states` (an app route), or `/` (a page, signed out, with `as: guest`) |
+| `as` | The demo account: `admin`, `accountant`, `approver`, `loans`, `school`, `auditor`, or `guest` (signed out). One table at the top of `scripts/guide/shoot.js` holds them, from the demo seed |
 | `device` | `both` (the default), `desktop` or `phone` |
 | `do` | Steps taken before the picture, one on each line under it: `click`, `fill`, `select`, `press`, `wait`, `scroll`. `phone ` or `desktop ` before a step runs it on that device only (`phone click: button "More"`) |
 | `marks` | Numbered marks drawn over their targets, one on each line: `1: button "Save" \| Saves the case`. The legend under the picture lists them |
@@ -85,7 +85,7 @@ marks:
 
 A target is `button "Name"`, `link "Name"`, `tab "Name"`, `menuitem "Name"`, `label "Field"`, `text "Words"`, `heading "Title"`,
 `searchbox`, `row 1`, `role <role> "Name"` or `css <selector>`. Names must be exact. A `select:` step names the field and the option as a person
-reads them: `select: label "Rank" = Lieutenant`. A target is looked for in the open dialog first, then on the whole page.
+reads them: `select: label "State" = Lagos`. A target is looked for in the open dialog first, then on the whole page.
 
 ### Taking the pictures
 
@@ -115,7 +115,7 @@ Rules for a picture:
 
 ## Writing for the reader
 
-- Write for Navy staff who have never used NAVPERS. Say where to go, what to press and what they will see.
+- Write for Navy staff who have never used the system. Say where to go, what to press and what they will see.
 - One action in a step. Name the button and where it is ("at the top right").
 - Say what each message means and what to do about it, using the message's own words in bold.
 - Plain words, short sentences, no dashes, dates as dd/mm/yyyy, screens named as they read.

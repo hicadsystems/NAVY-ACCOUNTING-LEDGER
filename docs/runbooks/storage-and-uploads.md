@@ -1,79 +1,39 @@
-# Upload and Storage Runbook
+# Uploads and Storage
 
-## Storage locations
+## What is on disk
 
-Uploaded files are kept outside `public/`:
-
-- photos: `storage/uploads/photos`
-- documents: `storage/uploads/documents`
-- the root of both is `UPLOAD_DIR` (default `./storage/uploads`)
-
-Docker Compose mounts the root at `/app/storage/uploads` using the named volume `navpers_uploads`. Files are stored under generated (UUID) names, and the database records which stored file belongs to which photo or document. They are served only through authenticated API routes. Never add a static route for them.
-
-## Limits and checks
-
-| Setting | Default | Limits |
+| Path | Holds | Keep? |
 |---|---|---|
-| `MAX_PHOTO_SIZE_MB` | 5 | photos |
-| `MAX_DOC_SIZE_MB` | 15 | documents |
-| `MAX_EXCEL_SIZE_MB` | 10 | `.xlsx` batch workbooks |
+| `UPLOAD_DIR` (default `storage/uploads/`), folder `documents/` | Uploaded documents | Yes: back it up |
+| `storage/mail/` (`MAIL_DIR`) | Development e-mail, written when there is no `SMTP_HOST` | No. It holds reset codes: never use it on a real system |
+| `PDF_TEMP_DIR`, or the system's temporary folder | The bundled Chromium and its profile | No |
 
-Every upload is checked for size, extension **and** file signature (the first bytes of the file). A file renamed to a different type is refused.
+**No screen uploads a file yet.** The checks for documents and Excel workbooks are in place
+(`src/middleware/upload.js`) for the modules that will.
 
-## Check disk and volume
+## The upload rules
 
-Docker:
+- Documents: PDF, JPG, PNG, WebP, DOC or DOCX, at most `MAX_DOC_SIZE_MB` (15).
+- Excel: `.xlsx`, at most `MAX_EXCEL_SIZE_MB` (10), read in memory and not kept.
+- The content must match the type, not only the name. A document is stored under a random name.
+- The folder is outside `public/`: files are served only by signed-in routes.
 
-```bash
-docker compose exec app df -h /app/storage/uploads
-docker volume ls
-```
+## Back up and restore
 
-Compose prefixes named volumes with the project name, so the real name is not necessarily `navpers_uploads`. Read the exact name from the `docker volume ls` output and use that in volume commands.
-
-Host:
-
-```bash
-df -h
-```
-
-Free only known temporary or cache data. Do not recursively delete upload directories without an approved backup and recovery plan.
-
-## Check permissions
-
-Docker runs the application as the `node` user. The mounted volume and its folders must be readable and writable by that user. A permission problem typically shows as an upload request that fails with a server error, with an `EACCES` (permission denied) message in the application log:
+With Docker the files are in the volume `navy_ledger_uploads`, mounted at `/app/storage/uploads`.
 
 ```bash
-docker compose logs --tail=200 app
-docker compose exec app ls -ld /app/storage/uploads /app/storage/uploads/photos /app/storage/uploads/documents
-docker compose exec app sh -c "touch /app/storage/uploads/.write-test && rm /app/storage/uploads/.write-test && echo writable"
+docker compose exec -T app tar -C /app/storage -czf - uploads > uploads-backup.tar.gz
+docker compose exec -T app tar -C /app/storage -xzf - < uploads-backup.tar.gz
 ```
 
-## Back up uploads
+Without Docker, copy the `UPLOAD_DIR` folder. Take it at the same time as the database backup, and restore the pair.
 
-Docker named volume (use the real volume name):
+## Problems
 
-```bash
-docker run --rm \
-  -v <actual-compose-upload-volume>:/data \
-  -v "${PWD}:/backup" \
-  alpine tar czf /backup/navpers_uploads_backup.tar.gz -C /data .
-```
-
-Local configured directory:
-
-```bash
-tar czf navpers_uploads_backup.tar.gz storage/uploads
-```
-
-Adapt the commands for your shell and your approved backup system. Take this backup at the same time as the database backup.
-
-## Restore uploads
-
-Restore to the same configured root and keep the generated filenames unchanged, because the database refers to them. Restore only after confirming the target volume is not in use by another running application.
-
-## File failures
-
-If an upload is refused, the response says why. Check size, extension and signature in that order ([Troubleshooting](incident-troubleshooting.md#uploads)).
-
-If a file is valid but cannot be found after a restore, compare the filename recorded in the database for that photo or document with the files in the storage directory. A record with no file means the uploads backup is older than the database backup, or the volume was not restored.
+| You see | Check |
+|---|---|
+| Uploads or e-mail files fail with a permission error in the log | The folder belongs to the user the server runs as (`node` in the Docker image) |
+| The disk is full | `df -h`; logs and old backups first. Never delete from `documents/` by hand |
+| Files are gone after a redeploy | The upload folder was inside the container or the release folder: use a volume or a fixed `UPLOAD_DIR` |
+| Printouts fail after a disk clean-up | [Printouts fail](incident-troubleshooting.md#printouts-fail) |

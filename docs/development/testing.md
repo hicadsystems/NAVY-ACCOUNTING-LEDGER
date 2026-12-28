@@ -1,90 +1,66 @@
-# Testing
+# Testing and Checks
 
-## Available test type
-
-NAVPERS currently uses Playwright end-to-end walk-through scripts in `tests/e2e/`. They are not npm dependencies; the scripts assume Playwright is installed in the machine environment.
-
-## Standard test setup
-
-Start from a disposable database:
-
-```bash
-npm run migrate:fresh
-npm start
-```
-
-`migrate:fresh` drops every table, runs every migration and loads the seeds, so there is no separate `npm run seed` here.
-
-Run a walk-through:
-
-```bash
-NODE_PATH=$(npm root -g) node tests/e2e/<walkthrough>.js
-```
-
-Read the header of the selected walk-through before running it: it says what it needs and what it changes. What they share:
-
-- `BASE` changes the app's address (default `http://localhost:3000`); `SHOTS=<folder>` saves screenshots there.
-- Most read `.env` for the database (`DB_*`), to check the audit trail and what the pages show against the data.
-- They read dates and numbers from the data and from today's date rather than fixed values. Run each one on a fresh database.
-- Each prints its time and fails when it takes more than 300 seconds (five minutes), except `access-walkthrough.js`, which does not time itself.
-- `access-walkthrough.js` also needs a second server for the idle sign-out: `PORT=3001 SESSION_IDLE_MINUTES=0.1 SESSION_SERVER_GRACE_SECONDS=20 node src/server.js` (`IDLE_BASE` changes its address).
-
-The walk-throughs in `tests/e2e/`:
-
-| Walk-through | What it covers |
+| Command | What it does |
 |---|---|
-| `access-walkthrough.js` | Users, roles and privileges, the audit trail and the session lock |
-| `appointment-walkthrough.js` | The appointment cycle: officers due, batches, Movement Of Officers, Approval, Close Batch, Update New Appointment |
-| `appointment-reports-walkthrough.js` | Batch/Signal Content, Appointment History and the appointment Report |
-| `career-walkthrough.js` | Career & Advancement |
-| `demo-walkthrough.js` | A quick pass through the whole app on the demo data |
-| `disciplinary-walkthrough.js` | Disciplinary Action and its Case Sheet |
-| `installable-walkthrough.js` | Installing the app, the offline page and the update banner |
-| `officers-documents-walkthrough.js` | Officers' documents, confidential documents among them |
-| `officers-record-fields-walkthrough.js` | The officer's record: its fields, Batch Upload, and the Officers Profile and dossier |
-| `promotion-walkthrough.js` | Promotion and its printouts |
-| `provisional-appointment-walkthrough.js` | Provisional Appointment, its Excel Upload and the Appointment Letter |
-| `record-fields-walkthrough.js` | Next of kin, spouse, children, postings, and the ships' types and Command column |
-| `reports-walkthrough.js` | The Reports module and the dashboard's tile per branch |
-| `retirement-walkthrough.js` | Exit / Retirement and its printouts |
-| `service-number-walkthrough.js` | Officers' service numbers (NN/ and four digits) wherever a number travels |
-| `static-tables-walkthrough.js` | Static Tables: add, edit and delete |
-| `system-admin-walkthrough.js` | System Administration: Manage Users, Manage Roles, Manage Password, the Audit Trail and Change Password |
+| `npm test` | Unit tests |
+| `npm run check` | The code rules a machine can hold the project to |
+| `npm run guide:check` | The User Guide's chapters and pictures |
+| `node tests/e2e/<name>-walkthrough.js` | A walkthrough of the running app in a browser |
 
-To try a walk-through on another day than today, run the server and the walk-through under libfaketime, for example `faketime -f "@2027-01-05 09:00:00" npm start` and the same prefix on the walk-through; the browser follows the walk-through's clock.
+A failing test is reported, never skipped, loosened or deleted.
+
+## Unit tests
+
+`npm test` runs `tests/unit/*.test.js` with Node's own test runner. It needs no database and no server. The tests
+cover the money and period helpers, the Excel helper and the settings rules. **Every money rule has a test** with
+figures worked out by hand in the test.
+
+## `npm run check`
+
+`scripts/check.js` reads every file Git tracks or would track, prints each breach as `file:line` and exits 1 when
+there is one. Comments are ignored by the code rules.
+
+| Rule | Looks at | Fails on |
+|---|---|---|
+| `sql` | `.sql` files, and JavaScript in `src/`, `scripts/` and `migrate.js` | Creating or altering a stored procedure, function, trigger or view; `DELIMITER`; `CALL` |
+| `money` | Money code | `parseFloat`, `Number(`, `toFixed` |
+| `money` | `src/` and `migrate.js` | `decimalNumbers: true` |
+| `colour` | `public/` (not `choices.js`, `output.css` or `icons.svg`) | A hex colour or white. The theme colour `meta` tags are exempt |
+| `inline` | Pages and templates, and JavaScript in `public/js/` and `src/` | An inline event handler, or a `<script>` without `src` |
+| `names` | Every text file and file name | A name from the system this app was made from. The plan, administrator guide, open questions, work briefs, reports and old-code map are exempt, and so are the three role names |
+
+**Money code** is every module in `src/modules/` and every screen in `public/js/sections/` except those the script
+lists as holding no money, the money helpers themselves, and any file in `src/` or `public/` that imports one. So a
+new module is checked without anyone adding it.
+
+## Walkthroughs
+
+Playwright scripts in `tests/e2e/` that sign in and use the app as a person would. Playwright is not an npm
+dependency: install it on the machine.
+
+```bash
+NODE_PATH=$(npm root -g) node tests/e2e/<name>-walkthrough.js
+```
+
+| Walkthrough | What it covers |
+|---|---|
+| `access-walkthrough.js` | Sign in, users, roles and privileges, the audit trail, the session lock, sign out |
+| `system-admin-walkthrough.js` | The System Administration screens and Change Password |
+| `static-tables-walkthrough.js` | The Static Tables |
+| `installable-walkthrough.js` | Installing the app, the offline page, the update message |
+| `demo-walkthrough.js` | A quick pass through the whole app on the demo data |
+
+**Read the header of the one you run**: it says what database and servers it needs and what it changes. Run it against
+a throw-away database. Each prints its time and fails when it takes more than five minutes.
 
 ## Testing a module you built
 
-Test in this order, so a failure tells you which layer is wrong:
+Test in this order, so a failure says which layer is wrong:
 
-1. **The API alone.** Run a small Node script that signs in and exercises every route: success, validation refusal (422), not found (404), no session (401) and, for a limited role, 403. [Creating and Maintaining Modules](modules.md#4-check-the-backend) gives a complete one for the Notice Board that you can copy and adapt. It needs only Node 20, and works on Windows, macOS and Linux.
-2. **The audit trail.** Confirm each write left an `INSERT`, `UPDATE` or `DELETE` row for the right table and record.
-3. **The screen.** Open it, and use the checklist and the console script in [Check the screen](modules.md#6-check-the-screen).
-4. **Each role.** Sign in as a role with full, partial and no access, and confirm buttons and refusals match.
+1. **The API alone**: success, refused input (422), not found (404), no session (401) and a role without the
+   privilege (403). [Creating and Maintaining Modules](modules.md#4-check-the-backend) has a script to copy.
+2. **The audit trail**: each write left its `INSERT`, `UPDATE` or `DELETE`.
+3. **The screen**: desktop (1440 px) and phone (390 px), light and dark.
+4. **Each role**: full, partial and no access.
 
-Write test data to a disposable database and have the script clean up what it creates. A script that writes should refuse to run against anything but a local address.
-
-## Minimum validation
-
-For every change, run the smallest relevant check:
-
-- migration status
-- relevant module migration/seed
-- relevant walk-through
-- desktop and phone layout checks
-- light and dark theme checks
-- success and refusal cases
-- privilege checks
-- audit trail checks
-
-For broad application changes, run:
-
-```bash
-NODE_PATH=$(npm root -g) node tests/e2e/demo-walkthrough.js
-```
-
-## Test database safety
-
-Several walk-throughs mutate demo data or add throw-away users and roles. Always use a fresh disposable database unless the test documents safe reuse.
-
-Do not run migration-fresh or destructive walk-through setup against production.
+Never run a walkthrough or `migrate:fresh` against a database that matters.

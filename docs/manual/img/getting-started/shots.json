@@ -1,0 +1,94 @@
+{
+  "getting-started-account-menu": {
+    "spec": "c5ca024f9d85432d",
+    "source": "3b84686287632a22",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "getting-started-guide-page": {
+    "spec": "c3a580491e2be718",
+    "source": "d7945fa76b2c026e",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "getting-started-guide-panel": {
+    "spec": "9c92cebc75a54afb",
+    "source": "b53b405c3b9c3f5d",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "getting-started-guide-search": {
+    "spec": "049c18b2509d2255",
+    "source": "d7945fa76b2c026e",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "getting-started-layout-desktop": {
+    "spec": "6577bb8cb428536d",
+    "source": "b53b405c3b9c3f5d",
+    "devices": [
+      "desktop"
+    ]
+  },
+  "getting-started-layout-phone": {
+    "spec": "93c4c6e7df1ee1b5",
+    "source": "b53b405c3b9c3f5d",
+    "devices": [
+      "phone"
+    ]
+  },
+  "getting-started-lock-screen": {
+    "spec": "594cf704112fafee",
+    "source": "3b84686287632a22",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "getting-started-more-sheet": {
+    "spec": "1fc5c4cc0916002d",
+    "source": "b53b405c3b9c3f5d",
+    "devices": [
+      "phone"
+    ]
+  },
+  "getting-started-pdf-preview": {
+    "spec": "b0f13326ba8ad771",
+    "source": "b53b405c3b9c3f5d",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "getting-started-reset-password": {
+    "spec": "c5b14158f3d6253f",
+    "source": "e3b0c44298fc1c14",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "getting-started-search": {
+    "spec": "dc758e1be8cc4ac1",
+    "source": "3b84686287632a22",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "getting-started-sign-in-page": {
+    "spec": "eeedba9649e0d3a5",
+    "source": "e3b0c44298fc1c14",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  }
+}

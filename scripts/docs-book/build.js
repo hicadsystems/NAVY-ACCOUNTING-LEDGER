@@ -3,8 +3,8 @@
 /*
  * npm run docs:book: the Technical Handbook, one PDF and one Word file, built from the project's Markdown.
  *
- *   docs/handbook/NAVPERS-Technical-Handbook.pdf      (by renderPdf from src/templates/printouts/docs-book.hbs)
- *   docs/handbook/NAVPERS-Technical-Handbook.docx     (by the `docx` package)
+ *   docs/handbook/Navy-Ledger-Technical-Handbook.pdf    (by renderPdf from src/templates/printouts/docs-book.hbs)
+ *   docs/handbook/Navy-Ledger-Technical-Handbook.docx   (by the `docx` package)
  *   docs/handbook/README.md                         (what they are and how to rebuild them)
  *
  * It needs no database and no web server. The browser for the PDF is PDF_CHROMIUM_PATH in .env, or the one that
@@ -19,13 +19,13 @@ const { bookData } = require('./html');
 const { buildWord } = require('./word');
 
 const OUT_DIR = path.join(ROOT, 'docs', 'handbook');
-const PDF = path.join(OUT_DIR, 'NAVPERS-Technical-Handbook.pdf');
-const DOCX = path.join(OUT_DIR, 'NAVPERS-Technical-Handbook.docx');
+const PDF = path.join(OUT_DIR, 'Navy-Ledger-Technical-Handbook.pdf');
+const DOCX = path.join(OUT_DIR, 'Navy-Ledger-Technical-Handbook.docx');
 
-/** The short id of the master commit the book is built from (the branch's fork point when built elsewhere). */
+/** The short id of the main commit the book is built from (the branch's fork point when built elsewhere). */
 function masterCommit() {
   const git = (...a) => execFileSync('git', a, { cwd: ROOT, stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
-  for (const ref of ['origin/master', 'master']) {
+  for (const ref of ['origin/main', 'main']) {
     try { return git('rev-parse', '--short', git('merge-base', 'HEAD', ref)); } catch (e) { /* try the next */ }
   }
   try { return git('rev-parse', '--short', 'HEAD'); } catch (e) { return 'unknown'; }
@@ -52,14 +52,14 @@ async function headingPages(pdfBuffer) {
   }
 }
 
-const readmeText = (model) => `# NAVPERS Technical Handbook
+const readmeText = (model) => `# NAVY ACCOUNTING LEDGER Technical Handbook
 
 The project's technical documents, combined into one book in two forms:
 
 | File | What it is |
 |---|---|
-| \`NAVPERS-Technical-Handbook.pdf\` | The book in the NAVPERS printout style: cover, contents with page numbers, each part and each document from a new page |
-| \`NAVPERS-Technical-Handbook.docx\` | The same book as a Word file, with Word's own heading styles, so it can be edited. Word asks to update the fields when it opens the file: choose **Yes**, and the contents fill in with their page numbers |
+| \`Navy-Ledger-Technical-Handbook.pdf\` | The book in the system's printout style: cover, contents with page numbers, each part and each document from a new page |
+| \`Navy-Ledger-Technical-Handbook.docx\` | The same book as a Word file, with Word's own heading styles, so it can be edited. Word asks to update the fields when it opens the file: choose **Yes**, and the contents fill in with their page numbers |
 
 Both are built from the Markdown by a script. Do not edit them by hand: change the Markdown, then rebuild.
 

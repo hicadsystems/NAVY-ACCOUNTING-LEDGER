@@ -31,7 +31,7 @@ The SQL of the stored procedures and of the database view is not in the reposito
 
 ### 1.1 What matters most for the rebuild
 
-1. **Creating a loan application wipes the member's loan balance.** `createLoanRegister` reads the member's ledger row, sets opening, debit and credit to 0 (`W/Controllers/Api/Transaction/LoanRegisterController.cs:188-193`), so the outstanding balance test that follows can never fail (`:195-200`), and the later save writes the zeros to `npf_Ledgers` (`:218-219`; same database context, `C/Data/UnitOfWork.cs:129-132`). The history rows are untouched, so ledger and history then disagree. Read from code, not run.
+1. **Creating a loan application wipes the member's loan balance.** `createLoanRegister` reads the member's ledger row, sets opening, debit and credit to 0 (`W/Controllers/Api/Transaction/LoanRegisterController.cs:188-193`), so the outstanding balance test that follows can never fail (`:195-200`), and the later save writes the zeros to `npf_Ledgers` (`:228-229`; same database context, `C/Data/UnitOfWork.cs:129-132`). The history rows are untouched, so ledger and history then disagree. Read from code, not run.
 2. **The open balance upload empties the ledger before it has read the file rows.** Procedure `DropNPFLedger` runs with no parameters (`W/Controllers/TrialBalanceUploadController.cs:85-95`); any blank cell in any later row throws (`:103-107`), leaving whatever the procedure removed, removed. What it removes is **UNCONFIRMED**.
 3. **There is no server check that a document balances**, no database transaction and no approval step for receipts, payments and journals (`W/Controllers/Api/Transaction/FinancialDocController.cs:55-146`). Each line is a separate procedure call; errors come back only as "Failed" (`:141-145`).
 4. **Anyone who can reach the server can call every API in this area without signing in** (section 1.2).
@@ -76,7 +76,7 @@ Set-up tables: `npf_Charts` (accounts), `mainacts` (main accounts), `npf_Balshee
 |---|---|
 | `W/Services/TrialBalanceUpload.cs:42-58` | inserts `npf_Histories` rows (opening balances) |
 | `W/Services/TrialBalanceUpload.cs:77-87` | inserts `npf_Ledgers` rows |
-| `W/Controllers/Api/Transaction/LoanRegisterController.cs:188-193`, saved at `:219` | updates one `npf_Ledgers` row to zero |
+| `W/Controllers/Api/Transaction/LoanRegisterController.cs:188-193`, saved at `:229` | updates one `npf_Ledgers` row to zero |
 
 Searched: creates, updates, removes and field assignments on both tables in all controllers, services and repositories. No other direct write and no direct delete was found.
 

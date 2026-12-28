@@ -1,0 +1,58 @@
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: navy_ledger
+      MYSQL_USER: navy_ledger
+      MYSQL_PASSWORD: navy_ledger_password
+      MYSQL_ROOT_PASSWORD: root_password
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "3306:3306"
+    volumes:
+      - navy_ledger_mysql_data:/var/lib/mysql
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mysqladmin",
+          "ping",
+          "-h",
+          "127.0.0.1",
+          "-unavy_ledger",
+          "-pnavy_ledger_password",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      HOST: 0.0.0.0
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: navy_ledger
+      DB_PASSWORD: navy_ledger_password
+      DB_NAME: navy_ledger
+      JWT_SECRET: change-this-secret-in-production
+      JWT_EXPIRES_IN: 8h
+      UPLOAD_DIR: ./storage/uploads
+    ports:
+      - "3000:3000"
+    volumes:
+      - navy_ledger_uploads:/app/storage/uploads
+    command: sh -c "npm run migrate:up && npm run seed && npm start"
+
+volumes:
+  navy_ledger_mysql_data:
+  navy_ledger_uploads:

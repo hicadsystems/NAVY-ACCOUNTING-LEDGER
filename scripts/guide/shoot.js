@@ -10,7 +10,8 @@
  *   npm run guide:shots -- --stale               only the pictures whose spec or screen changed, or that are missing
  *   --jobs <n>      pictures taken at the same time (default 4)       --url <address>   the running app (default http://localhost:3000)
  *
- * Needs the app running on a fresh database with the demo seed (npm run migrate:fresh, npm run seed, npm start) and the
+ * Needs the app running on a fresh database with the demo seed and the demo books (npm run migrate:fresh, npm run
+ * demo:books, npm start) and the
  * machine's Playwright (NODE_PATH=$(npm root -g) when it is installed globally); it installs nothing. It reads .env for
  * that database and its encryption key, and turns two-step sign-in on for the demo accounts with a secret of this run.
  *
@@ -34,6 +35,9 @@ const twoStep = require('../dev/two-step');
 /* The demo accounts a picture can be taken as: its `as:`. They are the ones the demo seed makes (README.md, "Demo accounts"). */
 const DEMO_PASSWORD = 'Ledger@123';
 const ACCOUNTS = Object.fromEntries(['admin', 'accountant', 'approver', 'loans', 'school', 'auditor'].map((name) => [name, [name, DEMO_PASSWORD]]));
+
+/* The fund every picture works in: the one with the most in its books (npm run demo:books). */
+const FUND = 'NAVIP';
 
 const SIZES = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
 /* The moment every picture shows (the browser's clock; what the server computes follows the server's own day). */
@@ -97,7 +101,9 @@ async function login(origin, account) {
     },
     body: JSON.stringify(body),
   });
-  const first = await post('/api/auth/login', { username, password });
+  const funds = (await (await fetch(`${origin}/api/auth/funds`)).json()).data;
+  const fund = funds.find((f) => f.name === FUND);
+  const first = await post('/api/auth/login', { username, password, fundId: fund ? fund.id : undefined });
   if (!first.ok) throw new Error(`${account} could not sign in (${first.status}): is the app running on a fresh seeded database?`);
   const ticket = first.headers.getSetCookie().map((c) => c.split(';')[0]).find((c) => /^navy_ledger_signin=./.test(c));
   if (!ticket) throw new Error(`${account}: the sign-in asked for no code (is the database the one in .env?)`);

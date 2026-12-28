@@ -8,7 +8,8 @@
 - Lookup tables start with `ref_` and have `id`, `name`, `sort_order` and `is_active`
 - Amounts `DECIMAL(19,2) NOT NULL`, periods `CHAR(6)` (`YYYYMM`), dates `DATE` or `DATETIME`, a missing date `NULL`
 - Parameterised SQL only, and all of it in `*.repo.js`
-- No stored procedures, functions, triggers or views
+- No stored procedures, functions, triggers or views, and no generated columns: a dump by MariaDB's client cannot be
+  loaded into MySQL with them. An ordinary column held by a `CHECK` does the same (`fund_periods.open_fund_id`)
 
 ## The tables now
 

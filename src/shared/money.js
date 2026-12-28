@@ -10,6 +10,7 @@
  *   parse('1,250.00')                    125000n     text to kobo
  *   toDecimal(125000n)                   '1250.00'   kobo to the database and JSON
  *   format(125000n)                      '₦1,250.00' kobo to a printout or a message
+ *   sided(-125000n)                      '1,250.00 Cr'  a balance as it is read: how much, and on which side
  *   add(a, b, c)  subtract(a, b)         kobo
  *   compare(a, b)                        -1, 0 or 1
  *   multiply(100000n, '0.075', 'half-up')  7500n     kobo times a rate, the rounding named every time
@@ -65,6 +66,12 @@ function format(kobo, { symbol = true } = {}) {
   const [naira, part] = toDecimal(absolute(check(kobo))).split('.');
   const grouped = naira.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return `${kobo < 0n ? '-' : ''}${symbol ? '₦' : ''}${grouped}.${part}`;
+}
+
+/** A balance (debits less credits) as it is read: '1,250.00 Dr', '1,250.00 Cr', and '0.00' when it is nil. */
+function sided(kobo) {
+  const text = format(absolute(check(kobo)), { symbol: false });
+  return kobo === 0n ? text : `${text} ${kobo < 0n ? 'Cr' : 'Dr'}`;
 }
 
 /** The total of any number of amounts (none is zero). */
@@ -137,6 +144,7 @@ module.exports = {
   parse,
   toDecimal,
   format,
+  sided,
   add,
   subtract,
   compare,

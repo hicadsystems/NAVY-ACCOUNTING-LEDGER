@@ -35,6 +35,29 @@ export const AREAS = [
     ],
   },
   {
+    key: 'accounting',
+    label: 'Accounting',
+    modules: [
+      {
+        key: 'accounts',
+        label: 'Accounts',
+        short: 'Accounts',
+        icon: 'book-open',
+        href: 'accounts/documents',
+        tabs: [
+          { route: 'accounts/documents', label: 'Documents', screen: 'accounts.documents' },
+          { route: 'accounts/chart', label: 'Chart of Accounts', screen: 'accounts.chart' },
+          { route: 'accounts/history', label: 'Account History', screen: 'accounts.history' },
+          { route: 'accounts/trial-balance', label: 'Trial Balance', screen: 'accounts.trial' },
+          { route: 'accounts/opening', label: 'Opening Balances', screen: 'accounts.opening' },
+          { route: 'accounts/month-end', label: 'Month-End', screen: 'accounts.monthend' },
+          { route: 'accounts/year-end', label: 'Year-End', screen: 'accounts.yearend' },
+          { route: 'accounts/funds', label: 'Funds', screen: 'accounts.funds' },
+        ],
+      },
+    ],
+  },
+  {
     key: 'administration',
     label: 'Administration',
     modules: [
@@ -79,6 +102,7 @@ export function findModule(key) {
  *   back      a route: the phone header shows a back arrow to it instead of the crest
  *   screen    the screen id (module.screen): the privilege key, with `action`
  *   action    the privilege needed to open the page (default 'view')
+ *   fund      true: the page is about the fund in view; without one it says so (app-shell.js)
  *   open      true: every signed-in person may open the page, whatever their role (the User Guide)
  *   view      { file, mount, props }: the section file in js/sections/, the function it
  *             exports to draw the page (mount(outlet, { params, query, info, ...props })),
@@ -91,6 +115,19 @@ export const PAGES = [
   { pattern: 'guide/:section', title: 'User Guide', subtitle: 'How to use NAVY ACCOUNTING LEDGER', short: 'User Guide', screen: 'guide', open: true, view: { file: 'guide.js', mount: 'mountGuide' } },
   // My Profile, from the account menu: every signed-in person, and only ever their own account
   { pattern: 'profile', title: 'My Profile', subtitle: 'Your own account', short: 'Profile', screen: 'account.profile', open: true, view: { file: 'profile.js', mount: 'mountProfile' } },
+  // Accounts: every page but Funds is about the fund in view (`fund`)
+  ...[
+    ['documents', 'Documents', 'Documents', 'accounts.documents', 'accounts-documents.js', 'mountDocuments'],
+    ['chart', 'Chart of Accounts', 'Chart', 'accounts.chart', 'accounts-chart.js', 'mountChart'],
+    ['history', 'Account History', 'History', 'accounts.history', 'accounts-history.js', 'mountHistory'],
+    ['trial-balance', 'Trial Balance', 'Trial Balance', 'accounts.trial', 'accounts-trial.js', 'mountTrial'],
+    ['opening', 'Opening Balances', 'Opening', 'accounts.opening', 'accounts-opening.js', 'mountOpening'],
+    ['month-end', 'Month-End', 'Month-End', 'accounts.monthend', 'accounts-month-end.js', 'mountMonthEnd'],
+    ['year-end', 'Year-End', 'Year-End', 'accounts.yearend', 'accounts-year-end.js', 'mountYearEnd'],
+    ['funds', 'Funds', 'Funds', 'accounts.funds', 'accounts-funds.js', 'mountFunds'],
+  ].map(([route, title, short, screen, file, mount]) => ({
+    pattern: `accounts/${route}`, module: 'accounts', tab: `accounts/${route}`, title, short, screen, fund: route !== 'funds', view: { file, mount },
+  })),
   ...TABLES.map((t) => ({
     pattern: `tables/${t.slug}`,
     module: 'tables',
@@ -111,9 +148,9 @@ export const PAGES = [
 // the phone's bottom bar; an item shows when its page may be opened (More always shows)
 export const BOTTOM = [
   { key: 'dashboard', label: 'Home', icon: 'house', href: 'dashboard' },
+  { key: 'accounts', label: 'Accounts', icon: 'book-open', href: 'accounts/documents' },
   { key: 'tables', label: 'Tables', icon: 'database', href: 'tables/rank' },
   { key: 'users', label: 'Users', icon: 'users', href: 'admin/users' },
-  { key: 'audit', label: 'Audit', icon: 'history', href: 'admin/audit' },
   { key: 'more', label: 'More', icon: 'layout-grid' },
 ];
 
@@ -178,8 +215,7 @@ export function describe(path) {
 export function bottomKeyFor(info) {
   if (!info) return 'more';
   if (info.path === 'dashboard') return 'dashboard';
-  if (info.module && info.module.key === 'tables') return 'tables';
+  if (info.module && ['accounts', 'tables'].includes(info.module.key)) return info.module.key;
   if (info.tab === 'admin/users') return 'users';
-  if (info.tab === 'admin/audit') return 'audit';
   return 'more';
 }

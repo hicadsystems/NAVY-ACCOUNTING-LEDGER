@@ -7,6 +7,7 @@
  *   durationSince(from)   '3 yr 2 mo' or '7 mo' up to today
  *   parseDisplayDate(t)   a typed 'dd/mm/yyyy' as 'YYYY-MM-DD' ('' when empty, null when not a date)
  *   wireDateField(input)  tidies a dd/mm/yyyy field when it loses focus
+ *   monthLabel('202612')  'December 2026'
  */
 
 /** Normalises 'YYYY-MM-DD' or an ISO timestamp to 'YYYY-MM-DD', '' for null or placeholder dates. */
@@ -83,4 +84,12 @@ export function wireDateField(input) {
     if (iso) input.value = formatDisplayDate(iso);
   });
   return input;
+}
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+/** An accounting period ('202612') as it is read: 'December 2026'. */
+export function monthLabel(period) {
+  const m = /^(\d{4})(0[1-9]|1[0-2])$/.exec(String(period || ''));
+  return m ? `${MONTHS[Number.parseInt(m[2], 10) - 1]} ${m[1]}` : '';
 }

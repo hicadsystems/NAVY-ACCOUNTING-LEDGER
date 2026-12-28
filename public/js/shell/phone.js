@@ -1,7 +1,7 @@
 /*
  * phone chrome (760 px and below): the header (crest, or a back arrow on a
- * record; the title; search; account), the bottom bar (Home, Tables, Users,
- * Audit, More) and the More sheet of every module as tiles.
+ * record; the title with the fund in view under it, which changes it; search; account), the bottom bar (Home, Accounts, Tables,
+ * Users, More) and the More sheet of every module as tiles.
  *
  *   renderPhone(info)   openMore()
  *   setPhoneTitle(text)   a record page names its record once it has loaded
@@ -14,6 +14,7 @@ import { cx, h } from '../ui/html.js';
 import { openDialog } from '../ui/dialog.js';
 import { attachMenu } from '../ui/menu.js';
 import { avatar } from '../ui/avatar.js';
+import { fundTitle } from './fund.js';
 import { accountItems, getUser, roleLabel } from './session.js';
 
 const COLS = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3', 4: 'grid-cols-4', 5: 'grid-cols-5' };
@@ -50,7 +51,7 @@ function renderHeader(info) {
   attachMenu(account, accountItems, { variant: 'account', title: user.fullName || user.username || 'Account', subtitle: `${user.username || ''} · ${roleLabel(user)}` });
   header.replaceChildren(
     lead,
-    h('span', { id: 'phone-title', className: 'min-w-0 flex-1 truncate px-1 text-base font-semibold', text: info ? info.short : 'NAVY ACCOUNTING LEDGER' }),
+    fundTitle(info ? info.short : 'NAVY ACCOUNTING LEDGER'),
     search,
     account
   );

@@ -15,6 +15,7 @@ export { avatar, initialsOf } from './avatar.js';
 export { facts } from './facts.js';
 export { emptyState } from './empty-state.js';
 export { field, textInput, selectInput, setFieldError, setFieldErrors, clearFieldErrors } from './field.js';
+export { searchSelect } from './search-select.js';
 export { openDialog, closeAllDialogs } from './dialog.js';
 export { confirmDialog } from './confirm.js';
 export { attachMenu, openMenu, closeMenus } from './menu.js';

@@ -17,7 +17,7 @@
  * every screen of every module is found by its label, Enter opens the screen, a role sees only the screens it may
  * open. Then every page is opened (the Administrator, desktop 1440 px and phone 390 px, light and dark, side by side),
  * each page's main dialog is opened, nothing scrolls sideways, label and value rows never break inside a word, the
- * dashboard shows its empty state and no figure; no browser errors anywhere.
+ * dashboard of a fund with nothing posted shows no figure but nil; no browser errors anywhere.
  */
 const fs = require('fs');
 const path = require('path');
@@ -195,9 +195,11 @@ async function palette(browser) {
 
 // ---- every page, in one layout ---------------------------------------------------------------------------
 // (Upload Photo is My Profile's)
-const DIALOG_BUTTON = /^(New |Add |Upload )/;
+const DIALOG_BUTTON = /^(New |Add |Upload |Receipt)/;
 // pages with no list and no add button, so no dialog is expected
-const NO_DIALOG = new Set(['admin/password', 'admin/settings', 'guide', 'guide/getting-started-signing-in']);
+const NO_DIALOG = new Set(['admin/password', 'admin/settings', 'guide', 'guide/getting-started-signing-in',
+  // the demo funds have nothing posted until npm run demo:books, so these have no row to open
+  'accounts/history', 'accounts/trial-balance', 'accounts/month-end', 'accounts/year-end']);
 
 async function pagesIn(browser, viewport, theme, routes) {
   const label = `${viewport.width}px ${theme}`;
@@ -249,10 +251,10 @@ async function pagesIn(browser, viewport, theme, routes) {
   check(bad.breaks.length === 0, `${label}: no label breaks inside a word`, bad.breaks.join(' '));
   check(bad.half.length === 0, `${label}: no dialog lays a lone panel out in half its width`, bad.half.join(' '));
 
-  // the dashboard: an honest empty state, no figure of any kind
+  // the dashboard: nothing is posted yet, so it says so and every figure is nil
   await go(page, 'dashboard');
   const text = await page.locator('#app-main').innerText();
-  check(await page.locator('#app-main [data-dashboard-empty]').count() === 1 && /Nothing to Show Yet/.test(text) && !/\d/.test(text), `${label}: the dashboard shows its empty state and no figure`, text.replace(/\s+/g, ' '));
+  check(await /Opening Balances Are Not Loaded/.test(text) && (text.match(/₦[\d,.]+/g) || []).length === 3 && !/₦(?!0\.00)/.test(text), `${label}: the dashboard says the opening balances are not loaded and every figure is nil`, text.replace(/\s+/g, ' '));
   await noOverflow(page, `${label} dashboard`);
   await shot(page, `dashboard-${viewport.width}-${theme}`);
   check(errors.length === 0, `${label}: no browser errors`, errors.join(' | '));

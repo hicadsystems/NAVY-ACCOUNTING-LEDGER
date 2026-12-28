@@ -74,6 +74,9 @@ recovery codes, and the places they are signed in.
 |---|---|
 | `npm start`, `npm run dev` | Run the server (dev restarts on a change) |
 | `npm test` | Unit tests |
+| `npm run test:db`, `test:speed` | The money rules against a real MySQL; the books with 200,000 lines |
+| `npm run ledger:check` | Works out every balance again from the journal and names each difference |
+| `npm run demo:books` | Fills the demo funds with made-up documents and five closed months (development only) |
 | `npm run check` | The code rules (`CONVENTIONS.md`, Checks) |
 | `npm run migrate:up`, `migrate:down`, `migrate:status`, `migrate:fresh`, `seed` | The database |
 | `npm run css:build`, `icons:build` | Rebuild the stylesheet and the icon sprite |

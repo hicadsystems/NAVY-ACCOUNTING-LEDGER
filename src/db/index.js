@@ -30,21 +30,32 @@ function getPool() {
   return pool;
 }
 
+// InnoDB has rolled the whole transaction back (deadlock), or a statement of it did not run (lock wait): the work
+// can only be done again from the start.
+const LOCK_FAILURES = new Set(['ER_LOCK_DEADLOCK', 'ER_LOCK_WAIT_TIMEOUT']);
+// connections whose transaction met one: every later statement is refused, so code that caught the error cannot go on
+// and commit half of the work
+const broken = new WeakMap();
+
 /**
  * Execute a single parameterised SQL statement using `?` placeholders.
  * Pass `conn` when running inside `transaction()`.
  */
 async function query(sql, params = [], conn = null) {
+  if (conn && broken.has(conn)) throw broken.get(conn);
   const executor = conn || getPool();
-  const [rows] = await executor.query(sql, params);
-  return rows;
+  try {
+    const [rows] = await executor.query(sql, params);
+    return rows;
+  } catch (err) {
+    if (conn && LOCK_FAILURES.has(err.code)) broken.set(conn, err);
+    throw err;
+  }
 }
 
-/**
- * Run `callback(tx)` inside a single MySQL transaction.
- * `tx.query(sql, params)` binds every statement to the transaction connection.
- */
-async function transaction(callback) {
+const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+async function runTransaction(callback) {
   const conn = await getPool().getConnection();
   try {
     await conn.beginTransaction();
@@ -53,6 +64,7 @@ async function transaction(callback) {
       connection: conn,
     };
     const result = await callback(tx);
+    if (broken.has(conn)) throw broken.get(conn);
     await conn.commit();
     return result;
   } catch (err) {
@@ -63,7 +75,27 @@ async function transaction(callback) {
     }
     throw err;
   } finally {
+    broken.delete(conn);
     conn.release();
+  }
+}
+
+/**
+ * Run `callback(tx)` inside a single MySQL transaction.
+ * `tx.query(sql, params)` binds every statement to the transaction connection.
+ *
+ * `attempts`: how many times the work may be tried when MySQL breaks a deadlock or a lock is waited for too long.
+ * Each try starts again from nothing, so with more than one the callback must change only the database.
+ */
+async function transaction(callback, { attempts = 1 } = {}) {
+  for (let tried = 1; ; tried += 1) {
+    try {
+      return await runTransaction(callback);
+    } catch (err) {
+      if (tried >= attempts || !LOCK_FAILURES.has(err.code)) throw err;
+      // a short wait of uneven length, so two that met do not meet again
+      await pause(tried * 15 + Math.floor(Math.random() * 35));
+    }
   }
 }
 

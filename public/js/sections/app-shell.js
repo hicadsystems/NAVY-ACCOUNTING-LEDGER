@@ -28,6 +28,7 @@ import { renderPhone } from '../shell/phone.js';
 import { openPalette, closePalette } from '../shell/search-palette.js';
 import { toggleGuidePanel } from '../shell/guide-panel.js';
 import { showGuideBack } from '../shell/guide-back.js';
+import { setFunds, getFund, renderFund, onFundChange } from '../shell/fund.js';
 
 let currentInfo = null;
 
@@ -46,6 +47,20 @@ function mountNotAllowed(outlet) {
   }));
 }
 
+/** A page about a fund, before there is one to work in. */
+function mountNoFund(outlet) {
+  const may = pageAllowed(PAGES.find((p) => p.pattern === 'accounts/funds'));
+  outlet.replaceChildren(pageHeader({ title: currentInfo.title }), card({
+    body: emptyState({
+      icon: 'database',
+      title: 'No Fund Yet',
+      text: may ? 'Set up the chart of accounts’ first fund to start its books.' : 'The books start once a fund is set up. Ask the administrator.',
+      action: may ? button({ label: 'Funds', icon: 'database', variant: 'primary', href: '#accounts/funds' }) : null,
+    }),
+    padded: false,
+  }));
+}
+
 async function mountPage(page, outlet, ctx) {
   if (!pageAllowed(page)) {
     // the default address (#dashboard) goes to the person's first page instead
@@ -56,6 +71,7 @@ async function mountPage(page, outlet, ctx) {
     }
     return mountNotAllowed(outlet);
   }
+  if (page.fund && !getFund()) return mountNoFund(outlet);
   const { file, mount, props = {} } = page.view;
   const mod = await import(`./${file}`);
   if (typeof mod[mount] !== 'function') throw new Error(`${file} has no ${mount}().`);
@@ -118,6 +134,7 @@ async function initAppShell() {
   }
   setUser(me.user);
   setAccess({ privileges: me.privileges, user: me.user });
+  setFunds({ fund: me.fund, funds: me.funds });
   // a new photo shows at once; only the chrome is drawn again, so an open dialog stays
   onUserChange(() => {
     renderRail(currentInfo);
@@ -125,6 +142,9 @@ async function initAppShell() {
   });
 
   bindChrome();
+  renderFund();
+  // another fund in view: the header, the pill and the page are drawn again for it
+  onFundChange(() => window.dispatchEvent(new HashChangeEvent('hashchange')));
   // a locked session shows the lock first; the page draws once it is unlocked
   await startLock(me.session || {});
   // Ctrl H: the guide beside the page in view. Claimed like Ctrl K, on a desktop only, never while the session is locked

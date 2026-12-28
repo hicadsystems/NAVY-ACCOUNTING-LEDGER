@@ -1,0 +1,376 @@
+'use strict';
+
+/*
+ * The journal's and the balances' SQL. The only file that writes journal_entries, journal_lines, account_balances and
+ * ledger_source_keys, and it holds no UPDATE and no DELETE of a journal row: npm run check fails on either.
+ *
+ * Inside a posting every question whose answer must still hold at the commit is a locking read (FOR UPDATE, FOR
+ * SHARE): a plain read may answer from before another posting that has just finished.
+ */
+const db = require('../../db');
+const { CODE, NAME, ORDER, JOIN } = require('./ledger.accounts');
+
+// rows sent in one INSERT
+const CHUNK = 500;
+
+function* chunks(rows) {
+  for (let i = 0; i < rows.length; i += CHUNK) yield rows.slice(i, i + CHUNK);
+}
+
+// ---- locks and checks ----
+
+/** The fund's month, locked: postings to it wait for one another, and for month-end. */
+async function lockPeriod(fundId, period, conn) {
+  const rows = await db.query('SELECT id, period, status FROM fund_periods WHERE fund_id = ? AND period = ? FOR UPDATE', [fundId, period], conn);
+  return rows[0] || null;
+}
+
+/** The same row held so that it cannot be closed meanwhile, without stopping others who only need it open. */
+async function holdPeriod(fundId, period, conn) {
+  const rows = await db.query('SELECT id, period, status FROM fund_periods WHERE fund_id = ? AND period = ? FOR SHARE', [fundId, period], conn);
+  return rows[0] || null;
+}
+
+async function openPeriod(fundId, conn = null) {
+  const rows = await db.query("SELECT period FROM fund_periods WHERE fund_id = ? AND status = 'open'", [fundId], conn);
+  return rows[0] ? rows[0].period : null;
+}
+
+/** The accounts of a posting, held as they are until it commits, always taken in the order of their ids. */
+async function accountsForPosting(ids, conn) {
+  const rows = [];
+  for (const part of chunks([...ids].sort((a, b) => a - b))) {
+    rows.push(...await db.query(
+      `SELECT a.id, a.fund_id, a.member_id, a.is_active, ${CODE} AS code, ${NAME} AS name, m.is_active AS main_active
+         FROM accounts a
+         ${JOIN}
+        WHERE a.id IN (?)
+        ORDER BY a.id
+          FOR SHARE`,
+      [part],
+      conn
+    ));
+  }
+  return rows;
+}
+
+/** Which funds name these accounts as their bank or trustee account: [{ account_id, fund_id, fund_name }]. */
+async function bankOwners(ids, conn) {
+  return db.query(
+    `(SELECT f.bank_account_id AS account_id, f.id AS fund_id, f.name AS fund_name FROM funds f WHERE f.bank_account_id IN (?) FOR SHARE)
+      UNION ALL
+     (SELECT f.trustee_account_id, f.id, f.name FROM funds f WHERE f.trustee_account_id IN (?) FOR SHARE)`,
+    [ids, ids],
+    conn
+  );
+}
+
+// ---- the source key ----
+
+/** Takes the key: true when it was free, false when a standing entry holds it. */
+async function takeSourceKey(key, conn) {
+  try {
+    await db.query('INSERT INTO ledger_source_keys (source_key) VALUES (?)', [key], conn);
+    return true;
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') return false;
+    throw err;
+  }
+}
+
+async function sourceKeyHolder(key, conn = null, locked = false) {
+  const rows = await db.query(
+    `SELECT k.entry_id, e.number, e.fund_id
+       FROM ledger_source_keys k
+       JOIN journal_entries e ON e.id = k.entry_id
+      WHERE k.source_key = ? ${locked ? 'FOR SHARE' : ''}`,
+    [key],
+    conn
+  );
+  return rows[0] || null;
+}
+
+async function giveSourceKey(key, entryId, conn) {
+  await db.query('UPDATE ledger_source_keys SET entry_id = ? WHERE source_key = ?', [entryId, key], conn);
+}
+
+/** Frees what a reversed entry was posted for, so it can be posted again. */
+async function freeSourceKey(entryId, conn) {
+  const res = await db.query('DELETE FROM ledger_source_keys WHERE entry_id = ?', [entryId], conn);
+  return res.affectedRows;
+}
+
+// ---- the writes ----
+
+async function insertEntry(e, conn) {
+  const res = await db.query(
+    `INSERT INTO journal_entries
+       (fund_id, period, entry_date, kind, number, reference, narration, total, source_key, reverses_id, reason, entered_by, approved_by, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [e.fundId, e.period, e.date, e.kind, e.number, e.reference, e.narration, e.total, e.sourceKey, e.reversesId, e.reason, e.enteredBy, e.approvedBy, e.approvedBy],
+    conn
+  );
+  return res.insertId;
+}
+
+/** lines: [{ accountId, debit, credit, memo }], amounts as decimal text. */
+async function insertLines(entryId, e, lines, conn) {
+  const rows = lines.map((l, i) => [entryId, i + 1, e.fundId, e.period, e.date, l.accountId, l.debit, l.credit, l.memo]);
+  for (const part of chunks(rows)) {
+    await db.query(
+      'INSERT INTO journal_lines (entry_id, line_no, fund_id, period, entry_date, account_id, debit, credit, memo) VALUES ?',
+      [part],
+      conn
+    );
+  }
+}
+
+/** Adds to the month's movements. movements: [{ accountId, debit, credit }], one per account, in account order. */
+async function addMovements(fundId, period, movements, conn) {
+  const rows = movements.map((m) => [fundId, m.accountId, period, m.debit, m.credit]);
+  for (const part of chunks(rows)) {
+    await db.query(
+      `INSERT INTO account_balances (fund_id, account_id, period, debit, credit) VALUES ? AS moved
+       ON DUPLICATE KEY UPDATE debit = account_balances.debit + moved.debit, credit = account_balances.credit + moved.credit`,
+      [part],
+      conn
+    );
+  }
+}
+
+/** The next number of a fund's documents with this prefix in this year. The counter row stays locked to the commit. */
+async function nextNumber(fundId, prefix, year, conn) {
+  await db.query(
+    `INSERT INTO document_numbers (fund_id, prefix, year, last_number) VALUES (?, ?, ?, 1)
+     ON DUPLICATE KEY UPDATE last_number = last_number + 1`,
+    [fundId, prefix, year],
+    conn
+  );
+  const rows = await db.query('SELECT last_number FROM document_numbers WHERE fund_id = ? AND prefix = ? AND year = ? FOR UPDATE', [fundId, prefix, year], conn);
+  return rows[0].last_number;
+}
+
+// ---- reading the journal ----
+
+const ENTRY = `e.id, e.fund_id, e.period, e.entry_date, e.kind, e.number, e.reference, e.narration, e.total, e.source_key,
+       e.reverses_id, e.reason, e.entered_by, e.approved_by, e.created_at`;
+
+async function findEntry(id, conn = null, locked = false) {
+  const rows = await db.query(`SELECT ${ENTRY} FROM journal_entries e WHERE e.id = ? ${locked ? 'FOR SHARE' : ''}`, [id], conn);
+  return rows[0] || null;
+}
+
+async function entryLines(entryId, conn = null) {
+  return db.query('SELECT line_no, account_id, debit, credit, memo FROM journal_lines WHERE entry_id = ? ORDER BY line_no', [entryId], conn);
+}
+
+/** The fund's latest postings, newest first. */
+async function latestEntries(fundId, limit, conn = null) {
+  return db.query(
+    `SELECT ${ENTRY} FROM journal_entries e WHERE e.fund_id = ? ORDER BY e.entry_date DESC, e.id DESC LIMIT ?`,
+    [fundId, limit],
+    conn
+  );
+}
+
+async function hasEntries(fundId, conn = null) {
+  const rows = await db.query('SELECT 1 FROM journal_entries WHERE fund_id = ? LIMIT 1', [fundId], conn);
+  return rows.length > 0;
+}
+
+async function userName(id, conn = null) {
+  const rows = await db.query('SELECT username FROM users WHERE id = ?', [id], conn);
+  return rows[0] ? rows[0].username : null;
+}
+
+// ---- balances ----
+
+/** Movements of one account over a range of months, as decimal text. from may be null (from the beginning). */
+async function movement(fundId, accountId, from, to, conn = null) {
+  const rows = await db.query(
+    `SELECT COALESCE(SUM(debit), 0.00) AS debit, COALESCE(SUM(credit), 0.00) AS credit
+       FROM account_balances
+      WHERE fund_id = ? AND account_id = ? AND period <= ? ${from ? 'AND period >= ?' : ''}`,
+    from ? [fundId, accountId, to, from] : [fundId, accountId, to],
+    conn
+  );
+  return rows[0];
+}
+
+const HISTORY = `journal_lines l
+      WHERE l.fund_id = ? AND l.account_id = ? AND l.entry_date BETWEEN ? AND ?`;
+
+async function countHistory(fundId, accountId, first, last, conn = null) {
+  const rows = await db.query(`SELECT COUNT(*) AS n FROM ${HISTORY}`, [fundId, accountId, first, last], conn);
+  return rows[0].n;
+}
+
+/** What the lines before a page add up to: the balance the page starts from. */
+async function sumBefore(fundId, accountId, first, last, offset, conn = null) {
+  const rows = await db.query(
+    `SELECT COALESCE(SUM(debit), 0.00) AS debit, COALESCE(SUM(credit), 0.00) AS credit
+       FROM (SELECT l.debit, l.credit FROM ${HISTORY} ORDER BY l.entry_date, l.id LIMIT ?) earlier`,
+    [fundId, accountId, first, last, offset],
+    conn
+  );
+  return rows[0];
+}
+
+/** One page of an account's lines, oldest first, each with its entry. The page is found in the index, then joined. */
+async function historyPage(fundId, accountId, first, last, limit, offset, conn = null) {
+  return db.query(
+    `SELECT p.id, p.debit, p.credit, l.memo, e.id AS entry_id, e.entry_date, e.kind, e.number, e.narration, e.reference
+       FROM (SELECT l.id, l.debit, l.credit FROM ${HISTORY} ORDER BY l.entry_date, l.id LIMIT ? OFFSET ?) p
+       JOIN journal_lines l ON l.id = p.id
+       JOIN journal_entries e ON e.id = l.entry_id
+      ORDER BY e.entry_date, p.id`,
+    [fundId, accountId, first, last, limit, offset],
+    conn
+  );
+}
+
+// each account's balance at the end of a month, those at nil left out: debits less credits
+const NET = `(SELECT b.account_id, SUM(b.debit) - SUM(b.credit) AS balance
+                FROM account_balances b
+               WHERE b.fund_id = ? AND b.period <= ?
+               GROUP BY b.account_id
+              HAVING balance <> 0) n`;
+const SIDES = `SUM(IF(n.balance > 0, n.balance, 0.00)) AS debit, SUM(IF(n.balance < 0, -n.balance, 0.00)) AS credit`;
+
+/** { debit, credit, accounts, mains }: the trial balance's totals, of the fund or of one main account. */
+async function trialTotals(fundId, upTo, mainId = null, conn = null) {
+  const rows = await db.query(
+    `SELECT COALESCE(SUM(IF(n.balance > 0, n.balance, 0.00)), 0.00) AS debit, COALESCE(SUM(IF(n.balance < 0, -n.balance, 0.00)), 0.00) AS credit,
+            COUNT(*) AS accounts, COUNT(DISTINCT a.main_id) AS mains
+       FROM ${NET} JOIN accounts a ON a.id = n.account_id ${mainId ? 'WHERE a.main_id = ?' : ''}`,
+    mainId ? [fundId, upTo, mainId] : [fundId, upTo],
+    conn
+  );
+  return rows[0];
+}
+
+/** Accounts with a balance, in chart order; of one main account when mainId is given. */
+async function trialAccounts(fundId, upTo, { mainId = null, limit, offset = 0 }, conn = null) {
+  return db.query(
+    `SELECT a.id, ${CODE} AS code, ${NAME} AS name,
+            IF(n.balance > 0, n.balance, 0.00) AS debit, IF(n.balance < 0, -n.balance, 0.00) AS credit
+       FROM ${NET}
+       JOIN accounts a ON a.id = n.account_id
+       ${JOIN}
+      ${mainId ? 'WHERE a.main_id = ?' : ''}
+      ORDER BY ${ORDER} LIMIT ? OFFSET ?`,
+    mainId ? [fundId, upTo, mainId, limit, offset] : [fundId, upTo, limit, offset],
+    conn
+  );
+}
+
+/** By main account: the debit balances and the credit balances under each added up apart, never netted. */
+async function trialMains(fundId, upTo, { limit, offset = 0 }, conn = null) {
+  return db.query(
+    `SELECT m.id, m.code, m.name, ${SIDES}
+       FROM ${NET}
+       JOIN accounts a ON a.id = n.account_id
+       ${JOIN}
+      GROUP BY m.id, m.code, m.name
+      ORDER BY m.code LIMIT ? OFFSET ?`,
+    [fundId, upTo, limit, offset],
+    conn
+  );
+}
+
+/** Balances of the given accounts (all of them when ids is null) at the end of a month: [{ account_id, balance }]. */
+async function balancesOf(fundId, upTo, ids, conn = null) {
+  if (ids && !ids.length) return [];
+  return db.query(
+    `SELECT account_id, SUM(debit) - SUM(credit) AS balance FROM account_balances
+      WHERE fund_id = ? AND period <= ? ${ids ? 'AND account_id IN (?)' : ''} GROUP BY account_id`,
+    ids ? [fundId, upTo, ids] : [fundId, upTo],
+    conn
+  );
+}
+
+/** Net balance under each main account, at the end of a month: [{ main_id, balance }]. */
+async function balancesByMain(fundId, upTo, conn = null) {
+  return db.query(
+    `SELECT a.main_id, SUM(b.debit) - SUM(b.credit) AS balance
+       FROM account_balances b JOIN accounts a ON a.id = b.account_id
+      WHERE b.fund_id = ? AND b.period <= ? GROUP BY a.main_id`,
+    [fundId, upTo],
+    conn
+  );
+}
+
+/** One account's, or one main account's, balance in every fund: [{ fund_id, balance }]. */
+async function balancesByFund({ accountId = null, mainId = null }, conn = null) {
+  return db.query(
+    accountId
+      ? 'SELECT fund_id, SUM(debit) - SUM(credit) AS balance FROM account_balances WHERE account_id = ? GROUP BY fund_id'
+      : `SELECT b.fund_id, SUM(b.debit) - SUM(b.credit) AS balance
+           FROM account_balances b JOIN accounts a ON a.id = b.account_id WHERE a.main_id = ? GROUP BY b.fund_id`,
+    [accountId || mainId],
+    conn
+  );
+}
+
+/** Movement by account of one class (the main account's first digit) over a range of months, those at nil left out. */
+async function classMovement(fundId, first, from, to, conn = null) {
+  return db.query(
+    `SELECT a.id, ${CODE} AS code, ${NAME} AS name, SUM(b.debit) - SUM(b.credit) AS balance
+       FROM account_balances b
+       JOIN accounts a ON a.id = b.account_id
+       ${JOIN}
+      WHERE b.fund_id = ? AND b.period BETWEEN ? AND ? AND m.code LIKE ?
+      GROUP BY a.id
+     HAVING balance <> 0
+      ORDER BY ${ORDER}`,
+    [fundId, from, to, `${first}%`],
+    conn
+  );
+}
+
+/** Whether an account has ever been posted to. */
+async function isPosted(accountId, conn = null) {
+  const rows = await db.query('SELECT 1 FROM account_balances WHERE account_id = ? LIMIT 1', [accountId], conn);
+  return rows.length > 0;
+}
+
+// ---- a member's account ----
+
+async function fundMains(fundId, conn = null) {
+  const rows = await db.query('SELECT id, name, contribution_main_id, loan_main_id FROM funds WHERE id = ?', [fundId], conn);
+  return rows[0] || null;
+}
+
+async function findMemberAccount(fundId, mainId, memberId, conn = null, locked = false) {
+  const rows = await db.query(
+    `SELECT id FROM accounts WHERE fund_id = ? AND main_id = ? AND member_id = ? ${locked ? 'FOR SHARE' : ''}`,
+    [fundId, mainId, memberId],
+    conn
+  );
+  return rows[0] ? rows[0].id : null;
+}
+
+/** The new account's id, or null when another request has just opened it. */
+async function insertMemberAccount(fundId, mainId, memberId, createdBy, conn) {
+  try {
+    const res = await db.query(
+      'INSERT INTO accounts (main_id, fund_id, member_id, created_by) VALUES (?, ?, ?, ?)',
+      [mainId, fundId, memberId, createdBy],
+      conn
+    );
+    return res.insertId;
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') return null;
+    throw err;
+  }
+}
+
+module.exports = {
+  lockPeriod, holdPeriod, openPeriod, accountsForPosting, bankOwners,
+  takeSourceKey, sourceKeyHolder, giveSourceKey, freeSourceKey,
+  insertEntry, insertLines, addMovements, nextNumber,
+  findEntry, entryLines, latestEntries, hasEntries, userName,
+  movement, countHistory, sumBefore, historyPage, trialTotals, trialAccounts, trialMains,
+  balancesOf, balancesByMain, balancesByFund, classMovement, isPosted,
+  fundMains, findMemberAccount, insertMemberAccount,
+};

@@ -163,7 +163,7 @@ async function refuse(row, why, meta, error) {
  * The account is looked at again under its row lock: deactivated or locked out meanwhile, it gets no session.
  * `claim(tx)` takes what is being spent (the code's time step); false means it was already spent.
  */
-async function openSession(row, meta, { how, claim = null } = {}) {
+async function openSession(row, meta, { how, claim = null, fundId = null } = {}) {
   const sessionId = crypto.randomBytes(16).toString('hex');
   await db.transaction(async (tx) => {
     await authRepo.lockUser(row.id, tx.connection);
@@ -176,6 +176,7 @@ async function openSession(row, meta, { how, claim = null } = {}) {
     await authRepo.insertSession({
       id: sessionId,
       userId: row.id,
+      fundId: await authRepo.fundForSession(row.id, fundId, tx.connection),
       ip: meta.ip ? String(meta.ip).slice(0, 45) : null,
       userAgent: meta.userAgent ? String(meta.userAgent).slice(0, 255) : null,
     }, tx.connection);
@@ -194,12 +195,15 @@ async function openSession(row, meta, { how, claim = null } = {}) {
 // a ticket made with a password that has since been changed or reset is worth nothing
 const passwordMark = (row) => crypto.createHmac('sha256', config.jwt.secret).update(`ticket:${row.id}:${row.password_hash}`).digest('hex').slice(0, 24);
 
+const toFundId = (raw) => (/^\d{1,9}$/.test(String(raw ?? '')) ? Number.parseInt(raw, 10) : null);
+
 /**
  * Resolves one of:
  *   { step: '2fa', ticket, who: { username, fullName } }   two-step sign-in is on: the code comes next
  *   { step: 'password' | 'enrol', token, user }            not set up yet: a session that opens only the set-up steps
  */
-async function login({ username, password }, meta = {}) {
+async function login({ username, password, fundId = null }, meta = {}) {
+  const fund = toFundId(fundId);
   const cleanUsername = String(username || '').trim().slice(0, 50);
   const rawPassword = String(password || '');
 
@@ -222,7 +226,7 @@ async function login({ username, password }, meta = {}) {
 
   if (row.totp_enabled_at) {
     const ticket = jwt.sign(
-      { sub: row.id, purpose: TICKET_PURPOSE, mark: passwordMark(row) },
+      { sub: row.id, purpose: TICKET_PURPOSE, mark: passwordMark(row), fund },
       config.jwt.secret,
       { expiresIn: `${TICKET_MINUTES}m` }
     );
@@ -230,7 +234,7 @@ async function login({ username, password }, meta = {}) {
   }
 
   // not set up yet (a new account, or an administrator reset it): a session for the set-up steps only
-  const token = await openSession(row, meta, { how: 'Not set up yet' });
+  const token = await openSession(row, meta, { how: 'Not set up yet', fundId: fund });
   const fresh = await authRepo.findById(row.id);
   return { step: setupStep(fresh), token, user: formatUserDto(fresh) };
 }
@@ -248,7 +252,7 @@ async function ticketAccount(ticket) {
   if (!payload || payload.purpose !== TICKET_PURPOSE || !payload.sub) throw signInExpired();
   const row = await authRepo.findById(payload.sub);
   if (!row || !row.totp_enabled_at || payload.mark !== passwordMark(row)) throw signInExpired();
-  return row;
+  return { ...row, chosenFund: payload.fund || null };
 }
 
 // ---- step 2: the code, or a recovery code ----
@@ -281,7 +285,7 @@ async function verifyCode(ticket, { code, recoveryCode } = {}, meta = {}) {
       await refuse(row, 'wrong recovery code', meta, new AppError(422, 'INVALID_CODE', BAD_RECOVERY, { recoveryCode: BAD_RECOVERY }));
     }
     left = used.left;
-    token = await openSession(row, meta, { how: `Recovery code used (${left} left)` });
+    token = await openSession(row, meta, { how: `Recovery code used (${left} left)`, fundId: row.chosenFund });
   } else {
     const totp = await authRepo.findTotp(row.id);
     const result = await twoFactor.checkCode(twoFactor.openSecret(totp), code, totp ? totp.totp_last_step : null);
@@ -290,6 +294,7 @@ async function verifyCode(ticket, { code, recoveryCode } = {}, meta = {}) {
     }
     token = await openSession(row, meta, {
       how: 'Authenticator code',
+      fundId: row.chosenFund,
       claim: (tx) => authRepo.takeTotpStep(row.id, result.step, tx.connection),
     });
   }
@@ -420,6 +425,7 @@ async function resolveSession(payload, meta = {}) {
     sessionId,
     locked: !!row.locked_at,
     lockReason: row.lock_reason || null,
+    fund: row.fund_id ? { id: row.fund_id, code: row.fund_code, name: row.fund_name, period: row.fund_period } : null,
     confirmedSecondsAgo: row.confirmed_seconds === null || row.confirmed_seconds === undefined ? null : Number(row.confirmed_seconds),
   };
 
@@ -540,11 +546,37 @@ async function ticketWho(ticket) {
   return { username: row.username, fullName: row.full_name };
 }
 
-/** What the app shell needs: the user, their privileges and the session's lock state and settings. */
+/** The funds to choose from, at sign-in and from the top bar. Every signed-in person may work in every fund. */
+async function listFunds() {
+  return authRepo.listFunds();
+}
+
+/** Moves the session to another fund. It is kept here, on the server: no request says which fund it is for. */
+async function changeFund(user, actor, rawId) {
+  const fundId = toFundId(rawId);
+  const fund = (await authRepo.listFunds()).find((f) => f.id === fundId);
+  if (!fund) throw validationError('Choose a fund from the list.', { fund: 'Choose a fund from the list.' });
+  await db.transaction(async (tx) => {
+    if (!(await authRepo.setSessionFund(user.sessionId, fundId, tx.connection)) && !(user.fund && user.fund.id === fundId)) {
+      throw unauthorized('Your session has ended. Please sign in again.');
+    }
+    if (user.fund && user.fund.id === fundId) return;
+    await audit.record(tx, actor, {
+      action: 'UPDATE',
+      table: 'user_sessions',
+      recordId: user.username,
+      changes: [{ field: 'Working in Fund', from: user.fund ? user.fund.name : null, to: fund.name }],
+    });
+  });
+  return fund;
+}
+
+/** What the app shell needs: the user, their privileges, their fund and the session's lock state and settings. */
 function describeSession(user) {
-  const { privileges, privilegeMap: map, sessionId, locked, lockReason, confirmedSecondsAgo, ...dto } = user;
+  const { privileges, privilegeMap: map, sessionId, locked, lockReason, confirmedSecondsAgo, fund, ...dto } = user;
   return {
     user: dto,
+    fund,
     privileges: map,
     session: { locked, lockReason, ...sessionSettings() },
   };
@@ -563,6 +595,8 @@ module.exports = {
   signOut,
   changePassword,
   describeSession,
+  listFunds,
+  changeFund,
   lockedError,
   TICKET_MINUTES,
 };

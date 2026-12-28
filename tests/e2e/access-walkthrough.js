@@ -27,6 +27,8 @@ const ADMIN = { username: 'admin', password: 'Ledger@123' };
 // a role that may look at the dashboard and the static tables and nothing else
 const LIMITED = { username: 'school', password: 'Ledger@123' };
 const TABLES = ['rank', 'states', 'local-government', 'relationship'];
+// the accounting screens and every action each has
+const ACCOUNTING = { 'accounts.funds': ['view', 'add', 'edit'], 'accounts.chart': ['view', 'add', 'edit', 'delete'], 'accounts.documents': ['view', 'add', 'edit', 'delete', 'approve'], 'accounts.history': ['view'], 'accounts.trial': ['view'], 'accounts.monthend': ['view', 'add', 'approve'], 'accounts.yearend': ['view', 'add', 'approve'], 'accounts.opening': ['view', 'add', 'approve'] };
 const ADMIN_TABS = ['users', 'roles', 'password', 'audit', 'settings'];
 const NOT_ALLOWED = 'You Do Not Have Access to This Page';
 const LIMIT_SECONDS = 300;
@@ -126,10 +128,10 @@ async function adminDesktop(browser, theme) {
   console.log(`\nAdministrator, desktop, ${theme}`);
   const { context, page, errors } = await open(browser, { viewport: DESKTOP, theme });
   await signIn(page, BASE, ADMIN);
-  await page.waitForSelector('text=Nothing to Show Yet');
+  await page.waitForSelector('text=Opening Balances Are Not Loaded');
   check(page.url().endsWith('#dashboard'), 'lands on the dashboard');
   const railItems = await page.locator('#rail nav a').count();
-  check(railItems === 3, 'the rail shows all 3 modules', `${railItems}`);
+  check(railItems === 4, 'the rail shows all 4 modules', `${railItems}`);
   check(await page.evaluate(() => document.documentElement.getAttribute('data-theme') || 'light') === theme, `the page is drawn ${theme}`);
   await shot(page, `admin-dashboard-${theme}`);
 
@@ -252,13 +254,17 @@ async function adminDesktop(browser, theme) {
   check(count(admin.privileges) === total, 'the Administrator holds every privilege', `${count(admin.privileges)} of ${total}`);
   const flat = (privileges) => Object.entries(privileges).flatMap(([s, actions]) => actions.map((a) => `${s}:${a}`)).sort().join(' ');
   const lookOnly = Object.fromEntries([['dashboard.home', ['view']], ...TABLES.map((t) => [`tables.${t}`, ['view']])]);
-  for (const name of ['Approving Officer', 'Loans Officer', 'School Officer']) {
+  // of the accounting screens, the actions among `actions` that a screen has
+  const accounting = (actions) => Object.fromEntries(Object.entries(ACCOUNTING).map(([s, all]) => [s, all.filter((a) => actions.includes(a))]));
+  const approving = allRoles.find((r) => r.name === 'Approving Officer');
+  check(approving && flat(approving.privileges) === flat({ ...lookOnly, ...accounting(['view', 'approve']) }), 'the Approving Officer role also views the accounts and approves, and enters nothing', approving && flat(approving.privileges));
+  for (const name of ['Loans Officer', 'School Officer']) {
     const role = allRoles.find((r) => r.name === name);
     check(role && flat(role.privileges) === flat(lookOnly), `the ${name} role views the dashboard and the static tables only`, role && flat(role.privileges));
   }
   const keeper = Object.fromEntries([['dashboard.home', ['view']], ...TABLES.map((t) => [`tables.${t}`, ['view', 'add', 'edit', 'delete']])]);
   const accountant = allRoles.find((r) => r.name === 'Accountant');
-  check(accountant && flat(accountant.privileges) === flat(keeper), 'the Accountant role also keeps the static tables', accountant && flat(accountant.privileges));
+  check(accountant && flat(accountant.privileges) === flat({ ...keeper, ...accounting(['view', 'add', 'edit', 'delete']) }), 'the Accountant role also keeps the static tables and the accounts, and approves nothing', accountant && flat(accountant.privileges));
   const auditor = allRoles.find((r) => r.name === 'Auditor');
   check(auditor && flat(auditor.privileges) === flat(Object.fromEntries(screens.map((s) => [s.screen, ['view']]))), 'the Auditor role views every screen and changes nothing', auditor && flat(auditor.privileges));
 
@@ -323,7 +329,7 @@ async function adminPhone(browser, theme) {
   console.log(`\nAdministrator, phone, ${theme}`);
   const { context, page, errors } = await open(browser, { viewport: PHONE, theme });
   await signIn(page, BASE, ADMIN);
-  await page.waitForSelector('text=Nothing to Show Yet');
+  await page.waitForSelector('text=Opening Balances Are Not Loaded');
   check(await page.locator('#bottom-bar > *').count() === 5, 'the bottom bar shows its five items');
   await shot(page, `admin-dashboard-phone-${theme}`);
   await page.goto(`${BASE}/app.html#tables/states`);
@@ -341,7 +347,7 @@ async function adminPhone(browser, theme) {
   await page.click('#bottom-bar button');
   await page.waitForSelector('#overlay-root [role="dialog"]');
   const tiles = await page.locator('#overlay-root [role="dialog"] a').count();
-  check(tiles === 3, 'More lists every module', `${tiles}`);
+  check(tiles === 4, 'More lists every module', `${tiles}`);
   await page.keyboard.press('Escape');
   await page.click('#phone-header button[aria-label="Account"]');
   await Promise.all([page.waitForURL(/index\.html/), page.getByRole('menuitem', { name: 'Sign Out' }).click()]);
@@ -394,7 +400,7 @@ async function limitedRole(browser, viewport, theme) {
   console.log(`\nSchool Officer, ${phone ? 'phone' : 'desktop'}, ${theme}`);
   const { context, page, errors } = await open(browser, { viewport, theme });
   await signIn(page, BASE, LIMITED);
-  await page.waitForSelector('text=Nothing to Show Yet');
+  await page.waitForSelector('text=Nothing for Your Role Yet');
   check(page.url().endsWith('#dashboard'), 'lands on the dashboard');
   if (phone) {
     const bottom = await page.locator('#bottom-bar > *').allInnerTexts();
@@ -430,7 +436,7 @@ async function limitedRole(browser, viewport, theme) {
   check(true, 'a page without the grant shows the not-allowed state');
   await shot(page, `limited-not-allowed-${phone ? 'phone' : 'desktop'}-${theme}`);
   await page.goto(`${BASE}/app.html#dashboard`);
-  await page.waitForSelector('text=Nothing to Show Yet');
+  await page.waitForSelector('text=Nothing for Your Role Yet');
   await page.goto(`${BASE}/app.html#admin/audit`);
   await page.waitForSelector(`text=${NOT_ALLOWED}`);
   check(true, 'the audit trail is not shown to the School Officer role');

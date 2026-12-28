@@ -4,11 +4,11 @@ const path = require('node:path');
 const money = require('../../src/shared/money');
 const period = require('../../src/shared/period');
 
-const SCRIPTS = ['demo/00-data.js', 'demo/05-books.js'];
+const SCRIPTS = ['demo/00-data.js', 'demo/05-books.js', 'demo/07-print-data.js'];
 const NAMES = [
   'TODAY', 'USERS', 'RANKS', 'BANKS', 'CLASSES', 'SOURCES', 'rankName', 'className', 'userName', 'sum', 'buildBook', 'classifyBatch', 'postingFor', 'postBatch',
   'postedLines', 'balances', 'balanceOf', 'totalUnder', 'trialBalance', 'history', 'surplus', 'sided', 'memberAccounts', 'statement', 'contributionMonth',
-  'discrepancies', 'monthEndChecks', 'dashboardFigures',
+  'discrepancies', 'monthEndChecks', 'dashboardFigures', 'voucherData', 'trialData', 'historyData', 'statementData', 'payrollData', 'discrepancyData',
 ];
 
 function loadData() {

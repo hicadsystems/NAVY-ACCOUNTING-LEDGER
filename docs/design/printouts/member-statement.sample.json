@@ -1,0 +1,151 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "portrait",
+  "title": "STATEMENT OF CONTRIBUTIONS",
+  "ref": "NN/9002",
+  "subtitle": "NAVIP  |  July 2026 to December 2026",
+  "facts": [
+    {
+      "label": "Name",
+      "value": "Adewale Halima"
+    },
+    {
+      "label": "Service Number",
+      "value": "NN/9002"
+    },
+    {
+      "label": "Rank",
+      "value": "Sub-Lieutenant"
+    },
+    {
+      "label": "Class",
+      "value": "Commissioned"
+    },
+    {
+      "label": "Account",
+      "value": "2110-NN/9002"
+    },
+    {
+      "label": "Paid Through",
+      "value": "Navy Payroll"
+    }
+  ],
+  "summary": [
+    {
+      "label": "Brought Forward",
+      "value": "0.00"
+    },
+    {
+      "label": "Debit",
+      "value": "₦0.00"
+    },
+    {
+      "label": "Credit",
+      "value": "₦96,000.00"
+    },
+    {
+      "label": "Balance Held",
+      "value": "96,000.00 Cr"
+    }
+  ],
+  "table": {
+    "columns": [
+      {
+        "label": "Date",
+        "key": "date",
+        "kind": "date",
+        "w": "11%"
+      },
+      {
+        "label": "Document",
+        "key": "no",
+        "kind": "code",
+        "w": "12%"
+      },
+      {
+        "label": "Details",
+        "key": "details"
+      },
+      {
+        "label": "Debit",
+        "key": "dr",
+        "kind": "money",
+        "nowrap": true,
+        "w": "16%"
+      },
+      {
+        "label": "Credit",
+        "key": "cr",
+        "kind": "money",
+        "nowrap": true,
+        "w": "16%"
+      },
+      {
+        "label": "Balance",
+        "key": "balance",
+        "kind": "num",
+        "w": "18%",
+        "nowrap": true
+      }
+    ],
+    "rows": [
+      {
+        "date": "2026-07-01",
+        "no": "J20260001",
+        "details": "Balance brought in",
+        "dr": "",
+        "cr": "76000.00",
+        "balance": "76,000.00 Cr"
+      },
+      {
+        "date": "2026-07-23",
+        "no": "PY20260001",
+        "details": "Navy Payroll deductions, Commissioned, July 2026",
+        "dr": "",
+        "cr": "4000.00",
+        "balance": "80,000.00 Cr"
+      },
+      {
+        "date": "2026-08-23",
+        "no": "PY20260010",
+        "details": "Navy Payroll deductions, Commissioned, August 2026",
+        "dr": "",
+        "cr": "4000.00",
+        "balance": "84,000.00 Cr"
+      },
+      {
+        "date": "2026-09-23",
+        "no": "PY20260019",
+        "details": "Navy Payroll deductions, Commissioned, September 2026",
+        "dr": "",
+        "cr": "4000.00",
+        "balance": "88,000.00 Cr"
+      },
+      {
+        "date": "2026-10-23",
+        "no": "PY20260028",
+        "details": "Navy Payroll deductions, Commissioned, October 2026",
+        "dr": "",
+        "cr": "4000.00",
+        "balance": "92,000.00 Cr"
+      },
+      {
+        "date": "2026-11-23",
+        "no": "PY20260037",
+        "details": "Navy Payroll deductions, Commissioned, November 2026",
+        "dr": "",
+        "cr": "4000.00",
+        "balance": "96,000.00 Cr"
+      }
+    ],
+    "totals": {
+      "details": "Total",
+      "dr": "0.00",
+      "cr": "96000.00",
+      "balance": "96,000.00 Cr"
+    },
+    "empty": "Nothing was posted in these months."
+  },
+  "note": "Cr is money held for the member; Dr is money the member owes."
+}

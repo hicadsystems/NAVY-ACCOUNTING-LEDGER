@@ -1,0 +1,397 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "portrait",
+  "title": "PAYROLL POSTING SUMMARY",
+  "subtitle": "Navy Payroll  |  Rate A  |  December 2026",
+  "facts": [
+    {
+      "label": "Source",
+      "value": "Navy Payroll"
+    },
+    {
+      "label": "Class",
+      "value": "Rate A"
+    },
+    {
+      "label": "Month",
+      "value": "December 2026"
+    },
+    {
+      "label": "Published",
+      "value": "2026-12-21",
+      "kind": "date"
+    },
+    {
+      "label": "Package",
+      "value": "PKG-202612-3"
+    },
+    {
+      "label": "Status",
+      "value": "Posted"
+    }
+  ],
+  "summary": [
+    {
+      "label": "Lines",
+      "value": "23"
+    },
+    {
+      "label": "Total in Payroll",
+      "value": "₦76,000.00"
+    },
+    {
+      "label": "Posted",
+      "value": "₦48,375.00"
+    },
+    {
+      "label": "Not Posted",
+      "value": "₦27,625.00"
+    }
+  ],
+  "funds": [
+    {
+      "heading": "NAVIP, PY20260046",
+      "columns": [
+        {
+          "label": "Account",
+          "key": "code",
+          "kind": "code",
+          "w": "17%"
+        },
+        {
+          "label": "Name",
+          "key": "name",
+          "kind": "name"
+        },
+        {
+          "label": "Debit",
+          "key": "dr",
+          "kind": "money",
+          "nowrap": true,
+          "w": "15%"
+        },
+        {
+          "label": "Credit",
+          "key": "cr",
+          "kind": "money",
+          "nowrap": true,
+          "w": "15%"
+        }
+      ],
+      "rows": [
+        {
+          "code": "1020-0001",
+          "name": "NHQ Trustee: NAVIP",
+          "memo": "Navy Payroll Rate A",
+          "dr": "17000.00",
+          "cr": ""
+        },
+        {
+          "code": "2110-NN/9019",
+          "name": "Igwe Grace",
+          "memo": "",
+          "dr": "",
+          "cr": "2000.00"
+        },
+        {
+          "code": "2110-NN/9020",
+          "name": "Ikpe Nkem",
+          "memo": "",
+          "dr": "",
+          "cr": "2000.00"
+        },
+        {
+          "code": "2110-NN/9022",
+          "name": "Kalu Dayo",
+          "memo": "",
+          "dr": "",
+          "cr": "1750.00"
+        },
+        {
+          "code": "2110-NN/9024",
+          "name": "Madu Segun",
+          "memo": "",
+          "dr": "",
+          "cr": "1750.00"
+        },
+        {
+          "code": "2110-NN/9025",
+          "name": "Musa Aisha",
+          "memo": "",
+          "dr": "",
+          "cr": "2000.00"
+        },
+        {
+          "code": "2110-NN/9027",
+          "name": "Nwosu Ola",
+          "memo": "",
+          "dr": "",
+          "cr": "2000.00"
+        },
+        {
+          "code": "2110-NN/9028",
+          "name": "Obi Wuraola",
+          "memo": "",
+          "dr": "",
+          "cr": "1750.00"
+        },
+        {
+          "code": "2110-NN/9029",
+          "name": "Odili Emeka",
+          "memo": "",
+          "dr": "",
+          "cr": "1750.00"
+        },
+        {
+          "code": "2110-NN/9030",
+          "name": "Ogbu Lanre",
+          "memo": "",
+          "dr": "",
+          "cr": "2000.00"
+        }
+      ],
+      "totals": {
+        "name": "Total",
+        "dr": "17000.00",
+        "cr": "17000.00"
+      }
+    },
+    {
+      "heading": "Dependant Fund, PY20260046",
+      "columns": [
+        {
+          "label": "Account",
+          "key": "code",
+          "kind": "code",
+          "w": "17%"
+        },
+        {
+          "label": "Name",
+          "key": "name",
+          "kind": "name"
+        },
+        {
+          "label": "Debit",
+          "key": "dr",
+          "kind": "money",
+          "nowrap": true,
+          "w": "15%"
+        },
+        {
+          "label": "Credit",
+          "key": "cr",
+          "kind": "money",
+          "nowrap": true,
+          "w": "15%"
+        }
+      ],
+      "rows": [
+        {
+          "code": "1020-0002",
+          "name": "NHQ Trustee: Dependant Fund",
+          "memo": "Navy Payroll Rate A",
+          "dr": "6375.00",
+          "cr": ""
+        },
+        {
+          "code": "2120-NN/9019",
+          "name": "Igwe Grace",
+          "memo": "",
+          "dr": "",
+          "cr": "1000.00"
+        },
+        {
+          "code": "2120-NN/9022",
+          "name": "Kalu Dayo",
+          "memo": "",
+          "dr": "",
+          "cr": "875.00"
+        },
+        {
+          "code": "2120-NN/9023",
+          "name": "Lawal Kemi",
+          "memo": "",
+          "dr": "",
+          "cr": "875.00"
+        },
+        {
+          "code": "2120-NN/9024",
+          "name": "Madu Segun",
+          "memo": "",
+          "dr": "",
+          "cr": "875.00"
+        },
+        {
+          "code": "2120-NN/9027",
+          "name": "Nwosu Ola",
+          "memo": "",
+          "dr": "",
+          "cr": "1000.00"
+        },
+        {
+          "code": "2120-NN/9028",
+          "name": "Obi Wuraola",
+          "memo": "",
+          "dr": "",
+          "cr": "875.00"
+        },
+        {
+          "code": "2120-NN/9029",
+          "name": "Odili Emeka",
+          "memo": "",
+          "dr": "",
+          "cr": "875.00"
+        }
+      ],
+      "totals": {
+        "name": "Total",
+        "dr": "6375.00",
+        "cr": "6375.00"
+      }
+    },
+    {
+      "heading": "Welfare Loan Fund, PY20260017",
+      "columns": [
+        {
+          "label": "Account",
+          "key": "code",
+          "kind": "code",
+          "w": "17%"
+        },
+        {
+          "label": "Name",
+          "key": "name",
+          "kind": "name"
+        },
+        {
+          "label": "Debit",
+          "key": "dr",
+          "kind": "money",
+          "nowrap": true,
+          "w": "15%"
+        },
+        {
+          "label": "Credit",
+          "key": "cr",
+          "kind": "money",
+          "nowrap": true,
+          "w": "15%"
+        }
+      ],
+      "rows": [
+        {
+          "code": "1020-0003",
+          "name": "NHQ Trustee: Welfare Loan",
+          "memo": "Navy Payroll Rate A",
+          "dr": "25000.00",
+          "cr": ""
+        },
+        {
+          "code": "1310-NN/9020",
+          "name": "Ikpe Nkem",
+          "memo": "",
+          "dr": "",
+          "cr": "7500.00"
+        },
+        {
+          "code": "1310-NN/9023",
+          "name": "Lawal Kemi",
+          "memo": "",
+          "dr": "",
+          "cr": "10000.00"
+        },
+        {
+          "code": "1310-NN/9027",
+          "name": "Nwosu Ola",
+          "memo": "",
+          "dr": "",
+          "cr": "7500.00"
+        }
+      ],
+      "totals": {
+        "name": "Total",
+        "dr": "25000.00",
+        "cr": "25000.00"
+      }
+    }
+  ],
+  "left": {
+    "heading": "Lines Not Posted",
+    "empty": "Every line is posted.",
+    "columns": [
+      {
+        "label": "Service No",
+        "key": "svc",
+        "kind": "code",
+        "w": "14%"
+      },
+      {
+        "label": "Name in Payroll",
+        "key": "name"
+      },
+      {
+        "label": "Pay Code",
+        "key": "code",
+        "kind": "code",
+        "w": "10%"
+      },
+      {
+        "label": "Why",
+        "key": "why",
+        "w": "26%"
+      },
+      {
+        "label": "Amount",
+        "key": "amount",
+        "kind": "money",
+        "nowrap": true,
+        "w": "15%"
+      }
+    ],
+    "rows": [
+      {
+        "svc": "NN/9019",
+        "name": "Igwe Grace",
+        "code": "PR301",
+        "why": "Not for the ledger",
+        "amount": "12500.00"
+      },
+      {
+        "svc": "NN/9028",
+        "name": "Obi Wuraola",
+        "code": "PR301",
+        "why": "Not for the ledger",
+        "amount": "12500.00"
+      },
+      {
+        "svc": "NN/9998",
+        "name": "ADE TEST",
+        "code": "PR401",
+        "why": "No member has this number",
+        "amount": "1750.00"
+      },
+      {
+        "svc": "NN/9029",
+        "name": "ODILI FEMI",
+        "code": "PR409",
+        "why": "Pay code not matched",
+        "amount": "875.00"
+      }
+    ],
+    "totals": {
+      "why": "Total",
+      "amount": "27625.00"
+    }
+  },
+  "signatures": [
+    {
+      "role": "Taken In By",
+      "name": "Ibrahim Danjuma"
+    },
+    {
+      "role": "Approved By",
+      "name": "Funmilayo Adebayo"
+    }
+  ]
+}

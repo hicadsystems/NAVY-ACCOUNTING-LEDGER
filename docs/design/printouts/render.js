@@ -8,11 +8,30 @@
  *
  * No database or running app is needed. The PDFs go to PRINTOUTS_OUT if set, else to a
  * navy-ledger-printouts folder in the system's temp folder; each path is printed.
+ *
+ * A template still being designed lives here (<name>.hbs, beside its sample) until its screen is built. The app's
+ * renderer reads src/templates/printouts only, so for those it is pointed at a temporary copy of that folder
+ * with the designs added. The samples of these come from make-samples.js.
  */
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { renderPdf, close } = require('../../../src/shared/printouts');
+
+// the app's renderer, told that the templates are in a temporary copy (the browser keeps the real settings)
+function renderer() {
+  require('../../../src/shared/printouts/browser');
+  const config = require('../../../src/config');
+  const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'ledger-templates-'));
+  const templates = path.join(copy, 'src', 'templates', 'printouts');
+  fs.cpSync(path.join(config.rootDir, 'src', 'templates', 'printouts'), templates, { recursive: true });
+  // helpers.js requires the money helper beside it
+  fs.mkdirSync(path.join(copy, 'src', 'shared'));
+  fs.copyFileSync(path.join(config.rootDir, 'src', 'shared', 'money.js'), path.join(copy, 'src', 'shared', 'money.js'));
+  fs.readdirSync(__dirname).filter((f) => f.endsWith('.hbs')).forEach((f) => fs.copyFileSync(path.join(__dirname, f), path.join(templates, f)));
+  require.cache[require.resolve('../../../src/config')].exports = Object.freeze({ ...config, rootDir: copy });
+  return { ...require('../../../src/shared/printouts'), remove: () => fs.rmSync(copy, { recursive: true, force: true }) };
+}
+const { renderPdf, close, remove } = renderer();
 
 const OUT = path.resolve(process.env.PRINTOUTS_OUT || path.join(os.tmpdir(), 'navy-ledger-printouts'));
 
@@ -38,6 +57,7 @@ async function main() {
     }
   } finally {
     await close();
+    remove();
   }
   if (failed) throw new Error(`${failed} of ${names.length} failed.`);
 }

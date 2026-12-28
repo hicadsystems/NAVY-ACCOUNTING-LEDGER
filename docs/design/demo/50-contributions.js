@@ -98,7 +98,7 @@ function rateListData(s) {
   return ['static-table-list', {
     title: 'CONTRIBUTION RATES', subtitle: `${BOOK.fund(s.fund).name}  |  from ${period.label(s.from)}`,
     facts: [{ label: 'Fund', value: BOOK.fund(s.fund).name }, { label: 'Takes Effect', value: period.label(s.from) }, { label: 'Approved By', value: userName(s.approvedBy) }],
-    table: { columns: [{ label: 'No', kind: 'index', w: '6%' }, { label: 'Rank', key: 'rank', kind: 'name' }, { label: 'Code', key: 'code', kind: 'code' }, { label: 'Each Month (₦)', key: 'amount', kind: 'money' }], rows: RANKS.filter((r) => s.amounts[r[1]] !== undefined).map((r) => ({ rank: r[0], code: r[1], amount: money.toDecimal(s.amounts[r[1]]) })) },
+    table: { columns: [{ label: 'No', kind: 'index', w: '6%' }, { label: 'Rank', key: 'rank', kind: 'name' }, { label: 'Code', key: 'code', kind: 'code' }, { label: 'Each Month', key: 'amount', kind: 'money' }], rows: RANKS.filter((r) => s.amounts[r[1]] !== undefined).map((r) => ({ rank: r[0], code: r[1], amount: money.toDecimal(s.amounts[r[1]]) })) },
   }];
 }
 

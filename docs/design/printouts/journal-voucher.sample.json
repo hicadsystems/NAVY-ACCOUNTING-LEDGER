@@ -1,0 +1,102 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "portrait",
+  "title": "JOURNAL VOUCHER",
+  "ref": "J20260003",
+  "subtitle": "NAVIP  |  October 2026",
+  "facts": [
+    {
+      "label": "Date",
+      "value": "2026-10-19",
+      "kind": "date"
+    },
+    {
+      "label": "Reference",
+      "value": "Reversal of VCH-1015"
+    },
+    {
+      "label": "Status",
+      "value": "Posted"
+    },
+    {
+      "label": "Total",
+      "value": "48500.00",
+      "kind": "money",
+      "nowrap": true
+    },
+    {
+      "label": "Narration",
+      "value": "Reversal of a payment charged to the wrong account"
+    },
+    {
+      "label": "Reason",
+      "value": "Charged to Office Supplies; it was stationery."
+    }
+  ],
+  "table": {
+    "columns": [
+      {
+        "label": "Account",
+        "key": "code",
+        "kind": "code",
+        "w": "17%"
+      },
+      {
+        "label": "Name",
+        "key": "name",
+        "kind": "name"
+      },
+      {
+        "label": "Remarks",
+        "key": "memo",
+        "w": "22%"
+      },
+      {
+        "label": "Debit",
+        "key": "dr",
+        "kind": "money",
+        "nowrap": true,
+        "w": "15%"
+      },
+      {
+        "label": "Credit",
+        "key": "cr",
+        "kind": "money",
+        "nowrap": true,
+        "w": "15%"
+      }
+    ],
+    "rows": [
+      {
+        "code": "5020-0002",
+        "name": "Office Supplies",
+        "memo": "",
+        "dr": "",
+        "cr": "48500.00"
+      },
+      {
+        "code": "1010-0001",
+        "name": "NAVIP Current Account, Demo Marine Bank",
+        "memo": "",
+        "dr": "48500.00",
+        "cr": ""
+      }
+    ],
+    "totals": {
+      "name": "Total",
+      "dr": "48500.00",
+      "cr": "48500.00"
+    }
+  },
+  "signatures": [
+    {
+      "role": "Prepared By",
+      "name": "Ibrahim Danjuma"
+    },
+    {
+      "role": "Approved By",
+      "name": "Funmilayo Adebayo"
+    }
+  ]
+}

@@ -2,7 +2,9 @@
  * Proves that the demo's made-up figures agree with each other, everywhere they are shown:
  *   node docs/design/check-data.js
  */
-const { loadData, money, period } = require('./load-data');
+const fs = require('fs');
+const path = require('path');
+const { loadData, money } = require('./load-data');
 
 const D = loadData();
 const book = D.buildBook();
@@ -97,6 +99,21 @@ book.funds.forEach((f) => {
   check(d.cash === side('1010') + side('1020'), `${f.id}: dashboard cash differs from the trial balance`);
   if (f.contribution) check(d.contributions === -side(f.contribution), `${f.id}: dashboard contributions differ`);
   check(d.loans === side('1310') + side('1320'), `${f.id}: dashboard loans differ`);
+});
+
+// the sample data beside each printout says what the books say
+const fresh = D.buildBook();
+const doc = (ref) => fresh.docs.find((d) => d.ref === ref && d.fund === 'NVP');
+const samples = [
+  D.voucherData(fresh, doc('BA-NVP-12')), D.voucherData(fresh, doc('VCH-1020')), D.voucherData(fresh, doc('Reversal of VCH-1015')),
+  D.trialData(fresh, 'NVP', '202612', 'all', ''), D.historyData(fresh, 'NVP', '1010-0001', '202607', '202612'), D.statementData(fresh, fresh.member(2), 'NVP', '202607', '202612'),
+  D.payrollData(fresh, fresh.batches.find((x) => x.period === '202612' && x.cls === 3 && x.source === 'navy')), D.discrepancyData(fresh, 'NVP', '202612'),
+];
+samples.forEach(([name, data]) => {
+  const file = path.join(__dirname, 'printouts', `${name}.sample.json`);
+  const kept = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
+  const same = Object.entries(JSON.parse(JSON.stringify(data))).every(([k, v]) => JSON.stringify(kept[k]) === JSON.stringify(v));
+  check(same, `printouts/${name}.sample.json differs from the books: run node docs/design/printouts/make-samples.js`);
 });
 
 const counts = `${book.members.length} members, ${book.docs.length} documents, ${book.batches.length} payroll months`;

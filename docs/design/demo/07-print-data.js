@@ -13,7 +13,7 @@ const fact = (label, value, extra = {}) => ({ label, value: value === undefined 
 
 const discNote = (r) => (r.status === 'missing' ? 'Nothing came from payroll' : r.status === 'short' ? 'Less than the amount for the rank' : r.status === 'over' ? 'More than the amount for the rank' : `Changed from last month by ${r.change > 0n ? '+' : ''}${money.format(r.change, { symbol: false })}`);
 
-const ledgerColumns = () => [{ label: 'Account', key: 'code', kind: 'code', w: '17%' }, { label: 'Name', key: 'name', kind: 'name' }, { label: 'Remarks', key: 'memo', w: '22%' }, { label: 'Debit (₦)', key: 'dr', kind: 'money', w: '15%' }, { label: 'Credit (₦)', key: 'cr', kind: 'money', w: '15%' }];
+const ledgerColumns = () => [{ label: 'Account', key: 'code', kind: 'code', w: '17%' }, { label: 'Name', key: 'name', kind: 'name' }, { label: 'Remarks', key: 'memo', w: '22%' }, { label: 'Debit', key: 'dr', kind: 'money', nowrap: true, w: '15%' }, { label: 'Credit', key: 'cr', kind: 'money', nowrap: true, w: '15%' }];
 const ledgerRows = (book, lines) => lines.map((l) => ({ code: book.acctCode(l.acct), name: book.acctName(l.acct), memo: l.memo, dr: orBlank(l.dr), cr: orBlank(l.cr) }));
 const ledgerTotals = (lines) => ({ name: 'Total', dr: dec(sum(lines, (l) => l.dr)), cr: dec(sum(lines, (l) => l.cr)) });
 
@@ -24,7 +24,7 @@ function voucherData(book, d) {
   if (d.kind === 'payment') signatures.push({ role: 'Received By', name: '' });
   return [template, {
     title, ref: d.no, subtitle: `${book.fund(d.fund).name}  |  ${period.label(d.period)}`,
-    facts: [fact('Date', d.date, { kind: 'date' }), fact('Reference', d.ref), fact('Status', DOC_STATUS[d.status][0]), fact('Total', dec(sum(d.lines, (l) => l.dr)), { kind: 'money' }), fact('Narration', d.narration), fact('Reason', d.reason)],
+    facts: [fact('Date', d.date, { kind: 'date' }), fact('Reference', d.ref), fact('Status', DOC_STATUS[d.status][0]), fact('Total', dec(sum(d.lines, (l) => l.dr)), { kind: 'money', nowrap: true }), fact('Narration', d.narration), ...(d.reason ? [fact('Reason', d.reason)] : [])],
     table: { columns: ledgerColumns(), rows: ledgerRows(book, d.lines), totals: ledgerTotals(d.lines) },
     signatures,
   }];
@@ -37,7 +37,7 @@ function trialData(book, fund, upTo, mode, main) {
     title: 'TRIAL BALANCE', subtitle: `${book.fund(fund).name}  |  Printed ${printedOn}`,
     facts: [fact('Fund', book.fund(fund).name), fact('At the End Of', period.label(upTo)), fact('Shows', what)],
     table: {
-      columns: [{ label: 'Code', key: 'code', kind: 'code', w: '18%' }, { label: mode === 'main' ? 'Main Account' : 'Account', key: 'name', kind: 'name' }, { label: 'Debit (₦)', key: 'debit', kind: 'money', w: '18%' }, { label: 'Credit (₦)', key: 'credit', kind: 'money', w: '18%' }],
+      columns: [{ label: 'Code', key: 'code', kind: 'code', w: '18%' }, { label: mode === 'main' ? 'Main Account' : 'Account', key: 'name', kind: 'name' }, { label: 'Debit', key: 'debit', kind: 'money', nowrap: true, w: '18%' }, { label: 'Credit', key: 'credit', kind: 'money', nowrap: true, w: '18%' }],
       rows: t.rows.map((r) => ({ code: r.code, name: r.name, debit: orBlank(r.debit), credit: orBlank(r.credit) })),
       totals: { name: 'Total', debit: dec(t.debit), credit: dec(t.credit) },
     },
@@ -45,7 +45,8 @@ function trialData(book, fund, upTo, mode, main) {
   }];
 }
 
-const historyColumns = () => [{ label: 'Date', key: 'date', kind: 'date', w: '11%' }, { label: 'Document', key: 'no', kind: 'code', w: '13%' }, { label: 'Details', key: 'details' }, { label: 'Debit (₦)', key: 'dr', kind: 'money', w: '14%' }, { label: 'Credit (₦)', key: 'cr', kind: 'money', w: '14%' }, { label: 'Balance (₦)', key: 'balance', kind: 'ctr', w: '16%', nowrap: true }];
+// the balance is text with its side (Dr or Cr), set out as a figure
+const historyColumns = () => [{ label: 'Date', key: 'date', kind: 'date', w: '11%' }, { label: 'Document', key: 'no', kind: 'code', w: '12%' }, { label: 'Details', key: 'details' }, { label: 'Debit', key: 'dr', kind: 'money', nowrap: true, w: '16%' }, { label: 'Credit', key: 'cr', kind: 'money', nowrap: true, w: '16%' }, { label: 'Balance', key: 'balance', kind: 'num', w: '18%', nowrap: true }];
 const historyTable = (h) => ({ columns: historyColumns(), rows: h.rows.map((r) => ({ date: r.doc.date, no: r.doc.no, details: r.memo || r.doc.narration, dr: orBlank(r.dr), cr: orBlank(r.cr), balance: side(r.balance) })), totals: { details: 'Total', dr: dec(h.debit), cr: dec(h.credit), balance: side(h.closing) }, empty: 'Nothing was posted in these months.' });
 const rangeText = (from, to) => (from === to ? period.label(from) : `${period.label(from)} to ${period.label(to)}`);
 
@@ -78,7 +79,7 @@ function payrollData(book, x) {
   const total = sum(c.lines, (l) => l.amount);
   const matched = sum(c.lines.filter((l) => l.state === 'matched'), (l) => l.amount);
   const facts = [fact('Source', SOURCES[x.source]), fact('Class', className(x.cls)), fact('Month', period.label(x.period)), fact('Published', x.published, { kind: 'date' }), fact('Package', x.package), fact('Status', posted ? 'Posted' : x.status === 'waiting' ? 'Waiting for Approval' : 'Being Checked')];
-  if (x.source === 'ippis') facts.push(fact('IPPIS Total', x.ippisTotal === null ? '' : dec(x.ippisTotal), { kind: 'money' }), fact('Gap', x.ippisTotal === null ? '' : dec(x.ippisTotal - total), { kind: 'money' }));
+  if (x.source === 'ippis') facts.push(fact('IPPIS Total', x.ippisTotal === null ? '' : dec(x.ippisTotal), { kind: 'money', nowrap: true }), fact('Gap', x.ippisTotal === null ? '' : dec(x.ippisTotal - total), { kind: 'money', nowrap: true }));
   return ['payroll-posting-summary', {
     title: 'PAYROLL POSTING SUMMARY', subtitle: `${SOURCES[x.source]}  |  ${className(x.cls)}  |  ${period.label(x.period)}`,
     facts,
@@ -86,7 +87,7 @@ function payrollData(book, x) {
     funds: docs.map((d) => ({ heading: `${book.fund(d.fund).name}${d.no ? `, ${d.no}` : ''}`, columns: ledgerColumns().filter((k) => k.key !== 'memo'), rows: ledgerRows(book, d.lines), totals: ledgerTotals(d.lines) })),
     left: {
       heading: 'Lines Not Posted', empty: 'Every line is posted.',
-      columns: [{ label: 'Service No', key: 'svc', kind: 'code', w: '14%' }, { label: 'Name in Payroll', key: 'name' }, { label: 'Pay Code', key: 'code', kind: 'code', w: '10%' }, { label: 'Why', key: 'why', w: '26%' }, { label: 'Amount (₦)', key: 'amount', kind: 'money', w: '15%' }],
+      columns: [{ label: 'Service No', key: 'svc', kind: 'code', w: '14%' }, { label: 'Name in Payroll', key: 'name' }, { label: 'Pay Code', key: 'code', kind: 'code', w: '10%' }, { label: 'Why', key: 'why', w: '26%' }, { label: 'Amount', key: 'amount', kind: 'money', nowrap: true, w: '15%' }],
       rows: out.map((l) => ({ svc: l.svc, name: l.name, code: l.code, why: why[l.state], amount: dec(l.amount) })),
       totals: out.length ? { why: 'Total', amount: dec(total - matched) } : null,
     },
@@ -100,7 +101,7 @@ function discrepancyData(book, fund, p) {
     title: 'CONTRIBUTION DISCREPANCY LIST', subtitle: `${book.fund(fund).name}  |  ${period.label(p)}`, orientation: 'landscape',
     facts: [fact('Fund', book.fund(fund).name), fact('Month', period.label(p)), fact('Members Listed', String(rows.length))],
     table: {
-      columns: [{ label: 'No', kind: 'index', w: '4%' }, { label: 'Service No', key: 'svc', kind: 'code', w: '10%' }, { label: 'Name', key: 'name', kind: 'name' }, { label: 'Rank', key: 'rank', w: '6%' }, { label: 'Expected (₦)', key: 'expected', kind: 'money', w: '11%' }, { label: 'Received (₦)', key: 'received', kind: 'money', w: '11%' }, { label: 'Last Month (₦)', key: 'previous', kind: 'money', w: '11%' }, { label: 'What Is Different', key: 'what', w: '23%' }],
+      columns: [{ label: 'No', kind: 'index', w: '4%' }, { label: 'Service No', key: 'svc', kind: 'code', w: '10%' }, { label: 'Name', key: 'name', kind: 'name' }, { label: 'Rank', key: 'rank', w: '6%' }, { label: 'Expected', key: 'expected', kind: 'money', nowrap: true, w: '11%' }, { label: 'Received', key: 'received', kind: 'money', nowrap: true, w: '11%' }, { label: 'Last Month', key: 'previous', kind: 'money', nowrap: true, w: '11%' }, { label: 'What Is Different', key: 'what', w: '23%' }],
       rows: rows.map((r) => ({ svc: r.member.svc, name: `${r.member.surname} ${r.member.first}`, rank: r.member.rank, expected: dec(r.expected), received: dec(r.received), previous: dec(r.previous), what: discNote(r) })),
       empty: 'Nothing is different this month.',
     },

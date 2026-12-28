@@ -1,0 +1,232 @@
+{
+  "generatedBy": "Adaeze Nwankwo",
+  "generatedAt": "2026-12-28T09:30:00Z",
+  "orientation": "portrait",
+  "title": "ACCOUNT HISTORY",
+  "ref": "1010-0001",
+  "subtitle": "NAVIP  |  Printed 28/12/2026",
+  "facts": [
+    {
+      "label": "Account",
+      "value": "NAVIP Current Account, Demo Marine Bank"
+    },
+    {
+      "label": "Period",
+      "value": "July 2026 to December 2026"
+    },
+    {
+      "label": "Fund",
+      "value": "NAVIP"
+    },
+    {
+      "label": "Brought Forward",
+      "value": "0.00"
+    },
+    {
+      "label": "Balance",
+      "value": "4,261,699.25 Dr"
+    }
+  ],
+  "table": {
+    "columns": [
+      {
+        "label": "Date",
+        "key": "date",
+        "kind": "date",
+        "w": "11%"
+      },
+      {
+        "label": "Document",
+        "key": "no",
+        "kind": "code",
+        "w": "12%"
+      },
+      {
+        "label": "Details",
+        "key": "details"
+      },
+      {
+        "label": "Debit",
+        "key": "dr",
+        "kind": "money",
+        "nowrap": true,
+        "w": "16%"
+      },
+      {
+        "label": "Credit",
+        "key": "cr",
+        "kind": "money",
+        "nowrap": true,
+        "w": "16%"
+      },
+      {
+        "label": "Balance",
+        "key": "balance",
+        "kind": "num",
+        "w": "18%",
+        "nowrap": true
+      }
+    ],
+    "rows": [
+      {
+        "date": "2026-07-01",
+        "no": "J20260001",
+        "details": "Balance brought in",
+        "dr": "4250000.00",
+        "cr": "",
+        "balance": "4,250,000.00 Dr"
+      },
+      {
+        "date": "2026-07-06",
+        "no": "R20260001",
+        "details": "Interest on money market deposit",
+        "dr": "98450.75",
+        "cr": "",
+        "balance": "4,348,450.75 Dr"
+      },
+      {
+        "date": "2026-07-08",
+        "no": "P20260001",
+        "details": "Bank charges for the month",
+        "dr": "",
+        "cr": "2625.50",
+        "balance": "4,345,825.25 Dr"
+      },
+      {
+        "date": "2026-08-06",
+        "no": "R20260002",
+        "details": "Interest on money market deposit",
+        "dr": "101200.00",
+        "cr": "",
+        "balance": "4,447,025.25 Dr"
+      },
+      {
+        "date": "2026-08-08",
+        "no": "P20260002",
+        "details": "Bank charges for the month",
+        "dr": "",
+        "cr": "2625.50",
+        "balance": "4,444,399.75 Dr"
+      },
+      {
+        "date": "2026-08-14",
+        "no": "J20260002",
+        "details": "Transfer from the NHQ trustee account",
+        "dr": "500000.00",
+        "cr": "",
+        "balance": "4,944,399.75 Dr"
+      },
+      {
+        "date": "2026-09-06",
+        "no": "R20260003",
+        "details": "Interest on money market deposit",
+        "dr": "99875.50",
+        "cr": "",
+        "balance": "5,044,275.25 Dr"
+      },
+      {
+        "date": "2026-09-08",
+        "no": "P20260003",
+        "details": "Bank charges for the month",
+        "dr": "",
+        "cr": "2625.50",
+        "balance": "5,041,649.75 Dr"
+      },
+      {
+        "date": "2026-10-06",
+        "no": "R20260004",
+        "details": "Interest on money market deposit",
+        "dr": "104310.25",
+        "cr": "",
+        "balance": "5,145,960.00 Dr"
+      },
+      {
+        "date": "2026-10-08",
+        "no": "P20260004",
+        "details": "Bank charges for the month",
+        "dr": "",
+        "cr": "2625.50",
+        "balance": "5,143,334.50 Dr"
+      },
+      {
+        "date": "2026-10-15",
+        "no": "P20260005",
+        "details": "Stationery, charged to the wrong expense",
+        "dr": "",
+        "cr": "48500.00",
+        "balance": "5,094,834.50 Dr"
+      },
+      {
+        "date": "2026-10-19",
+        "no": "J20260003",
+        "details": "Reversal of a payment charged to the wrong account",
+        "dr": "48500.00",
+        "cr": "",
+        "balance": "5,143,334.50 Dr"
+      },
+      {
+        "date": "2026-10-20",
+        "no": "P20260006",
+        "details": "Stationery and printing",
+        "dr": "",
+        "cr": "48500.00",
+        "balance": "5,094,834.50 Dr"
+      },
+      {
+        "date": "2026-11-05",
+        "no": "J20260004",
+        "details": "Money market placement, 90 days",
+        "dr": "",
+        "cr": "1000000.00",
+        "balance": "4,094,834.50 Dr"
+      },
+      {
+        "date": "2026-11-06",
+        "no": "R20260005",
+        "details": "Interest on money market deposit",
+        "dr": "102640.00",
+        "cr": "",
+        "balance": "4,197,474.50 Dr"
+      },
+      {
+        "date": "2026-11-08",
+        "no": "P20260007",
+        "details": "Bank charges for the month",
+        "dr": "",
+        "cr": "2625.50",
+        "balance": "4,194,849.00 Dr"
+      },
+      {
+        "date": "2026-12-07",
+        "no": "R20260006",
+        "details": "Interest on money market deposit",
+        "dr": "106225.75",
+        "cr": "",
+        "balance": "4,301,074.75 Dr"
+      },
+      {
+        "date": "2026-12-09",
+        "no": "P20260008",
+        "details": "Bank charges for the month",
+        "dr": "",
+        "cr": "2625.50",
+        "balance": "4,298,449.25 Dr"
+      },
+      {
+        "date": "2026-12-11",
+        "no": "P20260009",
+        "details": "Office supplies",
+        "dr": "",
+        "cr": "36750.00",
+        "balance": "4,261,699.25 Dr"
+      }
+    ],
+    "totals": {
+      "details": "Total",
+      "dr": "5411202.25",
+      "cr": "1149503.00",
+      "balance": "4,261,699.25 Dr"
+    },
+    "empty": "Nothing was posted in these months."
+  }
+}

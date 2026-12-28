@@ -28,6 +28,10 @@ const USERS = [
 // The Administrator, the School's user and the Auditor are civilians.
 const USER_MEMBERS = { accountant: 16, approver: 5, loans: 24 };
 const userName = (u) => (USERS.find((x) => x.username === u) || {}).fullName || u || '';
+const dmy = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+const naira = (v) => money.format(v);
+const memberName = (m) => `${m.surname} ${m.first}`;
+const memberFull = (m) => `${m.surname} ${m.first}${m.other ? ` ${m.other}` : ''}`;
 
 // ---- reference lists (Static Tables) ----------------------------------------------------------------
 // [name, short code, order]. The ratings' ranks are added to the list: contributions are fixed by rank.

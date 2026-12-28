@@ -6,14 +6,10 @@
 const BOOK = buildBook();
 const fundNow = () => BOOK.fund(state.fund);
 const openMonth = (f = fundNow()) => period.label(f.openPeriod);
-const dmy = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
-const naira = (v) => money.format(v);
 // an amount in a column: blank when there is nothing on that side
 const amount = (v) => (v ? money.format(v, { symbol: false }) : '');
 const monthLabel = (p) => (p ? period.label(p) : '');
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const memberName = (m) => `${m.surname} ${m.first}`;
-const memberFull = (m) => `${m.surname} ${m.first}${m.other ? ` ${m.other}` : ''}`;
 const memberLine = (m) => `${m.svc} · ${rankName(m.rank)} · ${className(m.cls)}`;
 // an account's photo: the member's when payroll holds one, else the person's own upload
 const userPhoto = (u) => (u ? (u.member && BOOK.member(u.member).photo) || u.photo || '' : '');

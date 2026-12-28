@@ -242,7 +242,7 @@ function claimCalc(book, { type, member, date }) {
 function claimPayees(book, claim) {
   const m = book.member(claim.member);
   if (claim.reason !== 'Death of the member') return { total: 100, list: [{ name: `${m.surname} ${m.first}`, relationship: 'Member', bank: m.bank, account: m.account, share: 100, amount: claim.calc.due }] };
-  const list = m.beneficiaries.map((b) => ({ name: b.name, relationship: b.relationship, bank: '', account: '', share: b.share, amount: money.multiply(claim.calc.due, percentAsFactor(String(b.share)), 'down') }));
+  const list = m.beneficiaries.map((b) => ({ name: b.name, relationship: b.relationship, bank: b.bank || '', account: b.account || '', share: b.share, amount: money.multiply(claim.calc.due, percentAsFactor(String(b.share)), 'down') }));
   const total = list.reduce((s, b) => s + b.share, 0);
   if (total === 100 && list.length) list[0].amount += claim.calc.due - sum(list, (b) => b.amount);
   return { total, list };

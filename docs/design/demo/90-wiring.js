@@ -5,6 +5,11 @@ const VIEWS = {
   'contributions/monthly': viewMonthly, 'contributions/discrepancies': viewDiscrepancies, 'contributions/rates': viewRates,
   'payroll/months': viewMonths, 'payroll/codes': viewCodes,
   'admin/users': viewUsers, 'admin/roles': viewRoles, 'admin/password': viewPassword, 'admin/audit': viewAudit, 'admin/settings': viewSettings,
+  loans: viewLoans, 'loans/payments': viewLoanPayments, 'loans/repayments': viewRepayments, 'loans/types': viewLoanTypes, 'loans/reports': viewLoanReports,
+  claims: viewClaims, 'claims/payments': viewClaimPayments, 'claims/types': viewClaimTypes, 'claims/reports': viewClaimReports,
+  navip: viewNavip, 'navip/schedule': viewNavipSchedule, 'navip/amounts': viewNavipAmounts,
+  investments: viewInvestments, 'investments/shares': viewStocks,
+  reports: viewReports, 'reports/balance-sheet': viewBalanceSheet, 'reports/surplus': viewSurplus,
 };
 const viewLater = (key) => pageHeader(MODULES[key].label) + `<div class="${CARD} overflow-hidden">${empty(MODULES[key].icon, 'Coming Later', MODULES[key].later)}${key === 'school' && can('school.students', 'add') ? `<div class="flex justify-center pb-8">${b('Try Choosing a Student’s Parent', 'outline', 'data-act="parent-picker"', 'users')}</div>` : ''}</div>`;
 
@@ -14,6 +19,8 @@ function viewFor(r) {
   if (member) return () => viewMember(member[1]);
   const batch = /^payroll\/batch\/(\d+)$/.exec(r);
   if (batch) return () => viewBatch(batch[1]);
+  const record = /^(loans|claims|navip)\/(\d+)$/.exec(r);
+  if (record) return () => ({ loans: viewLoan, claims: viewClaim, navip: viewNavipRecord }[record[1]])(record[2]);
   if (MODULES[r] && MODULES[r].later) return () => viewLater(r);
   return VIEWS[r] || null;
 }
@@ -40,7 +47,8 @@ function render() {
   else html = view();
   $('#view').innerHTML = stateBanner() + html;
   renderRail(route);
-  renderTabs(/^payroll\/batch\//.test(route) ? 'payroll/months' : /^members\/\d+$/.test(route) ? 'members' : route);
+  const detail = DETAIL.find(([re]) => re.test(route));
+  renderTabs(detail ? detail[1] : route);
   renderPhoneHeader(route);
   renderBottomBar(route);
   renderFund();
@@ -61,7 +69,7 @@ function demoControls() {
 
 function fundSet(id) {
   state.fund = id;
-  ['histAcct', 'tbMain', 'docMonth', 'stFund'].forEach((k) => delete state.ui[k]);
+  ['histAcct', 'tbMain', 'docMonth', 'stFund', 'lnFund', 'ivFund'].forEach((k) => delete state.ui[k]);
   state.page = {};
   closeDialog();
   if (/^payroll\/batch\//.test(route)) location.hash = '#payroll/months';

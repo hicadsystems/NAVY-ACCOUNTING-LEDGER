@@ -11,7 +11,7 @@ You see only the screens your role may use. Your screen may show fewer items tha
 
 ## Signing In {#getting-started-signing-in}
 
-You sign in with a user name and a password. An administrator gives you both the first time.
+You sign in with a user name and a password, then a 6-digit code from an authenticator app on your phone. An administrator gives you the user name and the first password.
 
 ![The sign-in page](shot:getting-started-sign-in-page)
 
@@ -20,13 +20,29 @@ You sign in with a user name and a password. An administrator gives you both the
 1. Open NAVY ACCOUNTING LEDGER in your browser. The sign-in page opens.
 2. Type your user name in **User Name**.
 3. Type your password in **Password**. Press the eye at the right of the box to see what you typed.
-4. Press **Sign In**.
-5. The Dashboard opens, or the first screen your role may use.
+4. Press **Sign In**. The **Two-Step Check** opens.
+5. Open the authenticator app on your phone and type its 6-digit code in **Code**.
+6. Press **Verify**. The Dashboard opens, or the first screen your role may use.
 
-> **Important:** Never share your password, and never write it where others can read it. Sign out when you leave your desk.
+![The code step](shot:getting-started-two-step-check)
 
-If the page says **Invalid username or password.**, check both and try again. After many wrong tries it asks you to wait 15 minutes.
+> **Important:** Never share your password or your codes, and never write your password where others can read it. Sign out when you leave your desk.
+
+If the page says **Invalid username or password.**, check both and try again.
+If it says **That code is not right**, wait for the app to show its next code and type that one. A code works once. If every code is refused, check that your phone's time is set automatically.
+If it says **This account is locked**, you typed a wrong password or code too many times. Wait until the time it shows, or ask an administrator to unlock it.
 If it says your account has been deactivated, ask your administrator.
+
+### Sign in with a recovery code {#getting-started-recovery-code}
+
+Use one of your ten recovery codes when you do not have your phone.
+
+1. Sign in with your user name and password.
+2. On the **Two-Step Check**, press **Use a recovery code instead**.
+3. Type one code in **Recovery Code** and press **Verify**.
+4. The page says how many codes you have left. Press **Continue to the App**.
+
+Each recovery code works once. If you have lost your phone, ask an administrator to reset your 2FA.
 
 ### Forgot your password {#getting-started-forgot-password}
 
@@ -39,7 +55,9 @@ If you cannot remember your password, the system can e-mail you a code. The code
 5. Type the 6 digits of the code in **Code**.
 6. Type your new password in **New Password** and again in **Confirm New Password**. The box shows each rule as you type.
 7. Press **Reset Password**.
-8. The sign-in page opens with a message. Sign in with your new password.
+8. The sign-in page opens with a message. Sign in with your new password, then your code.
+
+Resetting your password does not turn off two-step sign-in: you still need your authenticator app.
 
 ![The reset step](shot:getting-started-reset-password)
 
@@ -49,18 +67,24 @@ No e-mail address on your account? Ask your administrator to reset your password
 
 > **Important:** When your password is reset, every place you were signed in is signed out. If you did not ask for a code, ignore the e-mail. Your password has not changed.
 
-### Choose your own password {#getting-started-first-password}
+### Sign in for the first time {#getting-started-first-password}
 
-A new account, or one that an administrator reset, has a one-time password.
+A new account has a one-time password. You choose your own password, then set up two-step sign-in. Nothing else opens until both are done. Have your phone with you, with an authenticator app on it, such as Google Authenticator or Microsoft Authenticator.
 
-1. Sign in with the password you were given.
-2. The **Choose a New Password** box opens before anything else.
-3. Type the one-time password in **Current Password**.
-4. Type your own password in **New Password** and again in **Confirm New Password**.
-5. Press **Set Password**.
+1. Sign in with the user name and the password you were given.
+2. **Choose Your Password** opens. Type the password you were given in **One-Time Password**.
+3. Type your own password in **New Password** and again in **Confirm New Password**.
+4. Press **Set Password and Continue**. **Set Up Two-Step Sign-In** opens.
+5. In the authenticator app, add an account and scan the picture on the screen. If you cannot scan it, type the key under it into the app.
+6. Type the 6 digits the app shows in **Code from the App**.
+7. Press **Turn On Two-Step Sign-In**. **Save Your Recovery Codes** opens.
+8. Press **Copy** or **Download** and keep the ten codes somewhere safe, apart from your phone. They are shown only now.
+9. Tick **I have saved my recovery codes** and press **Continue to the App**.
 
-Your password needs at least 8 characters, a letter and a number. It must be different from the one you had.
-The box shows each rule as you type.
+Your password needs at least 8 characters, a letter and a number. It must be different from the one you were given.
+The page shows each rule as you type.
+
+After an administrator resets your password you choose a new one the same way; your authenticator app stays. After an administrator resets your 2FA you set up the app again and get ten new codes.
 
 ### Sign out {#getting-started-sign-out}
 
@@ -277,6 +301,21 @@ marks:
   2: label "Password" | Your password
   3: button "Sign In" | Press to sign in
   4: button "Forgot password?" | Press if you forgot your password
+```
+
+```shot getting-started-two-step-check
+open: /
+as: guest
+do:
+  - fill: css #username = auditor
+  - fill: css #password = Ledger@123
+  - click: button "Sign In"
+  - wait: button "Verify"
+crop: div:has(> #code-form)
+marks:
+  1: label "Code" | The 6 digits from your app
+  2: button "Verify" | Press to sign in
+  3: button "Use a recovery code instead" | If you do not have your phone
 ```
 
 ```shot getting-started-reset-password

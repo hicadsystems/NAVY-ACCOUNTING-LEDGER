@@ -90,5 +90,13 @@
       "desktop",
       "phone"
     ]
+  },
+  "getting-started-two-step-check": {
+    "spec": "693ae2c2233facc6",
+    "source": "e3b0c44298fc1c14",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
   }
 }

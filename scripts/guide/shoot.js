@@ -11,7 +11,8 @@
  *   --jobs <n>      pictures taken at the same time (default 4)       --url <address>   the running app (default http://localhost:3000)
  *
  * Needs the app running on a fresh database with the demo seed (npm run migrate:fresh, npm run seed, npm start) and the
- * machine's Playwright (NODE_PATH=$(npm root -g) when it is installed globally); it installs nothing.
+ * machine's Playwright (NODE_PATH=$(npm root -g) when it is installed globally); it installs nothing. It reads .env for
+ * that database and its encryption key, and turns two-step sign-in on for the demo accounts with a secret of this run.
  *
  * Four captures of every picture, `<id>.<device>.<theme>.png` in docs/manual/img/<chapter>/: desktop 1440 x 900 and phone
  * 390 x 844, each in light and in dark, at device scale 2. Built to be fast:
@@ -27,6 +28,8 @@
 const fs = require('fs');
 const path = require('path');
 const lib = require('./lib');
+// every account signs in with a code: the demo accounts get a secret made for this run (development database only)
+const twoStep = require('../dev/two-step');
 
 /* The demo accounts a picture can be taken as: its `as:`. They are the ones the demo seed makes (README.md, "Demo accounts"). */
 const DEMO_PASSWORD = 'Ledger@123';
@@ -83,17 +86,29 @@ function wanted(opts) {
 
 async function login(origin, account) {
   const [username, password] = ACCOUNTS[account];
-  const res = await fetch(`${origin}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
-  if (!res.ok) throw new Error(`${account} could not sign in (${res.status}): is the app running on a fresh seeded database?`);
-  const cookie = /navy_ledger_session=([^;]+)/.exec(res.headers.get('set-cookie') || '');
+  const post = (url, body, cookie) => fetch(`${origin}${url}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'navy-ledger', ...(cookie ? { Cookie: cookie } : {}) },
+    body: JSON.stringify(body),
+  });
+  const first = await post('/api/auth/login', { username, password });
+  if (!first.ok) throw new Error(`${account} could not sign in (${first.status}): is the app running on a fresh seeded database?`);
+  const ticket = first.headers.getSetCookie().map((c) => c.split(';')[0]).find((c) => /^navy_ledger_signin=./.test(c));
+  if (!ticket) throw new Error(`${account}: the sign-in asked for no code (is the database the one in .env?)`);
+  await twoStep.forgetStep(username);
+  const res = await post('/api/auth/login/verify', { code: twoStep.codeFor() }, ticket);
+  if (!res.ok) throw new Error(`${account}: the code was refused (${res.status}): is the database the one in .env?`);
+  const cookie = res.headers.getSetCookie().map((c) => /^navy_ledger_session=([^;]+)/.exec(c)).find(Boolean);
   if (!cookie) throw new Error(`${account}: the sign-in set no session`);
   return decodeURIComponent(cookie[1]);
 }
 
 const sessions = new Map();
+let queue = Promise.resolve();
+const oneByOne = (work) => { const run = queue.then(work, work); queue = run.catch(() => {}); return run; };
 /** The account's session, signed in the first time it is asked for and shared by every picture after. */
 function signIn(origin, account) {
-  if (!sessions.has(account)) sessions.set(account, login(origin, account));
+  if (!sessions.has(account)) sessions.set(account, oneByOne(() => login(origin, account)));
   return sessions.get(account);
 }
 
@@ -576,7 +591,7 @@ async function switchTheme(page, theme) {
 async function takeDevice(browser, origin, shot, device) {
   const { spec } = shot;
   // a picture that locks or ends the session (`session: own`) signs in on its own; the rest share their account's session
-  const session = spec.as === 'guest' ? null : spec.session === 'own' ? await login(origin, spec.as) : await signIn(origin, spec.as);
+  const session = spec.as === 'guest' ? null : spec.session === 'own' ? await oneByOne(() => login(origin, spec.as)) : await signIn(origin, spec.as);
   const host = new URL(origin).hostname;
   const ctx = await browser.newContext({
     viewport: SIZES[device],
@@ -587,7 +602,7 @@ async function takeDevice(browser, origin, shot, device) {
     locale: 'en-GB',
     timezoneId: 'Africa/Lagos',
     serviceWorkers: 'block',
-    storageState: session ? { cookies: [{ name: 'navy_ledger_session', value: session, domain: host, path: '/', httpOnly: true, secure: false, sameSite: 'Lax', expires: Math.floor(Date.now() / 1000) + 3600 }], origins: [] } : undefined,
+    storageState: session ? { cookies: [{ name: 'navy_ledger_session', value: session, domain: host, path: '/', httpOnly: true, secure: false, sameSite: 'Strict', expires: Math.floor(Date.now() / 1000) + 3600 }], origins: [] } : undefined,
   });
   try {
     await ctx.clock.setFixedTime(PICTURE_TIME);
@@ -655,6 +670,7 @@ async function main(argv) {
   const list = wanted(opts);
   if (!list.length) { console.log('guide:shots: nothing to take'); return 0; }
   const started = Date.now();
+  await twoStep.enrol(...Object.keys(ACCOUNTS));
   const browser = await playwright.chromium.launch();
   const failed = [];
   const taken = [];
@@ -675,6 +691,7 @@ async function main(argv) {
     await Promise.all(Array.from({ length: Math.min(opts.jobs, list.length) }, worker));
   } finally {
     await browser.close();
+    await twoStep.close();
   }
   // the hashes of what was taken, to find a picture whose spec or screen changes later
   const byChapter = new Map();

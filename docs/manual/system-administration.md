@@ -26,7 +26,7 @@ The page lists the accounts with the user name, the name, the role and the statu
 7. Press **Add Account**.
 8. Read the one-time password. It is shown once. Give it to the person, then press **I Have Noted It**.
 
-The person chooses their own password at the first sign-in.
+The person chooses their own password at the first sign-in, then sets up two-step sign-in with an authenticator app on their phone. Only an administrator may add an administrator.
 
 > **Important:** The one-time password is shown only once and is kept nowhere. Write it down only to give it to the person.
 
@@ -39,7 +39,7 @@ The person chooses their own password at the first sign-in.
 3. Change the name, the **Role**, the phone or the e-mail.
 4. Press **Save**.
 
-You cannot change the role of your own account. The last active administrator cannot be moved to another role.
+You cannot change the role of your own account. The last active administrator cannot be moved to another role. Only an administrator may change an administrator's account: others see the account without its buttons.
 
 ### Deactivate or reactivate an account {#admin-deactivate-account needs="admin.users edit"}
 
@@ -56,7 +56,25 @@ Nothing is deleted. You cannot deactivate your own account, or the last active a
 
 1. Press the account.
 2. Press **Reset Password**.
-3. Press **Reset Password** again to confirm. A one-time password is made and shown once.
+3. Press **Reset Password** again to confirm. A one-time password is made and shown once. Two-step sign-in stays on: the person still needs their code.
+
+### Unlock a locked account {#admin-unlock-account needs="admin.users edit"}
+
+An account locks for a while after too many wrong passwords or codes. The list and the account show **Locked**, and the account shows **Locked Until**.
+
+1. Press the account.
+2. Press **Unlock**. The person may sign in at once.
+
+### Reset two-step sign-in {#admin-reset-two-step needs="admin.password edit"}
+
+Do this when someone has lost their phone and their recovery codes, or changed phones without moving the app. Make sure you know who is asking.
+
+1. Press the account.
+2. Press **Reset 2FA**, then **Reset 2FA** again to confirm.
+3. If **Confirm It Is You** opens, type your password, or choose **2FA Code** and type the code from your app. Press **Confirm**.
+4. The person is signed out everywhere. At their next sign-in they set up two-step sign-in again.
+
+You cannot reset your own: ask another administrator.
 
 ## Manage Roles {#admin-roles screen=admin.roles}
 
@@ -73,6 +91,8 @@ The page lists the roles with their description, the number of users and the acc
 ![A role's privileges](shot:admin-role-grid)
 
 ### Add a role {#admin-add-role needs="admin.roles add"}
+
+You can give a role only the privileges your own role holds.
 
 1. Press **Add Role**.
 2. Type the **Role Name**. A **Description** is optional.
@@ -104,11 +124,13 @@ Use this page when someone cannot sign in because they forgot their password.
 4. Press **Reset Password** and confirm.
 5. Read the one-time password. It is shown once. Give it to the person.
 
-A one-time password is made and kept nowhere. The person's sessions end now. At the next sign-in they choose their own password before anything else opens. You cannot reset your own password here: use **Change Password** in the account menu.
+A one-time password is made and kept nowhere. The person's sessions end now. At the next sign-in they choose their own password before anything else opens, and two-step sign-in is still asked. You cannot reset your own password here: use **Change Password** in the account menu.
+
+The account found here also has **Unlock** when it is locked and **Reset 2FA**: see [Unlock a locked account](#admin-unlock-account) and [Reset two-step sign-in](#admin-reset-two-step).
 
 ## Audit Trail {#admin-audit screen=admin.audit}
 
-The Audit Trail records actions and saved changes: who, when, what, which table and record, and what changed field by field. It also records sign in, sign out, lock and unlock. It lists the newest first, 25 to a page. Nothing in it can be edited or deleted here.
+The Audit Trail records actions and saved changes: who, when, what, which table and record, and what changed field by field. It also records sign in, refused sign-ins, account lockouts, sign out, lock and unlock. It lists the newest first, 25 to a page. Nothing in it can be edited or deleted here.
 
 ![The Audit Trail](shot:admin-audit-page)
 
@@ -125,9 +147,16 @@ The Audit Trail records actions and saved changes: who, when, what, which table 
 
 ## Settings {#admin-settings screen=admin.settings}
 
-Settings lists the values the business may change without a change to the system. There are none yet, so the page says **No Settings Yet**.
+Settings lists the values the business may change without a change to the system. **Sign-In Security** holds how many wrong tries lock an account, for how many minutes, and how long **Confirm It Is You** lasts.
 
 ![Settings](shot:admin-settings-page)
+
+### Change a setting {#admin-change-setting needs="admin.settings edit"}
+
+1. Open [Settings](#admin/settings).
+2. Press **Edit** on the card.
+3. Type the new numbers. Each box says what it may hold.
+4. Press **Save**, then **Change**. It applies at once and is kept in the Audit Trail.
 
 ```shot admin-users-list
 open: #admin/users
@@ -158,6 +187,7 @@ marks:
   1: button "Deactivate" | Stop the account signing in
   2: button "Reset Password" | A new one-time password
   3: button "Edit" | Change it
+  4: button "Reset 2FA" | Set up two-step sign-in again
 ```
 
 ```shot admin-roles-list

@@ -3711,7 +3711,7 @@ const inTabs = (key, tabs) => {
 const TILE_TONE = { brand: 'from-brand-fill to-brand-deep', blue: 'from-secondary to-secondary-hover', primary: 'from-primary to-primary-hover', red: 'from-destructive to-destructive-hover' };
 const tile = (label, value, { icon = 'database', tone = 'brand', sub = '', href = '' } = {}) => {
   const inner = `<div class="flex items-start gap-3"><div class="min-w-0 flex-1"><div class="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">${esc(label)}</div>
-      <div class="mt-1 break-words text-2xl font-bold tabular-nums tracking-tight">${esc(value)}</div>${sub ? `<div class="mt-0.5 text-xs text-muted-foreground">${esc(sub)}</div>` : ''}</div>
+      <div class="mt-1 break-words text-2xl font-bold tabular-nums tracking-tight">${esc(value).replace(/ (Dr|Cr)$/, '&nbsp;<span class="text-sm font-semibold text-muted-foreground">$1</span>')}</div>${sub ? `<div class="mt-0.5 text-xs text-muted-foreground">${esc(sub)}</div>` : ''}</div>
       <span class="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-gradient-to-br ${TILE_TONE[tone]} text-on-fill shadow-md">${ic(icon, 'icon h-5 w-5')}</span></div>`;
   return href ? `<a href="#${href}" class="${CARD} relative block overflow-hidden p-4 transition hover:shadow-pop">${inner}</a>` : `<div class="${CARD} relative overflow-hidden p-4">${inner}</div>`;
 };
@@ -3853,6 +3853,14 @@ function showPdf(title, template, data) {
   });
   const frame = document.getElementById('pdf-frame');
   frame.srcdoc = PRINT.html(template, { generatedBy: ME.fullName, generatedAt: `${TODAY}T09:30:00Z`, orientation: 'portrait', ...data }, frame.clientWidth - 4);
+}
+
+// a list on a screen, printed with the app's own list template; columns [label, kind], rows as text in that order
+function printList(title, columns, rows, facts = []) {
+  showPdf(title, 'static-table-list', {
+    title: title.toUpperCase(), orientation: 'portrait', subtitle: `${plural(rows.length, 'entry', 'entries')}  |  Printed ${printedOn}`, facts,
+    table: { columns: [{ label: 'No', kind: 'index', w: '6%' }, ...columns.map(([label, kind], j) => ({ label, key: `c${j}`, kind: kind || 'text', nowrap: kind === 'num' }))], rows: rows.map((r) => Object.fromEntries(r.map((v, j) => [`c${j}`, v]))) },
+  });
 }
 
 // ---- the small forms of an upload: choose a file, see what is in it, load all or nothing ----------------
@@ -4198,7 +4206,8 @@ function viewChart() {
   const tab = tabNow('chartTab', CHART_TABS);
   const all = balances(BOOK, f.id);
   const add = { accounts: ['Add Account', 'account-add'], mains: ['Add Main Account', 'main-add'], lines: ['Add Line', 'bsline-add'] }[tab];
-  const head = pageHeader('Chart of Accounts', `One chart for every fund; balances are ${f.name}'s`, add ? bIf('accounts.chart', 'add', add[0], 'primary', `data-act="${add[1]}"`, 'plus') : '') + inTabs('chartTab', CHART_TABS);
+  const actions = (isEmpty() ? '' : b('Print', 'blue', `data-act="chart-print" data-tab="${tab}"`, 'printer')) + (add ? bIf('accounts.chart', 'add', add[0], 'primary', `data-act="${add[1]}"`, 'plus') : '');
+  const head = pageHeader('Chart of Accounts', `One chart for every fund; balances are ${f.name}'s`, actions) + inTabs('chartTab', CHART_TABS);
   if (tab === 'accounts') {
     const rows = rowsOr(BOOK.accounts).filter((a) => matches('chart', a.code, a.name)).map((a) => ({ ...a, id: a.code })).sort((x, y) => x.code.localeCompare(y.code));
     return head + toolbar('chart', 'Search code or name', rows.length, ['account', 'accounts']) + list('chart', {
@@ -4355,6 +4364,23 @@ Object.assign(PART_ACT, {
   },
 });
 
+// the list of the tab in view, on paper
+function chartPrint(tab) {
+  const f = fundNow();
+  const all = balances(BOOK, f.id);
+  const facts = [{ label: 'Fund', value: f.name }, { label: 'Balances', value: 'To date' }];
+  const balance = ['Balance', 'num'];
+  if (tab === 'accounts') printList('Chart of Accounts', [['Code', 'code'], ['Account'], ['Class'], balance], [...BOOK.accounts].sort((x, y) => x.code.localeCompare(y.code)).map((a) => [a.code, a.name, BOOK.classOf(a.code), sided(all[a.code] || 0n)]), facts);
+  if (tab === 'mains') printList('Main Accounts', [['Code', 'code'], ['Main Account'], ['Class'], ['Kind'], balance], BOOK.mains.map((m) => [m.code, m.name, BOOK.classOf(m.code), m.kind, sided(totalUnder(all, m.code))]), facts);
+  if (tab === 'lines') printList('Balance Sheet Lines', [['Code', 'code'], ['Line'], ['Main Accounts'], balance], BOOK.bsLines.map((l) => { const under = BOOK.mains.filter((m) => m.line === l.code); return [l.code, l.name, under.map((m) => m.code).join(', ') || '-', sided(sum(under, (m) => totalUnder(all, m.code)))]; }), facts);
+  if (tab === 'members') {
+    const control = f.contribution || f.loan;
+    const rows = BOOK.members.map((m) => [m, BOOK.memberAcct(control, m.id)]).filter(([, acct]) => all[acct] !== undefined);
+    printList('Member Accounts', [['Account', 'code'], ['Member'], ['Rank'], balance], rows.map(([m, acct]) => [`${control}-${m.svc}`, memberName(m), rankName(m.rank), sided(all[acct])]), facts);
+  }
+}
+PART_ACT['chart-print'] = (el) => chartPrint(el.dataset.tab);
+
 /* One account's history, and the trial balance. Both are read from the posted documents of the fund in view. */
 function defaultRange() {
   const from = state.ui.histFrom || FIRST_PERIOD;
@@ -4368,7 +4394,7 @@ function viewHistory() {
   const [from, to] = defaultRange();
   const h = history(BOOK, f.id, acct, from, to);
   const controls = `<div class="w-80 min-w-0 phone:w-full"><label class="${LABEL}">Account</label>${searchSelect('hist-acct', 'account', acct, { then: 'hist-account' })}</div>`
-    + picker('histFrom', monthOptions(), from, 'From', 'w-44') + picker('histTo', monthOptions(), to, 'To', 'w-44');
+    + picker('histFrom', monthOptions(), from, 'From', 'w-52') + picker('histTo', monthOptions(), to, 'To', 'w-52');
   const rows = rowsOr(h.rows).map((r, i) => ({ ...r, id: `${r.doc.id}`, key: i }));
   const movement = rows.length ? tiles([
     tile('Brought Forward', sided(h.opening), { icon: 'arrow-left', tone: 'blue' }),
@@ -4405,7 +4431,7 @@ function viewTrial() {
   const credit = sum(rows, (r) => r.credit);
   const totals = rows.length ? `<div class="${CARD} mb-4 grid grid-cols-3 gap-4 p-4 phone:grid-cols-1 phone:gap-2">${[['Total Debit', naira(debit)], ['Total Credit', naira(credit)]].map(([k, v]) => `<div class="min-w-0"><div class="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">${k}</div><div class="break-words text-xl font-bold tabular-nums">${v}</div></div>`).join('')}
     <div class="flex items-center">${mode === 'one' ? pill('One main account only', 'neutral') : debit === credit ? pill('Debit and Credit Agree', 'success') : pill(`Differ by ${naira(debit - credit)}`, 'error')}</div></div>` : '';
-  return pageHeader('Trial Balance', `${f.name} at the end of ${period.label(upTo)}`, rows.length ? b('Print', 'blue', 'data-act="trial-print"', 'printer') : '')
+  return pageHeader('Trial Balance', `${f.name} at the end of ${period.label(upTo)}`, rows.length ? b('Download Excel', 'outline', 'data-act="download" data-what="the trial balance as an Excel file"', 'download') + b('Print', 'blue', 'data-act="trial-print"', 'printer') : '')
     + filterRow(controls) + totals
     + list('trial', {
       rows,
@@ -4474,8 +4500,8 @@ function viewYearEnd() {
   const all = balances(BOOK, f.id);
   const list_ = (first) => Object.entries(all).filter(([a, v]) => a[0] === first && v !== 0n).sort().map(([a, v]) => [BOOK.acctName(a), naira(first === '4' ? -v : v)]);
   const checks = [
-    { title: 'Every month of 2026 is closed', count: f.openPeriod <= '202612' ? 1 : 0, blocks: true, detail: `${period.label(f.openPeriod)} is still open (${plural(closedCount, 'month')} closed).`, href: 'accounts/month-end' },
-    { title: 'No document is left unposted', count: docs.length, blocks: true, detail: 'Post or discard them.', href: 'accounts/documents' },
+    { title: 'Months of 2026 still open', count: f.openPeriod <= '202612' ? 1 : 0, blocks: true, detail: `${period.label(f.openPeriod)} is still open (${plural(closedCount, 'month')} closed).`, href: 'accounts/month-end' },
+    { title: 'Documents not yet posted', count: docs.length, blocks: true, detail: 'Post or discard them.', href: 'accounts/documents' },
   ];
   if (isEmpty()) return pageHeader('Year-End, 2026', f.name) + `<div class="${CARD}">${empty('list', 'Nothing to Close', 'The year-end figures appear once the fund has postings.')}</div>`;
   return pageHeader('Year-End, 2026', `${f.name}: the year's surplus and the close of the year`, can('accounts.yearend', 'add') ? b('Close the Year', 'primary', 'disabled', 'lock') : '')
@@ -4610,7 +4636,7 @@ const acctText = (code) => {
 
 function viewFunds() {
   const rows = rowsOr(BOOK.funds).filter((f) => matches('funds', f.id, f.name)).map((f) => ({ ...f, id: f.id }));
-  return pageHeader('Funds', 'Each fund keeps its own books and open month', bIf('accounts.funds', 'add', 'Add Fund', 'primary', 'data-act="fund-add"', 'plus'))
+  return pageHeader('Funds', 'Each fund keeps its own books and open month', (isEmpty() ? '' : b('Print', 'blue', 'data-act="funds-print"', 'printer')) + bIf('accounts.funds', 'add', 'Add Fund', 'primary', 'data-act="fund-add"', 'plus'))
     + toolbar('funds', 'Search funds', rows.length, ['fund', 'funds'])
     + list('funds', {
       rows, act: 'fund-open', emptyIcon: 'database', emptyTitle: 'No Funds', emptyText: 'Add the first fund.',
@@ -4677,6 +4703,8 @@ Object.assign(PART_ACT, {
     toast('Rate added.');
   },
 });
+
+PART_ACT['funds-print'] = () => printList('Funds', [['Code', 'code'], ['Fund'], ['Open Month'], ['Member Accounts']], BOOK.funds.map((f) => [f.id, f.name, openMonth(f), f.contribution ? `Contributions ${f.contribution}` : `Loans ${f.loan}`]));
 
 /*
  * Members: the register, and one member's record with their accounts, contributions, loans, claims,
@@ -4785,7 +4813,7 @@ function memberStatement(m) {
   const c = isEmpty() ? null : statementChoice(m);
   if (!c) return `<div class="${CARD}">${empty('file-text', 'Nothing to State', 'This member has no posting yet.')}</div>`;
   const s = statement(BOOK, c.fund, m, c.from, c.to);
-  return filterRow(picker('stFund', c.accts.map((a) => [a.fund, `${BOOK.fund(a.fund).name} (${a.type})`]), c.fund, 'Fund', 'w-72') + picker('histFrom', monthOptions(), c.from, 'From', 'w-44') + picker('histTo', monthOptions(), c.to, 'To', 'w-44'),
+  return filterRow(picker('stFund', c.accts.map((a) => [a.fund, `${BOOK.fund(a.fund).name} (${a.type})`]), c.fund, 'Fund', 'w-72') + picker('histFrom', monthOptions(), c.from, 'From', 'w-52') + picker('histTo', monthOptions(), c.to, 'To', 'w-52'),
     b('Print Statement', 'blue', `data-act="statement-print" data-id="${m.id}"`, 'printer'))
     + tiles([tile('Brought Forward', sided(s.opening), { icon: 'arrow-left', tone: 'blue' }), tile(s.type === 'loan' ? 'Balance Owed' : 'Balance Held', sided(s.closing), { icon: 'database', tone: 'primary', sub: `At the end of ${period.label(c.to)}` })], 'grid-cols-2')
     + lineTable({
@@ -4986,7 +5014,7 @@ function viewMonthly() {
   const tab = tabNow('conTab', tabs);
   const rows = all.filter((r) => (tab === 'all' || r.status === tab) && matches('contrib', r.member.svc, memberFull(r.member))).map((r) => ({ ...r, id: String(r.member.id) }));
   const taken = all.filter((r) => r.status !== 'not-taken');
-  const actions = bIf('contributions.monthly', 'add', 'Upload Amounts', 'outline', 'data-act="contrib-upload"', 'upload') + (all.length ? b('Print Discrepancies', 'blue', `data-act="disc-print" data-period="${p}"`, 'printer') : '');
+  const actions = bIf('contributions.monthly', 'add', 'Upload Amounts', 'outline', 'data-act="contrib-upload"', 'upload') + (all.length ? b('Print List', 'outline', `data-act="month-print" data-period="${p}"`, 'printer') + b('Print Discrepancies', 'blue', `data-act="disc-print" data-period="${p}"`, 'printer') : '');
   return pageHeader('Monthly Contributions', `${f.name}: what each member should give and what payroll brought`, actions)
     + filterRow(picker('conMonth', monthOptions([...MONTHS].reverse()), p, 'Month'))
     + (all.length ? tiles([
@@ -5104,6 +5132,16 @@ Object.assign(PART_ACT, {
   'rates-reject': (el) => { const s = BOOK.rates.find((r) => r.id === Number(el.dataset.id)); askReason('Reject Amounts', 'The amounts in force stay.', 'Reject', (reason) => { Object.assign(s, { status: 'rejected', reason }); changed('Amounts rejected.', 'info'); }); },
   'rates-print': (el) => showPdf('Contribution Rates', ...rateListData(BOOK.rates.find((r) => r.id === Number(el.dataset.id)))),
 });
+
+// everyone's month on paper, as the screen has it
+PART_ACT['month-print'] = (el) => {
+  const f = fundNow();
+  const { rows } = contributionMonth(BOOK, f.id, el.dataset.period);
+  const text = { matched: 'Matched', short: 'Short', over: 'Over', missing: 'Missing', 'not-taken': 'Not Taken Yet' };
+  printList('Monthly Contributions', [['Service No', 'code'], ['Name'], ['Rank'], ['Expected', 'num'], ['Received', 'num'], ['Status']],
+    rows.map((r) => [r.member.svc, memberName(r.member), r.member.rank, amount(r.expected), r.status === 'not-taken' ? '-' : amount(r.received) || '0.00', text[r.status]]),
+    [{ label: 'Fund', value: f.name }, { label: 'Month', value: period.label(el.dataset.period) }]);
+};
 
 /*
  * The payroll link. Payroll publishes a month for each class; the ledger reads it (never writes to payroll),

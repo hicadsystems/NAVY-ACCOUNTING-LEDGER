@@ -48,8 +48,8 @@ function viewYearEnd() {
   const all = balances(BOOK, f.id);
   const list_ = (first) => Object.entries(all).filter(([a, v]) => a[0] === first && v !== 0n).sort().map(([a, v]) => [BOOK.acctName(a), naira(first === '4' ? -v : v)]);
   const checks = [
-    { title: 'Every month of 2026 is closed', count: f.openPeriod <= '202612' ? 1 : 0, blocks: true, detail: `${period.label(f.openPeriod)} is still open (${plural(closedCount, 'month')} closed).`, href: 'accounts/month-end' },
-    { title: 'No document is left unposted', count: docs.length, blocks: true, detail: 'Post or discard them.', href: 'accounts/documents' },
+    { title: 'Months of 2026 still open', count: f.openPeriod <= '202612' ? 1 : 0, blocks: true, detail: `${period.label(f.openPeriod)} is still open (${plural(closedCount, 'month')} closed).`, href: 'accounts/month-end' },
+    { title: 'Documents not yet posted', count: docs.length, blocks: true, detail: 'Post or discard them.', href: 'accounts/documents' },
   ];
   if (isEmpty()) return pageHeader('Year-End, 2026', f.name) + `<div class="${CARD}">${empty('list', 'Nothing to Close', 'The year-end figures appear once the fund has postings.')}</div>`;
   return pageHeader('Year-End, 2026', `${f.name}: the year's surplus and the close of the year`, can('accounts.yearend', 'add') ? b('Close the Year', 'primary', 'disabled', 'lock') : '')

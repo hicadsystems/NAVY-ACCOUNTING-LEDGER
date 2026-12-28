@@ -51,7 +51,7 @@ const inTabs = (key, tabs) => {
 const TILE_TONE = { brand: 'from-brand-fill to-brand-deep', blue: 'from-secondary to-secondary-hover', primary: 'from-primary to-primary-hover', red: 'from-destructive to-destructive-hover' };
 const tile = (label, value, { icon = 'database', tone = 'brand', sub = '', href = '' } = {}) => {
   const inner = `<div class="flex items-start gap-3"><div class="min-w-0 flex-1"><div class="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">${esc(label)}</div>
-      <div class="mt-1 break-words text-2xl font-bold tabular-nums tracking-tight">${esc(value)}</div>${sub ? `<div class="mt-0.5 text-xs text-muted-foreground">${esc(sub)}</div>` : ''}</div>
+      <div class="mt-1 break-words text-2xl font-bold tabular-nums tracking-tight">${esc(value).replace(/ (Dr|Cr)$/, '&nbsp;<span class="text-sm font-semibold text-muted-foreground">$1</span>')}</div>${sub ? `<div class="mt-0.5 text-xs text-muted-foreground">${esc(sub)}</div>` : ''}</div>
       <span class="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-gradient-to-br ${TILE_TONE[tone]} text-on-fill shadow-md">${ic(icon, 'icon h-5 w-5')}</span></div>`;
   return href ? `<a href="#${href}" class="${CARD} relative block overflow-hidden p-4 transition hover:shadow-pop">${inner}</a>` : `<div class="${CARD} relative overflow-hidden p-4">${inner}</div>`;
 };
@@ -193,6 +193,14 @@ function showPdf(title, template, data) {
   });
   const frame = document.getElementById('pdf-frame');
   frame.srcdoc = PRINT.html(template, { generatedBy: ME.fullName, generatedAt: `${TODAY}T09:30:00Z`, orientation: 'portrait', ...data }, frame.clientWidth - 4);
+}
+
+// a list on a screen, printed with the app's own list template; columns [label, kind], rows as text in that order
+function printList(title, columns, rows, facts = []) {
+  showPdf(title, 'static-table-list', {
+    title: title.toUpperCase(), orientation: 'portrait', subtitle: `${plural(rows.length, 'entry', 'entries')}  |  Printed ${printedOn}`, facts,
+    table: { columns: [{ label: 'No', kind: 'index', w: '6%' }, ...columns.map(([label, kind], j) => ({ label, key: `c${j}`, kind: kind || 'text', nowrap: kind === 'num' }))], rows: rows.map((r) => Object.fromEntries(r.map((v, j) => [`c${j}`, v]))) },
+  });
 }
 
 // ---- the small forms of an upload: choose a file, see what is in it, load all or nothing ----------------

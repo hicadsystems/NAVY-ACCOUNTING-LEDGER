@@ -11,7 +11,7 @@ const acctText = (code) => {
 
 function viewFunds() {
   const rows = rowsOr(BOOK.funds).filter((f) => matches('funds', f.id, f.name)).map((f) => ({ ...f, id: f.id }));
-  return pageHeader('Funds', 'Each fund keeps its own books and open month', bIf('accounts.funds', 'add', 'Add Fund', 'primary', 'data-act="fund-add"', 'plus'))
+  return pageHeader('Funds', 'Each fund keeps its own books and open month', (isEmpty() ? '' : b('Print', 'blue', 'data-act="funds-print"', 'printer')) + bIf('accounts.funds', 'add', 'Add Fund', 'primary', 'data-act="fund-add"', 'plus'))
     + toolbar('funds', 'Search funds', rows.length, ['fund', 'funds'])
     + list('funds', {
       rows, act: 'fund-open', emptyIcon: 'database', emptyTitle: 'No Funds', emptyText: 'Add the first fund.',
@@ -78,3 +78,5 @@ Object.assign(PART_ACT, {
     toast('Rate added.');
   },
 });
+
+PART_ACT['funds-print'] = () => printList('Funds', [['Code', 'code'], ['Fund'], ['Open Month'], ['Member Accounts']], BOOK.funds.map((f) => [f.id, f.name, openMonth(f), f.contribution ? `Contributions ${f.contribution}` : `Loans ${f.loan}`]));

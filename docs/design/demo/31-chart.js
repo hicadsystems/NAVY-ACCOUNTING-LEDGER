@@ -14,7 +14,8 @@ function viewChart() {
   const tab = tabNow('chartTab', CHART_TABS);
   const all = balances(BOOK, f.id);
   const add = { accounts: ['Add Account', 'account-add'], mains: ['Add Main Account', 'main-add'], lines: ['Add Line', 'bsline-add'] }[tab];
-  const head = pageHeader('Chart of Accounts', `One chart for every fund; balances are ${f.name}'s`, add ? bIf('accounts.chart', 'add', add[0], 'primary', `data-act="${add[1]}"`, 'plus') : '') + inTabs('chartTab', CHART_TABS);
+  const actions = (isEmpty() ? '' : b('Print', 'blue', `data-act="chart-print" data-tab="${tab}"`, 'printer')) + (add ? bIf('accounts.chart', 'add', add[0], 'primary', `data-act="${add[1]}"`, 'plus') : '');
+  const head = pageHeader('Chart of Accounts', `One chart for every fund; balances are ${f.name}'s`, actions) + inTabs('chartTab', CHART_TABS);
   if (tab === 'accounts') {
     const rows = rowsOr(BOOK.accounts).filter((a) => matches('chart', a.code, a.name)).map((a) => ({ ...a, id: a.code })).sort((x, y) => x.code.localeCompare(y.code));
     return head + toolbar('chart', 'Search code or name', rows.length, ['account', 'accounts']) + list('chart', {
@@ -170,3 +171,20 @@ Object.assign(PART_ACT, {
     ask('Delete Balance Sheet Line', `<p>Delete ${esc(l.code)} ${esc(l.name)}?</p>`, 'Delete', () => { BOOK.bsLines.splice(BOOK.bsLines.indexOf(l), 1); changed(`${l.code} deleted.`); }, { variant: 'danger', icon: 'trash-2' });
   },
 });
+
+// the list of the tab in view, on paper
+function chartPrint(tab) {
+  const f = fundNow();
+  const all = balances(BOOK, f.id);
+  const facts = [{ label: 'Fund', value: f.name }, { label: 'Balances', value: 'To date' }];
+  const balance = ['Balance', 'num'];
+  if (tab === 'accounts') printList('Chart of Accounts', [['Code', 'code'], ['Account'], ['Class'], balance], [...BOOK.accounts].sort((x, y) => x.code.localeCompare(y.code)).map((a) => [a.code, a.name, BOOK.classOf(a.code), sided(all[a.code] || 0n)]), facts);
+  if (tab === 'mains') printList('Main Accounts', [['Code', 'code'], ['Main Account'], ['Class'], ['Kind'], balance], BOOK.mains.map((m) => [m.code, m.name, BOOK.classOf(m.code), m.kind, sided(totalUnder(all, m.code))]), facts);
+  if (tab === 'lines') printList('Balance Sheet Lines', [['Code', 'code'], ['Line'], ['Main Accounts'], balance], BOOK.bsLines.map((l) => { const under = BOOK.mains.filter((m) => m.line === l.code); return [l.code, l.name, under.map((m) => m.code).join(', ') || '-', sided(sum(under, (m) => totalUnder(all, m.code)))]; }), facts);
+  if (tab === 'members') {
+    const control = f.contribution || f.loan;
+    const rows = BOOK.members.map((m) => [m, BOOK.memberAcct(control, m.id)]).filter(([, acct]) => all[acct] !== undefined);
+    printList('Member Accounts', [['Account', 'code'], ['Member'], ['Rank'], balance], rows.map(([m, acct]) => [`${control}-${m.svc}`, memberName(m), rankName(m.rank), sided(all[acct])]), facts);
+  }
+}
+PART_ACT['chart-print'] = (el) => chartPrint(el.dataset.tab);

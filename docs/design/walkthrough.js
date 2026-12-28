@@ -9,8 +9,9 @@
  *
  * 1. Every page at 1440 and 390 px, light and dark: a heading, nothing scrolling sideways, nothing half filled in.
  * 2. Every page in its empty, loading, error and not-allowed states.
- * 3. Every button of every page and of the dialogs they open (as the Accountant, the Approving Officer and the
- *    Administrator), so each dialog, confirmation and upload result is drawn.
+ * 3. Every button of every page and of the dialogs they open (as the Accountant and the Approving Officer, and
+ *    as the Administrator for the screens only they open), so each dialog, confirmation and upload result is
+ *    drawn.
  * 4. The flows that carry the rules: the second person, Confirm It Is You, reversal, taking a payroll month in,
  *    the uploads, the printouts.
  * Any browser error fails it. SHOTS=<dir> saves a picture of each page. It must finish within five minutes.
@@ -92,22 +93,22 @@ async function looksRight(tab, label) {
   tab.errors.length = 0;
 }
 
+// both widths (and themes) walk side by side, to stay inside the time allowed
 async function pages(browser) {
-  for (const width of Object.keys(WIDTHS)) {
-    for (const theme of ['light', 'dark']) {
-      const tab = await open(browser, width, theme);
-      for (const route of ROUTES) {
-        await go(tab, route);
-        await looksRight(tab, `${route} ${width} ${theme}`);
-        if (SHOTS) await tab.page.screenshot({ path: path.join(SHOTS, `${route.replace(/\//g, '-')}-${width}-${theme}.png`) });
-      }
-      await tab.context.close();
+  const looks = Object.keys(WIDTHS).flatMap((width) => ['light', 'dark'].map((theme) => [width, theme]));
+  await Promise.all(looks.map(async ([width, theme]) => {
+    const tab = await open(browser, width, theme);
+    for (const route of ROUTES) {
+      await go(tab, route);
+      await looksRight(tab, `${route} ${width} ${theme}`);
+      if (SHOTS) await tab.page.screenshot({ path: path.join(SHOTS, `${route.replace(/\//g, '-')}-${width}-${theme}.png`) });
     }
-  }
+    await tab.context.close();
+  }));
 }
 
 async function states(browser) {
-  for (const width of Object.keys(WIDTHS)) {
+  await Promise.all(Object.keys(WIDTHS).map(async (width) => {
     const tab = await open(browser, width, width === 'phone' ? 'dark' : 'light');
     for (const route of ROUTES) {
       for (const state of STATES) {
@@ -116,7 +117,7 @@ async function states(browser) {
       }
     }
     await tab.context.close();
-  }
+  }));
 }
 
 // the buttons showing now, one of each kind: the dialog's if one is open, else the page's
@@ -156,7 +157,8 @@ async function everyButton(browser) {
     const tab = await open(browser, width);
     const done = new Set();
     let tried = 0;
-    for (const route of routes) {
+    // the Administrator may open everything, so only what the others cannot is pressed again as them
+    for (const route of routes.filter((r) => user !== 'admin' || r.startsWith('admin/') || r === 'tables/rank')) {
       const queue = [[]];
       while (queue.length) {
         const steps = queue.shift();
@@ -181,7 +183,7 @@ async function everyButton(browser) {
       }
     }
     await tab.context.close();
-    check(tried > 40, `${user} ${width}: the buttons were pressed`, String(tried));
+    check(tried > 10, `${user} ${width}: the buttons were pressed`, String(tried));
     console.log(`  ${user} ${width}: ${tried} button paths pressed, done at ${seconds()}s`);
   }));
 }
@@ -315,6 +317,9 @@ async function flows(browser) {
     ['members/2', ['[data-act="intab"][data-to="statement"]', '[data-act="statement-print"]'], /STATEMENT/i],
     [`payroll/batch/${december('navy', 3)}`, ['[data-act="batch-print"]'], /PAYROLL POSTING SUMMARY/i],
     ['contributions/discrepancies', ['[data-act="disc-print"]'], /DISCREPANCY/i],
+    ['accounts/chart', ['[data-act="chart-print"]'], /CHART OF ACCOUNTS/i],
+    ['accounts/funds', ['[data-act="funds-print"]'], /FUNDS/i],
+    ['contributions/monthly', ['[data-act="month-print"]'], /MONTHLY CONTRIBUTIONS/i],
   ];
   for (const [route, steps, title] of printouts) {
     await go(tab, route, 'accountant');

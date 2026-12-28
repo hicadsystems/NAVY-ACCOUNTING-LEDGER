@@ -105,7 +105,7 @@ function memberStatement(m) {
   const c = isEmpty() ? null : statementChoice(m);
   if (!c) return `<div class="${CARD}">${empty('file-text', 'Nothing to State', 'This member has no posting yet.')}</div>`;
   const s = statement(BOOK, c.fund, m, c.from, c.to);
-  return filterRow(picker('stFund', c.accts.map((a) => [a.fund, `${BOOK.fund(a.fund).name} (${a.type})`]), c.fund, 'Fund', 'w-72') + picker('histFrom', monthOptions(), c.from, 'From', 'w-44') + picker('histTo', monthOptions(), c.to, 'To', 'w-44'),
+  return filterRow(picker('stFund', c.accts.map((a) => [a.fund, `${BOOK.fund(a.fund).name} (${a.type})`]), c.fund, 'Fund', 'w-72') + picker('histFrom', monthOptions(), c.from, 'From', 'w-52') + picker('histTo', monthOptions(), c.to, 'To', 'w-52'),
     b('Print Statement', 'blue', `data-act="statement-print" data-id="${m.id}"`, 'printer'))
     + tiles([tile('Brought Forward', sided(s.opening), { icon: 'arrow-left', tone: 'blue' }), tile(s.type === 'loan' ? 'Balance Owed' : 'Balance Held', sided(s.closing), { icon: 'database', tone: 'primary', sub: `At the end of ${period.label(c.to)}` })], 'grid-cols-2')
     + lineTable({

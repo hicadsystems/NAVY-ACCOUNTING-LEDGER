@@ -5,27 +5,43 @@ shows the same screens with made-up data and no server.
 
 | File | What it is |
 |---|---|
-| `demo-src.html` | The demo's source |
-| `build-demo.js` | Builds `demo.html`: the app's compiled Tailwind, icon sprite, crests and dropdowns, inlined |
+| `demo-src.html` | The demo's shell: sign in, menu, tabs, dialogs, Static Tables, System Administration |
+| `demo/` | The rest of the demo. Files numbered below 10 are its made-up data and sums; the others are screens |
+| `build-demo.js` | Builds `demo.html`: the app's compiled Tailwind, icon sprite, crests, dropdowns, money and period helpers and printout templates, inlined |
 | `demo.html` | The built demo: one file that opens from disk. Do not edit it by hand |
 | `components.md` | The component kit in `public/js/ui/` |
-| `printouts/` | Sample data and a script to render the PDF printouts |
+| `printouts/` | Templates still being designed, sample data, rendered PDFs and the scripts that make them |
+| `check-data.js` | Proves the demo's figures agree with each other: `node docs/design/check-data.js` |
+| `walkthrough.js` | Opens every page, state and button of the demo; see below |
 
 ## The layout demo
 
 `npm run demo:build`, then open `docs/design/demo.html` in a browser. Rebuild it after changing the
 demo's source, `public/css/input.css`, `tailwind.config.js`, the icon sprite or `choices.js`.
 
-Any user name and password sign in. The lock screen's password is `Ledger@123`. It locks after 15 idle
-minutes; `demo.html?idle=20` locks after 20 seconds. "Phone Preview" (top bar) shows the current page at
-390 px. Nothing is saved.
+The user name picks who you are (`admin`, `accountant`, `approver`, `auditor`, `loans`, `school`) and any
+password signs in. The lock screen's password is `Ledger@123`. It locks after 15 idle minutes;
+`demo.html?idle=20` locks after 20 seconds. "Phone Preview" (top bar) shows the current page at 390 px.
+"Demo Controls" changes who is signed in, and shows every page empty, loading, failed or refused. The
+address also takes `?user=approver`, `?fund=DPF` and `?state=empty`. Nothing is saved; reloading puts the
+made-up books back.
 
-It has: Sign In and Forgot Password, the lock, the shell, the Dashboard's empty state, the four Static
-Tables, Manage Users, Manage Roles, Manage Password, Audit Trail, Settings, Change Password, Search and
-the phone layout of each. The User Guide is not in it (the app's own guide is at `#guide`), and its
-"Print List" only says that the server makes the PDF.
+It has: Sign In, the lock, the shell and the Dashboard; Accounts (documents, chart, account history, trial
+balance, opening balances, month-end, year-end, funds); Members; Contributions; the Payroll link; the
+Static Tables; System Administration. Loans, Claims, NAVIP, Investments, School and Reports are in the menu
+as coming. The User Guide is not in it (the app's own guide is at `#guide`).
 
-When a screen changes in the app, or a module is added, change the demo with it.
+A screen that designs a step whose rule is not yet known says "Waiting for an answer" on it. The list is in
+`docs/reports/WP2A.md`.
+
+When a screen changes in the app, or a module is added, change the demo with it. Then:
+
+    npm run demo:build
+    node docs/design/check-data.js
+    NODE_PATH=$(npm root -g) node docs/design/walkthrough.js
+
+The walkthrough uses the Playwright installed on the machine and takes about four minutes (the limit is
+five). `SHOTS=<dir>` saves a picture of every page at both widths, light and dark.
 
 ## Layouts
 
@@ -83,3 +99,9 @@ To see one without the database or the app:
 It fills each `printouts/<name>.sample.json` into the template of the same name and prints where the PDF
 went (the system's temp folder, or `PRINTOUTS_OUT`). A new printout gets its template in
 `src/templates/printouts/` and a sample here.
+
+While a printout is only designed, its template stays in `docs/design/printouts/`; the package that builds
+the screen moves it to `src/templates/printouts/`. The samples of those are written from the demo's books:
+
+    node docs/design/printouts/make-samples.js
+    PRINTOUTS_OUT=docs/design/printouts/pdf npm run printouts:render

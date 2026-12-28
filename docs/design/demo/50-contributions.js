@@ -15,7 +15,7 @@ function viewMonthly() {
   const tab = tabNow('conTab', tabs);
   const rows = all.filter((r) => (tab === 'all' || r.status === tab) && matches('contrib', r.member.svc, memberFull(r.member))).map((r) => ({ ...r, id: String(r.member.id) }));
   const taken = all.filter((r) => r.status !== 'not-taken');
-  const actions = bIf('contributions.monthly', 'add', 'Upload Amounts', 'outline', 'data-act="contrib-upload"', 'upload') + (all.length ? b('Print Discrepancies', 'blue', `data-act="disc-print" data-period="${p}"`, 'printer') : '');
+  const actions = bIf('contributions.monthly', 'add', 'Upload Amounts', 'outline', 'data-act="contrib-upload"', 'upload') + (all.length ? b('Print List', 'outline', `data-act="month-print" data-period="${p}"`, 'printer') + b('Print Discrepancies', 'blue', `data-act="disc-print" data-period="${p}"`, 'printer') : '');
   return pageHeader('Monthly Contributions', `${f.name}: what each member should give and what payroll brought`, actions)
     + filterRow(picker('conMonth', monthOptions([...MONTHS].reverse()), p, 'Month'))
     + (all.length ? tiles([
@@ -133,3 +133,13 @@ Object.assign(PART_ACT, {
   'rates-reject': (el) => { const s = BOOK.rates.find((r) => r.id === Number(el.dataset.id)); askReason('Reject Amounts', 'The amounts in force stay.', 'Reject', (reason) => { Object.assign(s, { status: 'rejected', reason }); changed('Amounts rejected.', 'info'); }); },
   'rates-print': (el) => showPdf('Contribution Rates', ...rateListData(BOOK.rates.find((r) => r.id === Number(el.dataset.id)))),
 });
+
+// everyone's month on paper, as the screen has it
+PART_ACT['month-print'] = (el) => {
+  const f = fundNow();
+  const { rows } = contributionMonth(BOOK, f.id, el.dataset.period);
+  const text = { matched: 'Matched', short: 'Short', over: 'Over', missing: 'Missing', 'not-taken': 'Not Taken Yet' };
+  printList('Monthly Contributions', [['Service No', 'code'], ['Name'], ['Rank'], ['Expected', 'num'], ['Received', 'num'], ['Status']],
+    rows.map((r) => [r.member.svc, memberName(r.member), r.member.rank, amount(r.expected), r.status === 'not-taken' ? '-' : amount(r.received) || '0.00', text[r.status]]),
+    [{ label: 'Fund', value: f.name }, { label: 'Month', value: period.label(el.dataset.period) }]);
+};

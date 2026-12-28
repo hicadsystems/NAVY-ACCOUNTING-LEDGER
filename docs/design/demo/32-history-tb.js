@@ -11,7 +11,7 @@ function viewHistory() {
   const [from, to] = defaultRange();
   const h = history(BOOK, f.id, acct, from, to);
   const controls = `<div class="w-80 min-w-0 phone:w-full"><label class="${LABEL}">Account</label>${searchSelect('hist-acct', 'account', acct, { then: 'hist-account' })}</div>`
-    + picker('histFrom', monthOptions(), from, 'From', 'w-44') + picker('histTo', monthOptions(), to, 'To', 'w-44');
+    + picker('histFrom', monthOptions(), from, 'From', 'w-52') + picker('histTo', monthOptions(), to, 'To', 'w-52');
   const rows = rowsOr(h.rows).map((r, i) => ({ ...r, id: `${r.doc.id}`, key: i }));
   const movement = rows.length ? tiles([
     tile('Brought Forward', sided(h.opening), { icon: 'arrow-left', tone: 'blue' }),
@@ -48,7 +48,7 @@ function viewTrial() {
   const credit = sum(rows, (r) => r.credit);
   const totals = rows.length ? `<div class="${CARD} mb-4 grid grid-cols-3 gap-4 p-4 phone:grid-cols-1 phone:gap-2">${[['Total Debit', naira(debit)], ['Total Credit', naira(credit)]].map(([k, v]) => `<div class="min-w-0"><div class="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">${k}</div><div class="break-words text-xl font-bold tabular-nums">${v}</div></div>`).join('')}
     <div class="flex items-center">${mode === 'one' ? pill('One main account only', 'neutral') : debit === credit ? pill('Debit and Credit Agree', 'success') : pill(`Differ by ${naira(debit - credit)}`, 'error')}</div></div>` : '';
-  return pageHeader('Trial Balance', `${f.name} at the end of ${period.label(upTo)}`, rows.length ? b('Print', 'blue', 'data-act="trial-print"', 'printer') : '')
+  return pageHeader('Trial Balance', `${f.name} at the end of ${period.label(upTo)}`, rows.length ? b('Download Excel', 'outline', 'data-act="download" data-what="the trial balance as an Excel file"', 'download') + b('Print', 'blue', 'data-act="trial-print"', 'printer') : '')
     + filterRow(controls) + totals
     + list('trial', {
       rows,

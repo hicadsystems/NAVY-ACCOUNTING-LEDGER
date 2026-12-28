@@ -50,7 +50,9 @@ async function shot(page, name) {
 
 async function open(browser, { viewport, theme }) {
   const phone = viewport.width < 700;
-  const context = await browser.newContext({ viewport, colorScheme: theme, deviceScaleFactor: 1, isMobile: phone, hasTouch: phone, acceptDownloads: true });
+  // no service worker: the installable walkthrough, run at the same time, moves a file's time and every open page
+  // of this checkout would offer the new version over a dialog's buttons
+  const context = await browser.newContext({ viewport, colorScheme: theme, deviceScaleFactor: 1, isMobile: phone, hasTouch: phone, acceptDownloads: true, serviceWorkers: 'block' });
   const errors = [];
   const expected = new Set(); // no refusal is provoked through the screens: every browser error counts
   context.on('page', (p) => watch(p));

@@ -56,7 +56,9 @@ async function shot(page, name) {
 
 /** A browser context in one layout and theme, collecting browser errors. */
 async function open(browser, { viewport, theme, base = BASE }) {
-  const context = await browser.newContext({ viewport, colorScheme: theme, deviceScaleFactor: 1, isMobile: viewport.width < 700, hasTouch: viewport.width < 700 });
+  // no service worker: the installable walkthrough, run at the same time, moves a file's time and every open page
+  // of this checkout would offer the new version over a dialog's buttons
+  const context = await browser.newContext({ viewport, colorScheme: theme, deviceScaleFactor: 1, isMobile: viewport.width < 700, hasTouch: viewport.width < 700, serviceWorkers: 'block' });
   const errors = [];
   // responses the walk-through provokes on purpose (403, 423, a wrong password)
   const expected = new Set([403, 422, 423]);

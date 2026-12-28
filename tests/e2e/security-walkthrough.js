@@ -453,7 +453,9 @@ async function codeFromMail(address) {
 
 async function open(browser, { viewport, theme }) {
   const phone = viewport.width < 700;
-  const context = await browser.newContext({ viewport, colorScheme: theme, isMobile: phone, hasTouch: phone });
+  // no service worker: the installable walkthrough, run at the same time, moves a file's time and every open page
+  // of this checkout would offer the new version over a dialog's buttons
+  const context = await browser.newContext({ viewport, colorScheme: theme, isMobile: phone, hasTouch: phone, serviceWorkers: 'block' });
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));

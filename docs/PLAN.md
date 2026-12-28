@@ -168,7 +168,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP2A | On `main`, 28/12/2026, approved by the owner |
 | WP1P | On `main`, 28/12/2026. The linked member's panel and photo come with WP5 (`src/shared/account-photo.js`) |
 | WP2B | On `main`, 28/12/2026; approved by the owner. The formulas marked "Waiting for an answer" go to the accounts office |
-| WP4 | Running from 28/12/2026; it finishes when the database script has come |
+| WP4 | On `main`, 28/12/2026. Year-end (A5) and the real funds and chart wait for the database script; working choices A1 to A4 wait to be confirmed |
 | WP3 | Running from 28/12/2026 |
 | WP5 to WP13 | Waiting |
 

@@ -1,0 +1,90 @@
+{
+  "accounts-approve-document": {
+    "spec": "5a7afdaad10e92ed",
+    "source": "2565af2d613b1a26",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "accounts-chart-list": {
+    "spec": "0ddb8110f3ad5b6f",
+    "source": "314134a87e26b184",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "accounts-documents-list": {
+    "spec": "bb3f10812b07bbd1",
+    "source": "2565af2d613b1a26",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "accounts-fund-record": {
+    "spec": "6d3e3e173a98d6a3",
+    "source": "cd933c7fa644cb06",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "accounts-history-page": {
+    "spec": "6274326fb4a74eda",
+    "source": "2734d56c1da7a2ca",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "accounts-month-end-page": {
+    "spec": "c402637d66436534",
+    "source": "76bb3e887edb2018",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "accounts-opening-page": {
+    "spec": "17abc6dd2783c7ec",
+    "source": "bf1afb7e7dbe63d4",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "accounts-payment-form": {
+    "spec": "566812fde195cfdb",
+    "source": "2565af2d613b1a26",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "accounts-reverse-document": {
+    "spec": "d116e57a0b0dcd0f",
+    "source": "2565af2d613b1a26",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "accounts-trial-page": {
+    "spec": "7c893e5a0679a90a",
+    "source": "36300b88b0ff3d11",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "accounts-year-end-page": {
+    "spec": "c1eec86e4ac6cfa2",
+    "source": "7ff93fbf60c5722b",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  }
+}

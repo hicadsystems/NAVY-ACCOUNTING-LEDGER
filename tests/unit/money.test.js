@@ -122,3 +122,9 @@ test('the screen helper writes the same amounts as the server', async () => {
   assert.throws(() => formatMoney('1.234'), TypeError);
   assert.throws(() => formatMoney('1e3'), TypeError);
 });
+
+test('a balance is read as an amount and its side, and nil has none', () => {
+  assert.equal(money.sided(125050n), '1,250.50 Dr');
+  assert.equal(money.sided(-125050n), '1,250.50 Cr');
+  assert.equal(money.sided(0n), '0.00');
+});

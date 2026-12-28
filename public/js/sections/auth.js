@@ -1,7 +1,7 @@
 /*
  * Sign In (auth.login, public/index.html): signs in, then opens the app, one step at a time:
  *
- *   signin     user name and password (Forgot password? beside the password)
+ *   signin     user name, password and the fund to work in (Forgot password? beside the password)
  *   2fa        Two-Step Check: the 6-digit code from the authenticator app, or a recovery code
  *   password   a new or reset account, step 1: the one-time password, a new one with its rules ticking, again
  *   enrol      step 2: the QR picture, the key as text with Copy, the first code
@@ -117,6 +117,24 @@ document.querySelectorAll('[data-password-toggle]').forEach((btn) => {
   });
 });
 
+// ---- the fund to work in ----
+
+const fundSelect = $('login-fund');
+
+/** The last fund worked in is what the server opens when none is chosen, so that is the first choice offered. */
+async function fillFunds() {
+  try {
+    const { data } = await api.get('/api/auth/funds', { skipAuthRedirect: true });
+    if (!data.length) return;
+    const options = [{ id: '', name: 'The Fund I Last Worked In' }, ...data];
+    fundSelect.replaceChildren(...options.map((f) => h('option', { value: String(f.id), text: f.name, className: 'bg-background text-foreground' })));
+    $('login-fund-row').classList.remove('hidden');
+  } catch (_) {
+    // sign-in works without it: the fund last worked in opens
+  }
+}
+fillFunds();
+
 // ---- sign in ----
 
 form.addEventListener('submit', async (e) => {
@@ -135,7 +153,7 @@ form.addEventListener('submit', async (e) => {
   submitText.textContent = 'Signing In';
 
   try {
-    const { data } = await api.post('/api/auth/login', { username, password }, { skipAuthRedirect: true });
+    const { data } = await api.post('/api/auth/login', { username, password, fundId: fundSelect.value || undefined }, { skipAuthRedirect: true });
     passwordInput.value = '';
     if (data.step === '2fa') showCodeStep(data.who);
     else await nextStep(data.step);

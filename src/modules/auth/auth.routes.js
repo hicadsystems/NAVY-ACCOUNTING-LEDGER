@@ -70,7 +70,7 @@ async function throttledFor(req, wrongCodes, work) {
 router.post('/login', publicLimit, asyncHandler(async (req, res) => {
   const username = String(req.body?.username || '').trim().toLowerCase().slice(0, 50);
   const result = await throttle.serial(`sign-in:${username}`, () => throttled(req, ['INVALID_CREDENTIALS'], () => authService.login(
-    { username: req.body?.username, password: req.body?.password },
+    { username: req.body?.username, password: req.body?.password, fundId: req.body?.fundId },
     meta(req)
   )));
   noStore(res);
@@ -135,7 +135,17 @@ router.get('/status', (req, res, next) => {
 });
 
 router.get('/me', requireAuth.allowLocked, asyncHandler(async (req, res) => {
-  res.json({ data: authService.describeSession(req.user) });
+  res.json({ data: { ...authService.describeSession(req.user), funds: await authService.listFunds() } });
+}));
+
+// The funds to choose from on the sign-in page: ids and names, nothing else
+router.get('/funds', publicLimit, asyncHandler(async (_req, res) => {
+  res.json({ data: (await authService.listFunds()).map(({ id, name }) => ({ id, name })) });
+}));
+
+// The fund the session works in (the top bar)
+router.put('/fund', requireAuth, asyncHandler(async (req, res) => {
+  res.json({ data: { fund: await authService.changeFund(req.user, req.actor, req.body?.fundId) } });
 }));
 
 // Keeps an active session open while the person works without calling the server.

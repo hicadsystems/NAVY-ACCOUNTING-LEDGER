@@ -6,6 +6,10 @@
  *   423 SESSION_LOCKED        the lock screen (shell/lock.js)
  *   403 REAUTH_REQUIRED       the Confirm It Is You dialog (shell/confirm-identity.js), then the request once more
  *   403 …_REQUIRED (set-up)   back to the sign-in page, which shows the step still to do
+ *   409 FUND_CHANGED          the person changed fund in another tab: shell/fund.js loads the page again
+ *
+ * setPageFund(id): the fund the screens are drawn for. Every request carries it (X-Fund), so that the server can refuse
+ * one drawn for a fund the session has left. It never chooses the fund: the session does.
  */
 const REQUEST_HEADER = { 'X-Requested-With': 'navy-ledger' };
 const SETUP_CODES = ['PASSWORD_CHANGE_REQUIRED', 'TWO_FACTOR_SETUP_REQUIRED'];
@@ -18,6 +22,15 @@ export function setLockedHandler(fn) {
 function reportLocked(payload) {
   if (lockedHandler) lockedHandler((payload && payload.error && payload.error.fields && payload.error.fields.reason) || 'idle');
 }
+
+let pageFund = null;
+let fundChangedHandler = null;
+export function setPageFund(id) { pageFund = id || null; }
+export function setFundChangedHandler(fn) { fundChangedHandler = fn; }
+const headersNow = () => (pageFund ? { ...REQUEST_HEADER, 'X-Fund': String(pageFund) } : REQUEST_HEADER);
+const reportFund = (payload) => {
+  if (payload?.error?.code === 'FUND_CHANGED' && fundChangedHandler) fundChangedHandler(payload.error.message);
+};
 
 /** What a person reads when the network or the server cannot be reached (a fetch TypeError, not an HTTP error). */
 export const UNREACHABLE_MESSAGE = 'NAVY ACCOUNTING LEDGER cannot reach the server. Check your connection and try again.';
@@ -48,7 +61,7 @@ function onSignInPage() {
 
 async function request(url, options = {}) {
   const { method = 'GET', body = undefined, isFormData = false, skipAuthRedirect = false, signal = undefined, confirmed = false } = options;
-  const headers = { ...REQUEST_HEADER, ...(body !== undefined && !isFormData ? { 'Content-Type': 'application/json' } : {}) };
+  const headers = { ...headersNow(), ...(body !== undefined && !isFormData ? { 'Content-Type': 'application/json' } : {}) };
 
   const response = await send(url, {
     method,
@@ -64,6 +77,7 @@ async function request(url, options = {}) {
   const payload = contentType.includes('application/json') ? await response.json() : null;
 
   if (response.status === 423 && payload?.error?.code === 'SESSION_LOCKED') reportLocked(payload);
+  if (response.status === 409) reportFund(payload);
 
   if (!response.ok) {
     const errInfo = payload?.error || {};
@@ -96,7 +110,7 @@ export async function fetchBlob(url) {
   const response = await send(url, {
     method: 'GET',
     credentials: 'include',
-    headers: REQUEST_HEADER,
+    headers: headersNow(),
   });
 
   if (response.status === 401) {
@@ -109,6 +123,7 @@ export async function fetchBlob(url) {
     if (ct.includes('application/json')) {
       const payload = await response.json();
       if (response.status === 423 && payload?.error?.code === 'SESSION_LOCKED') reportLocked(payload);
+      if (response.status === 409) reportFund(payload);
       throw new ApiClientError(
         response.status,
         payload?.error?.code || 'DOWNLOAD_FAILED',

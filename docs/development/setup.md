@@ -50,6 +50,13 @@ The image holds a **copy** of the code taken when it was built. After a change r
 The seeds make demo accounts, one for each role, with the password `Ledger@123`: see the
 [project README](../../README.md#demo-accounts). They are for development only.
 
+## Demo books
+
+`npm run seed` makes four made-up funds and a chart of accounts, with nothing posted. `npm run demo:books` then posts
+opening balances, 36 documents and five month-ends through the same services the screens use, and leaves December 2026
+open with a document of every status. It refuses anything but a development database with nothing posted; to run it
+again, start with `npm run migrate:fresh`.
+
 ## Settings
 
 Every setting and its default is in `src/config/index.js`; `.env.example` explains them. The list is in the

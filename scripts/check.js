@@ -9,6 +9,8 @@
  *   money     money code never calls parseFloat, Number( or toFixed, and decimals are never read as numbers
  *   colour    the screens take their colours from the tokens: no hex value and no white
  *   inline    no inline event handler and no inline script
+ *   ledger    only src/modules/ledger touches the journal and the balances, and it never changes a journal row
+ *             (scripts/checks/ledger.js)
  *   names     no name of the system this app was made from
  *
  * It then runs the secrets check (scripts/checks/secrets.js: no key, token or password in what the branch adds) and
@@ -23,10 +25,11 @@ const fs = require('fs');
 const path = require('path');
 const secrets = require('./checks/secrets');
 const commits = require('./checks/commits');
+const ledger = require('./checks/ledger');
 
 const ROOT = path.join(__dirname, '..');
 
-const NO_MONEY_MODULES = ['access', 'audit', 'auth', 'dashboard', 'guide', 'lookups', 'profile', 'settings', 'tables', 'users'];
+const NO_MONEY_MODULES = ['access', 'audit', 'auth', 'guide', 'lookups', 'profile', 'settings', 'tables', 'users'];
 const NO_MONEY_SECTIONS = /^public\/js\/sections\/(admin-[a-z]+|app-shell|auth|guide(-[a-z]+)?|login-canvas|profile(-[a-z]+)?|static-table)\.js$/;
 const MONEY_FILES = ['src/shared/money.js', 'public/js/core/money.js', 'src/templates/printouts/helpers.js'];
 
@@ -114,6 +117,18 @@ const RULES = [
     why: 'no stored procedure, function, trigger or view: put the logic in a service and the SQL in a repo',
   },
   {
+    // MariaDB's dump gives a generated column's value and MySQL refuses it, so such a backup cannot be restored
+    name: 'generated',
+    applies: (file, kind) => kind === 'sql' || (kind === 'js' && /^(src\/|scripts\/|migrate\.js$)/.test(file) && file !== 'scripts/check.js'),
+    patterns: [
+      /\bGENERATED\s+ALWAYS\b/gi,
+      /\)\s*(?:VIRTUAL|STORED)\b/g,
+      // the short form: a column's type straight before AS (
+      /\b(?:(?:TINY|SMALL|MEDIUM|BIG)?INT|DECIMAL|NUMERIC|FLOAT|DOUBLE|CHAR|VARCHAR|TEXT|DATE|DATETIME|TIMESTAMP|TIME|YEAR|JSON|ENUM|BINARY|VARBINARY)\b(?:\s*\([^)]*\))?(?:\s+UNSIGNED)?\s+AS\s*\(/gi,
+    ],
+    why: 'no generated column: an ordinary one, tied to the others by a CHECK (CONVENTIONS.md, Database and migrations)',
+  },
+  {
     name: 'money',
     applies: (file, kind, code) => kind === 'js' && isMoneyCode(file, code),
     patterns: [/\bparseFloat\b/g, /(?<![\w$])Number\s*\(/g, /\btoFixed\b/g],
@@ -173,6 +188,11 @@ for (const file of files) {
         }
       }
     }
+  }
+
+  if (kind && ledger.applies(file, kind)) {
+    const code = withoutComments(raw, kind);
+    for (const b of ledger.scan(file, code)) report('ledger', code.slice(0, b.index).split('\n').length - 1, b.found, b.why);
   }
 
   if (!NAMES_ALLOWED_IN.test(file)) {

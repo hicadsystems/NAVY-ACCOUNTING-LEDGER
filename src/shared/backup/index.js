@@ -9,9 +9,9 @@
  *   restore(file, { database, uploadsDir, force, countTables })   the database and the files put back
  *
  * The archive, ledger-backup-<yyyymmdd>T<hhmmss>Z.tar.gz.enc, is a tar (tar.js) of
- *   manifest.json    when it was made, from which database, how many uploaded files
  *   database.sql     mysqldump of the whole database (no CREATE DATABASE line, so it restores into any empty one)
  *   uploads/...      every file under UPLOAD_DIR, in its folders
+ *   manifest.json    when it was made, from which database, how many uploaded files are in it
  * gzipped, then encrypted with AES-256-GCM (src/shared/crypto/aes-gcm.js) under BACKUP_KEY, which is never the
  * encryption key. On disk: "NLBAK1\n", the 12-byte IV, the ciphertext, the 16-byte tag. A changed byte anywhere
  * fails the restore before anything is written. Never in it: the encryption key, .env, any key file,
@@ -116,6 +116,26 @@ function filesUnder(dir, relative = '') {
   return out;
 }
 
+/**
+ * An uploaded file's bytes and time, read through one open handle, so the archive's entry is as long as what it holds
+ * however the file is changed meanwhile. Null when the file is no longer there; any other error is thrown.
+ */
+async function readUpload(file) {
+  let handle;
+  try {
+    handle = await fs.promises.open(file, 'r');
+  } catch (err) {
+    if (err.code === 'ENOENT') return null;
+    throw err;
+  }
+  try {
+    const { mtime } = await handle.stat();
+    return { data: await handle.readFile(), mtime };
+  } finally {
+    await handle.close();
+  }
+}
+
 /** Removes the backups older than keepDays days (by the time in their names) and abandoned partial files. */
 function prune(dir, keepDays, now) {
   const removed = [];
@@ -134,7 +154,8 @@ function prune(dir, keepDays, now) {
 
 /**
  * Makes a backup. Options (all optional; the defaults come from .env): now, dir, keepDays, database, uploadsDir.
- * Resolves { file, bytes, uploads: <number of files>, removed: [old backups] }.
+ * Resolves { file, bytes, uploads: <number of files in it>, leftOut: <listed but gone before they were read>,
+ * removed: [old backups] }.
  */
 async function create({ now = new Date(), dir = config.backup.dir, keepDays = config.backup.keepDays, database = config.db.database, uploadsDir = config.uploads.rootDir } = {}) {
   const key = backupKey();
@@ -163,10 +184,18 @@ async function create({ now = new Date(), dir = config.backup.dir, keepDays = co
     const gzip = zlib.createGzip({ level: 6 });
     const written = pipeline(gzip, cipher, fs.createWriteStream(partPath, { flags: 'a' }));
     const tar = tarWriter(gzip);
-    const manifest = { format: 1, createdAt: now.toISOString(), database, uploads: files.length };
-    await tar.addBuffer('manifest.json', Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`), now);
     await tar.addFile('database.sql', sqlPath);
-    for (const f of files) await tar.addFile(`${UPLOADS}/${f}`, path.join(uploadsDir, f));
+    // a file removed since the listing (a photo replaced, say) is left out and counted, not a failed night
+    let uploads = 0;
+    for (const f of files) {
+      const upload = await readUpload(path.join(uploadsDir, f));
+      if (!upload) continue;
+      await tar.addBuffer(`${UPLOADS}/${f}`, upload.data, upload.mtime);
+      uploads += 1;
+    }
+    // last, so that it counts what is in the archive
+    const manifest = { format: 1, createdAt: now.toISOString(), database, uploads };
+    await tar.addBuffer('manifest.json', Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`), now);
     await tar.finish();
     gzip.end();
     await written;
@@ -174,7 +203,7 @@ async function create({ now = new Date(), dir = config.backup.dir, keepDays = co
     fs.renameSync(partPath, finalPath);
 
     const removed = prune(dir, keepDays, now);
-    return { file: finalPath, bytes: fs.statSync(finalPath).size, uploads: files.length, removed };
+    return { file: finalPath, bytes: fs.statSync(finalPath).size, uploads, leftOut: files.length - uploads, removed };
   } catch (err) {
     fs.rmSync(partPath, { force: true });
     throw err;

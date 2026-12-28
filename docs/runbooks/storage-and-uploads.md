@@ -17,7 +17,8 @@
 - Documents: PDF, JPG, PNG, WebP, DOC or DOCX, at most `MAX_DOC_SIZE_MB` (15).
 - Excel: `.xlsx`, at most `MAX_EXCEL_SIZE_MB` (10), read in memory and not kept.
 - A photo: the person picks a JPG, PNG or WebP of at most 5 MB; only the square JPEG the browser draws from it is
-  sent and kept (at most 5 MB, checked by content). The old file is removed when a new one is saved.
+  sent and kept (at most 5 MB, checked by content). Whatever sends it, the server keeps only the picture: no location,
+  camera details, comment or thumbnail. The old file is removed when a new one is saved.
 - The content must match the type, not only the name. A document is stored under a random name.
 - The folder is outside `public/`: files are served only by signed-in routes.
 

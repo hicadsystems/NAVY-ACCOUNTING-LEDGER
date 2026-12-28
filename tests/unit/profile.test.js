@@ -25,21 +25,15 @@ const repo = require('../../src/modules/profile/profile.repo');
 const photo = require('../../src/modules/profile/profile.photo');
 const service = require('../../src/modules/profile/profile.service');
 const { deviceName } = require('../../src/modules/profile/profile.device');
+const { cleanJpeg } = require('../../src/modules/profile/profile.jpeg');
+const { jpeg, PRIVATE } = require('../fixtures/jpeg');
 
 test.after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 // ---- the picture check ----
 
-/** The smallest thing shaped like a JPEG: start, a frame header giving its size, the start of its data, the end. */
-function jpeg(width, height, { tail = Buffer.alloc(0) } = {}) {
-  const app0 = Buffer.from([0xff, 0xe0, 0x00, 0x04, 0x4a, 0x46]);
-  const frame = Buffer.from([0xff, 0xc0, 0x00, 0x0b, 0x08, height >> 8, height & 0xff, width >> 8, width & 0xff, 0x01, 0x01, 0x11, 0x00]);
-  const scan = Buffer.from([0xff, 0xda, 0x00, 0x08, 0x01, 0x01, 0x00, 0x00, 0x3f, 0x00, 0x12, 0x34]);
-  return Buffer.concat([Buffer.from([0xff, 0xd8]), app0, frame, scan, Buffer.from([0xff, 0xd9]), tail]);
-}
-
 test('only a whole, square JPEG of a sensible size is a picture', () => {
-  assert.deepEqual(photo.readPhoto(jpeg(512, 512)), { side: 512 });
+  assert.deepEqual(photo.readPhoto(jpeg(512, 512)), { side: 512, data: jpeg(512, 512) });
   const png = Buffer.from('89504e470d0a1a0a0000000d494844520000020000000200', 'hex');
   const refused = {
     png,
@@ -60,6 +54,62 @@ test('only a whole, square JPEG of a sensible size is a picture', () => {
   };
   for (const [what, buffer] of Object.entries(refused)) {
     assert.throws(() => photo.readPhoto(buffer), (err) => err.code === 'INVALID_PHOTO' && err.status === 422, what);
+  }
+});
+
+// ---- what is stored has no metadata ----
+
+/** The markers of a JPEG's segments, in order, the scans' picture data passed over. */
+function markers(buf) {
+  const out = [];
+  for (let i = 2; i + 1 < buf.length;) {
+    if (buf[i] !== 0xff || buf[i + 1] === 0x00 || (buf[i + 1] >= 0xd0 && buf[i + 1] <= 0xd7) || buf[i + 1] === 0xff) { i += 1; continue; }
+    out.push(buf[i + 1]);
+    if (buf[i + 1] === 0xd9) break;
+    i += 2 + buf.readUInt16BE(i + 2);
+  }
+  return out;
+}
+
+test('location, XMP, comments and thumbnails are dropped, and the picture is left as it was', () => {
+  for (const options of [{}, { progressive: true }, { restart: 32 }, { adobe: true }]) {
+    const sent = jpeg(128, 128, { ...options, extras: true });
+    for (const word of PRIVATE) assert.ok(sent.includes(word), `the test picture holds ${word}`);
+    const { data } = photo.readPhoto(sent);
+    for (const word of PRIVATE) assert.ok(!data.includes(word), `${word} is gone`);
+    // byte for byte the picture made without any of it: nothing the picture needs was touched
+    assert.deepEqual(data, jpeg(128, 128, options), JSON.stringify(options));
+    assert.ok(markers(data).every((m) => m !== 0xfe && (m < 0xe0 || m === 0xe0 || m === 0xee)), 'no APPn but JFIF and Adobe, no comment');
+  }
+  assert.deepEqual(markers(photo.readPhoto(jpeg(128, 128, { progressive: true, extras: true })).data),
+    [0xe0, 0xdb, 0xc2, 0xc4, 0xc4, 0xda, 0xda, 0xd9], 'both scans stay, nothing between them');
+});
+
+test('a damaged picture is refused', () => {
+  // without the extras: the thumbnail inside them has markers of its own, and these cases mean the picture's
+  const good = jpeg(128, 128);
+  assert.ok(cleanJpeg(good), 'whole, it is accepted');
+  const at = (marker) => good.indexOf(Buffer.from([0xff, marker]));
+  const changed = (offset, ...values) => { const b = Buffer.from(good); Buffer.from(values).copy(b, offset); return b; };
+  const without = (marker) => Buffer.concat([good.subarray(0, at(marker)), good.subarray(at(marker) + 2 + good.readUInt16BE(at(marker) + 2))]);
+  const twice = Buffer.concat([good.subarray(0, at(0xc0)), good.subarray(at(0xc0), at(0xc0) + 13), good.subarray(at(0xc0))]);
+  const damaged = {
+    'no end': good.subarray(0, -2),
+    'cut inside a segment': Buffer.concat([good.subarray(0, at(0xdb) + 10), Buffer.from([0xff, 0xd9])]),
+    'a length past the end': changed(at(0xdb) + 2, 0xff, 0xf0),
+    'a length of nothing': changed(at(0xdb) + 2, 0x00, 0x01),
+    'bytes between two segments': Buffer.concat([good.subarray(0, at(0xdb)), Buffer.from('junk'), good.subarray(at(0xdb))]),
+    'a marker that means nothing': changed(at(0xdb) + 1, 0x42),
+    'a frame no browser draws': changed(at(0xc0) + 1, 0xc9),
+    'two frames': twice,
+    'no frame': without(0xc0),
+    'no quantisation table': without(0xdb),
+    'no picture data': Buffer.concat([good.subarray(0, at(0xda) + 10), Buffer.from([0xff, 0xd9])]),
+    'no scan': Buffer.concat([good.subarray(0, at(0xda)), Buffer.from([0xff, 0xd9])]),
+  };
+  for (const [what, buffer] of Object.entries(damaged)) {
+    assert.equal(cleanJpeg(buffer), null, what);
+    assert.throws(() => photo.readPhoto(buffer), { code: 'INVALID_PHOTO', status: 422 }, what);
   }
 });
 
@@ -168,7 +218,8 @@ test('a photo is saved on one’s own account, the old file goes, and a locked s
   const stored = (name) => fs.existsSync(path.join(dir, 'photos', name));
   const nameOf = (url) => url.split('/').pop();
 
-  const first = nameOf((await service.savePhoto(ada, actor(ada), jpeg(256, 256))).photo);
+  const first = nameOf((await service.savePhoto(ada, actor(ada), jpeg(256, 256, { extras: true }))).photo);
+  assert.deepEqual(fs.readFileSync(path.join(dir, 'photos', first)), jpeg(256, 256), 'what is stored has no metadata');
   const second = nameOf((await service.savePhoto(ada, actor(ada), jpeg(512, 512))).photo);
   assert.ok(!stored(first) && stored(second));
   const bens = nameOf((await service.savePhoto(ben, actor(ben), jpeg(512, 512))).photo);

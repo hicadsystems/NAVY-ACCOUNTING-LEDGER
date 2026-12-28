@@ -49,6 +49,7 @@ const twoStep = require('../../scripts/dev/two-step');
 const config = require('../../src/config');
 const db = require('../../src/db');
 const backup = require('../../src/shared/backup');
+const { jpeg, withExtras, PRIVATE } = require('../fixtures/jpeg');
 
 const PORT = Number(process.env.PROFILE_PORT || 3040);
 const BASE = `http://127.0.0.1:${PORT}`;
@@ -188,9 +189,52 @@ async function pictures(browser) {
   return made;
 }
 
+/** A JPEG without its APP2 segments (the colour profile), everything else as it was. */
+function withoutProfile(picture) {
+  const parts = [picture.subarray(0, 2)];
+  let i = 2;
+  while (picture[i + 1] !== 0xda) {
+    const end = i + 2 + picture.readUInt16BE(i + 2);
+    if (picture[i + 1] !== 0xe2) parts.push(picture.subarray(i, end));
+    i = end;
+  }
+  return Buffer.concat([...parts, picture.subarray(i)]);
+}
+
+/** A request made by hand, carrying what a camera or an editor writes into a file: none of it is stored. */
+async function metadata(browser, ada, pics) {
+  const page = await browser.newPage();
+  const drawn = (picture) => page.evaluate(async (data) => {
+    const img = new Image();
+    img.src = `data:image/jpeg;base64,${data}`;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    canvas.getContext('2d').drawImage(img, 0, 0);
+    return { width: img.naturalWidth, pixel: Array.from(canvas.getContext('2d').getImageData(5, 5, 1, 1).data).join(',') };
+  }, picture.toString('base64'));
+  const cases = [
+    ['a picture from the page', withExtras(pics.jpeg), withoutProfile(pics.jpeg)],
+    ['a baseline picture', jpeg(128, 128, { extras: true }), jpeg(128, 128)],
+    ['a progressive picture, with some between its scans', jpeg(128, 128, { extras: true, progressive: true }), jpeg(128, 128, { progressive: true })],
+  ];
+  for (const [what, sent, clean] of cases) {
+    const saved = await ada.upload(sent);
+    const kept = saved.status === 200 ? (await ada.bytes(saved.data.photo)).body : Buffer.alloc(0);
+    const held = PRIVATE.filter((word) => kept.includes(word));
+    check(PRIVATE.some((word) => sent.includes(word)) && kept.equals(clean) && !held.length, `no location, comment or thumbnail is kept from ${what}`, `${saved.status} ${held}`);
+    const [before, after] = [await drawn(sent), kept.length ? await drawn(kept).catch((e) => ({ error: e.message })) : {}];
+    check(after.width === before.width && after.pixel === before.pixel, `and it draws as it did`, JSON.stringify([before, after]));
+  }
+  const damaged = await ada.upload(jpeg(128, 128).subarray(0, -2));
+  check(damaged.status === 422 && damaged.code === 'INVALID_PHOTO', 'refused: a damaged picture', `${damaged.status} ${damaged.text}`);
+  await page.close();
+}
+
 // ---- the photo ---------------------------------------------------------------------------------------------------
 
-async function photos(pics) {
+async function photos(browser, pics) {
   console.log('\nThe photo');
   const anonymous = await client();
   check((await anonymous.get('/api/profile')).status === 401, 'My Profile needs a sign-in');
@@ -219,17 +263,19 @@ async function photos(pics) {
   check(sneaky.status === 400, 'refused: an upload that names another account', `${sneaky.status} ${sneaky.text}`);
   check(storedPhotos().length === 0 && !(await account('auditor')).photo_file && !(await account('accountant')).photo_file, 'nothing was kept');
 
+  await metadata(browser, ada, pics);
+
   const saved = await ada.upload(pics.jpeg);
   check(saved.status === 200 && /^\/api\/profile\/photos\/[a-f0-9]{32}\.jpg$/.test(saved.data.photo), 'a square JPEG is saved under a random name', saved.text);
   const first = saved.data.photo;
   const served = await ada.bytes(first);
-  check(served.status === 200 && served.body.equals(pics.jpeg), 'and served as it was saved');
+  check(served.status === 200 && served.body.equals(withoutProfile(pics.jpeg)), 'and served as sent, less the colour profile the canvas puts in');
   check(served.headers['content-type'] === 'image/jpeg' && served.headers['x-content-type-options'] === 'nosniff' && served.headers['cache-control'] === 'private, max-age=31536000, immutable',
     'as a JPEG, not sniffed, cached privately', JSON.stringify(served.headers));
   check((await anonymous.bytes(first)).status === 401, 'not to someone who is not signed in');
   check((await ben.bytes(first)).status === 200, 'to another signed-in person');
   const publicly = await anonymous.bytes(`/uploads/photos/${first.split('/').pop()}`);
-  check(!publicly.body.equals(pics.jpeg) && !storedPhotos().some((f) => fs.existsSync(path.join(ROOT, 'public', f))), 'and it is not a public file');
+  check(!publicly.body.equals(served.body) && !storedPhotos().some((f) => fs.existsSync(path.join(ROOT, 'public', f))), 'and it is not a public file');
   check(storedPhotos().length === 1, 'one file is kept');
 
   const changed = await ada.upload(pics.other);
@@ -251,7 +297,8 @@ async function photos(pics) {
   const trail = await admin.get('/api/audit?user=accountant&table=users');
   check(trail.data.some((e) => e.photo === second), 'the audit trail shows who with it', trail.text.slice(0, 300));
   const photoRows = await auditOf('accountant', 'Photo');
-  check(photoRows.length === 2 && !JSON.stringify(photoRows).includes(second.split('/').pop().slice(0, 32)), 'each change is audited, without the picture or its file', JSON.stringify(photoRows));
+  // five pictures were saved: the three sent with metadata, the first, and the one that replaced it
+  check(photoRows.length === 5 && !JSON.stringify(photoRows).includes(second.split('/').pop().slice(0, 32)), 'each change is audited, without the picture or its file', JSON.stringify(photoRows));
 
   // a locked session: the lock screen's own picture only
   const bens = (await ben.upload(pics.jpeg)).data.photo;
@@ -648,7 +695,7 @@ async function main() {
     browser = await chromium.launch();
     const pics = await pictures(browser);
 
-    const { photo } = await photos(pics);
+    const { photo } = await photos(browser, pics);
     await backupHolds(photo);
     await contact();
     await sessions();

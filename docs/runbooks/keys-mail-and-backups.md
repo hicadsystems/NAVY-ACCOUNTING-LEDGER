@@ -113,6 +113,8 @@ table `job_runs` says what ran and why one failed.
 `BACKUP_KEEP_DAYS` (14). It needs `mysqldump` (or `mariadb-dump`); set `MYSQLDUMP_PATH` if it is not on the path. When
 it fails, the administrators are e-mailed. **Copy the files to another machine**: a backup on the same disk is lost
 with it. With Docker, give `storage/backups` a volume or a mounted folder, or the files go when the container does.
+A file removed while the backup runs (a photo replaced, say) is left out, and the line the job prints says how many
+were; the count `--check` gives is of the files in the backup.
 
 ## Restore
 

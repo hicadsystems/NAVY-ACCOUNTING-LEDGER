@@ -196,7 +196,8 @@ A new module folder is **money code** to `npm run check` until `scripts/check.js
 - **A person's picture** is decided by `src/shared/account-photo.js` (`photoUrl(row)`), from the users row. An answer
   that names a person sends it as `photo`; screens draw it with `avatar({ src })` or `byline()` (`js/ui`), initials
   when there is none. A photo is a square JPEG the browser drew, checked again by content on the server
-  (`modules/profile/profile.photo.js`), kept under `UPLOAD_DIR/photos` with a random name.
+  (`modules/profile/profile.photo.js`) and stripped of all metadata (`profile.jpeg.js`), kept under
+  `UPLOAD_DIR/photos` with a random name.
 
 ## Static Tables
 

@@ -112,8 +112,8 @@ function swapPhoto(user, actor, name) {
 }
 
 async function savePhoto(user, actor, buffer) {
-  photo.readPhoto(buffer);
-  const name = await photo.write(buffer);
+  const { data } = photo.readPhoto(buffer);
+  const name = await photo.write(data);
   let old;
   try {
     old = await swapPhoto(user, actor, name);

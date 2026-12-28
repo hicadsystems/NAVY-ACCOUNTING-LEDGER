@@ -69,6 +69,12 @@ async function latestPosted(fundId, limit, conn = null) {
   );
 }
 
+/** The documents behind these journal entries: Map of entry id to document id. */
+async function byEntries(entryIds, conn = null) {
+  if (!entryIds.length) return new Map();
+  return new Map((await db.query('SELECT id, entry_id FROM documents WHERE entry_id IN (?)', [entryIds], conn)).map((d) => [d.entry_id, d.id]));
+}
+
 // ---- one document ----
 
 const PEOPLE = [['eu', 'entered_user', 'd.entered_by'], ['cu', 'changed_user', 'd.changed_by'], ['su', 'sent_user', 'd.sent_by'], ['au', 'approved_user', 'd.approved_by'], ['ru', 'rejected_user', 'd.rejected_by']];
@@ -219,6 +225,6 @@ async function fundBank(fundId, conn = null) {
 }
 
 module.exports = {
-  count, list, statusCounts, waiting, latestPosted, find, lock, raw, reversesId, byRequestKey, countLines, lines, touchesMember,
+  count, list, byEntries, statusCounts, waiting, latestPosted, find, lock, raw, reversesId, byRequestKey, countLines, lines, touchesMember,
   insert, insertLines, deleteLines, update, markSent, markRejected, markPosted, markReversed, remove, postable, accountOptions, accountOption, fundBank,
 };

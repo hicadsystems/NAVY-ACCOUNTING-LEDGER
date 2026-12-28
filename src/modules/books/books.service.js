@@ -36,7 +36,8 @@ async function readHistory(fund, query, paged) {
 
 async function history(fund, query) {
   const { rows, page, pageSize, total, totalPages, ...rest } = await readHistory(fund, query, true);
-  return { rows, page, pageSize, total, totalPages, meta: rest };
+  const behind = await documents.byEntries(rows.map((r) => r.entryId));
+  return { rows: rows.map((r) => ({ ...r, documentId: behind.get(r.entryId) || null })), page, pageSize, total, totalPages, meta: rest };
 }
 
 const range = (from, to) => (from === to ? periods.label(from) : `${periods.label(from)} to ${periods.label(to)}`);

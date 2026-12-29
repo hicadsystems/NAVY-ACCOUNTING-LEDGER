@@ -6,6 +6,7 @@ const money = require('../../shared/money');
 const { renderPdf, today } = require('../../shared/printouts');
 const { buildExportWorkbook } = require('../../shared/excel');
 const { conflict } = require('../../shared/errors');
+const { signatures } = require('../../shared/organisation');
 const rules = require('./investments.rules');
 const repo = require('./investments.repo');
 const service = require('./investments.service');
@@ -16,7 +17,6 @@ const ALL = 1000000;
 const TAB_NAMES = { running: 'Outstanding Investment', due: `Due Within ${rules.DUE_DAYS} Days`, waiting: 'Waiting for Approval', closed: 'Closed', all: 'All' };
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const sum = (rows, key) => money.toDecimal(rows.reduce((t, r) => money.add(t, money.parse(r[key] || '0.00')), 0n));
-const signature = (role) => ({ role, name: '' });
 
 /** The rows of the page by its filters, fund by fund: { groups: [{ fund, rows }] }. */
 async function registerRows(fund, query, most) {
@@ -55,8 +55,8 @@ async function register(fund, query, user) {
     { label: 'Date', key: 'date', kind: 'date', w: '7%' }, { label: 'Rate', key: 'rate', w: '5%', nowrap: true }, { label: 'Status', key: 'status', w: '7%' },
   ];
   const buffer = await renderPdf('investment-register', {
-    title: TITLE.toUpperCase(), generatedBy: user.fullName, subtitle: `${scope.name}  |  Printed ${today()}`,
-    facts: [{ label: 'Fund', value: scope.name }, { label: 'Running', value: plural(running, 'investment') }, { label: 'Running Total', value: sum(rows, 'principal'), kind: 'money' }, ...about.map(([label, value]) => ({ label, value }))],
+    fund: scope.name, title: TITLE.toUpperCase(), generatedBy: user.fullName, subtitle: `Printed ${today()}`,
+    facts: [{ label: 'Running', value: plural(running, 'investment') }, { label: 'Running Total', value: sum(rows, 'principal'), kind: 'money' }, ...about.map(([label, value]) => ({ label, value }))],
     groups: (groups.length ? groups : [{ rows: [] }]).map((g) => ({
       heading: scope.all ? g.fund : null, columns, rows: g.rows.map(forPaper), totals: g.rows.length ? totalOf(g.rows, { name: g.fund ? `Total ${g.fund}` : 'Total' }) : null, empty: 'No investment.',
     })),
@@ -93,13 +93,13 @@ async function stockRows(fund, query) {
 async function stockList(fund, query, user) {
   const { scope, rows, totals } = await stockRows(fund, query);
   const buffer = await renderPdf('static-table-list', {
-    title: 'STOCK LIST', generatedBy: user.fullName, subtitle: `${plural(rows.length, 'company', 'companies')}  |  Printed ${today()}`, orientation: 'portrait',
-    facts: [{ label: 'Fund', value: scope.name }, { label: 'Companies', value: String(rows.length) }, { label: 'Cost of What Is Held', value: totals.cost, kind: 'money' }],
+    fund: scope.name, title: 'STOCK LIST', generatedBy: user.fullName, subtitle: `${plural(rows.length, 'company', 'companies')}  |  Printed ${today()}`, orientation: 'portrait',
+    facts: [{ label: 'Companies', value: String(rows.length) }, { label: 'Cost of What Is Held', value: totals.cost, kind: 'money' }],
     table: {
       columns: [{ label: 'S/N', kind: 'index', w: '7%' }, { label: 'Code', key: 'code', kind: 'code', w: '14%' }, { label: 'Description', key: 'name', kind: 'name' }, { label: 'Units Held', key: 'units', kind: 'num', w: '14%' }, { label: 'Cost', key: 'cost', kind: 'money', nowrap: true, w: '20%' }, { label: 'Status', key: 'status', w: '11%' }],
       rows, totals,
     },
-    signatures: [signature('Prepared By'), signature('Checked By')],
+    signatures: signatures('statement'),
   });
   return { buffer, fileName: fileOf('stock-list', scope, 'pdf') };
 }

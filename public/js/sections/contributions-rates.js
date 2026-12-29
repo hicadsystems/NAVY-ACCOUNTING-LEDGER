@@ -61,13 +61,12 @@ export async function mountRates(outlet, { info, intent = null }) {
         h('div', { className: 'col-span-3 min-w-0 phone:col-span-1', dataset: { inForce: '' } }, card({
           title: now ? `In Force from ${now.fromLabel}` : 'In Force',
           body: lineTable({
-            columns: [{ label: 'Rank', render: (a) => a.rank }, { label: 'Code', render: (a) => mono(a.code) }, { label: 'Each Month (₦)', num: true, render: (a) => plain(a.amount) }],
-            rows: now ? now.amounts : [], none: `No amounts are in force in ${monthLabel(r.period)}.`, phone: (a) => ({ title: a.rank, amounts: [['Each Month', formatMoney(a.amount)]] }),
+            columns: [{ label: 'Rank', render: (a) => a.rank }, { label: 'Code', render: (a) => mono(a.code) }, { label: 'Each Month (₦)', num: true, render: (a) => (a.amount === null ? h('span', { className: 'text-muted-foreground', text: 'None due' }) : plain(a.amount)) }],
+            rows: now ? now.amounts : [], none: `No amounts are in force in ${monthLabel(r.period)}.`, phone: (a) => ({ title: a.rank, amounts: [['Each Month', a.amount === null ? 'None due' : formatMoney(a.amount)]] }),
           }),
         })),
-        h('div', { className: 'col-span-2 min-w-0 space-y-4 phone:col-span-1' }, [
+        h('div', { className: 'col-span-2 min-w-0 phone:col-span-1' }, [
           card({ title: 'All Sets of Amounts', padded: false, body: r.sets.length ? r.sets.map(setRow) : emptyState({ icon: 'sliders-horizontal', title: 'No Amounts Yet', text: 'Nothing is expected of anyone until amounts are approved.' }) }),
-          note('Amounts for contract and retired members are not set: waiting for an answer.', 'quiet'),
         ]),
       ])
     );
@@ -120,15 +119,15 @@ export async function mountRates(outlet, { info, intent = null }) {
 
   function form() {
     const now = r.inForce;
-    const was = (id) => { const a = now && now.amounts.find((x) => x.rankId === id); return a ? a.amount : ''; };
+    const was = (id) => { const a = now && now.amounts.find((x) => x.rankId === id); return a && a.amount !== null ? a.amount : ''; };
     if (!r.ranks.length) { toast('The Rank table is empty. Fill it on Static Table first.', 'info'); return; }
     const el = h('form', { className: 'space-y-4', novalidate: true, autocomplete: 'off' }, [
-      h('p', { className: 'text-sm', text: 'The amounts take effect from the month chosen, once a second person approves them.' }),
+      h('p', { className: 'text-sm', text: 'The amounts take effect from the month chosen, once a second person approves them. An optional one left blank means none is due.' }),
       h('div', { className: 'grid grid-cols-2 gap-3 phone:grid-cols-1' }, [
         field({ label: 'Fund Type', control: textInput({ name: 'fund', value: fund.name, disabled: true }) }),
         field({ label: 'Takes Effect From *', className: NO_CLEAR, control: selectInput({ name: 'from', options: monthsFrom(r.period), value: r.period, placeholder: null }) }),
       ]),
-      h('div', { className: 'grid grid-cols-3 gap-3 phone:grid-cols-2' }, r.ranks.map((k) => field({ label: k.name, control: textInput({ name: `amounts.${k.id}`, value: was(k.id), inputmode: 'decimal', maxlength: 18 }) }))),
+      h('div', { className: 'grid grid-cols-3 gap-3 phone:grid-cols-2' }, r.ranks.map((k) => field({ label: k.optional ? `${k.name} (Optional)` : k.name, control: textInput({ name: `amounts.${k.id}`, value: was(k.id), inputmode: 'decimal', maxlength: 18 }) }))),
     ]);
     const dlg = openDialog({ title: 'Create Pay Per-Rank', size: 'lg', body: el, initialFocus: `[name="amounts.${r.ranks[0].id}"]` });
     const go = button({ label: 'Send for Approval', icon: 'check', variant: 'primary', onClick: submit });

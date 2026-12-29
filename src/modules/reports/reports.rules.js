@@ -1,11 +1,12 @@
 'use strict';
 
 /*
- * The choices the statements are made by, each in one place. They are the approved demo's, until the Navy answers
- * (docs/legacy/differences.md, A6 to A9); an answer changes this file and nothing else.
+ * The choices the statements are made by, each in one place (docs/legacy/differences.md, A6 to A9). The owner agreed to A7 to A9
+ * on 29/12/2026 (docs/decisions/Answers.md). Of A6 the owner says there are more groupings than these: the old data will show them.
  */
 const money = require('../../shared/money');
 const auth = require('../auth/auth.service');
+const { ALL_FUNDS } = require('../../shared/organisation');
 const { CLASSES } = require('../ledger/ledger.api').accountSql;
 
 /*
@@ -36,15 +37,13 @@ const yearBefore = (period) => `${String(Number.parseInt(period.slice(0, 4), 10)
  * A8. One fund, or every fund in use added together as they stand: nothing one fund owes another is taken out. Only for a
  * person who may work in every one of them.
  */
-const ALL_FUNDS = 'All Funds';
 async function mayWorkInEvery(fundIds) {
   const mine = new Set((await auth.listFunds()).map((f) => f.id));
   return fundIds.every((id) => mine.has(id));
 }
 
-// A9. The heading and the signatures of both statements.
+// A9. The title of each statement; whose they are and who signs is in shared/organisation.js.
 const HEADINGS = Object.freeze({ sheet: 'BALANCE SHEET', surplus: 'SURPLUS AND DEFICIT' });
-const SIGNATURES = Object.freeze(['Prepared By', 'Checked By', 'Approved By']);
 
 /** An amount on paper: a negative one in brackets. */
 const bracketed = (decimal) => {
@@ -53,5 +52,5 @@ const bracketed = (decimal) => {
 };
 
 module.exports = {
-  SHEET, FUNDED, SURPLUS_LINE, EARLIER_LINE, RESULTS, MODES, yearStart, yearBefore, ALL_FUNDS, mayWorkInEvery, HEADINGS, SIGNATURES, bracketed,
+  SHEET, FUNDED, SURPLUS_LINE, EARLIER_LINE, RESULTS, MODES, yearStart, yearBefore, ALL_FUNDS, mayWorkInEvery, HEADINGS, bracketed,
 };

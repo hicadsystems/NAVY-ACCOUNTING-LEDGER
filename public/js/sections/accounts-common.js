@@ -180,6 +180,6 @@ export function checkRow(c) {
 }
 
 /** Tiles in a row: four or three to a wide page, one under another on a phone. */
-export const tileRow = (tiles) => h('div', { className: cx('mb-4 grid gap-3 phone:grid-cols-1', tiles.length === 3 ? 'grid-cols-3' : 'grid-cols-2 xl:grid-cols-4') }, tiles);
+export const tileRow = (tiles) => h('div', { className: cx('mb-4 grid gap-3 phone:grid-cols-1', tiles.length === 2 ? 'grid-cols-2' : tiles.length === 3 ? 'grid-cols-3' : 'grid-cols-2 xl:grid-cols-4') }, tiles);
 
 export const today = () => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`; };

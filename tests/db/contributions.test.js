@@ -7,6 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const h = require('./harness').open('contributions');
+const { pdfText, heading } = require('./pdf');
 const { start, EVERY } = require('./api');
 const ledger = require('../../src/modules/ledger/ledger.api');
 const documents = require('../../src/modules/documents/documents.service');
@@ -185,4 +186,35 @@ test('a fund that takes no contributions: its pages say so without an error, and
   }
   no(await there.get('/api/contributions/print'), 409, 'NO_CONTRIBUTIONS');
   no(await there.post('/api/contributions/rates', { from: '202612', amounts: both('1', '1') }), 409, 'NO_CONTRIBUTIONS');
+});
+
+test('Contract and Retired may have an amount; blank, none is due from them and nobody is reported as left out; a member who has left is not due', async () => {
+  await db.query("INSERT INTO ref_rank (id, name, code, sort_order, amount_optional) VALUES (21, 'Contract', 'CONTRACT', 21, 1), (22, 'Retired', 'RETIRED', 22, 1)");
+  await db.query("INSERT INTO member_ranks (member_id, from_date, rank_id, rank_text) VALUES (1, '2026-12-01', 21, 'CONTRACT'), (2, '2026-12-01', 22, 'RETIRED'), (8, '2026-10-01', 22, 'RETIRED')");
+  const [adaB, benB] = [await ada.as(w.funds.b), await ben.as(w.funds.b)];
+  const enter = async (from, more) => {
+    const { id } = ok(await adaB.post('/api/contributions/rates', { from, amounts: [...both('1000', '2500.50'), ...more] }), 201);
+    ok(await benB.post(`/api/contributions/rates/${id}/approve`));
+    return id;
+  };
+  no(await adaB.post('/api/contributions/rates', { from: '202612', amounts: [...both('1000', ''), { rankId: 21, amount: '5' }] }), 422, 'VALIDATION_ERROR');
+  no(await adaB.post('/api/contributions/rates', { from: '202612', amounts: [...both('1000', '1'), { rankId: 21, amount: '0' }] }), 422, 'VALIDATION_ERROR');
+  const first = await enter('202612', [{ rankId: 21, amount: '' }, { rankId: 22, amount: '300' }]);
+  const later = await enter('202701', [{ rankId: 21, amount: '450.25' }]);
+  const { sets, ranks } = ok(await adaB.get('/api/contributions/rates'));
+  const amounts = (id) => sets.find((s) => s.id === id).amounts.map((a) => [a.code, a.amount]);
+  assert.deepEqual([ranks.map((r) => r.optional), amounts(first).sort(), amounts(later).sort()], [[false, false, true, true],
+    [['CONTRACT', null], ['LT', '2500.50'], ['RETIRED', '300.00'], ['SM', '1000.00']], [['CONTRACT', '450.25'], ['LT', '2500.50'], ['RETIRED', null], ['SM', '1000.00']]]);
+  const dues = async (m) => { const { body } = await adaB.get(`/api/contributions?month=${m}`); return [Object.fromEntries(body.data.map((r) => [r.serviceNumber, r.expected])), body.meta.expectedAll, body.meta.withoutAmount]; };
+  // seamen 3 and 6, lieutenants 4 and 5. December: member 2 retired 300.00, 2 x 1,000.00 + 2 x 2,500.50 + 300.00 = 7,301.00
+  const rest = { 'TT/1002': '1000.00', 'TT/1003': '2500.50', 'TT/1004': '2500.50', 'TT/1005': '1000.00' };
+  assert.deepEqual(await dues('202612'), [{ 'TT/1001': '300.00', ...rest }, '7301.00', [{ rank: 'XYZ', members: 1 }]]);
+  // Contract gives 450.25 from January, and Retired nothing any more: 7,451.25
+  await db.query("UPDATE fund_periods SET period = '202701' WHERE fund_id = ? AND status = 'open'", [w.funds.b]);
+  const january = await dues('202701');
+  assert.equal(january[0]['TT/1001'], undefined);
+  // ranks of January are what the earlier test gave member 1 (a lieutenant again from 15/01/2027)
+  assert.deepEqual([january[0]['TT/1000'], january[1]], ['2500.50', '9501.50']);
+  const paper = await pdfText((await adaB.get(`/api/contributions/rates/${first}/print`)).body);
+  for (const part of [heading('Beta Fund', 'CONTRIBUTION PAYABLE AND ACCRUING'), 'From December 2026', 'Contract: none due', '₦300.00']) assert.ok(paper.includes(part), `${part}: ${paper}`);
 });

@@ -10,6 +10,7 @@ const crypto = require('crypto');
 process.env.TEST_POOL = '50';
 const h = require('./harness').open('documents');
 const { start, EVERY } = require('./api');
+const { pdfText, heading } = require('./pdf');
 const clock = require('../../src/shared/clock');
 const ExcelJS = require('exceljs');
 const excel = require('../../src/shared/excel');
@@ -365,7 +366,7 @@ test('month-end: what waits stops it, two people close it, the next month opens,
   const [row] = ok(await ada.get('/api/periods/closed'));
   assert.deepEqual([row.month, row.closedBy.username, row.approvedBy.username], ['December 2026', 'ada', 'ben']);
   assert.equal((await db.query("SELECT COUNT(*) AS n FROM fund_periods WHERE fund_id = ? AND status = 'open'", [w.funds.a]))[0].n, 1);
-  // numbering starts again with the year (working choice A1)
+  // numbering starts again with the year (A1)
   assert.equal((await make(ada, '1.00', { date: '2027-01-04' })).number, 'P20270001');
   assert.equal(ok(await ada.get('/api/periods/year-end')).year, '2027');
   await clean();
@@ -459,4 +460,14 @@ test('a balance of an earlier month that is wrong stops the close, though the pa
   await add('-1.00');
   assert.equal(ok(await ben.post('/api/periods/month-end/approve')).open, 'February 2027');
   await clean();
+});
+
+test('every voucher is headed by the Navy, the directorate and the fund, and is signed Entered, Approved, Received', async () => {
+  for (const kind of ['receipt', 'payment', 'journal']) {
+    const d = await make(ada, '7.00', { kind, date: '2027-02-01', send: false });
+    const text = await pdfText((await ada.get(`/api/documents/${d.id}/print`)).body);
+    assert.ok(text.includes(heading('Alpha Fund', `${kind.toUpperCase()} VOUCHER`)), text);
+    assert.match(text, /Entered By.*Approved By.*Received By/);
+    assert.ok(!/Prepared By/.test(text));
+  }
 });

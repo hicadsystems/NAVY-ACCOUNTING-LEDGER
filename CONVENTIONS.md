@@ -138,13 +138,13 @@ await ledger.transaction(async (tx) => {
 - **A member's account** is written main account and service number (`2110-NN/1234`), worked out from the member, never stored.
 - **Contributions from payroll** are credited by `contributions.credits.js`, inside the posting's own transaction, with its source
   key. What was due is worked out from the amounts by rank; who is due is the fund's own rule (`funds.contributions_due`), and it and the
-  unconfirmed rules are together in `contributions.rules.js`.
+  other rules are together in `contributions.rules.js`.
 
 ## Payroll months
 
 - **A month is one class, one source (Navy or IPPIS) and one payroll month**, taken in once payroll has published it. Its lines are kept
   here as they were read (`payroll_lines`) and never edited: a wrong line is put right in payroll and the month taken in again.
-- **The unconfirmed rules are together in `payroll.choices.js`.** An answer from the Navy changes that file and nothing beside it.
+- **The rules of a month are together in `payroll.choices.js`.** Another answer from the Navy changes that file and nothing beside it.
 - **Every line has a state and is counted.** One that cannot be posted is held out with its reason in words. None is guessed at,
   rounded or dropped.
 - **A pay code means nothing until two people have said so**, from a month on, for each source. A change never touches a posted month.
@@ -309,7 +309,8 @@ seed. A table holding money or a rate is a module's own screen, not a Static Tab
 
 - A printout is a Handlebars template in `src/templates/printouts/` made into PDF by Chromium
   (`renderPdf(template, data, { landscape })`, `src/shared/printouts/`) and shown in the app's preview
-  (`openPdfPreview`). Pass `generatedBy`; give amounts to a column or fact of kind `money` as their database text.
+  (`openPdfPreview`). Its data begins with `fund`: the heading is the Navy, the directorate, the fund, all from
+  `src/shared/organisation.js`, which also says who signs (`signatures('statement' | 'voucher', names)`). Pass `generatedBy`; give amounts to a column or fact of kind `money` as their database text.
   Nothing is fetched from the internet while rendering.
 - Excel and CSV go through `src/shared/excel.js`; see *Excel* below. Uploaded files are checked and stored
   by `src/middleware/upload.js` under `UPLOAD_DIR`, outside `public/`, and served only through signed-in routes.

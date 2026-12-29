@@ -67,7 +67,7 @@ This page holds the amount each rank gives the fund a month. Amounts are entered
 
 1. Open [Pay Per-Rank](#contributions/rates) and press **Create Pay Per-Rank**. The form starts with the amounts in force.
 2. Choose the month in **Takes Effect From**. It cannot be a closed month.
-3. Change the amounts. Every rank needs one, above zero.
+3. Change the amounts. Every rank needs one, above zero. **Contract** and **Retired** are optional: left blank, none is due from them. A member who has left is never due.
 4. Press **Send for Approval**.
 
 ![New amounts for each rank](shot:contributions-rates-form)

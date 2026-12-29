@@ -32,6 +32,7 @@ const assert = require('node:assert/strict');
 const ExcelJS = require('exceljs');
 const h = require('./harness').open('payflow', { payroll: true });
 const { start, EVERY } = require('./api');
+const { pdfText } = require('./pdf');
 const clock = require('../../src/shared/clock');
 const ledger = require('../../src/modules/ledger/ledger.api');
 const jobs = require('../../src/shared/jobs');
@@ -429,6 +430,16 @@ test('on paper and in Excel, and the audit trail has every step', async () => {
       assert.equal(plain(cells.find((r) => r[0] === 'Total')[4]), plain(body.data.total));
     }
   }
+  // the summary carries our own total of each code, and for IPPIS the schedule's total or that there is none
+  const { body: { data: own } } = await ada.get(`/api/payroll/months/${id}/codes`);
+  const summary = await pdfText((await ada.get(`/api/payroll/months/${id}/summary/print`)).body);
+  assert.ok(own.length > 2 && summary.includes('By Pay Code'), summary);
+  for (const c of own) assert.ok(summary.includes(c.code) && summary.includes(c.amount.replace(/\B(?=(\d{3})+\.)/g, ',')), `${c.code} ${c.amount}: ${summary}`);
+  const [{ id: ippis }] = await db.query("SELECT id FROM payroll_months WHERE source = 'ippis' AND class_code = '1' ORDER BY id LIMIT 1");
+  const paper = async () => pdfText((await ada.get(`/api/payroll/months/${ippis}/summary/print`)).body);
+  assert.match(await paper(), /Total on the IPPIS Schedule ₦ ?1,250\.10 Schedule Less Our Total ₦ ?250\.10/);
+  await db.query('UPDATE payroll_months SET outside_total = NULL WHERE id = ?', [ippis]);
+  assert.match(await paper(), /Total on the IPPIS Schedule Not entered/);
   const trail = await db.query("SELECT username, action, record_id FROM audit_trail WHERE table_name = 'payroll_months'");
   assert.ok(trail.length > 20 && trail.some((t) => t.record_id === 'Navy Payroll, Rate A, December 2026'));
 });

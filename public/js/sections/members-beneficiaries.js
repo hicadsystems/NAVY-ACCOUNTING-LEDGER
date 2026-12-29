@@ -53,7 +53,7 @@ export async function drawBeneficiaries(box, m) {
 
   fill(box, [
     h('div', { className: 'mb-3 flex flex-wrap items-center gap-2' }, [
-      h('p', { className: 'min-w-0 flex-1 text-sm text-muted-foreground phone:basis-full', text: 'Who receives what is due to the member. A change counts once a second person approves it.' }),
+      h('p', { className: 'min-w-0 flex-1 text-sm text-muted-foreground phone:basis-full', text: 'Who receives what is due to the member. A change counts once a second person approves it. Shares that make less than 100% may be saved, but no claim is paid until they make 100%.' }),
       b.past ? button({ label: 'Earlier Lists', icon: 'history', onClick: earlier }) : null,
       enters ? button({ label: 'Add Beneficiary', icon: 'plus', variant: 'primary', onClick: () => form(null) }) : null,
     ]),
@@ -62,7 +62,7 @@ export async function drawBeneficiaries(box, m) {
     h('div', { className: 'grid grid-cols-3 items-start gap-4 phone:grid-cols-1' }, [
       h('section', { className: 'col-span-2 min-w-0 space-y-3 phone:col-span-1', dataset: { inForce: '' } }, [
         h('h3', { className: 'text-sm font-semibold', text: 'In Force' }),
-        now && now.rows.length && given < WHOLE ? note(`The shares add up to ${fromKobo(given)}%: ${fromKobo(WHOLE - given)}% is not given to anyone.`) : null,
+        now && now.rows.length && given < WHOLE ? note(`The shares add up to ${fromKobo(given)}%: ${fromKobo(WHOLE - given)}% is not given to anyone. No claim is paid until they make 100%.`) : null,
         peopleTable(now ? now.rows : [], now ? now.total : '0.00', edits && !next ? form : null),
         now ? h('p', { className: 'text-xs text-muted-foreground' }, ['Entered by ', signed(now.enteredBy, now.enteredAt), ', approved by ', signed(now.decidedBy, now.decidedAt)]) : null,
       ]),

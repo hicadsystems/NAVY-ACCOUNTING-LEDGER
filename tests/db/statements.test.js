@@ -8,6 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const ExcelJS = require('exceljs');
 const h = require('./harness').open('statements');
+const { heading } = require('./pdf');
 const { start, EVERY } = require('./api');
 const ledger = require('../../src/modules/ledger/ledger.api');
 const service = require('../../src/modules/reports/reports.service');
@@ -275,9 +276,9 @@ test('paper and Excel: brackets, the heading, the signatures, amounts as text', 
     return all.replace(/\s+/g, ' ');
   };
   const sheet = await text(await print.printSheet(alpha, { upTo: '202612' }, 'Ada Printer'));
-  for (const part of ['BALANCE SHEET', 'Alpha Fund', 'As at the End of', 'December 2026', '(₦21,030.50)', 'The balance sheet balances', 'Prepared By', 'Checked By', 'Approved By', 'Ada Printer']) assert.ok(sheet.includes(part), `${part}: ${sheet}`);
+  for (const part of [heading('Alpha Fund', 'BALANCE SHEET'), 'As at the End of', 'December 2026', '(₦21,030.50)', 'The balance sheet balances', 'Prepared By', 'Checked By', 'Approved By', 'Ada Printer']) assert.ok(sheet.includes(part), `${part}: ${sheet}`);
   const surplus = await text(await print.printSurplus(alpha, { upTo: '202612', funds: 'all' }, 'Ada Printer'));
-  for (const part of ['SURPLUS AND DEFICIT', 'All Funds', '(₦1,779.00)', 'Checked By']) assert.ok(surplus.includes(part), `${part}: ${surplus}`);
+  for (const part of [heading('All Funds', 'SURPLUS AND DEFICIT'), '(₦1,779.00)', 'Checked By']) assert.ok(surplus.includes(part), `${part}: ${surplus}`);
 });
 
 const PATHS = ['/balance-sheet', '/balance-sheet/accounts?line=surplus', '/balance-sheet/print', '/balance-sheet/excel', '/surplus', '/surplus/accounts', '/surplus/print', '/surplus/excel'].map((p) => `/api/reports${p}`);
@@ -309,6 +310,16 @@ test('without the privilege, and for a fund that is not the session’s, every r
   }
   const answer = await full.get('/api/reports/balance-sheet/accounts?line=surplus&upTo=202612');
   assert.deepEqual([answer.status, answer.body.meta.total], [200, 4]);
+});
+
+test('the dashboard: the surplus and what members owe only for whoever may see the statements; a surplus is a plus, a deficit a minus', async () => {
+  const sees = async (username, fund, may) => { const { body } = await (await app.person({ username, fund: fund.id, may })).get('/api/dashboard'); return [body.data.figures.surplus, body.data.figures.loans, body.data.figures.cash]; };
+  const both = ['dashboard.home:view', 'accounts.documents:view', 'reports.statements:view'];
+  const alone = both.slice(0, 2);
+  const [surplus, loans, cash] = await sees('seer', alpha, both);
+  assert.deepEqual([surplus, loans], ['50000.00', '120000.00']); // January 2027 alone; the loan of member 3
+  assert.equal((await sees('seer2', beta, both))[0], '-999.00');
+  assert.deepEqual(await sees('clerk', alpha, alone), [null, null, cash]);
 });
 
 test('only what the ledger holds is read: nothing is written by any of it', async () => {

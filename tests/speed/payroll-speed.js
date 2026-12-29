@@ -29,7 +29,7 @@ function* allLines() {
     yield of('BP101', '90000.00');
     yield of('PR301', '7200.00');
     yield of('PL601', '3300.00');
-    if (i % 3) yield of(i % 1000 === 1 ? 'PR409' : 'BP101', '10.00');
+    if (i % 3) yield of(i % 1000 === 1 ? 'PR409' : 'BP102', '10.00'); // payroll has one line of a code for a person in a month
   }
 }
 
@@ -60,6 +60,8 @@ async function main() {
     }
     await db.query("UPDATE funds SET contributions_due = 'sent' WHERE id = ?", [w.funds.b]);
     await payroll.make({ people: 30, awkward: false, classes: true });
+    const [basic] = await payroll.query("SELECT * FROM py_elementtype WHERE PaymentType = 'BP101'");
+    await payroll.query('INSERT INTO py_elementtype SET ?', [{ ...basic, PaymentType: 'BP102', elmDesc: 'ANOTHER PAYMENT' }]);
     const lines = [...allLines()];
     await payroll.months('bt05', '5', { year: 2026, month: 12, previous: 12 });
     await payroll.months('publish', { classCode: '5', period: M, staff: PEOPLE, net: '1.00' });
@@ -75,7 +77,7 @@ async function main() {
     await code('PR401', 'contribution', w.funds.a);
     await code('PR402', 'contribution', w.funds.b);
     await code('PL501', 'loan', w.funds.a);
-    for (const c of ['BP101', 'PR301', 'PL601']) await code(c, 'none', null);
+    for (const c of ['BP101', 'BP102', 'PR301', 'PL601']) await code(c, 'none', null);
 
     const { id } = await timed(`Taking in ${lines.length} lines of ${PEOPLE} members`, WORK_MS, () => ada.post('/api/payroll/months', { classCode: '5', source: 'navy', period: M }));
     const get = async (who = ada) => (await who.get(`/api/payroll/months/${id}`)).body.data;

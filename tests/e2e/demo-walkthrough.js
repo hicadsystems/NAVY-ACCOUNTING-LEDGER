@@ -29,7 +29,7 @@ const SHOTS = process.env.SHOTS || '';
 const PASSWORD = 'Ledger@123';
 const account = (username) => ({ username, password: PASSWORD });
 const ADMIN = account('admin');
-const ACCOUNTANT = account('accountant'); // the dashboard and the Static Tables only
+const ACCOUNTANT = account('accountant'); // the dashboard and the Static Table only
 const AUDITOR = account('auditor'); // views every screen, changes nothing
 const APPROVER = account('approver');
 const DESKTOP = { width: 1440, height: 900 };
@@ -152,7 +152,7 @@ async function palette(browser) {
   const labels = await page.evaluate(async () => {
     const { MODULES } = await import('/js/core/nav.js');
     const out = [];
-    MODULES.forEach((m) => { if (m.tabs.length) m.tabs.forEach((t) => out.push({ label: `${m.short} · ${t.label}`, route: t.route })); else out.push({ label: m.label, route: m.href }); });
+    MODULES.forEach((m) => { if (m.tabs.length) m.tabs.forEach((t) => out.push({ label: `${m.label} · ${t.label}`, route: t.route })); else out.push({ label: m.label, route: m.href }); });
     return out;
   });
   const optionsFor = async (p, text) => {
@@ -172,7 +172,7 @@ async function palette(browser) {
   check(labels.length >= 10 && missing.length === 0, `Ctrl K reaches all ${labels.length} screens of every module`, missing.join(' | '));
 
   // a screen opens on Enter
-  await optionsFor(page, 'Admin · Audit Trail');
+  await optionsFor(page, 'System Administration · Audit Trail');
   await page.waitForFunction(() => document.querySelector('#palette-results [role="option"]'));
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => location.hash === '#admin/audit');
@@ -184,10 +184,12 @@ async function palette(browser) {
   await signIn(other.page, ACCOUNTANT);
   const box = await optionsFor(other.page, 'Audit');
   await other.page.waitForTimeout(300);
-  check((await other.page.locator('#palette-results [role="option"]').allInnerTexts()).every((t) => !/Audit Trail|Manage Users/.test(t)), 'a role without the grant is not offered System Administration’s screens');
+  const offered = await other.page.locator('#palette-results [role="option"]').allInnerTexts();
+  // the old Reports menu had an Audit Trail of its own (an account's history), which this role may read
+  check(offered.every((t) => !/System Administration|Manage Users/.test(t) && (!/Audit Trail/.test(t) || /Reports · Audit Trail/.test(t))), 'a role without the grant is not offered System Administration’s screens', offered.join(' | '));
   await box.fill('Rank');
   await other.page.waitForFunction(() => /Rank/.test(document.querySelector('#palette-results [role="option"]')?.textContent || ''));
-  check(true, 'but is offered the Static Tables');
+  check(true, 'but is offered the Static Table');
   await other.context.close();
   check(errors.length === 0, 'Ctrl K: no browser errors', errors.join(' | '));
   await context.close();
@@ -195,7 +197,7 @@ async function palette(browser) {
 
 // ---- every page, in one layout ---------------------------------------------------------------------------
 // (Upload Photo is My Profile's)
-const DIALOG_BUTTON = /^(New |Add |Upload |Receipt)/;
+const DIALOG_BUTTON = /^(New |Add |Create |Upload |Open Balance Upload|Receipt)/;
 // pages with no list and no add button, so no dialog is expected
 const NO_DIALOG = new Set(['admin/password', 'admin/settings', 'guide', 'guide/getting-started-signing-in',
   // the demo funds have nothing posted until npm run demo:books, so these have no row to open
@@ -254,7 +256,7 @@ async function pagesIn(browser, viewport, theme, routes) {
   // the dashboard: nothing is posted yet, so it says so and every figure is nil
   await go(page, 'dashboard');
   const text = await page.locator('#app-main').innerText();
-  check(await /Opening Balances Are Not Loaded/.test(text) && (text.match(/₦[\d,.]+/g) || []).length === 3 && !/₦(?!0\.00)/.test(text), `${label}: the dashboard says the opening balances are not loaded and every figure is nil`, text.replace(/\s+/g, ' '));
+  check(await /Open Balance Is Not Loaded/.test(text) && (text.match(/₦[\d,.]+/g) || []).length === 3 && !/₦(?!0\.00)/.test(text), `${label}: the dashboard says the open balance is not loaded and every figure is nil`, text.replace(/\s+/g, ' '));
   await noOverflow(page, `${label} dashboard`);
   await shot(page, `dashboard-${viewport.width}-${theme}`);
   check(errors.length === 0, `${label}: no browser errors`, errors.join(' | '));

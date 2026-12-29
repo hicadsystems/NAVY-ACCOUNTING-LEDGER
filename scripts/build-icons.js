@@ -19,7 +19,7 @@ const ICONS = [
   'search', 'log-out', 'log-in', 'circle-user',
   'chevron-down', 'chevron-up', 'chevron-left', 'chevron-right', 'arrow-left',
   // modules (sidebar) and their tabs
-  'users', 'user', 'user-plus', 'database', 'shield-user', 'key-round', 'history', 'sliders-horizontal', 'book-open',
+  'users', 'user', 'user-plus', 'database', 'shield-user', 'key-round', 'history', 'sliders-horizontal', 'book-open', 'calendar-check',
   // actions
   'plus', 'pencil', 'trash-2', 'eye', 'copy', 'printer', 'download', 'upload', 'wifi-off', 'refresh-cw', 'funnel', 'x', 'check',
   // files and documents

@@ -28,13 +28,13 @@ async function printVoucher(fund, rawId, generatedBy) {
   const buffer = await renderPdf(template, {
     title, ref: d.number, generatedBy, subtitle: `${fund.name}  |  ${periods.label(d.period)}`,
     facts: [
-      { label: 'Date', value: d.document_date, kind: 'date' }, { label: 'Reference', value: d.reference }, { label: 'Status', value: STATUS[d.status] },
+      { label: 'Document Date', value: d.document_date, kind: 'date' }, { label: 'Reference No', value: d.reference }, { label: 'Status', value: STATUS[d.status] },
       { label: 'Total', value: d.total_debit, kind: 'money', nowrap: true }, { label: 'Narration', value: d.narration }, ...(reason ? [{ label: 'Reason', value: reason }] : []),
     ],
     table: {
       columns: [
-        { label: 'Account', key: 'code', kind: 'code', w: '17%' }, { label: 'Name', key: 'name', kind: 'name' }, { label: 'Remarks', key: 'memo', w: '22%' },
-        { label: 'Debit', key: 'debit', kind: 'money', nowrap: true, w: '15%' }, { label: 'Credit', key: 'credit', kind: 'money', nowrap: true, w: '15%' },
+        { label: 'Account Code', key: 'code', kind: 'code', w: '17%' }, { label: 'Account Name', key: 'name', kind: 'name' },
+        { label: 'Debit Amount', key: 'debit', kind: 'money', nowrap: true, w: '15%' }, { label: 'Credit Amount', key: 'credit', kind: 'money', nowrap: true, w: '15%' }, { label: 'Remarks', key: 'memo', w: '22%' },
       ],
       rows: lines.map((l) => ({ code: l.code, name: l.name, memo: l.memo || '', debit: blank(l.debit), credit: blank(l.credit) })),
       totals: { name: 'Total', debit: d.total_debit, credit: d.total_credit },

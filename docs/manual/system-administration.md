@@ -13,35 +13,35 @@ Nobody can reach beyond their own role. Unless you are an administrator, an acco
 
 ## Manage Users {#admin-users screen=admin.users}
 
-The page lists the accounts with the user name, the name, the role and the status. Search by user name, name or e-mail, and filter by role and by status.
+The page lists the accounts with the user name, the name, the role and the status. Search by user name, name or email, and filter by role and by status.
 
 ![Manage Users](shot:admin-users-list)
 
-### Add an account {#admin-add-account needs="admin.users add"}
+### Add a user {#admin-add-account needs="admin.users add"}
 
 1. Open [Manage Users](#admin/users).
-2. Press **Add Account**.
-3. Type the **User Name**. It is what the person types to sign in: 3 to 50 letters, digits, dots, hyphens or underscores. It cannot be changed later.
-4. Type the **Full Name**.
-5. Choose the **Role**. The list has the roles you may give.
-6. Type the **Phone** and **E-mail** if you have them. They are optional. Forgot Password sends its code to the e-mail address.
-7. Press **Add Account**.
+2. Press **Add User**.
+3. Type the **Email** if you have it. It is optional. Forgot Password sends its code to this address.
+4. Type the **User Name**. It is what the person types to sign in: 3 to 50 letters, digits, dots, hyphens or underscores. It cannot be changed later.
+5. Type the **Full Name**.
+6. Choose the **Role**. The list has the roles you may give. Type the **Phone** if you have it.
+7. Press **Add User**.
 8. Read the one-time password. It is shown once. Give it to the person, then press **I Have Noted It**.
 
 The person chooses their own password at the first sign-in, then sets up two-step sign-in with an authenticator app on their phone. Only an administrator may add an administrator.
 
 > **Important:** The one-time password is shown only once and is kept nowhere. Write it down only to give it to the person.
 
-![The Add Account dialog](shot:admin-add-account-dialog)
+![The Add User dialog](shot:admin-add-account-dialog)
 
 ### Edit an account {#admin-edit-account needs="admin.users edit"}
 
 1. Press the account in the list.
 2. Press **Edit**.
-3. Change the name, the **Role**, the phone or the e-mail.
+3. Change the email, the name, the **Role** or the phone.
 4. Press **Save**.
 
-You cannot change the role of your own account. The last active administrator cannot be moved to another role. Only an administrator may change an administrator's account, or give that role. An account whose role holds a privilege yours lacks cannot be changed by you either, its e-mail address included: you see it without its buttons.
+You cannot change the role of your own account. The last active administrator cannot be moved to another role. Only an administrator may change an administrator's account, or give that role. An account whose role holds a privilege yours lacks cannot be changed by you either, its email address included: you see it without its buttons.
 
 ### Deactivate or reactivate an account {#admin-deactivate-account needs="admin.users edit"}
 
@@ -99,7 +99,7 @@ The page lists the roles with their description, the number of users and the acc
 You can give a role only the privileges your own role holds: the others are faded and cannot be pressed.
 
 1. Press **Add Role**.
-2. Type the **Role Name**. A **Description** is optional.
+2. Type the **Name**. A **Description** is optional.
 3. Press the privileges the role needs. Press **Select All** at a module to take all of its privileges.
 4. Press **Add Role**.
 
@@ -168,14 +168,14 @@ as: admin
 crop: #app-main
 height: 520
 marks:
-  1: button "Add Account" | Add an account
+  1: button "Add User" | Add a user
 ```
 
 ```shot admin-add-account-dialog
 open: #admin/users
 as: admin
 do:
-  - click: button "Add Account"
+  - click: button "Add User"
   - wait: label "Full Name *"
 crop: modal
 ```

@@ -3,11 +3,11 @@
 /* Opening balances: loaded once per fund from a file, by two people. */
 module.exports = {
   key: 'opening',
-  label: 'Accounting',
+  label: 'Period Processing',
   basePath: '/api/opening',
   routes: './opening.routes',
   order: 240,
   privileges: [
-    { screen: 'accounts.opening', label: 'Opening Balances', actions: ['view', 'add', 'approve'] },
+    { screen: 'accounts.opening', label: 'Open Balance', actions: ['view', 'add', 'approve'] },
   ],
 };

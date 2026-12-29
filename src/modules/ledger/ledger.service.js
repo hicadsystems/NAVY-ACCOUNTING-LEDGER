@@ -286,7 +286,7 @@ async function memberMain(fundId, type, conn) {
   const fund = await repo.fundMains(fundId, conn);
   if (!fund) throw notFound('That fund does not exist.');
   const mainId = type === 'loan' ? fund.loan_main_id : fund.contribution_main_id;
-  if (!mainId) throw conflict(`${fund.name} has no members’ ${type} account: set it on Accounts, Funds.`, 'NO_CONTROL_ACCOUNT');
+  if (!mainId) throw conflict(`${fund.name} has no members’ ${type} account: set it on Fund Type.`, 'NO_CONTROL_ACCOUNT');
   return mainId;
 }
 

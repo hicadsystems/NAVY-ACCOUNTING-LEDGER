@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="/css/output.css" />
 </head>
 <!--
-  auth.login: the sea canvas (js/sections/login-canvas.js, day in light mode, night in
+  auth.login: the sea chart canvas (js/sections/login-canvas.js, day in light mode, night in
   dark), the crest at the left on desktop, and the sign-in form at the right. The
   button at the top right switches light and dark. js/sections/auth.js signs in: the
   password, then the two-step check, or a new account's first steps.
@@ -40,7 +40,7 @@
       <div class="w-full max-w-md animate-rise">
         <img src="/assets/navy-crest.webp" alt="Nigerian Navy crest" class="mx-auto mb-6 h-28 w-auto object-contain drop-shadow-2xl desk:hidden" />
 
-        <div class="mb-6 text-center">
+        <div class="mb-6 text-center" data-quiet>
           <span class="mb-3 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-login-dot to-login-accent text-on-fill shadow-lg">
             <svg class="icon h-6 w-6" aria-hidden="true"><use id="auth-icon" href="/assets/icons.svg#circle-user"></use></svg>
           </span>
@@ -183,7 +183,7 @@
     </main>
   </div>
 
-  <footer class="absolute bottom-0 left-0 w-full px-4 py-4 text-center text-sm text-login-ink/70 desk:bottom-8 desk:left-8 desk:w-auto desk:p-0 desk:text-left">
+  <footer data-quiet class="absolute bottom-0 left-0 w-full px-4 py-4 text-center text-sm text-login-ink/70 desk:bottom-8 desk:left-8 desk:w-auto desk:p-0 desk:text-left">
     &copy; <span id="year">2026</span>
     <a href="https://hicadsystemsltd.com/" target="_blank" rel="noopener" class="font-bold text-login-link hover:underline">Hicad Systems Limited.</a>
     All rights reserved.

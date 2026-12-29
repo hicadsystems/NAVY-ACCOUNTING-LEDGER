@@ -376,33 +376,33 @@ async function adminSuite(browser, viewport, theme, idx) {
   await dlg.getByRole('button', { name: 'Cancel' }).click();
   await dlg.waitFor({ state: 'detached' });
 
-  // ---- Add Account: validation, then the account with its one-time password
+  // ---- Add User: validation, then the account with its one-time password
   await search(page, '');
-  await page.getByRole('button', { name: 'Add Account' }).first().click();
+  await page.getByRole('button', { name: 'Add User' }).first().click();
   dlg = dialogOf(page);
   await dlg.locator('input[name="username"]').waitFor();
   await shot(page, `users-add-${phone ? 'phone' : 'desktop'}-${theme}`);
-  await dlg.getByRole('button', { name: 'Add Account' }).click();
+  await dlg.getByRole('button', { name: 'Add User' }).click();
   await dlg.locator('[data-field-error]:not(.hidden)').first().waitFor();
   const missing = (await dlg.locator('[data-field-error]:not(.hidden)').allInnerTexts()).join('|');
-  check(/Enter a user name/.test(missing) && /Enter the full name/.test(missing) && /Choose a role/.test(missing), 'Add Account: an empty form is refused, field by field', missing);
+  check(/Enter a user name/.test(missing) && /Enter the full name/.test(missing) && /Choose a role/.test(missing), 'Add User: an empty form is refused, field by field', missing);
   await dlg.locator('input[name="username"]').fill('admin');
   await dlg.locator('input[name="fullName"]').fill(newName);
   await choose(page, 'roleId', 'Accountant');
-  await dlg.getByRole('button', { name: 'Add Account' }).click();
+  await dlg.getByRole('button', { name: 'Add User' }).click();
   await dlg.getByRole('alert').filter({ hasText: 'already in use' }).first().waitFor();
-  check(true, 'Add Account: a user name that has an account is refused');
+  check(true, 'Add User: a user name that has an account is refused');
   await dlg.locator('input[name="username"]').fill(newUser);
   await dlg.locator('input[name="email"]').fill('not-an-email');
-  await dlg.getByRole('button', { name: 'Add Account' }).click();
+  await dlg.getByRole('button', { name: 'Add User' }).click();
   await dlg.getByRole('alert').filter({ hasText: 'valid e-mail' }).first().waitFor();
-  check(true, 'Add Account: a bad e-mail is refused');
+  check(true, 'Add User: a bad e-mail is refused');
   await dlg.locator('input[name="email"]').fill(newEmail);
   await dlg.locator('input[name="phone"]').fill('08030001111');
-  await dlg.getByRole('button', { name: 'Add Account' }).click();
+  await dlg.getByRole('button', { name: 'Add User' }).click();
   const otp = await takeOneTimePassword(page);
   check(isPlausibleOneTime(otp), 'a new account gets a random one-time password, shown once', otp);
-  check(/Account added/.test(await toastText(page, /Account added/)), 'Add Account: toast');
+  check(/Account added/.test(await toastText(page, /Account added/)), 'Add User: toast');
   const made = (await api(page, 'GET', `/api/users?q=${newUser}`)).body.data[0];
   check(made && made.fullName === newName && made.role === 'Accountant' && made.email === newEmail && made.phone === '08030001111' && made.mustChangePassword === true && made.isActive, 'the account holds its name, role, e-mail and phone and must change its password', JSON.stringify(made));
   check(!JSON.stringify(made).includes(otp) && !('password_hash' in made) && !('passwordHash' in made), 'the API never returns the password or its hash');
@@ -588,8 +588,8 @@ async function adminSuite(browser, viewport, theme, idx) {
   const drawn = await dlg.locator('[data-screen]').evaluateAll((all) => all.map((n) => n.dataset.screen));
   check(shownScreens === catalogueScreens.length && [...drawn].sort().join() === [...screenIds].sort().join(), 'the grid holds every module’s screens', drawn.join(','));
   const modulesShown = await dlg.locator('[data-module]').allInnerTexts();
-  check(['Dashboard', 'Static Tables', 'System Administration'].every((m) => catalogue.modules.some((x) => x.label === m)) && (await dlg.locator('[data-module]').count()) === catalogue.modules.length, 'the grid is grouped by module, Static Tables and System Administration included', `${modulesShown.length}`);
-  check(await dlg.locator('[data-screen="tables.rank"] button[aria-pressed="true"]').count() === 4, 'Static Tables screens appear with their four actions');
+  check(['Dashboard', 'Static Table', 'System Administration'].every((m) => catalogue.modules.some((x) => x.label === m)) && (await dlg.locator('[data-module]').count()) === catalogue.modules.length, 'the grid is grouped by module, Static Tables and System Administration included', `${modulesShown.length}`);
+  check(await dlg.locator('[data-screen="tables.rank"] button[aria-pressed="true"]').count() === 4, 'Static Table screens appear with their four actions');
   check(await dlg.locator('[data-screen="admin.audit"] button').count() === 1, 'a screen shows only the actions it has (Audit Trail: View)');
   await dlg.getByRole('button', { name: 'Close' }).first().click();
   await search(page, '');
@@ -607,13 +607,13 @@ async function adminSuite(browser, viewport, theme, idx) {
   await dlg.locator('[data-priv-error]:not(.hidden)').waitFor();
   check(/at least one privilege/i.test(await dlg.locator('[data-priv-error]').innerText()), 'Add Role: a role with no privileges is refused');
   await dlg.locator('input[name="description"]').fill('walk-through role');
-  // Edit on Settings also turns View on; Select All for Static Tables
+  // Edit on Settings also turns View on; Select All for Static Table
   await dlg.locator('[data-screen="admin.settings"] button', { hasText: 'Edit' }).click();
   check((await dlg.locator('[data-screen="admin.settings"] button[aria-pressed="true"]').allInnerTexts()).join('|').includes('View'), 'the grid: choosing Edit also gives View');
-  await dlg.locator('[data-module="Static Tables"]').getByRole('button', { name: /Select all of Static Tables/ }).click();
-  check(await dlg.locator('[data-module="Static Tables"] button[aria-pressed="false"]').count() === 0, 'the grid: Select All for a module');
-  await dlg.locator('[data-module="Static Tables"]').getByRole('button', { name: /Clear Static Tables/ }).click();
-  check(await dlg.locator('[data-module="Static Tables"] button[aria-pressed="true"]').count() === 0, 'the grid: Clear for a module');
+  await dlg.locator('[data-module="Static Table"]').getByRole('button', { name: /Select all of Static Table/ }).click();
+  check(await dlg.locator('[data-module="Static Table"] button[aria-pressed="false"]').count() === 0, 'the grid: Select All for a module');
+  await dlg.locator('[data-module="Static Table"]').getByRole('button', { name: /Clear Static Table/ }).click();
+  check(await dlg.locator('[data-module="Static Table"] button[aria-pressed="true"]').count() === 0, 'the grid: Clear for a module');
   await dlg.locator('[data-screen="admin.settings"] button', { hasText: 'View' }).click();
   check(await dlg.locator('[data-screen="admin.settings"] button[aria-pressed="true"]').count() === 0, 'the grid: taking View away takes the screen’s other actions with it');
   await dlg.locator('[data-screen="tables.rank"] button', { hasText: 'View' }).click();
@@ -833,11 +833,11 @@ async function glance(browser, viewport, theme) {
   await shot(page, `users-account-${kind}-${theme}`);
   await dlg.getByRole('button', { name: /Close|Edit/ }).first().click();
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Add Account' }).first().click();
+  await page.getByRole('button', { name: 'Add User' }).first().click();
   dlg = dialogOf(page);
-  await dlg.getByRole('button', { name: 'Add Account' }).click();
+  await dlg.getByRole('button', { name: 'Add User' }).click();
   await dlg.locator('[data-field-error]:not(.hidden)').first().waitFor();
-  check(await dialogFits(dlg), 'Add Account: the dialog fits, with its field errors');
+  check(await dialogFits(dlg), 'Add User: the dialog fits, with its field errors');
   await shot(page, `users-add-${kind}-${theme}`);
   await toastText(page, /Check the highlighted fields/);
   await page.keyboard.press('Escape');
@@ -1050,7 +1050,7 @@ async function viewOnly(browser, viewport, theme) {
   const { page } = ctx;
   await signIn(page, VIEWER);
   await go(page, 'admin/users');
-  check((await page.getByRole('button', { name: 'Add Account' }).count()) === 0, 'Manage Users: no Add Account button');
+  check((await page.getByRole('button', { name: 'Add User' }).count()) === 0, 'Manage Users: no Add User button');
   await rowsOf(page, phone).first().click();
   let dlg = dialogOf(page);
   await dlg.waitFor();

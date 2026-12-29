@@ -112,7 +112,7 @@ function readHeader(body, fund) {
   }
   const reference = String((body && body.reference) ?? '').trim();
   const narration = String((body && body.narration) ?? '').trim().replace(/\s+/g, ' ');
-  if (!reference) errors.reference = 'Give the reference.';
+  if (!reference) errors.reference = 'Give the reference number.';
   else if (reference.length > 50) errors.reference = 'The reference can be at most 50 characters.';
   if (!narration) errors.narration = 'Give the narration.';
   else if (narration.length > 200) errors.narration = 'The narration can be at most 200 characters.';

@@ -18,6 +18,8 @@ A question that has been answered moves to `docs/PLAN.md` section 10.
 | Q11 | The old system stopped completely in May 2025; the owner is not sure any records were kept since. To find out from the accounts office before go-live. Proposed: load the balances at the stop, recover later contributions and loan repayments from payroll where it has them, and enter the rest from bank statements and paper | WP11; the opening balances |
 | Q12 | School: the pages show the steps, but no code names the fund or the accounts, or says what puts a student on claim. The owner does not know; look in the database script first, then ask the school desk | Posting in WP9, not its design |
 | Q15 | Does the online payroll database hold a member's photo, gender, birth date, phone, e-mail, address, rank, and the `children`, `spouse` and `nextofkin` tables with rows? The monthly package sends only name, title, grade, bank, class, location and date left. To look at once a read-only login exists | WP5; what a member's page can show |
+| Q16 | Is every member in the Dependant Fund, or only some, and where is that written? Working choice of WP5: every active member is due in every fund that has contribution amounts | Go-live of WP5 and WP6 |
+| Q17 | Is payroll's `Title` the member's rank? Working choice of WP5: yes; the contribution amounts depend on it | Go-live of WP5 and WP6 |
 
 The module questions are in `docs/legacy/differences.md` section 4; F1 to F10 come first. The database script may answer
 many of them.

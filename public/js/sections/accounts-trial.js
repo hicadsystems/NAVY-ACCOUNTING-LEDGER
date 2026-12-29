@@ -1,6 +1,6 @@
 /*
- * Trial Balance (#accounts/trial-balance): the balances of the fund in view at the end of any month, by main account,
- * by account, or the accounts of one main account; on paper and in Excel too. A row opens what is behind it.
+ * Trial Balance (#accounts/trial-balance): the balances of the fund in view at the end of any month, by the old report's
+ * Indicator: Main Ledger (main accounts), Subsidiary Ledger (accounts) or Specific Main Ledger (one main account's); on paper and in Excel too. A row opens what is behind it.
  */
 import { api, downloadFile } from '../core/api.js';
 import { can } from '../core/access.js';
@@ -17,12 +17,13 @@ import { openPdfPreview } from '../ui/pdf-preview.js';
 import { getFund } from '../shell/fund.js';
 import { amount, attempt, encode, filterRow, mono, monthOptions, num } from './accounts-common.js';
 
-const MODES = [{ value: 'main', label: 'Main Accounts' }, { value: 'all', label: 'All Accounts' }, { value: 'one', label: 'One Main Account' }];
+const MODES = [{ value: 'main', label: 'Main Ledger' }, { value: 'all', label: 'Subsidiary Ledger' }, { value: 'one', label: 'Specific Main Ledger' }];
 
-export async function mountTrial(outlet, { info }) {
+export async function mountTrial(outlet, { info, intent = null }) {
   const fund = getFund();
   const months = (await api.get('/api/books/months')).data;
-  const now = { upTo: fund.period, mode: 'main', main: '' };
+  // Search Screens: Trial Balance Report and Main Trial Balance Report open on their Indicator
+  const now = { upTo: fund.period, mode: (intent && intent.mode) || 'main', main: '' };
   let mains = [];
   const url = (path = '', extra = {}) => `/api/books/trial-balance${path}?${encode({ upTo: now.upTo, mode: now.mode, main: now.mode === 'one' ? now.main : '', ...extra })}`;
   const file = () => `NAVY-LEDGER_${fund.code}_trial-balance_${now.upTo}`;
@@ -41,7 +42,7 @@ export async function mountTrial(outlet, { info }) {
   function drawFilters() {
     header.replaceChildren(pageHeader({ title: info.title, subtitle: `${fund.name} at the end of ${monthLabel(now.upTo)}`, actions: [excel, print] }));
     filters.replaceChildren(filterRow([
-      { name: 'upTo', label: 'At the End Of', options: monthOptions(months), value: now.upTo, className: 'w-48' }, { name: 'mode', label: 'Show', options: MODES, value: now.mode },
+      { name: 'mode', label: 'Indicator', options: MODES, value: now.mode }, { name: 'upTo', label: 'Period', options: monthOptions(months), value: now.upTo, className: 'w-48' },
       ...(now.mode === 'one' && mains.length ? [{ name: 'main', label: 'Main Account', options: mains.map((m) => ({ value: m.id, label: `${m.code} ${m.name}` })), value: now.main, className: 'w-80' }] : []),
     ], (name, value) => {
       const was = now.mode;
@@ -58,8 +59,8 @@ export async function mountTrial(outlet, { info }) {
     };
     lv = listView({
       columns: [
-        { key: 'code', label: 'Code', render: (r) => mono(r.code) }, { key: 'name', label: mode === 'main' ? 'Main Account' : 'Account', render: (r) => h('span', { className: 'block max-w-[28rem] truncate', text: r.name }) },
-        num('debit', 'Debit (₦)', (r) => amount(r.debit) || ' '), num('credit', 'Credit (₦)', (r) => amount(r.credit) || ' '),
+        { key: 'code', label: 'Code', render: (r) => mono(r.code) }, { key: 'name', label: 'Description', render: (r) => h('span', { className: 'block max-w-[28rem] truncate', text: r.name }) },
+        num('debit', 'Debit Balance (₦)', (r) => amount(r.debit) || ' '), num('credit', 'Credit Balance (₦)', (r) => amount(r.credit) || ' '),
       ],
       load: ({ page }) => api.get(url('', { page })),
       onPick: mode === 'main' || can('accounts.history') ? open : null,

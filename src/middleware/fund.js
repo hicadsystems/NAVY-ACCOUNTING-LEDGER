@@ -19,7 +19,7 @@ function requireFund(req, _res, next) {
   if (drawnFor && drawnFor !== String(fund ? fund.id : '')) {
     return next(conflict(fund ? `You are now working in ${fund.name}. The page is loaded again for it.` : 'The fund this page was opened for is not in use any more.', 'FUND_CHANGED'));
   }
-  if (!fund) return next(conflict('There is no fund to work in. Add the first one on Accounting, Funds.', 'NO_FUND'));
+  if (!fund) return next(conflict('There is no fund to work in. Add the first one under Document Processing, Fund Type.', 'NO_FUND'));
   req.fund = fund;
   return next();
 }

@@ -45,14 +45,14 @@ const range = (from, to) => (from === to ? periods.label(from) : `${periods.labe
 async function printHistory(fund, query, generatedBy) {
   const h = await readHistory(fund, query, false);
   const buffer = await renderPdf('account-history', {
-    title: 'ACCOUNT HISTORY', ref: h.account.code, generatedBy, subtitle: `${fund.name}  |  Printed ${today()}`,
+    title: 'AUDIT TRAIL: ACCOUNT HISTORY', ref: h.account.code, generatedBy, subtitle: `${fund.name}  |  Printed ${today()}`,
     facts: [
       { label: 'Account', value: h.account.name }, { label: 'Period', value: range(h.from, h.to) }, { label: 'Fund', value: fund.name },
       { label: 'Brought Forward', value: sided(h.opening) }, { label: 'Balance', value: sided(h.closing) },
     ],
     table: {
       columns: [
-        { label: 'Date', key: 'date', kind: 'date', w: '11%' }, { label: 'Document', key: 'number', kind: 'code', w: '12%' }, { label: 'Details', key: 'narration' },
+        { label: 'Date', key: 'date', kind: 'date', w: '11%' }, { label: 'Document No', key: 'number', kind: 'code', w: '12%' }, { label: 'Remark', key: 'narration' },
         { label: 'Debit', key: 'debit', kind: 'money', nowrap: true, w: '16%' }, { label: 'Credit', key: 'credit', kind: 'money', nowrap: true, w: '16%' },
         { label: 'Balance', key: 'balance', kind: 'num', w: '18%', nowrap: true },
       ],
@@ -66,7 +66,8 @@ async function printHistory(fund, query, generatedBy) {
 
 // ---- the trial balance ----
 
-const MODES = { main: 'Main Accounts', all: 'All Accounts', one: 'One Main Account' };
+// the old report's Indicator
+const MODES = { main: 'Main Ledger', all: 'Subsidiary Ledger', one: 'Specific Main Ledger' };
 
 async function readTrial(fund, query, paged) {
   const mode = query.mode ? String(query.mode) : 'main';
@@ -89,17 +90,17 @@ async function trialBalance(fund, query) {
   return { rows, page, pageSize, total, totalPages, meta: { ...rest, months: await months(fund) } };
 }
 
-const shows = (t) => (t.mode === 'one' ? `Main Account ${t.main.code}` : MODES[t.mode]);
+const indicator = (t) => (t.mode === 'one' ? `${MODES.one} ${t.main.code}` : MODES[t.mode]);
 
 async function printTrial(fund, query, generatedBy) {
   const t = await readTrial(fund, query, false);
   const buffer = await renderPdf('trial-balance', {
-    title: 'TRIAL BALANCE', generatedBy, subtitle: `${fund.name}  |  Printed ${today()}`,
-    facts: [{ label: 'Fund', value: fund.name }, { label: 'At the End Of', value: periods.label(t.upTo) }, { label: 'Shows', value: shows(t) }],
+    title: t.mode === 'main' ? 'MAIN TRIAL BALANCE' : 'TRIAL BALANCE', generatedBy, subtitle: `${fund.name}  |  Printed ${today()}`,
+    facts: [{ label: 'Fund', value: fund.name }, { label: 'At the End Of', value: periods.label(t.upTo) }, { label: 'Indicator', value: indicator(t) }],
     table: {
       columns: [
-        { label: 'Code', key: 'code', kind: 'code', w: '18%' }, { label: t.mode === 'main' ? 'Main Account' : 'Account', key: 'name', kind: 'name' },
-        { label: 'Debit', key: 'debit', kind: 'money', nowrap: true, w: '18%' }, { label: 'Credit', key: 'credit', kind: 'money', nowrap: true, w: '18%' },
+        { label: 'Code', key: 'code', kind: 'code', w: '18%' }, { label: 'Description', key: 'name', kind: 'name' },
+        { label: 'Debit Balance', key: 'debit', kind: 'money', nowrap: true, w: '18%' }, { label: 'Credit Balance', key: 'credit', kind: 'money', nowrap: true, w: '18%' },
       ],
       rows: t.rows,
       totals: { name: 'Total', debit: t.debit, credit: t.credit },
@@ -113,12 +114,12 @@ async function trialExcel(fund, query) {
   const t = await readTrial(fund, query, false);
   // amounts go over as the text the database gives: a spreadsheet's own numbers lose kobo from sixteen digits on
   const buffer = await excel.buildListWorkbook('Trial Balance', [
-    { key: 'code', header: 'Code', width: 16, text: true }, { key: 'name', header: t.mode === 'main' ? 'Main Account' : 'Account', width: 48 },
-    { key: 'debit', header: 'Debit (NGN)', width: 22, text: true }, { key: 'credit', header: 'Credit (NGN)', width: 22, text: true },
+    { key: 'code', header: 'Code', width: 16, text: true }, { key: 'name', header: 'Description', width: 48 },
+    { key: 'debit', header: 'Debit Balance (NGN)', width: 22, text: true }, { key: 'credit', header: 'Credit Balance (NGN)', width: 22, text: true },
   ], [
     ...t.rows,
     { code: '', name: 'Total', debit: t.debit, credit: t.credit },
-    { code: '', name: `${fund.name}, at the end of ${periods.label(t.upTo)}: ${shows(t)}` },
+    { code: '', name: `${fund.name}, at the end of ${periods.label(t.upTo)}: ${indicator(t)}` },
   ]);
   return { buffer, fileName: `NAVY-LEDGER_${fund.code}_trial-balance_${t.upTo}.xlsx` };
 }

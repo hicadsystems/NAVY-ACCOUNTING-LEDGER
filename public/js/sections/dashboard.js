@@ -1,7 +1,7 @@
 /*
  * Dashboard (#dashboard): the landing page, about the fund in view: its figures, what waits for a second person, what
  * stops the month from closing, and the latest postings. It shows nothing it has not been given: no figure is made up
- * or estimated, and a person who may not open Documents gets none (GET /api/dashboard).
+ * or estimated, and a person who may not open Document Enquiry gets none (GET /api/dashboard).
  */
 import { api } from '../core/api.js';
 import { can } from '../core/access.js';
@@ -55,8 +55,8 @@ export async function mountDashboard(outlet, { info } = {}) {
       outlet.replaceChildren(...head, card({
         padded: false,
         body: emptyState({
-          icon: 'upload', title: 'Opening Balances Are Not Loaded', text: `${d.fund} has no balances yet. Load them before anything is posted.`,
-          action: can('accounts.opening') ? button({ label: 'Opening Balances', icon: 'upload', variant: 'primary', href: '#accounts/opening' }) : null,
+          icon: 'upload', title: 'Open Balance Is Not Loaded', text: `${d.fund} has no balances yet. Load them before anything is posted.`,
+          action: can('accounts.opening') ? button({ label: 'Open Balance', icon: 'upload', variant: 'primary', href: '#accounts/opening' }) : null,
         }),
       }));
       return;
@@ -77,8 +77,8 @@ export async function mountDashboard(outlet, { info } = {}) {
         ...words(w.title, `${w.text} · entered by ${w.by && w.by.username === me ? 'you' : w.by ? w.by.name : 'someone'}`, w.amount),
       ], w))
       : emptyState({ icon: 'circle-check', title: 'Nothing Is Waiting' }), f.waitingCount > f.waiting.length ? ['All', '#accounts/documents?status=waiting'] : null);
-    const monthEnd = f.monthEnd ? panel(`Month-End, ${d.month}`, h('div', { className: 'p-4 text-sm' }, [
-      h('p', { text: f.monthEnd.blocking ? `${plural(f.monthEnd.blocking, 'check still stops', 'checks still stop')} the month from being closed.` : 'Nothing here stops the month from being closed. Month-End works out its balances again.' }),
+    const monthEnd = f.monthEnd ? panel(`Month End Processing, ${d.month}`, h('div', { className: 'p-4 text-sm' }, [
+      h('p', { text: f.monthEnd.blocking ? `${plural(f.monthEnd.blocking, 'check still stops', 'checks still stop')} the month from being closed.` : 'Nothing here stops the month from being closed. Month End Processing works out its balances again.' }),
       h('ul', { className: 'mt-2 space-y-1.5' }, f.monthEnd.checks.map((c) => h('li', { className: 'flex items-start gap-2' }, [icon('circle-alert', 'icon mt-0.5 flex-none text-warning'), h('span', { text: c })]))),
       nightly(f.monthEnd.lastCheck),
     ]), ['Open', '#accounts/month-end']) : null;

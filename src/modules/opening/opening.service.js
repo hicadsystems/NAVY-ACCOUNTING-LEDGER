@@ -28,7 +28,7 @@ const COLUMNS = [
   { key: 'credit', header: 'Credit', width: 22, required: true, text: true },
 ];
 const NOTES = [
-  ['Account Number', 'The account as it is in the Chart of Accounts, for example 1010-0001. Each account once.'],
+  ['Account Number', 'The account as it is in the Chart of Account, for example 1010-0001. Each account once.'],
   ['Debit', 'The balance when it is a debit (money the fund has or is owed): digits with at most two decimals, for example 1250000.50. Leave it empty when the balance is a credit.'],
   ['Credit', 'The balance when it is a credit (money the fund owes, its reserves and income). Leave it empty when the balance is a debit.'],
   ['Totals', 'The debits and the credits of the whole file must be equal. Do not add a total row.'],
@@ -60,7 +60,7 @@ async function state(fund, user, query = {}) {
 }
 
 async function template(fund) {
-  return { buffer: await excel.buildTemplateWorkbook('Opening Balances', COLUMNS, NOTES), fileName: `NAVY-LEDGER_${fund.code}_opening-balances_template.xlsx` };
+  return { buffer: await excel.buildTemplateWorkbook('Open Balance', COLUMNS, NOTES), fileName: `NAVY-LEDGER_${fund.code}_open-balance_template.xlsx` };
 }
 
 /** An amount cell: { kobo } or { wrong }. */

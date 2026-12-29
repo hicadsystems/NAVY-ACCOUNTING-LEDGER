@@ -146,6 +146,8 @@ export function openDialog({ title = '', body = null, footer = null, size = 'md'
   setInert(true);
 
   setTimeout(() => {
+    // a box already clicked or typed in keeps the cursor
+    if (panel.contains(document.activeElement)) return;
     const target = typeof initialFocus === 'string' ? panel.querySelector(initialFocus) : initialFocus;
     (target || closeBtn).focus();
   }, 0);

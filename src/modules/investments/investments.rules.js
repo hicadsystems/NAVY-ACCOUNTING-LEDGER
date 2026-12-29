@@ -63,7 +63,7 @@ const nameOf = (i) => (i.kind === 'shares' ? i.stock_name : i.bank_name);
 
 function narration(i, e, date) {
   const text = {
-    placing: () => (i.kind === 'shares' ? `Shares bought: ${nameOf(i)}, ${i.units} units` : `Money market placement, ${daysBetween(i.placed_on, i.due_on)} days, ${nameOf(i)}`),
+    placing: () => (i.kind === 'shares' ? `Shares bought: ${nameOf(i)}, ${unitsText(i.units)} units` : `Money market placement, ${daysBetween(i.placed_on, i.due_on)} days, ${nameOf(i)}`),
     interest: () => `Interest received, ${i.voucher}, ${nameOf(i)}`,
     dividend: () => `Dividend received, ${i.voucher}, ${nameOf(i)}`,
     'taken-back': () => `Deposit taken back${money.parse(e.principal) < money.parse(i.principal) ? ' in part' : ''}, ${i.voucher}, ${nameOf(i)}`,
@@ -104,4 +104,8 @@ function linesOf(i, e, accounts, accountId) {
 /** What the new deposit of a roll over starts with, in kobo. */
 const rolledAmount = (e) => money.add(money.parse(e.rolled), e.interest_added ? money.parse(e.interest) : 0n);
 
-module.exports = { KINDS, EVENTS, FOR, DUE_DAYS, MOST, eventName, daysBetween, addDays, simpleInterest, rateText, standing, postingDate, nameOf, narration, linesOf, rolledAmount, dmy };
+/** 5000 units as they are read: '5,000'. */
+const unitsText = (n) => String(n ?? '').replace(/\B(?=(\d{3})+$)/g, ',');
+
+module.exports = {
+  unitsText, KINDS, EVENTS, FOR, DUE_DAYS, MOST, eventName, daysBetween, addDays, simpleInterest, rateText, standing, postingDate, nameOf, narration, linesOf, rolledAmount, dmy };

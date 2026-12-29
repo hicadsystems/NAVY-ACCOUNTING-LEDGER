@@ -36,7 +36,7 @@ async function registerRows(fund, query, most) {
 }
 
 const forPaper = (r) => ({
-  type: r.kindName, due: r.due, name: r.kind === 'shares' ? `${r.name}, ${r.units} units` : r.name, receiving: r.receiving, amount: r.amount, standing: r.principal, interest: r.interest || '', days: r.days ? String(r.days) : '',
+  type: r.kindName, due: r.due, name: r.kind === 'shares' ? `${r.name}, ${rules.unitsText(r.units)} units` : r.name, receiving: r.receiving, amount: r.amount, standing: r.principal, interest: r.interest || '', days: r.days ? String(r.days) : '',
   voucher: r.voucher, fund: r.fund, date: r.date, rate: r.rate ? `${r.rate}%` : '', status: r.waitingFor ? 'Waiting' : r.standing.label,
 });
 const forSheet = (r) => ({ ...forPaper(r), due: r.due ? rules.dmy(r.due) : '', date: rules.dmy(r.date), closed: r.closedOn ? rules.dmy(r.closedOn) : '', remark: r.remark });
@@ -45,12 +45,13 @@ const totalOf = (rows, over) => ({ ...over, standing: sum(rows, 'principal'), in
 const TITLE = 'Investment Register';
 const fileOf = (what, scope, ext) => `NAVY-LEDGER_${scope.code}_${what}_${clock.today()}.${ext}`;
 
+// the fund is the heading of its part, so it has no column of its own on paper: the names get the room
 async function register(fund, query, user) {
   const { scope, rows, groups, about, running } = await registerRows(fund, query, MOST);
   const money_ = (label, key, w) => ({ label, key, kind: 'money', nowrap: true, w });
   const columns = [
-    { label: 'S/N', kind: 'index', w: '3%' }, { label: 'Investment Type', key: 'type', w: '7%' }, { label: 'Mature Date', key: 'due', kind: 'date', w: '7%' }, { label: 'Issuance Bank', key: 'name', kind: 'name' }, { label: 'Receiving Bank', key: 'receiving', w: '9%' },
-    money_('Amount', 'amount', '10%'), money_('Standing', 'standing', '10%'), money_('Interest', 'interest', '8%'), { label: 'Tenure', key: 'days', kind: 'num', w: '5%' }, { label: 'Voucher', key: 'voucher', kind: 'code', w: '8%' }, { label: 'Fund', key: 'fund', w: '7%' },
+    { label: 'S/N', kind: 'index', w: '3%' }, { label: 'Investment Type', key: 'type', w: '7%' }, { label: 'Mature Date', key: 'due', kind: 'date', w: '7%' }, { label: 'Issuance Bank', key: 'name', kind: 'name' }, { label: 'Receiving Bank', key: 'receiving', w: '12%' },
+    money_('Amount', 'amount', '10%'), money_('Standing', 'standing', '10%'), money_('Interest', 'interest', '8%'), { label: 'Tenure', key: 'days', kind: 'num', w: '5%' }, { label: 'Voucher', key: 'voucher', kind: 'code', w: '8%' },
     { label: 'Date', key: 'date', kind: 'date', w: '7%' }, { label: 'Rate', key: 'rate', w: '5%', nowrap: true }, { label: 'Status', key: 'status', w: '7%' },
   ];
   const buffer = await renderPdf('investment-register', {

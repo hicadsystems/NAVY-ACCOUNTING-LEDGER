@@ -41,6 +41,7 @@
     "payroll:grants": "node scripts/payroll-grants.js",
     "payroll:made-up": "node scripts/dev/made-up-payroll.js",
     "demo:books": "node scripts/dev/demo-books.js",
+    "demo:investments": "node scripts/dev/demo-investments.js",
     "demo:members": "node scripts/dev/demo-members.js",
     "cron:daily": "node scripts/cron/daily.js",
     "cron:backup": "node scripts/cron/backup.js",

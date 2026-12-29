@@ -105,7 +105,8 @@ async function place(fund, body, actor) {
       if (registrar) row.registrar_id = registrar.id;
       else errors.registrarId = 'Choose the registrar from the list.';
     }
-    row.units = toId(body.units);
+    const typed = String(body.units ?? '').trim();
+    row.units = toId(/^\d{1,3}(,\d{3})+$/.test(typed) ? typed.replace(/,/g, '') : typed);
     if (!row.units) errors.units = 'Give the units as a whole number.';
   }
   if (values.voucher && !errors.voucher && await repo.voucherTaken(values.voucher)) errors.voucher = USED;

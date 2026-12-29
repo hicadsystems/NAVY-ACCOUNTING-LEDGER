@@ -15,8 +15,8 @@ import { pageHeader } from '../ui/page-header.js';
 import { toast } from '../ui/toast.js';
 import { changeFund, getFund } from '../shell/fund.js';
 import { formatMoney } from '../core/money.js';
-import { NO_CLEAR, activePill, attempt, encode, filterRow, mono, num, plural } from './accounts-common.js';
-import { BASE, SCREEN } from './investments-common.js';
+import { NO_CLEAR, activePill, attempt, encode, filterRow, mono, num } from './accounts-common.js';
+import { BASE, SCREEN, units } from './investments-common.js';
 import { fundChoice } from './investments.js';
 
 const URL_ = `${BASE}/stocks`;
@@ -32,10 +32,10 @@ export async function mountStocks(outlet, { info, query = {}, intent = null }) {
   const at = (path) => `${URL_}${path}?${encode({ funds })}`;
   const excel = button({ label: 'Download Excel', icon: 'download', onClick: () => attempt(excel, () => downloadFile(at('/excel'), `${name}.xlsx`)) });
   const lv = listView({
-    columns: [{ key: 'code', label: 'Code', render: (s) => mono(s.code) }, { key: 'name', label: 'Description' }, num('units', 'Units Held', (s) => String(s.units)), num('cost', 'Cost (₦)', (s) => plain(s.cost)), { key: 'active', label: 'Status', render: (s) => activePill(s.active) }],
+    columns: [{ key: 'code', label: 'Code', render: (s) => mono(s.code) }, { key: 'name', label: 'Description' }, num('units', 'Units Held', (s) => units(s.units)), num('cost', 'Cost (₦)', (s) => plain(s.cost)), { key: 'active', label: 'Status', render: (s) => activePill(s.active) }],
     load: () => api.get(at('')),
     onPick: (s) => (may('edit') ? form(s) : show(s)),
-    card: { title: (s) => s.name, subtitle: (s) => `${s.code} · ${plural(s.units, 'unit')} · ${formatMoney(s.cost)}`, aside: (s) => activePill(s.active) },
+    card: { title: (s) => s.name, subtitle: (s) => `${s.code} · ${units(s.units)} units · ${formatMoney(s.cost)}`, aside: (s) => activePill(s.active) },
     empty: { icon: 'trending-up', title: 'No Companies', text: 'Create a stock before its shares are bought.' },
   });
   outlet.replaceChildren(
@@ -51,7 +51,7 @@ export async function mountStocks(outlet, { info, query = {}, intent = null }) {
   if (intent && intent.open && may('add')) form();
 
   function show(s) {
-    const dlg = openDialog({ title: s.name, size: 'sm', body: facts([['Code', s.code], ['Description', s.name], ['Units Held', String(s.units)], ['Cost', formatMoney(s.cost)], ['Status', activePill(s.active)]]) });
+    const dlg = openDialog({ title: s.name, size: 'sm', body: facts([['Code', s.code], ['Description', s.name], ['Units Held', units(s.units)], ['Cost', formatMoney(s.cost)], ['Status', activePill(s.active)]]) });
     dlg.setFooter([button({ label: 'Close', onClick: () => dlg.close() })]);
   }
 

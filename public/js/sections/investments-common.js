@@ -30,6 +30,9 @@ export function dueText({ due, daysLeft }) {
   return `${formatDisplayDate(due)} (${daysLeft < 0 ? `${plural(-daysLeft, 'day')} past` : daysLeft === 0 ? 'today' : plural(daysLeft, 'day')})`;
 }
 
+/** 5000 as '5,000'. */
+export const units = (n) => String(n ?? '').replace(/\B(?=(\d{3})+$)/g, ',');
+
 // ---- the boxes ----
 
 export const text = (name, label, value = '', { optional = false, hint = '', max = 200, ...attrs } = {}) => field({ label: optional ? label : `${label} *`, optional, hint, control: textInput({ name, value, maxlength: max, autocomplete: 'off', ...attrs }) });

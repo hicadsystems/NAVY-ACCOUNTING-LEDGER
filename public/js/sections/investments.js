@@ -21,7 +21,7 @@ import { toast } from '../ui/toast.js';
 import { toolbar } from '../ui/toolbar.js';
 import { changeFund, getFund, getFunds } from '../shell/fund.js';
 import { amount, attempt, encode, filterRow, mono, note, num, plural, tileRow } from './accounts-common.js';
-import { BASE, SCREEN, date, dueText, openInvestment, standingPill } from './investments-common.js';
+import { BASE, SCREEN, date, dueText, openInvestment, standingPill, units } from './investments-common.js';
 import { openAccounts } from './investments-accounts.js';
 import { openPlacing } from './investments-forms.js';
 
@@ -32,7 +32,7 @@ const ALL = 'all';
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const wrap = (text, width = 'min-w-[7rem]') => h('span', { className: `block ${width} whitespace-normal`, text });
 const two = (a, b) => h('span', { className: 'block' }, [h('span', { className: 'block', text: a }), b ? h('span', { className: 'block text-xs text-muted-foreground', text: b }) : null]);
-const pills = (r) => h('span', { className: 'flex flex-col items-start gap-1' }, [standingPill(r.standing), r.waitingFor && r.status !== 'waiting' ? pill(r.waitingFor.reversal ? 'Reversal Waiting' : 'Waiting', 'warning') : null]);
+const pills = (r) => h('span', { className: 'flex flex-col items-start gap-1' }, [r.status === 'waiting' ? pill('Waiting', 'warning') : standingPill(r.standing), r.waitingFor && r.status !== 'waiting' ? pill(r.waitingFor.reversal ? 'Reversal Waiting' : 'Waiting', 'warning') : null]);
 
 /** The fund select every page of the register has: the session's fund, or all of them for whoever may work in every one. */
 export const fundChoice = (mayAll, all) => ({ name: 'fund', label: 'Fund', options: [...(mayAll ? [{ value: ALL, label: 'All Funds' }] : []), ...getFunds().map((f) => ({ value: String(f.id), label: f.name }))], value: all ? ALL : String(getFund().id), className: 'w-64' });
@@ -58,7 +58,7 @@ export async function mountInvestments(outlet, { info, query = {}, intent = null
   const lv = listView({
     columns: [
       { key: 'name', label: 'Issuance Bank', render: (r) => wrap(r.name) }, { key: 'voucher', label: 'Voucher', render: (r) => mono(r.voucher) },
-      { key: 'remark', label: 'Description', render: (r) => wrap(r.kind === 'shares' ? [r.remark, `${r.units} units`].filter(Boolean).join(', ') : r.remark || '-') },
+      { key: 'remark', label: 'Description', render: (r) => wrap(r.kind === 'shares' ? [r.remark, `${units(r.units)} units`].filter(Boolean).join(', ') : r.remark || '-') },
       num('amount', 'Amount (₦)', (r) => two(amount(r.amount), r.status === 'running' && r.principal !== r.amount ? `${amount(r.principal)} stands` : '')),
       { key: 'date', label: 'Date / Due Date', render: (r) => two(formatDisplayDate(r.date), r.due ? formatDisplayDate(r.due) : 'N/A') },
       { key: 'type', label: 'Investment Type', render: (r) => wrap(r.kindName, 'w-16') },
@@ -68,7 +68,7 @@ export async function mountInvestments(outlet, { info, query = {}, intent = null
     autoLoad: false,
     load: ({ page }) => api.get(`${BASE}?${encode({ ...now, page })}`),
     onPick: openInvestment,
-    card: { title: (r) => r.name, subtitle: (r) => `${r.voucher} · ${formatMoney(r.status === 'running' ? r.principal : r.amount)}`, body: (r) => [r.due ? `Due ${dueText(r)}` : `${r.units} units`, now.funds ? r.fund : ''].filter(Boolean).join(' · '), aside: pills },
+    card: { title: (r) => r.name, subtitle: (r) => `${r.voucher} · ${formatMoney(r.status === 'running' ? r.principal : r.amount)}`, body: (r) => [r.due ? `Due ${dueText(r)}` : `${units(r.units)} units`, now.funds ? r.fund : ''].filter(Boolean).join(' · '), aside: pills },
     empty: { icon: 'trending-up', title: 'No Investments', text: EMPTY[now.tab] || 'Nothing is here with this status and these filters.' },
     onLoaded: ({ meta, error }) => { if (!error) tb.setCount(meta.total); },
   });

@@ -19,7 +19,7 @@ import { pill } from '../ui/pill.js';
 import { toast } from '../ui/toast.js';
 import { amount, askReason, attempt, confirmAnd, lineTable, note, ownNote, plural, signed } from './accounts-common.js';
 import { openDocument } from './accounts-document.js';
-import { BASE, SCREEN, dueText, standingPill } from './investments-common.js';
+import { BASE, SCREEN, dueText, standingPill, units } from './investments-common.js';
 import { openEvent } from './investments-forms.js';
 
 const LINK = 'font-semibold underline underline-offset-2';
@@ -66,7 +66,7 @@ export async function mountInvestment(outlet, { params }) {
     const money = i.kind === 'money';
     return [
       { title: i.kindName, rows: [
-        ['Date', formatDisplayDate(i.date)], [money ? 'Deposit Bank' : 'Company', money ? i.name : `${i.name} (${i.stock})`], ...(money ? [] : [['Registrar', i.registrar], ['Unit', String(i.units)]]), ['Voucher', i.voucher], ['Remarks', i.remark],
+        ['Date', formatDisplayDate(i.date)], [money ? 'Deposit Bank' : 'Company', money ? i.name : `${i.name} (${i.stock})`], ...(money ? [] : [['Registrar', i.registrar], ['Unit', units(i.units)]]), ['Voucher', i.voucher], ['Remarks', i.remark],
         ['Amount', formatMoney(i.amount)], ...(money ? [['Due Date', dueText(i)], ['Tenure', plural(i.days, 'day')], ['Interest Rate', `${i.rate}% a year`]] : []), ['Cheque No', i.cheque],
       ] },
       { title: 'What Became of It', rows: [
@@ -161,7 +161,7 @@ export async function mountInvestment(outlet, { params }) {
       ...(e.kind === 'placing' ? [['Amount', formatMoney(e.principal)], ['Paid From', e.bank]] : []),
       ...(e.kind === 'taken-back' ? [['Taken Back', formatMoney(e.principal)]] : []), ...(e.kind === 'rolled-over' ? [['Rolled Over', formatMoney(e.rolled)], ...(some(e.back) ? [['Back to the Bank', formatMoney(e.back)]] : [])] : []),
       ...(some(e.interest) ? [[e.kind === 'dividend' ? 'Dividend' : 'Interest', `${formatMoney(e.interest)}${e.kind === 'rolled-over' ? (e.interestAdded ? ', added to the new deposit' : ', paid into the bank') : ''}`]] : []),
-      ...(e.kind === 'rolled-over' ? [['New Due Date', `${formatDisplayDate(e.newDue)}, ${plural(e.newDays, 'day')}`], ['New Rate', `${e.newRate}% a year`]] : []), ...(e.kind !== 'placing' ? [['Received Into', e.bank]] : []),
+      ...(e.kind === 'rolled-over' ? [['New Due Date', `${formatDisplayDate(e.newDue)}, ${plural(e.newDays, 'day')}`], ['New Rate', `${e.newRate}% a year`]] : []), ...(e.kind !== 'placing' && (e.kind !== 'rolled-over' || some(e.back) || (some(e.interest) && !e.interestAdded)) ? [['Received Into', e.bank]] : []),
     ];
   }
 

@@ -9,6 +9,7 @@
 | `npm run ledger:check` | Every balance worked out again from the journal of the database in `.env` |
 | `npm run check` | The code rules a machine can hold the project to |
 | `npm run test:speed:statements` | How fast the balance sheet and the surplus and deficit answer with 200,000 lines and 30,000 members' accounts |
+| `npm run test:speed:school` | How fast the School answers with 5,000 students beside 30,000 members, an upload of 5,000 rows, the whole roll on paper and in Excel |
 | `npm run guide:check` | The User Guide's chapters and pictures |
 | `node tests/e2e/<name>-walkthrough.js` | A walkthrough of the running app in a browser |
 
@@ -97,6 +98,7 @@ NODE_PATH=$(npm root -g) node tests/e2e/<name>-walkthrough.js
 | `members-walkthrough.js` | Personnel, the refresh and settling, beneficiaries, contributions, the account's member, Bank. It makes its own database, made-up payroll and server |
 | `statements-walkthrough.js` | Reports, the balance sheet, the surplus and deficit, the accounts behind a figure. It makes its own database and server |
 | `payroll-walkthrough.js` | Payroll months from taking in to reversing, IPPIS, months changed or withdrawn, pay codes, who may do what. It makes its own database, made-up payroll and server |
+| `school-walkthrough.js` | The School's records: students, linking parents, the upload, schools, fees and amounts, the reports, who may do what. It makes its own database, made-up payroll and server |
 | `demo-walkthrough.js` | A quick pass through the whole app on the demo data |
 | `security-walkthrough.js` | Two-step sign-in, lockout, Reset 2FA, the request header, start-up refusals, the daily run, backup and restore. It starts its own servers |
 

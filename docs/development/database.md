@@ -63,6 +63,8 @@ Seeds live in `src/db/seeds/`, run in file name order and **run again every time
 | `003_demo_users.sql` | Demo accounts, all with a public password |
 | `004_demo_ledger.sql` | Demo funds and chart |
 | `005_demo_members.sql` | Demo banks, and the demo roles' grants in Personnel and Contribution. Members are never seeded |
+| `007_school.sql` | The 17 schools of the scheme (not demo data) |
+| `008_demo_school.sql` | The demo roles' grants in the School. Students are never seeded |
 
 Read [what the seeds do](../runbooks/deployment.md#read-this-first-what-the-seeds-do) before running them anywhere
 that is not a development machine. `npm run seed` also syncs the privilege catalogue first, so a seed can grant from

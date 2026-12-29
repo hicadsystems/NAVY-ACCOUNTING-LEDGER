@@ -51,7 +51,11 @@ Every receipt, payment and journal of the fund is a document. The page opens on 
 
 ![Entering a payment](shot:accounts-payment-form)
 
-A receipt debits the bank account. A payment credits it. A journal moves amounts between accounts. While something is missing, the words under the totals say what it is.
+A receipt debits the bank account. A payment credits it. Each always has a bank account of the fund in one of its lines: without one it can be saved as a draft, and neither sent nor approved. A journal moves amounts between accounts; use it whenever no money moved at the bank.
+
+The fund's bank accounts are the **Bank Account** on Fund Type, and those under a main account of the sub type Bank.
+
+ While something is missing, the words under the totals say what it is.
 
 ### Correct a draft or a rejected document {#accounts-edit-document needs="accounts.documents edit"}
 

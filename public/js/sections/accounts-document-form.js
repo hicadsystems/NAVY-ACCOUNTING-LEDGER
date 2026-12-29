@@ -23,7 +23,7 @@ import { KINDS, accountSelect, attempt, note } from './accounts-common.js';
 import { startDate } from './accounts-document.js';
 
 const COLS = 'grid grid-cols-[minmax(0,3fr)_minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1.5fr)_2.5rem] gap-2 phone:grid-cols-2';
-const HELP = { receipt: 'Money received: the bank account is debited.', payment: 'Money paid out: the bank account is credited.', journal: 'Moves amounts between accounts.' };
+const HELP = { receipt: 'Money received: the bank account is debited. One line is always a bank account of the fund.', payment: 'Money paid out: the bank account is credited. One line is always a bank account of the fund.', journal: 'Moves amounts between accounts.' };
 const MAX_LINES = 200;
 
 const newKey = () => (window.crypto.randomUUID ? window.crypto.randomUUID() : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (window.crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)));
@@ -48,6 +48,8 @@ export async function openDocumentForm({ kind, document: doc = null, onSaved = (
   if (!lines.length) lines = [{}, {}];
 
   const requestKey = newKey();
+  // the bank accounts of the fund met so far: on the lines there were, and on those chosen since
+  const banks = new Set(doc ? doc.banks : first ? [first.id] : []);
   const date = wireDateField(textInput({ name: 'date', value: doc ? formatDisplayDate(doc.date) : startDate(), placeholder: 'dd/mm/yyyy', inputmode: 'numeric', autocomplete: 'off' }));
   const reference = textInput({ name: 'reference', value: doc ? doc.reference : '', maxlength: 50, autocomplete: 'off' });
   const narration = textInput({ name: 'narration', value: doc ? doc.narration : '', maxlength: 200, autocomplete: 'off' });
@@ -63,7 +65,7 @@ export async function openDocumentForm({ kind, document: doc = null, onSaved = (
     const small = () => h('span', { className: cx(LABEL, 'desk:sr-only') });
     const labels = { account: small(), debit: small(), credit: small(), memo: small() };
     const changed = () => { touched = true; refresh(); };
-    row.account = accountSelect({ value: line.account || null, label: 'Account Code', onPick: changed });
+    row.account = accountSelect({ value: line.account || null, label: 'Account Code', onPick: (a) => { if (a && a.bank) banks.add(a.id); changed(); } });
     row.debit = amountInput('debit', line.debit, changed);
     row.credit = amountInput('credit', line.credit, changed);
     row.memo = h('input', { name: 'memo', value: line.memo || '', maxlength: '200', autocomplete: 'off', placeholder: 'Remarks', className: INPUT, onInput: () => { touched = true; } });
@@ -114,6 +116,7 @@ export async function openDocumentForm({ kind, document: doc = null, onSaved = (
     if (used.some((r) => !r.account.value())) return 'Choose the account of every line.';
     if (used.some((r) => (koboOf(r.debit.value) > 0n) === (koboOf(r.credit.value) > 0n))) return 'Each line has a debit or a credit, not both and not neither.';
     if (t.gap !== 0n) return `Debit and credit differ by ${formatMoney(fromKobo(t.gap))}: ${t.debit > t.credit ? 'credit' : 'debit'} is short.`;
+    if (type !== 'journal' && !used.some((r) => banks.has(r.account.value().id))) return `a ${KINDS[type].toLowerCase()} needs a bank account of ${fund.name} in one of its lines. If no money moved at the bank, enter a journal.`;
     return '';
   }
   function refresh() {

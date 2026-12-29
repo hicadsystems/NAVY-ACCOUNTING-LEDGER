@@ -121,7 +121,7 @@ export function accountSelect({ name = 'account', value = null, usable = true, l
     name, label, value: value ? { id: value.id, title: `${value.code} · ${value.name}` } : null, placeholder: 'Account number or name', onPick,
     search: async (q) => {
       const { data } = await api.get(`/api/documents/accounts?${encode({ q, usable: usable ? '1' : '' })}`);
-      return { more: data.more, rows: data.rows.map((a) => ({ id: a.id, code: a.code, name: a.name, title: `${a.code} · ${a.name}`, sub: a.active ? '' : 'Inactive' })) };
+      return { more: data.more, rows: data.rows.map((a) => ({ id: a.id, code: a.code, name: a.name, bank: a.bank, title: `${a.code} · ${a.name}`, sub: a.active ? '' : 'Inactive' })) };
     },
   });
 }

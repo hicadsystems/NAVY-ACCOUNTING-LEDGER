@@ -191,6 +191,8 @@ do:
   - wait: heading "Navy Payroll, RATE B, December 2026"
 crop: #app-main
 height: 900
+sources:
+  - public/js/sections/payroll-month.js
 ```
 
 ```shot payroll-month-waiting
@@ -204,6 +206,8 @@ height: 900
 marks:
   1: button "Reject" | Send it back with a reason
   2: button "Approve and Post" | Every fund is posted together
+sources:
+  - public/js/sections/payroll-month.js
 ```
 
 ```shot payroll-month-changed
@@ -213,7 +217,9 @@ do:
   - click: css [data-class="5"] [data-source="navy"]
   - wait: heading "Changed by Payroll"
 crop: #app-main
-height: 720
+height: 700
+sources:
+  - public/js/sections/payroll-month.js
 ```
 
 ```shot payroll-codes-page

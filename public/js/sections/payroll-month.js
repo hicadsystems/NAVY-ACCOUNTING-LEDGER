@@ -65,6 +65,8 @@ export async function mountPayrollMonth(outlet, { params }) {
   const off = statTile({ label: 'Short, Over and Missing', value: '...', icon: 'sliders-horizontal', tone: 'primary', sub: 'Being worked out' });
   outlet.replaceChildren(top, tabs.el, below);
   draw();
+  // the strip brings its open tab into view once it is on the page, and here it lies below the first screen: the page starts at its top
+  requestAnimationFrame(() => { const page = document.getElementById('page'); if (page && !left) page.scrollTop = 0; });
   return () => { left = true; };
 
   async function load() {

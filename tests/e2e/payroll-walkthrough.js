@@ -441,6 +441,8 @@ async function people() {
   check(!(await main(auditor.page).getByRole('button', { name: /Look at Payroll|Compare With Payroll/ }).count()), 'people: whoever may only view is offered nothing else');
   await cellOf(auditor, '3', 'navy').click();
   await is(auditor, 'posted');
+  await main(auditor.page).locator('[data-posting] tbody tr').first().waitFor();
+  same(await auditor.page.locator('#page').evaluate((el) => el.scrollTop), 0, 'people: a month opens at its top');
   same(await main(auditor.page).getByRole('button', { name: /Reverse|Match Again|Compare/ }).count(), 0, 'people: nor on a month');
   await visible(main(auditor.page), 'Print Summary').waitFor();
   for (const typed of ['Contribution Update', 'Loan Update']) {

@@ -662,7 +662,7 @@ async function keeperRun(browser) {
   check(await page.getByRole('button', { name: 'Add Rank' }).first().isVisible(), 'Add shows');
   check(await page.getByRole('button', { name: /^Edit / }).count() > 0, 'Edit shows');
   const rail = await page.locator('#rail nav a').allInnerTexts();
-  check(rail.length === 1 && /Static Table/.test(rail[0]), 'the rail offers Static Table and nothing else', rail.join(','));
+  check(rail.map((t) => t.trim()).join() === 'Reports,Static Table', 'the rail offers Reports (the list of what they may open) and Static Table, nothing else', rail.join(','));
   const made = await api(page, 'POST', '/api/tables/rank', { name: 'WT Keeper Rank', code: 'wk', sort_order: 50 });
   check(made.status === 201, 'add works');
   const gone = await api(page, 'DELETE', `/api/tables/rank/${made.body.data.id}`);

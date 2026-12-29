@@ -108,6 +108,8 @@ const NOUNS = {
   member_ranks: ['member', 'members'],
   beneficiaries: ['beneficiary', 'beneficiaries'],
   contribution_rates: ['contribution amount', 'contribution amounts'],
+  school_schools: ['school', 'schools'],
+  school_people: ['parent or guardian', 'parents and guardians'],
 };
 const nounFor = (table) => NOUNS[table] || [`${table.replace(/_/g, ' ')} record`, `${table.replace(/_/g, ' ')} records`];
 

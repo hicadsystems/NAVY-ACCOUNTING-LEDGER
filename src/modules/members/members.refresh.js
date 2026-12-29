@@ -231,4 +231,4 @@ async function run(actor, options) {
   return { runId, ...(await done) };
 }
 
-module.exports = { start, run, isSetUp: source.isSetUp };
+module.exports = { start, run, isSetUp: source.isSetUp, rankFinder };

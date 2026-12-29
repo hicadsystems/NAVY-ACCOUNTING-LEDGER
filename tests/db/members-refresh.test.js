@@ -81,6 +81,15 @@ test('codes come as what payroll’s lists say they stand for, and a rank also b
   assert.ok(n > 0);
 });
 
+test('a unit twice in payroll’s list doubles nobody, and a code with no unit has no branch', async () => {
+  const before = (await db.query('SELECT COUNT(*) AS n FROM members'))[0].n;
+  await payroll.query("INSERT INTO ac_costcentre (unitcode, unitdesc) VALUES (' b06 ', 'ANOTHER NAME'), ('B06', '')");
+  await payroll.query("DELETE FROM ac_costcentre WHERE unitcode = 'B05'");
+  assert.equal((await run()).status, 'done');
+  assert.equal((await db.query('SELECT COUNT(*) AS n FROM members'))[0].n, before);
+  assert.deepEqual((await db.query("SELECT DISTINCT location, branch FROM members WHERE location IN ('B05', 'B06') ORDER BY location")).map((m) => [m.location, m.branch]), [['B05', null], ['B06', 'ANOTHER NAME']]);
+});
+
 test('the same payroll again changes nothing', async () => {
   const before = await picture();
   assert.deepEqual(counts(await run()), [0, 0, 0, 0, 0, 0]);

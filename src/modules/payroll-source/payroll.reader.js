@@ -48,7 +48,9 @@ async function read() {
     }
     const listed = async (key) => {
       const rows = there[key].table ? await select(`SELECT ${listOf(there[key])} FROM ${name(there[key].table)}`) : [];
-      return new Map(rows.map((r) => [codeOf(r.code), String(r.name ?? '').trim()]).filter(([, text]) => text));
+      // these lists have no unique key: of a code that is there twice, the first text in the alphabet is taken, so that every reading takes the same
+      const texts = rows.map((r) => [codeOf(r.code), String(r.name ?? '').trim()]).filter(([code, text]) => code && text);
+      return new Map(texts.sort(([, a], [, b]) => (a < b ? 1 : a > b ? -1 : 0)));
     };
     out.titles = await listed('titles');
     for (const [key, fields] of Object.entries(STANDS_FOR)) {

@@ -11,7 +11,7 @@ const { COMMISSIONED, regKey } = require('./school.rules');
 const STATUS = `CASE WHEN s.member_id IS NOT NULL THEN CASE WHEN m.class_code IS NULL THEN NULL WHEN m.class_code = '${COMMISSIONED}' THEN 'Officers' ELSE 'Ratings' END
   WHEN s.parent_id IS NOT NULL THEN 'Civilians' ELSE s.given_status END`;
 // the date of birth of a child payroll has is payroll's, as it is there today
-const COLUMNS = `s.id, s.reg_number, s.surname, s.first_name, s.middle_name, s.full_name, s.gender, COALESCE(f.birth_date, s.birth_date) AS birth_date, s.age_given, s.age_given_on, s.phone, s.email,
+const COLUMNS = `s.id, s.reg_number, s.reg_key, s.surname, s.first_name, s.middle_name, s.full_name, s.gender, COALESCE(f.birth_date, s.birth_date) AS birth_date, s.age_given, s.age_given_on, s.phone, s.email,
   s.school_id, h.name AS school_name, h.level, h.code AS school_code, s.class_id, c.name AS class_name, s.class_category, s.boarding, s.member_id, s.child_key, s.parent_id, s.guardian_id,
   s.old_parent_name, s.given_status, s.status, s.enrolled_on, s.left_on, s.left_reason, s.version,
   m.service_number, m.full_name AS member_name, m.class_code, COALESCE(k.name, m.rank_text) AS member_rank, m.phone AS member_phone, m.email AS member_email,

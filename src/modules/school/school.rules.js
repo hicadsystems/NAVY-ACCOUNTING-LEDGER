@@ -62,7 +62,7 @@ function isSession(text) {
 // what is written before a name and is not part of it
 const TITLES = new Set(['mr', 'mrs', 'miss', 'ms', 'dr', 'alhaji', 'alhaja', 'chief', 'engr', 'prof', 'rev', 'pastor', 'sir', 'madam', 'late', 'capt', 'cdr', 'lt', 'lcdr', 'po', 'wo']);
 /** The words of an old parent name that can be a name: no title and no initial. */
-const nameWords = (text) => [...new Set(String(text ?? '').toLowerCase().split(/[^\p{L}'-]+/u).filter((w) => w.length > 1 && !TITLES.has(w)))];
+const nameWords = (text) => [...new Set(String(text ?? '').toLowerCase().split(/[^\p{L}\p{N}'-]+/u).filter((w) => w.length > 1 && !TITLES.has(w)))];
 
 /** `found`: [{ surname, otherNames, ... }]. Answers those whose surname is in the name, with `both` when another name is too. */
 function likelyParents(name, found) {

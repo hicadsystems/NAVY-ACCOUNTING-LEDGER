@@ -47,7 +47,7 @@ function whereIs(row, period) {
 const historyColumn = (period) => `month${periods.parse(period).month}`;
 
 function decimal(text) {
-  const m = /^(-)?(\d{1,15})(?:\.(\d+))?$/.exec(String(text ?? '').trim());
+  const m = /^(-)?(\d{1,17})(?:\.(\d+))?$/.exec(String(text ?? '').trim());
   if (!m) return null;
   const [, sign, digits, part = ''] = m;
   const kept = part.replace(/0+$/, '');

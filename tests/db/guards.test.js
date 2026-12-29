@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * Every accounting, personnel and contribution route: refused without its privilege, in a locked session, signed out, and for a fund that is not
+ * Every accounting, personnel, contribution and payroll route: refused without its privilege, in a locked session, signed out, and for a fund that is not
  * the session's. The list of routes is read from the app itself, so a new route cannot be left out of this test.
  */
 const test = require('node:test');
@@ -10,11 +10,11 @@ const h = require('./harness').open('guards');
 const { start, EVERY } = require('./api');
 
 const { db } = h;
-const FOLDERS = ['documents', 'chart', 'books', 'opening', 'periods', 'funds', 'dashboard', 'members', 'contributions'];
+const FOLDERS = ['documents', 'chart', 'books', 'opening', 'periods', 'funds', 'dashboard', 'members', 'contributions', 'payroll'];
 const CONFIRMED = ['POST /api/documents/:id/approve', 'POST /api/documents/:id/reverse', 'POST /api/opening/approve', 'POST /api/periods/month-end/approve',
-  'POST /api/members/refresh/runs/:run/go-on', 'POST /api/members/settle/:question/approve', 'POST /api/members/:id/beneficiaries/approve', 'POST /api/contributions/rates/:id/approve'];
+  'POST /api/members/refresh/runs/:run/go-on', 'POST /api/members/settle/:question/approve', 'POST /api/members/:id/beneficiaries/approve', 'POST /api/contributions/rates/:id/approve', 'POST /api/payroll/months/:id/approve', 'POST /api/payroll/months/:id/supplement/approve', 'POST /api/payroll/months/:id/reversal/approve', 'POST /api/payroll/codes/:id/approve'];
 // these belong to no fund: a person sees the same members whatever fund they work in
-const OF_NO_FUND = ['/api/funds', '/api/dashboard', '/api/members'];
+const OF_NO_FUND = ['/api/funds', '/api/dashboard', '/api/members', '/api/payroll'];
 let w;
 let app;
 let routes;
@@ -38,7 +38,7 @@ const url = (r, id = 1) => r.path.replace(/:(id|run|question)/g, String(id)).rep
 const refused = (r, res, status, code) => assert.deepEqual([res.status, res.body.error && res.body.error.code], [status, code], `${r.method} ${r.path}: ${JSON.stringify(res.body).slice(0, 200)}`);
 
 test('without its privilege every route answers 403, whatever else the person may do', async () => {
-  assert.ok(routes.length >= 72, `${routes.length} routes`);
+  assert.ok(routes.length >= 102, `${routes.length} routes`);
   let n = 0;
   for (const r of routes) {
     for (const check of r.checks) {

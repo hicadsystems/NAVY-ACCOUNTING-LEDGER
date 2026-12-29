@@ -45,6 +45,9 @@ database user must be allowed to create databases. The figures are worked out by
   login: `open('name', { payroll: true })` of the harness gives any test one.
 - `settle.test.js`, `beneficiaries.test.js`, `contributions.test.js`, `contributions-due.test.js`, `member-links.test.js`: settling a number, beneficiaries,
   what was due against what came, and what hangs on a member elsewhere (users, opening balances, own-record refusals).
+- The made-up payroll has payroll's own tables: `scripts/dev/payroll-structure.js` reads their definitions from
+  `docs/legacy/payroll-structure/hicaddata.sql`. A name, type or key that payroll does not have cannot be used in a test by mistake. Payroll keeps the name of
+  a class database in 45 characters, so keep `DB_NAME` and the names given to `open()` short.
 - `payroll-read.test.js`: a month read from made-up class databases with the granted login: published, withdrawn, being applied,
   republished during the read, a table or column missing, payroll slow or away.
 - `payroll.test.js`: pay codes, matching, posting, supplements, changes and reversals, with figures by hand; two approvals at
@@ -57,6 +60,22 @@ takes over a second. `npm run test:speed:members` does the same with 30,000 memb
 `npm run test:speed:payroll` takes in and approves one month of 30,000 members and 200,000 lines (about two minutes in all) and fails
 when either takes over a minute or a page over a second.
 `npm run test:speed -- --plans` also prints how MySQL answers each query.
+
+## The payroll rehearsal
+
+`npm run payroll:rehearsal -- run` runs the payroll app itself with made-up people through two months in six classes, publishes them with its own exporter, joins
+the ledger to it, and tries what goes wrong in life. It takes well under a minute, prints every check and fails when one does not hold. `setup` only makes the two payrolls; `drop` takes
+databases, logins, keys and packages away again.
+
+It needs, all on this machine:
+
+- a clone of the payroll app beside this repository (`../hicadsystems/navy-payroll`) and of its exporter (`../navy-payslip-sync`), each after `npm install`;
+  `REHEARSAL_PAYROLL` and `REHEARSAL_EXPORTER` name other folders;
+- **two** MySQL 8 servers, since the office and the online payroll have databases of the same names: `REHEARSAL_OFFICE` (127.0.0.1:3307) and `REHEARSAL_ONLINE`
+  (127.0.0.1:3306), with a login that may make databases (`REHEARSAL_DB_USER`, `REHEARSAL_DB_PASSWORD`; root without a password);
+- `.env` of this repository for the ledger's own database server.
+
+It refuses a server that is not on this machine, and one that holds a payroll it did not make. No mail or SMS setting is given to the app.
 
 ## `npm run check`
 

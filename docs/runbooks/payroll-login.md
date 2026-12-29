@@ -1,16 +1,18 @@
 # The payroll login
 
 The ledger reads its members and the months payroll has published from payroll's own databases, with a login that may read
-named columns and do nothing else: 83 of the central database and 33 of each class database. It is set up once, by the two people who look after the two servers. No real payroll has been connected yet:
-everything here was tried against a made-up payroll only.
+named columns and do nothing else: 101 of the central database and 33 of each class database, 266 grants for all six. It is set up once, by the two people
+who look after the two servers. No real payroll has been connected yet. The steps below were followed against the payroll app itself, run with made-up people
+(`npm run payroll:rehearsal`, `docs/reports/WP6R.md`): every grant was taken and the four questions of step 5 were refused.
 
 ## What the login may do
 
 - Read the columns listed in `src/modules/payroll-source/payroll.columns.js`: the people, their children, next of kin and
-  spouses, the classes, and the times payroll's packages were applied; and for the months, what was published, the pay codes, and
+  spouses, the classes, the lists that say what payroll's codes stand for (ranks, statuses, exit types, commands, units, relationships), and the times
+  payroll's packages were applied and went live; and for the months, what was published, the pay codes, and
   each class's period, pay history, working month, net pay and IPPIS lines.
 - Not the sign-in columns of the same table (`password`, `token`, `reset_hash`, `reset_expires_at`,
-  `password_changed_at`), not write, and not any other database.
+  `password_changed_at`, `force_change`), not write, and not any other database.
 
 The app never asks for more: it names each column, reads inside a read-only transaction, and `npm run check` fails on a
 `SELECT *` or a sign-in column in that code.
@@ -36,7 +38,7 @@ The app never asks for more: it names each column, reads inside a read-only tran
    ```
 
    `--force` goes on after an error. **Errors 1054 (unknown column) and 1146 (table doesn't exist) are expected** for what that
-   payroll does not have; every other error is not. The last lines show what the login ended up with. Keep them, and delete
+   payroll does not have; every other error is not. The payroll whose structure we hold (MySQL 9.4, 135 tables) gives none. The last lines show what the login ended up with. Keep them, and delete
    the file: it holds the password.
 
 4. **The ledger's administrator** puts the login in the ledger's `.env` and starts the app again:
@@ -67,7 +69,8 @@ it. What is there already is not harmed.
 
 ## The first real month
 
-No table of payroll was seen when this was built (`docs/legacy/payroll.md` 14). Do the first month with one small class, with
+The names and types are those of payroll's own structure, and a rehearsal with made-up people held (`docs/reports/WP6R.md`), but no real record
+was ever read (`docs/legacy/payroll.md` 14). Do the first month with one small class, with
 somebody who knows that class's payroll beside you, and **post nothing until each of these is answered**.
 
 1. **Is anything published?** On Payroll, Months press **Look at Payroll** for the last month. If every class says it is not
@@ -80,11 +83,18 @@ somebody who knows that class's payroll beside you, and **post nothing until eac
 5. **The amounts.** Look for lines held out for having more than two decimals, or for coming to less than zero. Many of either means
    the columns do not hold what we think.
 6. **Who has no member?** A long list means the members were not refreshed first, or numbers are written in another way.
-7. **Leavers.** Pick two people who left lately: payroll may leave old rows in its history.
-8. **The pay codes.** Two people match each code that is for a fund, for Navy and IPPIS separately. Ask payroll what each
+7. **Leavers.** Payroll keeps the last deductions of people who left, in the working month and in every history month after. They are under
+   **Left Out** as **Not Paid in This Month** and are never posted. Pick two people who left lately and see that they are there. If somebody who was paid
+   is among them, stop: their net pay is not where we read it.
+8. **An amount by the year.** In the rehearsal, a deduction typed as a yearly amount grew every month (2,110.00, then 4,220.00). Take one member with such a
+   deduction and lay two of their payslips beside each other before anything is posted (`docs/reports/WP6R.md`, for the owner).
+9. **The pay codes.** Two people match each code that is for a fund, for Navy and IPPIS separately. Ask payroll what each
    one is; never go by its name alone.
-9. **IPPIS.** Ask where it is imported. If online, the next package may overwrite it. Compare its total with the schedule.
-10. **Then** send it, have it approved by somebody else, look at the documents of each fund, and run `npm run ledger:check`.
+10. **IPPIS.** Ask where it is imported. If online, the next package may overwrite it. Compare its total with the schedule, and its number of people
+    with the file: the import leaves out whoever it does not find in the class and gives only their number.
+11. **Then** send it, have it approved by somebody else, look at the documents of each fund, and run `npm run ledger:check`.
+
+A person moved to another class takes every month they ever had along. That is no change while the amounts are the same, and the ledger does not call it one.
 
 The next month, look at whether payroll changed the first one after it was posted: the Months page shows it after the daily run.
 
@@ -100,6 +110,8 @@ they were.
 | Payroll does not let this system read what it needs | Print the grants again and have them run again |
 | Payroll could not be reached, or took too long | The network, the firewall, `PAYROLL_DB_TIMEOUT_SECONDS` |
 | Payroll is applying a package | Wait and try again. If it never ends, a row of payroll's `sync_runs` was left without `finished_at`: that is for payroll's administrator |
+| Payroll has a new package of this month that is not live yet | Payroll has prepared it and nobody has pressed Go live. What it says of the month is already the new package's, and its lines are still the old ones. Try again after Go live |
+| Payroll was publishing while it was being read | Go live puts new tables in the place of the old ones. Try again in a moment |
 | More than 5% would be marked as gone or left | Look at payroll first. If it is true, a person who may approve says to go on. The share is a setting (Personnel) |
 | A payroll table “is not there, or this system may not read it” | The class database was not named in `--classes`, or the real payroll has another name for it |
 | A month is changed or withdrawn by payroll | Look at what changed on the month's page, then reverse the month and take it in again |
@@ -116,5 +128,8 @@ The server's log has the error's code beside the plain sentence. It never has th
 
 ## In development
 
-`npm run payroll:made-up` makes a payroll of invented people, with a database for each class, beside the development database, with a login of its own. Never put
+`npm run payroll:made-up` makes a payroll of invented people in payroll's own tables (read from its structure file), with a database for each class, beside the development database, with a login of its own. Never put
 a real payroll database in a development `.env`.
+
+`npm run payroll:rehearsal -- run` goes further: it runs the payroll app and its exporter themselves with made-up people and joins the ledger to them.
+`docs/development/testing.md` says what it needs.

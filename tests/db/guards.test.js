@@ -10,7 +10,7 @@ const h = require('./harness').open('guards');
 const { start, EVERY } = require('./api');
 
 const { db } = h;
-const FOLDERS = ['documents', 'chart', 'books', 'opening', 'periods', 'funds', 'dashboard', 'members', 'contributions'];
+const FOLDERS = ['documents', 'chart', 'books', 'reports', 'opening', 'periods', 'funds', 'dashboard', 'members', 'contributions'];
 const CONFIRMED = ['POST /api/documents/:id/approve', 'POST /api/documents/:id/reverse', 'POST /api/opening/approve', 'POST /api/periods/month-end/approve',
   'POST /api/members/refresh/runs/:run/go-on', 'POST /api/members/settle/:question/approve', 'POST /api/members/:id/beneficiaries/approve', 'POST /api/contributions/rates/:id/approve'];
 // these belong to no fund: a person sees the same members whatever fund they work in

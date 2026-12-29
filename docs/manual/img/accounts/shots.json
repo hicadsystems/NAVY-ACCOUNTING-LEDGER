@@ -1,7 +1,7 @@
 {
   "accounts-approve-document": {
     "spec": "5a7afdaad10e92ed",
-    "source": "ae62f8bb88d512a4",
+    "source": "c1c47f9b980e4a9c",
     "devices": [
       "desktop",
       "phone"
@@ -9,7 +9,7 @@
   },
   "accounts-chart-list": {
     "spec": "52edc06619a17efb",
-    "source": "612ba0900e2cf2f8",
+    "source": "5fc69d94f5e8acf8",
     "devices": [
       "desktop",
       "phone"
@@ -17,7 +17,7 @@
   },
   "accounts-documents-list": {
     "spec": "25aae8f18c496499",
-    "source": "ae62f8bb88d512a4",
+    "source": "c1c47f9b980e4a9c",
     "devices": [
       "desktop",
       "phone"
@@ -25,7 +25,7 @@
   },
   "accounts-fund-record": {
     "spec": "6d3e3e173a98d6a3",
-    "source": "71c6e1c844db423d",
+    "source": "ac705d5040f02f27",
     "devices": [
       "desktop",
       "phone"
@@ -33,7 +33,7 @@
   },
   "accounts-history-page": {
     "spec": "6274326fb4a74eda",
-    "source": "7fb51b1a78528df0",
+    "source": "17c490dec631186b",
     "devices": [
       "desktop",
       "phone"
@@ -41,7 +41,7 @@
   },
   "accounts-month-end-page": {
     "spec": "c402637d66436534",
-    "source": "7c3a517a0f21ef14",
+    "source": "fb1de878c1b06936",
     "devices": [
       "desktop",
       "phone"
@@ -49,7 +49,7 @@
   },
   "accounts-opening-page": {
     "spec": "17abc6dd2783c7ec",
-    "source": "8464fb6d6f789495",
+    "source": "ea3ab314955e296d",
     "devices": [
       "desktop",
       "phone"
@@ -57,7 +57,7 @@
   },
   "accounts-payment-form": {
     "spec": "4c8fd3ee9f026c08",
-    "source": "ae62f8bb88d512a4",
+    "source": "c1c47f9b980e4a9c",
     "devices": [
       "desktop",
       "phone"
@@ -65,7 +65,7 @@
   },
   "accounts-reverse-document": {
     "spec": "8852d5b10f56b775",
-    "source": "ae62f8bb88d512a4",
+    "source": "c1c47f9b980e4a9c",
     "devices": [
       "desktop",
       "phone"
@@ -73,7 +73,7 @@
   },
   "accounts-trial-page": {
     "spec": "7c893e5a0679a90a",
-    "source": "421fb564889d6259",
+    "source": "4aa8397854353d3d",
     "devices": [
       "desktop",
       "phone"

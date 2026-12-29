@@ -3,6 +3,7 @@
  * page draws, and every page about a fund is drawn again when it changes.
  *
  *   getFund()          { id, code, name, period: '202612' } or null       openMonth()   'December 2026'
+ *   getFunds()         every fund the person may work in, the same way
  *   setFunds({ fund, funds })      onFundChange(fn)
  *   reloadFunds()      asks the server again (a month was closed, a fund was added)
  *   changeFund(id)     works in another fund, on the server first
@@ -22,6 +23,7 @@ let funds = [];
 const listeners = new Set();
 
 export const getFund = () => fund;
+export const getFunds = () => funds;
 export const openMonth = () => (fund ? monthLabel(fund.period) : '');
 
 export function setFunds(next) {

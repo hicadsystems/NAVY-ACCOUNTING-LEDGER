@@ -133,7 +133,7 @@ async function adminDesktop(browser, theme) {
   await page.waitForSelector('text=Open Balance Is Not Loaded');
   check(page.url().endsWith('#dashboard'), 'lands on the dashboard');
   const railItems = await page.locator('#rail nav a').count();
-  check(railItems === 7, 'the rail shows all 7 modules', `${railItems}`);
+  check(railItems === 8, 'the rail shows all 8 modules', `${railItems}`);
   check(await page.evaluate(() => document.documentElement.getAttribute('data-theme') || 'light') === theme, `the page is drawn ${theme}`);
   await shot(page, `admin-dashboard-${theme}`);
 
@@ -259,15 +259,16 @@ async function adminDesktop(browser, theme) {
   const lookOnly = Object.fromEntries([['dashboard.home', ['view']], ...everyTable.map((t) => [`tables.${t}`, ['view']])]);
   // of the accounting, personnel and contribution screens, the actions among `actions` that a screen has
   const accounting = (actions) => Object.fromEntries(Object.entries({ ...ACCOUNTING, ...PERSONNEL }).map(([s, all]) => [s, all.filter((a) => actions.includes(a))]));
+  const statements = { 'reports.statements': ['view'] };
   const approving = allRoles.find((r) => r.name === 'Approving Officer');
-  check(approving && flat(approving.privileges) === flat({ ...lookOnly, ...accounting(['view', 'approve']) }), 'the Approving Officer role also views the accounts and personnel and approves, and enters nothing', approving && flat(approving.privileges));
+  check(approving && flat(approving.privileges) === flat({ ...lookOnly, ...accounting(['view', 'approve']), ...statements }), 'the Approving Officer role also views the accounts, personnel and statements and approves, and enters nothing', approving && flat(approving.privileges));
   for (const name of ['Loans Officer', 'School Officer']) {
     const role = allRoles.find((r) => r.name === name);
     check(role && flat(role.privileges) === flat({ ...lookOnly, 'members.register': ['view'] }), `the ${name} role views the dashboard, the static tables and the members only`, role && flat(role.privileges));
   }
   const keeper = Object.fromEntries([['dashboard.home', ['view']], ...everyTable.map((t) => [`tables.${t}`, ['view', 'add', 'edit', 'delete']])]);
   const accountant = allRoles.find((r) => r.name === 'Accountant');
-  check(accountant && flat(accountant.privileges) === flat({ ...keeper, ...accounting(['view', 'add', 'edit', 'delete']) }), 'the Accountant role also keeps the static tables, the accounts and personnel, and approves nothing', accountant && flat(accountant.privileges));
+  check(accountant && flat(accountant.privileges) === flat({ ...keeper, ...accounting(['view', 'add', 'edit', 'delete']), ...statements }), 'the Accountant role also keeps the static tables, the accounts and personnel, views the statements, and approves nothing', accountant && flat(accountant.privileges));
   const auditor = allRoles.find((r) => r.name === 'Auditor');
   check(auditor && flat(auditor.privileges) === flat(Object.fromEntries(screens.map((s) => [s.screen, ['view']]))), 'the Auditor role views every screen and changes nothing', auditor && flat(auditor.privileges));
 
@@ -351,7 +352,7 @@ async function adminPhone(browser, theme) {
   await page.click('#bottom-bar button');
   await page.waitForSelector('#overlay-root [role="dialog"]');
   const tiles = await page.locator('#overlay-root [role="dialog"] a').count();
-  check(tiles === 7, 'More lists every module', `${tiles}`);
+  check(tiles === 8, 'More lists every module', `${tiles}`);
   await page.keyboard.press('Escape');
   await page.click('#phone-header button[aria-label="Account"]');
   await Promise.all([page.waitForURL(/index\.html/), page.getByRole('menuitem', { name: 'Sign Out' }).click()]);
@@ -412,11 +413,11 @@ async function limitedRole(browser, viewport, theme) {
     await page.click('#bottom-bar button');
     await page.waitForSelector('#overlay-root [role="dialog"]');
     const tiles = await page.locator('#overlay-root [role="dialog"] a').allInnerTexts();
-    check(tiles.length === 3 && !tiles.some((t) => /Admin/.test(t)), 'More lists no System Administration', tiles.join(','));
+    check(tiles.length === 4 && !tiles.some((t) => /Admin/.test(t)), 'More lists no System Administration', tiles.join(','));
     await page.keyboard.press('Escape');
   } else {
     const rail = await page.locator('#rail nav a').allInnerTexts();
-    check(rail.length === 3 && !rail.some((t) => /Admin/.test(t)), 'the rail shows no System Administration', rail.join(','));
+    check(rail.length === 4 && !rail.some((t) => /Admin/.test(t)), 'the rail shows no System Administration', rail.join(','));
   }
 
   await page.goto(`${BASE}/app.html#tables/rank`);

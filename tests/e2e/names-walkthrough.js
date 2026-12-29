@@ -107,7 +107,7 @@ const texts = async (locator) => (await locator.allTextContents()).map((t) => t.
 
 // ---- the menu -----------------------------------------------------------------------------------------------
 
-const RAIL = ['Overview', 'Dashboard', 'Accounting', 'Document Processing', 'Personnel', 'Contribution', 'Period and Reports', 'Period Processing', 'Administration', 'Static Table', 'System Administration'];
+const RAIL = ['Overview', 'Dashboard', 'Accounting', 'Document Processing', 'Personnel', 'Contribution', 'Period and Reports', 'Period Processing', 'Reports', 'Administration', 'Static Table', 'System Administration'];
 const DOCUMENT_TABS = ['Document Enquiry', 'Chart of Account', 'Account History', 'Trial Balance', 'Fund Type'];
 const PERSONNEL_TABS = ['Personnel', 'Refresh From Payroll'];
 const CONTRIBUTION_TABS = ['Contribution Generated', 'Discrepancy', 'Pay Per-Rank'];
@@ -124,6 +124,7 @@ const TITLES = [
   ['accounts/documents', 'Document Enquiry'], ['accounts/chart', 'Chart of Account'], ['accounts/history', 'Account History'], ['accounts/trial-balance', 'Trial Balance'], ['accounts/funds', 'Fund Type'],
   ['members', 'Personnel'], ['members/refresh', 'Refresh From Payroll'], ['contributions/monthly', 'Contribution Generated'], ['contributions/discrepancies', 'Discrepancy'], ['contributions/rates', 'Pay Per-Rank'],
   ['accounts/opening', 'Open Balance'], ['accounts/month-end', 'Month End Processing'], ['accounts/year-end', 'Year End Processing'],
+  ['reports', 'Reports'], ['reports/balance-sheet', 'Balance Sheet Report'], ['reports/surplus', 'Surplus & Deficit Report'],
 ];
 
 async function menu() {
@@ -151,7 +152,7 @@ async function menu() {
   await phone.page.locator('#bottom-bar button').last().click();
   const sheet = phone.page.locator('#overlay-root [role="dialog"]');
   await sheet.waitFor();
-  same(await texts(sheet.locator('a')), ['Home', 'Document Processing', 'Personnel', 'Contribution', 'Period Processing', 'Static Table', 'System Administration'], 'menu, 390 px: More lists the modules in the menu’s order');
+  same(await texts(sheet.locator('a')), ['Home', 'Document Processing', 'Personnel', 'Contribution', 'Period Processing', 'Reports', 'Static Table', 'System Administration'], 'menu, 390 px: More lists the modules in the menu’s order');
   await shot(phone, 'menu-more');
   await phone.done('menu, 390 px');
 
@@ -163,6 +164,7 @@ async function menu() {
   // whoever may see Contribution Generated may see Discrepancy: one privilege
   same(screens('Contribution'), ['Contribution Generated', 'Pay Per-Rank'], 'Manage Roles: the screens of Contribution');
   same(screens('Period Processing'), [...PERIOD_TABS].sort(), 'Manage Roles: the screens of Period Processing');
+  same(screens('Reports'), ['Balance Sheet, Surplus and Deficit'], 'Manage Roles: the statements are under Reports');
   check(screens('Static Table').length === 5, 'Manage Roles: the static tables are under Static Table');
 
   const file = async (url) => (/filename="?([^";]+)/.exec((await admin.context.request.get(`${BASE}${url}`)).headers()['content-disposition'] || '') || [])[1] || '';
@@ -209,6 +211,8 @@ const SEARCHES = [
   [['Year End Processing', 'Year End', 'Update Year'], `${P} · Year End Processing`, 'accounts/year-end', {}],
   [['Relationship'], 'Static Table · Relationship', 'tables/relationship', {}],
   [['Create Relationship'], 'Static Table · Create Relationship', 'tables/relationship', { dialog: 'Create Relationship' }],
+  [['Balance Sheet Report', 'Balsheet Report', 'BalanceSheet Report'], 'Reports · Balance Sheet Report', 'reports/balance-sheet', {}],
+  [['Surplus & Deficit Report', 'Suplus/Deficit Report', 'Surplus and Deficit'], 'Reports · Surplus & Deficit Report', 'reports/surplus', {}],
   [['Trial Balance Report'], 'Reports · Trial Balance Report', 'accounts/trial-balance', { indicator: 'Subsidiary Ledger' }],
   [['Main Trial Balance Report'], 'Reports · Main Trial Balance Report', 'accounts/trial-balance', { indicator: 'Main Ledger' }],
   [['Audit Trail', 'Account History'], 'Reports · Audit Trail', 'accounts/history', {}],

@@ -121,7 +121,8 @@ export const AREAS = [
           { route: 'accounts/year-end', label: 'Year End Processing', screen: 'accounts.yearend' },
         ],
       },
-      // then: reports 'Reports' (icon chart-column, no tabs)
+      // what the page lists is in core/reports.js
+      { key: 'reports', label: 'Reports', short: 'Reports', icon: 'chart-column', href: 'reports', tabs: [] },
     ],
   },
   {
@@ -173,7 +174,7 @@ export function findModule(key) {
  *   screen    the screen id (module.screen): the privilege key, with `action`
  *   action    the privilege needed to open the page (default 'view')
  *   fund      true: the page is about the fund in view; without one it says so (app-shell.js)
- *   open      true: every signed-in person may open the page, whatever their role (the User Guide)
+ *   open      true: every signed-in person may open the page, whatever their role (the User Guide, Reports)
  *   view      { file, mount, props }: the section file in js/sections/, the function it
  *             exports to draw the page (mount(outlet, { params, query, info, ...props })),
  *             and extra options for it. The shell imports it when the page opens.
@@ -210,6 +211,10 @@ export const PAGES = [
   ].map(([route, short, screen, file, mount]) => ({
     pattern: `contributions/${route}`, module: 'contributions', tab: `contributions/${route}`, title: nameOf(`contributions/${route}`), short, screen, fund: true, view: { file, mount },
   })),
+  // Reports: the list is open to everyone and shows each person only what they may open (core/reports.js)
+  { pattern: 'reports', module: 'reports', title: 'Reports', subtitle: 'Every report of the system in one place', short: 'Reports', screen: 'reports.list', open: true, view: { file: 'reports.js', mount: 'mountReports' } },
+  { pattern: 'reports/balance-sheet', module: 'reports', title: 'Balance Sheet Report', short: 'Balance Sheet', back: 'reports', screen: 'reports.statements', fund: true, view: { file: 'reports-statements.js', mount: 'mountBalanceSheet' } },
+  { pattern: 'reports/surplus', module: 'reports', title: 'Surplus & Deficit Report', short: 'Surplus & Deficit', back: 'reports', screen: 'reports.statements', fund: true, view: { file: 'reports-statements.js', mount: 'mountSurplus' } },
   ...TABLES.map((t) => ({
     pattern: `tables/${t.slug}`,
     module: 'tables',

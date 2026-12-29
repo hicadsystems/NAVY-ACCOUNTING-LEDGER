@@ -9,7 +9,7 @@
  *   moduleVisible(m)               a module from AREAS: shown in the rail, More and search
  *   moduleHref(m)                  the first page of the module the person may open
  *   visibleTabs(m)                 the module's tabs the person may open
- *   homeHref()                     the first page the person may open (Dashboard if allowed)
+ *   homeHref()                     the first page the person may open (Dashboard if allowed); one open to everyone is no home
  */
 import { AREAS, PAGES, matchPattern } from './nav.js';
 
@@ -52,7 +52,7 @@ export function moduleHref(m) {
 export function homeHref() {
   for (const area of AREAS) {
     for (const m of area.modules) {
-      if (moduleVisible(m)) return moduleHref(m);
+      if (moduleVisible(m) && !(pageFor(m.href) || {}).open) return moduleHref(m);
     }
   }
   return null;

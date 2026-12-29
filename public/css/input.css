@@ -73,17 +73,13 @@
     --sidebar-border: rgb(var(--on-fill) / 0.15);
 
     /* ---- Sign-in page (public/index.html): a day sea in light mode, a night sea in dark mode.
-       The canvas (js/sections/login-canvas.js) reads the sky, waves, crests, glow and stars;
+       The canvas (js/sections/login-canvas.js) reads the sky, glow and stars, and draws its sea chart in the link
+       blue by day and the dot blue at night;
        the page reads ink, glass, link and the blues. Values with "/ A" carry their own alpha.
        Ratios are computed against the sky and the waves laid over each other as the canvas draws them. ---- */
     --login-from: 255 255 255;            /* #ffffff: the sky, top */
     --login-via: 244 247 252;             /* #f4f7fc: the sky, middle */
-    --login-to: 200 220 248;              /* #c8dcf8: the sky at the sea, pale blue */
-    --login-wave-1: 168 197 240 / 0.55;   /* #a8c5f0: the farthest wave */
-    --login-wave-2: 124 168 232 / 0.50;   /* #7ca8e8 */
-    --login-wave-3: 102 154 229 / 0.55;   /* #669ae5 */
-    --login-wave-4: 226 236 250 / 0.96;   /* #e2ecfa: the nearest wave, behind the footer */
-    --login-crest: 255 255 255 / 0.90;    /* white foam on each crest (the nearest at full strength) */
+    --login-to: 200 220 248;              /* #c8dcf8: the sky at the foot, pale blue */
     --login-glow: 255 230 170 / 0.50;     /* #ffe6aa: a warm sun glow, high on the right */
     --login-star: 255 255 255 / 0;        /* no stars by day */
     --login-ink: 21 40 80;                /* #152850: text and lines, a deep navy ink. 14.47:1 on the sky's top, 10.37:1 at the sea, 11.80:1 on the nearest wave; 70% ink 5.00:1 or better on the sky and the nearest wave, 5.50:1 on the card */
@@ -190,12 +186,7 @@
        the nearer they are */
     --login-from: 0 0 0;                  /* #000000: the sky, top */
     --login-via: 6 14 30;                 /* #060e1e: the sky, middle */
-    --login-to: 16 42 82;                 /* #102a52: the sky at the sea, the dark --sidebar */
-    --login-wave-1: 40 82 150 / 0.30;     /* #285296: the farthest wave */
-    --login-wave-2: 28 64 124 / 0.55;     /* #1c407c */
-    --login-wave-3: 16 42 82 / 0.80;      /* #102a52 */
-    --login-wave-4: 10 27 54 / 0.95;      /* #0a1b36: the nearest wave, behind the footer, the dark --sidebar-deep */
-    --login-crest: 102 154 229 / 0.24;    /* a faint blue line on each crest */
+    --login-to: 16 42 82;                 /* #102a52: the sky at the foot, the dark --sidebar */
     --login-glow: 102 154 229 / 0.14;     /* a soft moon glow, high on the right, faintly blue */
     --login-star: 230 237 248 / 1;        /* twinkling pale stars */
     --login-ink: 230 237 248;             /* #e6edf8: text and lines. 17.83:1 on the sky's top, 12.09:1 at the sea, 14.43:1 on the nearest wave */

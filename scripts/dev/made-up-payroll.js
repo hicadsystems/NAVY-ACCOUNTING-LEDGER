@@ -26,7 +26,7 @@ const { createTable } = require('./payroll-structure');
 const SURNAMES = ['ABARIGO', 'BELLOMI', 'CHUKWUDO', 'DANTARO', 'EZEKWA', 'FALADUN', 'GARBANA', 'HASSIBU', 'IGBOKA', 'JATTORI', 'KOLADEN', 'LAWALIN', 'MUSABE', 'NWOKELU', 'OKORIDE', 'PETERSI', 'SALIHAR', 'TANKORI', 'UMEHIN', 'YARIMAN'];
 const FIRST = ['Adaora', 'Bashir', 'Chidi', 'Dorcas', 'Emeka', 'Fatima', 'Gbenga', 'Halima', 'Ifeanyi', 'Jumoke', 'Kabiru', 'Ladi', 'Musa', 'Ngozi', 'Obinna', 'Rahila', 'Segun', 'Tamara', 'Uche', 'Yemisi', 'Zainab'];
 const MIDDLE = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'R'];
-const RANKS = ['OS', 'SM', 'AB', 'LS', 'PO', 'WO', 'MWO', 'NWO', 'MID', 'SLT', 'LT', 'LCDR', 'CDR', 'CAPT'];
+const RANKS = ['OS', 'SM', 'AB', 'LS', 'PO', 'WO', 'MWO', 'NWO', 'MID', 'SLT', 'LT', 'LT/CDR', 'CDR', 'CAPT'];
 const CLASS_OF = { OS: '5', SM: '5', AB: '4', LS: '4', PO: '3', WO: '2', MWO: '2', NWO: '2' };
 
 // what the sign-in columns hold here: a test looks for it where it must never be
@@ -94,6 +94,7 @@ async function insert(conn, table, rows) {
  */
 async function create(conn, database, { people = 60, awkward = true, classes = false } = {}) {
   if (!/_payroll_made_up$/.test(database)) throw new Error('A made-up payroll database has a name ending in _payroll_made_up.');
+  if (months.classDatabase(database, '6').length > 45) throw new Error(`${database} is too long: payroll keeps the name of a class database in 45 characters. Use a shorter DB_NAME.`);
   await conn.query(`DROP DATABASE IF EXISTS \`${database}\``);
   await conn.query(`CREATE DATABASE \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
   await conn.query(`USE \`${database}\``);

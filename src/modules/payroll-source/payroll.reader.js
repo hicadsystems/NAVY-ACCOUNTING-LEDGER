@@ -6,8 +6,9 @@
  *   read()   { people, children, kin, spouses, classes, missing }
  *            each a list of { our key: text or null }, or null when the table was not sent; a key of a column payroll
  *            does not have is left out of `sent[table]`
- *            A status, an exit type, a command, a location and a relationship come as what payroll's own lists say their codes stand for,
+ *            A status, an exit type, a command and a relationship come as what payroll's own lists say their codes stand for,
  *            or as the code when the list does not have it
+ *            A person's branch is the description of their unit, found by their location code
  *            titles    Map(rank code -> its description), for a rank the Rank table has by that name alone
  *            sent      { table: Set of our keys that were read }
  *            missing   [{ key, table, keys, columns }]: our keys and the labels; keys empty when it is the whole table
@@ -21,7 +22,7 @@ const { name, listOf, whatIsThere, noPackageNow } = require('./payroll.there');
 
 /** What the member register is read from. */
 const KEYS = ['people', 'children', 'kin', 'spouses', 'classes', 'runs', 'titles', 'statuses', 'exitTypes', 'commands', 'locations', 'relationships'];
-const STANDS_FOR = { people: { payrollStatus: 'statuses', exitType: 'exitTypes', command: 'commands', location: 'locations' }, kin: { relationship: 'relationships' } };
+const STANDS_FOR = { people: { payrollStatus: 'statuses', exitType: 'exitTypes', command: 'commands' }, kin: { relationship: 'relationships' } };
 const codeOf = (v) => String(v ?? '').trim().toUpperCase();
 
 function missingFrom(there) {
@@ -56,6 +57,11 @@ async function read() {
         const known = await listed(list);
         for (const row of out[key]) row[field] = known.get(codeOf(row[field])) || row[field];
       }
+    }
+    if (out.sent.people.has('location') && there.locations.table) {
+      const units = await listed('locations');
+      for (const row of out.people) row.branch = units.get(codeOf(row.location)) || null;
+      out.sent.people.add('branch');
     }
     return { result: out, runs: there.runs, last: before };
   });

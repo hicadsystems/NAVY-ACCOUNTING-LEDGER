@@ -11,7 +11,7 @@
 const { insert } = require('./databases');
 const { CENTRAL, CLASSES } = require('./settings');
 
-const TITLES = { 1: ['CAPT', 'CDR', 'LCDR', 'LT', 'SLT'], 2: ['MWO', 'WO'], 3: ['CPO', 'PO'], 4: ['LS'], 5: ['AB', 'OS'], 6: ['TR'] };
+const TITLES = { 1: ['CAPT', 'CDR', 'LT/CDR', 'LT', 'S/LT'], 2: ['MWO', 'WO'], 3: ['PO', 'PO'], 4: ['LS'], 5: ['AB', 'OS'], 6: ['TR'] };
 const GRADES = { 1: 12, 2: 9, 3: 7, 4: 5, 5: 3, 6: 1 };
 const SURNAMES = ['ABARIGO', 'BELLOMI', 'CHUKWUDO', 'DANTARO', 'EZEKWA', 'EZEKWA', 'GARBANA', 'HASSIBU', 'IGBOKA', 'JATTORI'];
 const OTHERS = ['ADAORA A', 'BASHIR B', 'CHIDI C', 'DORCAS D', 'EMEKA E', 'EMEKA E', 'GBENGA G', 'HALIMA H', 'IFEANYI I', 'JUMOKE J'];

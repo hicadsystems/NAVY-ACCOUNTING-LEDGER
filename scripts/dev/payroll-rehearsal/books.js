@@ -21,7 +21,6 @@ async function open(reader, { period = '202611' } = {}) {
   const { db } = h;
   await h.create();
   const w = await h.world({ first: period, period, members: 0 });
-  await db.query("INSERT IGNORE INTO ref_rank (name, code, sort_order) SELECT * FROM (VALUES ROW('Trainee', 'TR', 90)) AS v (name, code, sort_order)");
   for (const statement of require('fs').readFileSync(path.join(__dirname, '../../../src/db/seeds/001_static_tables.sql'), 'utf8').match(/INSERT IGNORE INTO ref_rank[\s\S]*?;/g)) await db.query(statement); // eslint-disable-line global-require
   const app = await start(h);
   const ada = await app.person({ username: 'ada', fund: w.funds.a, may: EVERY });

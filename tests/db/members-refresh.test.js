@@ -69,7 +69,7 @@ test('the first refresh brings everyone, says what payroll did not send, and lis
 
 test('codes come as what payroll’s lists say they stand for, and a rank also by its description', async () => {
   const m = await by('NN/90005');
-  assert.deepEqual([m.payroll_status, m.exit_type, m.command, m.location, m.address], ['ACTIVE', 'RETIRED', 'COMMAND 3', 'BASE 6', '5 MADE UP STREET']);
+  assert.deepEqual([m.payroll_status, m.exit_type, m.command, m.location, m.branch, m.address], ['ACTIVE', 'RETIRED', 'COMMAND 3', 'B06', 'BASE 6', '5 MADE UP STREET']);
   const kin = await db.query("SELECT DISTINCT relationship FROM member_family WHERE kind = 'kin' ORDER BY 1");
   assert.deepEqual(kin.map((k) => k.relationship), ['BROTHER', 'SON', 'WIFE']);
   const named = await db.query("SELECT kind, COUNT(first_name) AS named, COUNT(*) AS n FROM member_family WHERE kind <> 'kin' GROUP BY kind ORDER BY kind");

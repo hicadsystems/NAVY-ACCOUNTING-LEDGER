@@ -95,7 +95,7 @@ const TABLES = Object.freeze({
   statuses: { table: 'py_status', label: 'Statuses', needs: ['code', 'name'], columns: { code: ['StatusCode', 'Status'], name: ['StatusDescrip', 'Description'] } },
   exitTypes: { table: 'py_exittype', label: 'Exit Types', needs: ['code', 'name'], columns: { code: ['Name', 'Exit Type'], name: ['Description', 'Description'] } },
   commands: { table: 'py_navalcommand', label: 'Commands', needs: ['code', 'name'], columns: { code: ['navalcmd', 'Command'], name: ['name', 'Description'] } },
-  locations: { table: 'ac_costcentre', label: 'Locations', needs: ['code', 'name'], columns: { code: ['unitcode', 'Location'], name: ['unitdesc', 'Description'] } },
+  locations: { table: 'ac_costcentre', label: 'Units', needs: ['code', 'name'], columns: { code: ['unitcode', 'Unit'], name: ['unitdesc', 'Description'] } },
   relationships: { table: 'py_relationship', label: 'Relationships', needs: ['code', 'name'], columns: { code: ['RShipcode', 'Relationship'], name: ['Relationship', 'Description'] } },
   // the packages payroll applies to the online copy: while one is being applied nothing is read. One that is prepared is finished, and
   // is not live yet: its month's publication names it already, and the month's lines are still the ones before it

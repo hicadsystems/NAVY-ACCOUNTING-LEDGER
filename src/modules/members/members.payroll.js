@@ -35,6 +35,7 @@ const FIELDS = Object.freeze({
   email: ['email', 'text', 150, 'Email'],
   state_of_origin: ['stateOfOrigin', 'text', 100, 'State of Origin'],
   address: ['address', 'text', 255, 'Address'],
+  branch: ['branch', 'text', 100, 'Branch'],
   payroll_status: ['payrollStatus', 'text', 50, 'Status in Payroll'],
   exit_type: ['exitType', 'text', 50, 'Exit Type'],
   date_left: ['dateLeft', 'date', 0, 'Date Left'],

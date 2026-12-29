@@ -24,8 +24,8 @@ const CODES = [
 ];
 
 const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
-const TITLES = [['CAPT', 'CAPTAIN'], ['CDR', 'COMMANDER'], ['LCDR', 'LIEUTENANT COMMANDER'], ['LT', 'LIEUTENANT'], ['SLT', 'SUB LIEUTENANT'], ['MWO', 'MASTER WARRANT OFFICER'], ['WO', 'WARRANT OFFICER'],
-  ['CPO', 'CHIEF PETTY OFFICER'], ['PO', 'PETTY OFFICER'], ['LS', 'LEADING SEAMAN'], ['AB', 'ABLE SEAMAN'], ['OS', 'ORDINARY SEAMAN'], ['TR', 'TRAINEE']];
+const TITLES = [['CAPT', 'CAPTAIN'], ['CDR', 'COMMANDER'], ['LT/CDR', 'LIEUTENANT COMMANDER'], ['LT', 'LIEUTENANT'], ['S/LT', 'SUB LIEUTENANT'], ['MWO', 'MASTER WARRANT OFFICER'], ['WO', 'WARRANT OFFICER'],
+  ['PO', 'PETTY OFFICER'], ['LS', 'LEADING SEAMAN'], ['AB', 'ABLE SEAMAN'], ['OS', 'ORDINARY SEAMAN'], ['TR', 'TRAINEE']];
 const two = (n) => String(n).padStart(2, '0');
 
 /** The yearly amount of a step of a grade on the made-up scale. */

@@ -59,26 +59,27 @@ async function printSurplus(fund, query, generatedBy) {
 }
 
 // amounts go over as text, as the trial balance's do: a spreadsheet's own numbers lose kobo from sixteen digits on
-async function workbook(name, s, rows, about) {
-  const line = (text) => ({ name: text, now: '', before: '' });
-  return excel.buildListWorkbook(name, [
-    { key: 'name', header: 'Line', width: 56 }, { key: 'now', header: `${s.columns[0].label} (NGN)`, width: 28, text: true }, { key: 'before', header: `${s.columns[1].label} (NGN)`, width: 28, text: true },
-  ], [
-    ...s.sections.flatMap((g) => [line(g.title), ...g.lines.map((l) => sheetRow(l.name, l.cells)), sheetRow(`Total ${g.title}`, g.total)]),
-    ...rows, line(about), ...s.notes.map((n) => line(n.text)),
-  ]);
+async function workbook(name, s, { about, rows, by }) {
+  const group = (text) => ({ name: text, now: '', before: '', part: 'group' });
+  const total = (row) => ({ ...row, part: 'total' });
+  return excel.buildExportWorkbook(name, {
+    title: name, by, about: [['Fund', s.fund], ...about, ['Against', s.columns[1].label]],
+    columns: [{ key: 'name', header: 'Line', width: 48 }, { key: 'now', header: `${s.columns[0].label} (NGN)`, width: 26, kind: 'money' }, { key: 'before', header: `${s.columns[1].label} (NGN)`, width: 26, kind: 'money' }],
+    rows: [...s.sections.flatMap((g) => [group(g.title), ...g.lines.map((l) => sheetRow(l.name, l.cells)), total(sheetRow(`Total ${g.title}`, g.total))]), ...rows.map(total)],
+    notes: s.notes.map((n) => n.text),
+  });
 }
 
-async function sheetExcel(fund, query) {
+async function sheetExcel(fund, query, by) {
   const s = started(await service.balanceSheet(fund, query));
   const rows = [sheetRow(s.funded.name, s.funded.cells), ...(s.balances ? [] : [sheetRow('Does not balance, by', s.difference)])];
-  const buffer = await workbook('Balance Sheet', s, rows, `${s.fund}, as at the end of ${periods.label(s.upTo)}`);
+  const buffer = await workbook('Balance Sheet', s, { by, rows, about: [['As at the end of', periods.label(s.upTo)]] });
   return { buffer, fileName: `NAVY-LEDGER_${s.fundCode}_balance-sheet_${s.upTo}.xlsx` };
 }
 
-async function surplusExcel(fund, query) {
+async function surplusExcel(fund, query, by) {
   const s = started(await service.surplusDeficit(fund, query));
-  const buffer = await workbook('Surplus and Deficit', s, [sheetRow(s.surplus.name, s.surplus.cells)], `${s.fund}, ${periods.label(s.upTo)}: ${s.modeName}`);
+  const buffer = await workbook('Surplus and Deficit', s, { by, rows: [sheetRow(s.surplus.name, s.surplus.cells)], about: [['Shows', s.modeName], ['Month', periods.label(s.upTo)]] });
   return { buffer, fileName: `NAVY-LEDGER_${s.fundCode}_surplus-deficit_${s.mode}_${s.upTo}.xlsx` };
 }
 

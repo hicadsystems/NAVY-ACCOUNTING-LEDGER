@@ -244,8 +244,8 @@ test('a main account without a line, and a sheet that does not balance, are said
     const behind = await service.sheetAccounts(alpha, { upTo: '202612', line: 'assets-none' });
     assert.deepEqual(behind.rows.map((r) => r.code), ['1020-0001']);
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load((await print.sheetExcel(alpha, { upTo: '202612' })).buffer);
-    const rows = wb.worksheets[0].getSheetValues().slice(1).map((r) => r.slice(1));
+    await wb.xlsx.load((await print.sheetExcel(alpha, { upTo: '202612' }, 'Ada Printer')).buffer);
+    const rows = Array.from(wb.worksheets[0].getSheetValues(), (r) => (r ? r.slice(1) : [])).slice(1);
     assert.ok(rows.some((r) => r[0] === 'Does not balance, by' && r[1] === '0.01'));
   } finally {
     await db.query("UPDATE account_balances SET debit = debit - 0.01 WHERE fund_id = ? AND account_id = ? AND period = '202612'", [alpha.id, w.acc.bankA]);
@@ -256,13 +256,14 @@ test('a main account without a line, and a sheet that does not balance, are said
 test('paper and Excel: brackets, the heading, the signatures, amounts as text', async () => {
   assert.deepEqual(['-1234567.80', '0.00', '12.05'].map(rules.bracketed), ['(₦1,234,567.80)', '₦0.00', '₦12.05']);
   const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load((await print.sheetExcel(alpha, { upTo: '202612' })).buffer);
-  const rows = wb.worksheets[0].getSheetValues().slice(1).map((r) => r.slice(1));
-  assert.deepEqual(rows[0], ['Line', 'December 2026 (NGN)', 'December 2025 (NGN)']);
+  await wb.xlsx.load((await print.sheetExcel(alpha, { upTo: '202612' }, 'Ada Printer')).buffer);
+  const rows = Array.from(wb.worksheets[0].getSheetValues(), (r) => (r ? r.slice(1) : [])).slice(1);
+  assert.deepEqual(rows.slice(1, 5).map((r) => r[0]), ['Balance Sheet', 'Fund: Alpha Fund', 'As at the end of: December 2026', 'Against: December 2025']);
+  assert.match(rows[5][0], /^Made by Ada Printer on /);
+  assert.deepEqual(rows[wb.worksheets[0].views[0].ySplit - 1], ['Line', 'December 2026 (NGN)', 'December 2025 (NGN)']);
   assert.deepEqual(rows.find((r) => r[0] === 'Cash'), ['Cash', '-21030.50', '103749.50']);
-  assert.ok(rows.some((r) => r[0] === 'Alpha Fund, as at the end of December 2026'));
-  await wb.xlsx.load((await print.surplusExcel(alpha, { upTo: '202612', mode: 'month' })).buffer);
-  assert.ok(wb.worksheets[0].getSheetValues().slice(1).some((r) => r[1] === 'Surplus / (Deficit)' && r[2] === '-2080.00'));
+  await wb.xlsx.load((await print.surplusExcel(alpha, { upTo: '202612', mode: 'month' }, 'Ada Printer')).buffer);
+  assert.ok(wb.worksheets[0].getSheetValues().some((r) => r && r[1] === 'Surplus / (Deficit)' && r[2] === '-2080.00'));
 
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const text = async ({ buffer }) => {

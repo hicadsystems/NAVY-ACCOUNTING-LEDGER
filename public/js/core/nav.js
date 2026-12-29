@@ -104,7 +104,17 @@ export const AREAS = [
       // loans 'Loan Processing' (short Loans, icon hand-coins): Loan Register, Batch Approval, Loan Repayment, Loan Type, Reports
       // claims 'Claim Processing' (short Claims, icon file-text): Claim Application, Claim Application Approval, Claim Type, Claim Report
       // navip 'Navip' (icon shield-user): Navip, Navip Report, Pay Per-Rank
-      // investments 'Investment Register' (short Investment, icon trending-up): Investment Register, Stock List
+      {
+        key: 'investments',
+        label: 'Investment Register',
+        short: 'Investment',
+        icon: 'trending-up',
+        href: 'investments',
+        tabs: [
+          { route: 'investments', label: 'Investment Register', screen: 'investments.register' },
+          { route: 'investments/shares', label: 'Stock List', screen: 'investments.register' },
+        ],
+      },
     ],
   },
   {
@@ -237,6 +247,10 @@ export const PAGES = [
   { pattern: 'payroll/months', module: 'payroll', tab: 'payroll/months', title: 'Payroll Months', short: 'Payroll', screen: 'payroll.months', view: { file: 'payroll-months.js', mount: 'mountPayrollMonths' } },
   { pattern: 'payroll/months/:id', module: 'payroll', tab: 'payroll/months', title: 'Payroll Month', short: 'Payroll Month', back: 'payroll/months', screen: 'payroll.months', view: { file: 'payroll-month.js', mount: 'mountPayrollMonth' } },
   { pattern: 'payroll/codes', module: 'payroll', tab: 'payroll/codes', title: 'Pay Codes', short: 'Pay Codes', screen: 'payroll.codes', view: { file: 'payroll-codes.js', mount: 'mountPayrollCodes' } },
+  // Investments are about the fund in view; the list may show every fund. One investment keeps its list's tab
+  { pattern: 'investments', module: 'investments', tab: 'investments', title: 'Investment Register', short: 'Investment', screen: 'investments.register', fund: true, view: { file: 'investments.js', mount: 'mountInvestments' } },
+  { pattern: 'investments/shares', module: 'investments', tab: 'investments/shares', title: 'Stock List', short: 'Stock List', screen: 'investments.register', fund: true, view: { file: 'investments-stocks.js', mount: 'mountStocks' } },
+  { pattern: 'investments/:id', module: 'investments', tab: 'investments', title: 'Investment', short: 'Investment', back: 'investments', screen: 'investments.register', fund: true, view: { file: 'investments-record.js', mount: 'mountInvestment' } },
   // School: the records belong to no fund. A student keeps the list's tab
   { pattern: 'school', module: 'school', tab: 'school', title: 'School Overview', short: 'School', screen: 'school.home', view: { file: 'school.js', mount: 'mountSchool' } },
   { pattern: 'school/students', module: 'school', tab: 'school/students', title: 'Student Records', short: 'Students', screen: 'school.students', view: { file: 'school-students.js', mount: 'mountStudents' } },

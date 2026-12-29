@@ -23,7 +23,7 @@ const MAX_LINES = 65000;
 const SOURCE_KEY = /^[a-z][a-z0-9-]*(:[A-Za-z0-9][A-Za-z0-9/._-]*)+$/;
 const KIND = /^[a-z][a-z-]{1,19}$/;
 // the letters a document's number starts with. An opening balances document is numbered with the journals
-const PREFIX = Object.freeze({ receipt: 'R', payment: 'P', journal: 'J', opening: 'J', payroll: 'PY' });
+const PREFIX = Object.freeze({ receipt: 'R', payment: 'P', journal: 'J', opening: 'J', payroll: 'PY', investment: 'IV' });
 
 const refuse = (code, message, fields) => new AppError(422, code, message, fields);
 
@@ -262,7 +262,7 @@ async function reverse(tx, actor, input) {
   });
 }
 
-/** The number of a new document: R, P, J or PY, the year, and the fund's next serial in that year. */
+/** The number of a new document: R, P, J, PY or IV, the year, and the fund's next serial in that year. */
 async function nextNumber(tx, { fundId, kind, date }) {
   const prefix = PREFIX[kind];
   if (!prefix) throw new Error(`No number is set for documents of kind "${kind}".`);

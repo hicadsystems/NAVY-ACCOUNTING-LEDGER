@@ -207,7 +207,9 @@ const NO_DIALOG = new Set(['admin/password', 'admin/settings', 'guide', 'guide/g
   'reports', 'reports/balance-sheet', 'reports/surplus',
   'members', 'members/refresh', 'contributions/monthly', 'contributions/discrepancies', 'contributions/rates',
   // nothing is taken in and no pay code is known until payroll is read; payroll-walkthrough.js opens these
-  'payroll/months', 'payroll/codes', 'school', 'school/reports']);
+  'payroll/months', 'payroll/codes', 'school', 'school/reports',
+  // nothing can be placed until the fund's accounts are set and approved; investments-walkthrough.js opens every dialog of it
+  'investments']);
 
 async function pagesIn(browser, viewport, theme, routes) {
   const label = `${viewport.width}px ${theme}`;

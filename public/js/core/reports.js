@@ -40,7 +40,13 @@ export const REPORTS = [
   //   each on its tab), Loan Repayment (loans/repayments), Loan Type and Loan Per Rank (loans/types)
   // Claim Processing and Navip: Claim Report By Date, Claim Report By Personnel (claims/reports), Claim Amounts by Rank
   //   (claims/types), Navip Report (navip/schedule), Navip Pay Per-Rank (navip/amounts)
-  // Investment Register: Investment Register (investments), Stock List (investments/shares)
+  {
+    title: 'Investment Register',
+    reports: [
+      report('Investment Register', 'Deposits and shares, with what is due', 'investments'),
+      report('Stock List', 'Companies and units held', 'investments/shares'),
+    ],
+  },
   {
     title: 'School',
     reports: [

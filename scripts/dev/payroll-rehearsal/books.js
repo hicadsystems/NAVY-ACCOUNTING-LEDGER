@@ -30,15 +30,24 @@ async function open(reader, { period = '202611' } = {}) {
   const page = async (id) => ok(await ada.get(`/api/payroll/months/${id}`));
   const act = async (who, id, what, more = {}) => { const m = await page(id); return ok(await who.post(`/api/payroll/months/${id}/${what}`, { version: m.version, opens: m.opens, ...more })); };
 
+  async function ended({ runId }) {
+    for (;;) {
+      const [r] = await db.query('SELECT * FROM member_refreshes WHERE id = ?', [runId]);
+      if (r.status !== 'running') return r;
+      await new Promise((resolve) => { setTimeout(resolve, 50); });
+    }
+  }
+
   return {
     h, db, w, ada, ben, ledger, page, act,
-    async refresh() {
-      const { runId } = ok(await ada.post('/api/members/refresh'));
-      for (;;) {
-        const [r] = await db.query('SELECT * FROM member_refreshes WHERE id = ?', [runId]);
-        if (r.status !== 'running') return r;
-        await new Promise((resolve) => { setTimeout(resolve, 50); });
-      }
+    refresh: async () => ended(ok(await ada.post('/api/members/refresh'))),
+    goOn: async (asks) => ended(ok(await ben.post(`/api/members/refresh/runs/${asks.id}/go-on`))),
+    async reverse(id, reason) { await act(ada, id, 'reversal', { reason }); await act(ben, id, 'reversal/approve'); },
+    async statement(fund, no) {
+      const [{ id }] = await db.query('SELECT id FROM members WHERE service_number = ?', [no]);
+      const account = await ledger.findMemberAccount({ fundId: w.funds[fund], memberId: id, type: 'contribution' });
+      const data = ok(await ada.get(`/api/members/${id}/statement?account=${account}&from=202611&to=202612`));
+      return data;
     },
     look: async (month) => { const r = await ada.post('/api/payroll/look', { period: month }); return r.status === 200 ? ok(await ada.get(`/api/payroll/months?month=${month}`)) : { refused: r.body.error.message }; },
     async matchCodes(list) {
@@ -53,7 +62,14 @@ async function open(reader, { period = '202611' } = {}) {
       return r.status === 200 ? page(r.body.data.id) : { refused: r.body.error.message };
     },
     async post(id) { await act(ada, id, 'send'); await act(ben, id, 'approve'); return page(id); },
-    lines: async (id) => ok(await ada.get(`/api/payroll/months/${id}/lines?list=all`)),
+    async lines(id) {
+      const all = [];
+      for (let n = 1; ; n += 1) {
+        const r = await ada.get(`/api/payroll/months/${id}/lines?list=all&page=${n}`);
+        all.push(...ok(r));
+        if (all.length >= r.body.meta.total) return all;
+      }
+    },
     differences: async (id, others = 0) => ok(await ada.get(`/api/payroll/months/${id}/differences?others=${others}`)),
     compare: async () => ok(await ada.post('/api/payroll/compare')),
     async balance(fund, memberId) {

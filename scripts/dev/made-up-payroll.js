@@ -77,8 +77,7 @@ const LISTS = {
   py_relationship: [['WIF', 'WIFE'], ['SON', 'SON'], ['BRO', 'BROTHER']].map(([RShipcode, Relationship]) => ({ RShipcode, Relationship })),
   py_navalcommand: [1, 2, 3].map((n) => ({ navalcmd: `C0${n}`, name: `COMMAND ${n}` })),
   ac_costcentre: [1, 2, 3, 4, 5, 6].map((n) => ({ unitcode: `B0${n}`, unitdesc: `BASE ${n}` })),
-  py_title: [['OS', 'ORDINARY SEAMAN'], ['SM', 'SEAMAN'], ['AB', 'ABLE SEAMAN'], ['LS', 'LEADING SEAMAN'], ['PO', 'PETTY OFFICER'], ['WO', 'WARRANT OFFICER'], ['MWO', 'MASTER WARRANT OFFICER'], ['NWO', 'NAVY WARRANT OFFICER'], ['MID', 'MIDSHIPMAN'],
-    ['SLT', 'SUB LIEUTENANT'], ['LT', 'LIEUTENANT'], ['LCDR', 'LIEUTENANT COMMANDER'], ['CDR', 'COMMANDER'], ['CAPT', 'CAPTAIN'], ['CPO', 'CHIEF PETTY OFFICER']].map(([Titlecode, Description]) => ({ Titlecode, Description })),
+  py_title: RANKS.map((code) => ({ Titlecode: code, Description: code === 'LT' ? 'LIEUTENANT' : `RANK ${code}` })),
 };
 
 async function insert(conn, table, rows) {
@@ -155,8 +154,13 @@ async function fromEnv({ people }) {
     throw new Error('This is for a development database on this machine, with a made-up payroll (npm run payroll:made-up) named in .env.');
   }
   const conn = await mysql.createConnection({ host, port: Number.parseInt(process.env.PAYROLL_DB_PORT || '3306', 10), user: process.env.DB_USER, password: process.env.DB_PASSWORD });
-  await create(conn, database, { people, classes: true });
-  await login(conn, { database, user, host: '%', password, classes: true });
+  try {
+    await create(conn, database, { people, classes: true });
+    await login(conn, { database, user, host: '%', password, classes: true });
+  } catch (err) {
+    await conn.end(); // an open connection would keep the program waiting for ever
+    throw err;
+  }
   return { conn, database, months, later: () => later(conn, database, { people }), close: () => conn.end() };
 }
 

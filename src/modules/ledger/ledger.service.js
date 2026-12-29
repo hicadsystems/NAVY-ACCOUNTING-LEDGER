@@ -279,20 +279,24 @@ async function holdOpenPeriod(tx, fundId, period) {
 
 // ---- a member's account ----
 
+/** The main account members' accounts of this type hang on in the fund, or a refusal. */
+async function memberMain(fundId, type, conn) {
+  wholeId(fundId, 'the fund');
+  if (!['contribution', 'loan'].includes(type)) throw new Error('A member account is of type "contribution" or "loan".');
+  const fund = await repo.fundMains(fundId, conn);
+  if (!fund) throw notFound('That fund does not exist.');
+  const mainId = type === 'loan' ? fund.loan_main_id : fund.contribution_main_id;
+  if (!mainId) throw conflict(`${fund.name} has no members’ ${type} account: set it on Accounts, Funds.`, 'NO_CONTROL_ACCOUNT');
+  return mainId;
+}
+
 /**
  * The member's contribution or loan account in a fund, opened when there is none: { accountId, opened }. Found by the
  * member's id, never by a service number.
  */
 async function openMemberAccount(tx, actor, { fundId, memberId, type }) {
-  wholeId(fundId, 'the fund');
   wholeId(memberId, 'the member');
-  if (!['contribution', 'loan'].includes(type)) throw new Error('A member account is of type "contribution" or "loan".');
-  const fund = await repo.fundMains(fundId, tx.connection);
-  if (!fund) throw notFound('That fund does not exist.');
-  const mainId = type === 'loan' ? fund.loan_main_id : fund.contribution_main_id;
-  if (!mainId) {
-    throw conflict(`${fund.name} has no members’ ${type} account: set it on Accounts, Funds.`, 'NO_CONTROL_ACCOUNT');
-  }
+  const mainId = await memberMain(fundId, type, tx.connection);
   const known = await repo.findMemberAccount(fundId, mainId, memberId, tx.connection);
   if (known) return { accountId: known, opened: false };
   const made = await repo.insertMemberAccount(fundId, mainId, memberId, actor.userId, tx.connection);
@@ -305,6 +309,34 @@ async function openMemberAccount(tx, actor, { fundId, memberId, type }) {
     changes: [{ field: 'member_id', from: null, to: memberId }, { field: 'fund_id', from: null, to: fundId }, { field: 'type', from: null, to: type }],
   });
   return { accountId: made, opened: true };
+}
+
+const OPEN_AT_ONCE = 1000;
+
+/**
+ * The same for many members at once, for a file or a payroll month: Map(member id → account id). One audit row says
+ * how many were opened.
+ */
+async function openMemberAccounts(tx, actor, { fundId, memberIds, type }) {
+  const mainId = await memberMain(fundId, type, tx.connection);
+  const ids = [...new Set(memberIds)].sort((a, b) => a - b);
+  const out = new Map();
+  let opened = 0;
+  for (let i = 0; i < ids.length; i += OPEN_AT_ONCE) {
+    const part = ids.slice(i, i + OPEN_AT_ONCE);
+    part.forEach((id) => wholeId(id, 'the member'));
+    for (const a of await repo.memberAccounts(fundId, mainId, part, tx.connection)) out.set(a.member_id, a.id);
+    const without = part.filter((id) => !out.has(id));
+    if (!without.length) continue;
+    opened += await repo.insertMemberAccounts(fundId, mainId, without, actor.userId, tx.connection);
+    for (const a of await repo.memberAccounts(fundId, mainId, without, tx.connection, true)) out.set(a.member_id, a.id);
+  }
+  if (opened) {
+    await audit.record(tx, actor, {
+      action: 'INSERT', table: 'accounts', recordId: `Fund ${fundId}`, changes: [{ field: 'members’ accounts opened', from: null, to: opened }, { field: 'type', from: null, to: type }],
+    });
+  }
+  return out;
 }
 
 /** The member's account id, or null when none is open. */
@@ -464,7 +496,7 @@ async function incomeAndExpenses(fundId, from, to, conn = null) {
 }
 
 module.exports = {
-  transaction, post, reverse, nextNumber, holdOpenPeriod, openMemberAccount, findMemberAccount,
+  transaction, post, reverse, nextNumber, holdOpenPeriod, openMemberAccount, openMemberAccounts, findMemberAccount,
   giveMemberAccounts, closeMemberAccount, standingKeys, openPeriod: repo.openPeriod, accountsOfMembers: repo.accountsOfMembers,
   balance, balances, mainBalances, balancesByFund, history, trialBalance, trialAgrees, incomeAndExpenses,
   latestEntries: repo.latestEntries, hasEntries: repo.hasEntries, isPosted: repo.isPosted,

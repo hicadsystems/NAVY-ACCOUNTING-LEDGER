@@ -10,6 +10,7 @@
  *   family(kind, rows, sent)      the same for spouses, children and next of kin
  */
 const { parseIsoDate } = require('../../shared/dates');
+const { keyOf } = require('../../shared/service-number');
 
 // Working choice (docs/reports/WP5.md): payroll's Title is read as the rank. Whether it is Title or gradelevel is not
 // known until payroll's data has been seen; it is changed here and nowhere else.
@@ -54,7 +55,6 @@ const FAMILY = Object.freeze({
   spouse: { label: 'Spouse', key: [], fields: { married_on: ['marriedOn', 'date', 0, 'Date Married'], active_text: ['activeText', 'text', 20, 'Active'] } },
 });
 
-const keyOf = (number) => String(number ?? '').replace(/[\s/\-._]+/g, '').toUpperCase();
 const clean = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
 /** Names and ranks as they are compared: letters and digits only, in capitals. */
 const plain = (value) => clean(value).toUpperCase().replace(/[^\p{L}\p{N}]+/gu, '');

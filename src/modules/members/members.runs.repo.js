@@ -71,9 +71,15 @@ async function settle(id, by, conn) {
   await db.query("UPDATE member_settlements SET status = 'settled', open_member_id = NULL, decided_by = ?, decided_at = NOW() WHERE id = ?", [by, id], conn);
 }
 
-/** The questions left about a record that has just been joined to another, which nobody can answer any more. */
-async function closeOf(memberId, conn) {
-  await db.query("UPDATE member_settlements SET status = 'closed', open_member_id = NULL WHERE open_member_id = ?", [memberId], conn);
+/** What two joined records leave: questions about the newer one, or about the two of them, that nobody can answer now. */
+async function closeAfterJoin(olderId, newerId, conn) {
+  await db.query(
+    `UPDATE member_settlements SET status = 'closed', open_member_id = NULL
+      WHERE open_member_id = ? OR (open_member_id = ? AND COALESCE(other_id, suggested_id) = ?)`,
+    [newerId, olderId, newerId],
+    conn
+  );
+  await db.query("UPDATE member_settlements SET suggested_id = ? WHERE suggested_id = ? AND open_member_id IS NOT NULL", [olderId, newerId], conn);
 }
 
-module.exports = { lastRun, countRuns, runs, countChanges, changes, countToSettle, toSettle, settlement, lockSettlement, propose, refuse, settle, closeOf };
+module.exports = { lastRun, countRuns, runs, countChanges, changes, countToSettle, toSettle, settlement, lockSettlement, propose, refuse, settle, closeAfterJoin };

@@ -41,6 +41,7 @@
  *
  * Member accounts:
  *   openMemberAccount(tx, actor, { fundId, memberId, type })  { accountId, opened }; type 'contribution' or 'loan'
+ *   openMemberAccounts(tx, actor, { fundId, memberIds, type }) many at once: Map(member id → account id)
  *   findMemberAccount({ fundId, memberId, type }, conn)       the account id or null
  *   accountsOfMembers(memberIds, conn)                        every account of these members, in any fund
  *   giveMemberAccounts(tx, actor, { fromId, toId })           two records of one member: { given, both } (the settling)
@@ -56,7 +57,8 @@
  *   latestEntries(fundId, limit, conn)  hasEntries(fundId, conn)       isPosted(accountId, conn)
  *   check({ fundId }, conn)             every difference between the journal and the balances (ledger.check.js)
  *   lastCheck(fundId)                   what the nightly check found last: { checked_at, differences } or null
- *   accountSql                          CODE, NAME, ORDER, JOIN: how an account is named in a query; OF_FUND: which are a fund's
+ *   accountSql                          CODE, NAME, ORDER, JOIN: how an account is named in a query; OF_FUND: which are a fund's;
+ *                                       search(q): the condition of a search box over code, name and service number
  */
 const service = require('./ledger.service');
 const accountSql = require('./ledger.accounts');

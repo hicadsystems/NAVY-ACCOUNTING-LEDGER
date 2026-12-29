@@ -7,7 +7,7 @@
  *            each a list of { our key: text or null }, or null when the table was not sent; a key of a column payroll
  *            does not have is left out of `sent[table]`
  *            sent      { table: Set of our keys that were read }
- *            missing   [{ table, columns: [label] }], columns empty when the whole table is missing
+ *            missing   [{ key, table, keys, columns }]: our keys and the labels; keys empty when it is the whole table
  *
  * Throws PayrollFault, with words for the screen, when payroll cannot be reached, answers with nobody, or is applying
  * a package (asked before the reading and again after it).
@@ -55,11 +55,8 @@ async function noPackageNow(select, at) {
 function missingFrom(there) {
   const out = [];
   for (const [key, def] of Object.entries(TABLES)) {
-    if (!there[key].table) out.push({ table: def.label, columns: [] });
-    else {
-      const gone = Object.entries(def.columns).filter(([k]) => !there[key].columns[k]).map(([, [, label]]) => label);
-      if (gone.length) out.push({ table: def.label, columns: gone });
-    }
+    const gone = there[key].table ? Object.entries(def.columns).filter(([k]) => !there[key].columns[k]) : [];
+    if (!there[key].table || gone.length) out.push({ key, table: def.label, keys: gone.map(([k]) => k), columns: gone.map(([, [, label]]) => label) });
   }
   return out;
 }

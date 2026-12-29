@@ -368,6 +368,22 @@ async function insertMemberAccount(fundId, mainId, memberId, createdBy, conn) {
   }
 }
 
+/** The accounts of these members under one main account: [{ id, member_id }]. */
+async function memberAccounts(fundId, mainId, memberIds, conn = null, locked = false) {
+  if (!memberIds.length) return [];
+  return db.query(`SELECT id, member_id FROM accounts WHERE fund_id = ? AND main_id = ? AND member_id IN (?) ORDER BY id ${locked ? 'FOR SHARE' : ''}`, [fundId, mainId, memberIds], conn);
+}
+
+/** Opens one for each of these members; one that another request has just opened stays as it is. How many are new. */
+async function insertMemberAccounts(fundId, mainId, memberIds, createdBy, conn) {
+  const res = await db.query(
+    'INSERT INTO accounts (main_id, fund_id, member_id, created_by) VALUES ? ON DUPLICATE KEY UPDATE id = id',
+    [memberIds.map((id) => [mainId, fundId, id, createdBy])],
+    conn
+  );
+  return res.affectedRows;
+}
+
 // ---- two records of one member joined ----
 
 /** Every account of a member, held until the end of the transaction, with the other member's of the same kind. */
@@ -420,5 +436,5 @@ module.exports = {
   findEntry, entryLines, latestEntries, hasEntries, userName,
   movement, countHistory, sumBefore, historyPage, trialTotals, trialAccounts, trialMains,
   balancesOf, balancesByMain, balancesByFund, classMovement, isPosted,
-  fundMains, findMemberAccount, insertMemberAccount,
+  fundMains, findMemberAccount, insertMemberAccount, memberAccounts, insertMemberAccounts,
 };

@@ -19,24 +19,36 @@ function* chunks(rows, size = CHUNK) {
 
 // ---- one at a time ----
 
-/**
- * Runs `work` as the only one changing the register: a second one is refused at once, or waits up to `wait` seconds.
- * MySQL drops the lock by itself when this process dies, so a run that was cut off never holds up the next.
- */
-async function alone(work, { wait = 0, busy }) {
-  const conn = await db.getPool().getConnection();
+/** The lock's name holds the database's: two of them on one server do not wait for each other. */
+async function lockName(conn = null) {
   const [{ name }] = await db.query('SELECT DATABASE() AS name', [], conn);
-  const lock = `members:${crypto.createHash('sha1').update(name).digest('hex')}`;
-  let held = false;
+  return `members:${crypto.createHash('sha1').update(name).digest('hex')}`;
+}
+
+/**
+ * Runs `work` as the only one changing the register; when another is at it, `busy()` answers instead. MySQL drops the
+ * lock by itself when this process dies, so a run that was cut off never holds up the next.
+ */
+async function alone(work, { busy }) {
+  const conn = await db.getPool().getConnection();
+  let lock = null;
   try {
-    const [{ ok }] = await db.query('SELECT GET_LOCK(?, ?) AS ok', [lock, wait], conn);
-    held = ok === 1;
-    if (!held) return await busy();
+    const name = await lockName(conn);
+    const [{ ok }] = await db.query('SELECT GET_LOCK(?, 0) AS ok', [name], conn);
+    if (ok !== 1) return await busy();
+    lock = name;
     return await work();
   } finally {
-    if (held) await db.query('SELECT RELEASE_LOCK(?)', [lock], conn).catch(() => conn.destroy());
+    // a connection that will not let go of the lock is thrown away, which frees it
+    if (lock) await db.query('SELECT RELEASE_LOCK(?)', [lock], conn).catch(() => conn.destroy());
     conn.release();
   }
+}
+
+/** Whether something is changing the register at this moment. */
+async function isBusy() {
+  const [{ free }] = await db.query('SELECT IS_FREE_LOCK(?) AS free', [await lockName()]);
+  return free === 0;
 }
 
 // ---- the runs ----
@@ -228,6 +240,6 @@ async function markLeft(id, conn) {
 }
 
 module.exports = {
-  COLUMNS, FAMILY_COLUMNS, alone, closeDeadRuns, startRun, finishRun, register, ranks, familyRows, addMembers, updateMembers, markGone, addFormerNumbers,
+  COLUMNS, FAMILY_COLUMNS, alone, isBusy, closeDeadRuns, startRun, finishRun, register, ranks, familyRows, addMembers, updateMembers, markGone, addFormerNumbers,
   dropFormerNumbers, addRanks, matchOldRanks, writeFamily, writeClasses, writeChanges, ask, closeQuestions, usersToRename, renameUser, lockMembers, joinMembers, markLeft,
 };

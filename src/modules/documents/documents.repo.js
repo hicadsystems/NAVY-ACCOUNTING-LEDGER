@@ -136,6 +136,29 @@ async function touchesMember(documentId, memberId, conn = null) {
   return rows.length > 0;
 }
 
+// ---- the documents of a member ----
+
+/*
+ * Every document with a line on one of these members' accounts (a record joined to another is asked for with it),
+ * whatever fund: the one list here that is not of a single fund, for the member's own record. Each row names its fund.
+ */
+const OF_MEMBERS = `FROM (SELECT l.document_id, SUM(l.debit) - SUM(l.credit) AS on_member
+          FROM accounts a JOIN document_lines l ON l.account_id = a.id WHERE a.member_id IN (?) GROUP BY l.document_id) x
+   JOIN documents d ON d.id = x.document_id JOIN funds f ON f.id = d.fund_id`;
+
+async function countOfMembers(memberIds, conn = null) {
+  return (await db.query(`SELECT COUNT(*) AS n ${OF_MEMBERS}`, [memberIds], conn))[0].n;
+}
+
+async function ofMembers(memberIds, { limit, offset }, conn = null) {
+  return db.query(
+    `SELECT d.id, d.number, d.document_date, d.kind, d.narration, d.reference, d.status, d.fund_id, f.name AS fund_name, x.on_member
+       ${OF_MEMBERS} ORDER BY d.document_date DESC, d.id DESC LIMIT ? OFFSET ?`,
+    [memberIds, limit, offset],
+    conn
+  );
+}
+
 // ---- writes ----
 
 async function insert(d, conn) {
@@ -205,13 +228,13 @@ async function postable(fundId, ids, conn) {
  * inactive ones, which can still be read about but not posted to.
  */
 async function accountOptions(fundId, { q, usable, limit, offset }, conn = null) {
-  const like = `%${escapeLike(q)}%`;
+  const found = q ? accountSql.search(q) : null;
   return db.query(
     `SELECT a.id, ${CODE} AS code, ${NAME} AS name, a.is_active AND m.is_active AS active
        FROM accounts a ${JOIN}
-      WHERE ${OF_FUND} ${usable ? 'AND a.is_active = 1 AND m.is_active = 1' : ''} ${q ? `AND (${CODE} LIKE ? OR ${NAME} LIKE ?)` : ''}
+      WHERE ${OF_FUND} ${usable ? 'AND a.is_active = 1 AND m.is_active = 1' : ''} ${found ? `AND ${found.sql}` : ''}
       ORDER BY ${ORDER} LIMIT ? OFFSET ?`,
-    [fundId, fundId, ...(q ? [like, like] : []), limit, offset],
+    [fundId, fundId, ...(found ? found.params : []), limit, offset],
     conn
   );
 }
@@ -225,6 +248,6 @@ async function fundBank(fundId, conn = null) {
 }
 
 module.exports = {
-  count, list, byEntries, statusCounts, waiting, latestPosted, find, lock, raw, reversesId, byRequestKey, countLines, lines, touchesMember,
+  count, list, byEntries, statusCounts, waiting, latestPosted, find, lock, raw, reversesId, byRequestKey, countLines, lines, touchesMember, countOfMembers, ofMembers,
   insert, insertLines, deleteLines, update, markSent, markRejected, markPosted, markReversed, remove, postable, accountOptions, accountOption, fundBank,
 };

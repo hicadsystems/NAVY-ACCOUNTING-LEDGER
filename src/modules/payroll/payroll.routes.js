@@ -14,6 +14,7 @@
  *   GET  /months/:id/credits     ?fund= (to be posted) or ?posting= (posted) &page=   what each member is credited      (view)
  *   GET  /months/:id/differences ?others=1&page=   what payroll changed since                                           (view)
  *   GET  /months/:id/summary|unmatched|discrepancies/print    and    /excel                                             (view)
+ *   GET  /documents/:id        the payroll month a posted document came from                                            (view)
  *   POST /months/:id/outside     { total, version }     the total on the IPPIS schedule                                 (add)
  *   POST /months/:id/match       { version }            matches the lines again                                         (add)
  *   POST /months/:id/discard     { version }                                                                            (add)
@@ -58,6 +59,7 @@ router.post('/compare', may('add'), answer((req) => changes.compareAll(req.actor
 router.post('/months/:id/compare', may('add'), answer((req) => changes.compareOne(req.params.id, req.actor)));
 
 router.get('/months/:id', may('view'), answer((req) => months.get(req.params.id, req.user)));
+router.get('/documents/:id', may('view'), answer((req) => months.ofDocument(req.params.id)));
 router.get('/months/:id/lines', may('view'), list((req) => months.lines(req.params.id, req.query)));
 router.get('/months/:id/codes', may('view'), answer(async (req) => (await months.codes(req.params.id, req.query)).rows));
 router.get('/months/:id/against', may('view'), list((req) => months.against(req.params.id, req.query)));

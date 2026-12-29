@@ -24,7 +24,7 @@ function filter({ q, state }) {
   return { sql: where.length ? `WHERE ${where.join(' AND ')}` : '', params };
 }
 
-const counts = async () => (await db.query(`SELECT COUNT(*) AS all_, ${Object.entries(IS).map(([k, sql]) => `COALESCE(SUM(${sql}), 0) AS ${k}`).join(', ')} FROM payroll_codes c`))[0];
+const counts = async () => (await db.query(`SELECT COUNT(*) AS all_, (SELECT COUNT(DISTINCT l.code_id) FROM payroll_months m JOIN payroll_lines l ON l.month_id = m.id AND l.state = 'no-code' WHERE m.live = 1) AS met, ${Object.entries(IS).map(([k, sql]) => `COALESCE(SUM(${sql}), 0) AS ${k}`).join(', ')} FROM payroll_codes c`))[0]; // met: in lines nobody has matched
 async function count(f) {
   const w = filter(f);
   return (await db.query(`SELECT COUNT(*) AS n FROM payroll_codes c ${w.sql}`, w.params))[0].n;
@@ -34,8 +34,8 @@ async function count(f) {
 async function list(f, { limit, offset }) {
   const w = filter(f);
   return db.query(
-    `SELECT c.*, COALESCE(u.n, 0) AS unmatched_lines, COALESCE(u.amount, 0) AS unmatched_amount FROM payroll_codes c
-       LEFT JOIN (SELECT l.code_id, COUNT(*) AS n, SUM(l.amount) AS amount FROM payroll_lines l JOIN payroll_months m ON m.id = l.month_id AND m.live = 1 WHERE l.state = 'no-code' GROUP BY l.code_id) u ON u.code_id = c.id
+    `SELECT c.*, COALESCE(u.n, 0) AS unmatched_lines, COALESCE(u.amount, 0) AS unmatched_amount, u.first_period FROM payroll_codes c
+       LEFT JOIN (SELECT l.code_id, COUNT(*) AS n, SUM(l.amount) AS amount, MIN(m.period) AS first_period FROM payroll_lines l JOIN payroll_months m ON m.id = l.month_id AND m.live = 1 WHERE l.state = 'no-code' GROUP BY l.code_id) u ON u.code_id = c.id
        ${w.sql} ORDER BY u.n IS NULL, c.code LIMIT ? OFFSET ?`,
     [...w.params, limit, offset]
   );

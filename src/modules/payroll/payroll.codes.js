@@ -42,7 +42,7 @@ async function list(query, user) {
         const approved = own.filter((m) => m.source === source && m.status === 'approved');
         return { now: approved[0] || null, waiting: own.find((m) => m.source === source && m.status === 'waiting') || null };
       };
-      return { id: c.id, code: c.code, description: c.description, navy: of('navy'), ippis: of('ippis'), unmatched: { lines: Number.parseInt(c.unmatched_lines, 10), amount: plain(c.unmatched_amount) }, history: own };
+      return { id: c.id, code: c.code, description: c.description, navy: of('navy'), ippis: of('ippis'), unmatched: { lines: Number.parseInt(c.unmatched_lines, 10), amount: plain(c.unmatched_amount), from: c.first_period }, history: own };
     }),
     meta: { counts: Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, Number.parseInt(v, 10)])), funds: funds.map((x) => ({ id: x.id, name: x.name, contributions: !!x.contributions, loans: !!x.loans })), goes: GOES, sources: SOURCES },
   };

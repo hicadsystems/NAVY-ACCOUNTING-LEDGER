@@ -84,7 +84,17 @@ export const AREAS = [
           { route: 'contributions/rates', label: 'Pay Per-Rank', screen: 'contributions.rates' },
         ],
       },
-      // then: payroll 'Payroll' (icon refresh-cw): Months, Pay Codes
+      {
+        key: 'payroll',
+        label: 'Payroll',
+        short: 'Payroll',
+        icon: 'refresh-cw',
+        href: 'payroll/months',
+        tabs: [
+          { route: 'payroll/months', label: 'Months', screen: 'payroll.months' },
+          { route: 'payroll/codes', label: 'Pay Codes', screen: 'payroll.codes' },
+        ],
+      },
     ],
   },
   {
@@ -210,6 +220,10 @@ export const PAGES = [
   ].map(([route, short, screen, file, mount]) => ({
     pattern: `contributions/${route}`, module: 'contributions', tab: `contributions/${route}`, title: nameOf(`contributions/${route}`), short, screen, fund: true, view: { file, mount },
   })),
+  // Payroll: a month belongs to no fund, for one class's month may post to several. A month keeps its list's tab
+  { pattern: 'payroll/months', module: 'payroll', tab: 'payroll/months', title: 'Payroll Months', short: 'Payroll', screen: 'payroll.months', view: { file: 'payroll-months.js', mount: 'mountPayrollMonths' } },
+  { pattern: 'payroll/months/:id', module: 'payroll', tab: 'payroll/months', title: 'Payroll Month', short: 'Payroll Month', back: 'payroll/months', screen: 'payroll.months', view: { file: 'payroll-month.js', mount: 'mountPayrollMonth' } },
+  { pattern: 'payroll/codes', module: 'payroll', tab: 'payroll/codes', title: 'Pay Codes', short: 'Pay Codes', screen: 'payroll.codes', view: { file: 'payroll-codes.js', mount: 'mountPayrollCodes' } },
   ...TABLES.map((t) => ({
     pattern: `tables/${t.slug}`,
     module: 'tables',

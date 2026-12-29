@@ -214,6 +214,13 @@ async function accountsOf(fundIds) {
   return new Map(rows.map((r) => [r.id, r]));
 }
 
+async function monthOfDocument(documentId) {
+  return (await q(
+    `SELECT m.id, m.source, m.period, c.name AS class_name FROM payroll_postings p JOIN payroll_months m ON m.id = p.month_id JOIN payroll_classes c ON c.code = m.class_code WHERE ? IN (p.document_id, p.reversal_document_id)`,
+    [documentId]
+  ))[0] || null;
+}
+
 // ---- supplements ----
 
 async function supplements(monthId, conn = null) {
@@ -272,6 +279,6 @@ async function giveLines(fromId, toId, conn) {
 
 module.exports = {
   NOW, saveSeen, addClasses, saveCodes, codeIds, seen, seenPeriods, classes, className, months, month, lock, live, standingMonths, insertMonth, insertLines, update, remove,
-  countLines, lines, monthCodes, toPost, credits, forContributions, fundsOf, byCode, addPosting, postings, accountsOf, markReversed, supplements, insertSupplement, decideSupplement,
+  countLines, lines, monthCodes, toPost, credits, forContributions, fundsOf, byCode, addPosting, postings, accountsOf, monthOfDocument, markReversed, supplements, insertSupplement, decideSupplement,
   saveDifferences, taken, differenceCounts, differences, giveLines,
 };

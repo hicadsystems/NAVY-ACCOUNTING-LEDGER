@@ -95,6 +95,8 @@ async function get(rawId, user) {
   const s = sums(rows);
   const next = waiting ? waiting.number : Math.max(0, ...supplements.map((x) => x.number)) + 1;
   const posting = ['checking', 'waiting'].includes(m.status) ? await plan(m) : m.status === 'posted' && s.toPost.lines ? await plan(m, next) : [];
+  const banks = await repo.accountsOf([...new Set([...posting.map((p) => p.fundId), ...postings.map((p) => p.fund_id)])]);
+  const bankOf = (fundId) => { const b = banks.get(fundId); return b && b.bank_code ? { code: b.bank_code, name: b.bank_name } : null; };
   const problem = (posting.find((p) => p.problem) || {}).problem || null;
   const same = m.payroll_state === 'same';
   const open = m.status === 'checking' || m.status === 'waiting';
@@ -110,9 +112,9 @@ async function get(rawId, user) {
     payrollNow: { state: m.payroll_state, since: m.payroll_state_at, comparedAt: m.compared_at, problem: m.compare_problem, differences },
     reversal: m.reversal_by ? { by: person(m, 'reversal_user'), at: m.reversal_at, reason: m.reversal_reason, own: m.reversal_by === user.id, approvedBy: person(m, 'reversed_user'), approvedAt: m.reversed_at } : null,
     reversalRefused: m.reversal_refused ? { by: person(m, 'refused_user'), reason: m.reversal_refused } : null,
-    posting, problem, opens: Object.fromEntries(posting.map((p) => [p.fundId, p.open])),
+    posting: posting.map((p) => ({ ...p, bank: bankOf(p.fundId) })), problem, opens: Object.fromEntries(posting.map((p) => [p.fundId, p.open])),
     postings: postings.map((p) => ({
-      id: p.id, fundId: p.fund_id, fund: p.fund_name, documentId: p.document_id, number: p.number, date: p.document_date, month: periods.label(p.period), narration: p.narration, members: p.member_count, amount: p.amount, supplement: p.supplement,
+      id: p.id, fundId: p.fund_id, fund: p.fund_name, documentId: p.document_id, number: p.number, date: p.document_date, month: periods.label(p.period), narration: p.narration, members: p.member_count, amount: p.amount, supplement: p.supplement, bank: bankOf(p.fund_id),
       reversal: p.reversal_number ? { id: p.reversal_document_id, number: p.reversal_number } : null,
     })),
     supplements: supplements.map((x) => ({ id: x.id, number: x.number, status: x.status, sentBy: person(x, 'sent_user'), sentAt: x.sent_at, decidedBy: person(x, 'decided_user'), decidedAt: x.decided_at, reason: x.reason, own: x.sent_by === user.id })),
@@ -125,6 +127,14 @@ async function get(rawId, user) {
       reverse: m.status === 'posted' && !m.reversal_by && !waiting, decideReversal: m.status === 'posted' && !!m.reversal_by, compare: open || m.status === 'posted',
     },
   };
+}
+
+/** The payroll month a posted document came from, or that it reverses. */
+async function ofDocument(rawId) {
+  const id = toId(rawId);
+  const m = id ? await repo.monthOfDocument(id) : null;
+  if (!m) throw notFound('That document is not from payroll.');
+  return { id: m.id, label: labelOf(m) };
 }
 
 // ---- its lists ----
@@ -189,4 +199,4 @@ async function differences(rawId, query, pageSize = PAGE_SIZE) {
   };
 }
 
-module.exports = { NOT_THERE, labelOf, plain, sums, plan, find, overview, get, lines, codes, against, credits, differences };
+module.exports = { NOT_THERE, labelOf, plain, sums, plan, find, overview, get, ofDocument, lines, codes, against, credits, differences };

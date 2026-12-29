@@ -68,7 +68,7 @@ async function start(h) {
 }
 
 const ACCOUNTS = ['documents:view,add,edit,delete,approve', 'chart:view,add,edit,delete', 'history:view', 'trial:view', 'opening:view,add,approve', 'monthend:view,add,approve', 'yearend:view,add,approve', 'funds:view,add,edit'];
-const PERSONNEL = ['members.register:view', 'members.refresh:view,add,approve', 'members.beneficiaries:view,add,edit,approve', 'contributions.monthly:view', 'contributions.rates:view,add,approve', 'payroll.months:view,add,edit,approve', 'payroll.codes:view,edit,approve'];
+const PERSONNEL = ['members.register:view', 'members.refresh:view,add,approve', 'members.beneficiaries:view,add,edit,approve', 'contributions.monthly:view', 'contributions.rates:view,add,approve', 'payroll.months:view,add,edit,approve', 'payroll.codes:view,edit,approve', 'investments.register:view,add,edit,approve'];
 /** Every accounting and personnel privilege: whoever has them all is stopped by the rules alone. */
 const EVERY = [...ACCOUNTS.flatMap((s) => { const [screen, actions] = s.split(':'); return actions.split(',').map((a) => `accounts.${screen}:${a}`); }),
   ...PERSONNEL.flatMap((s) => { const [screen, actions] = s.split(':'); return actions.split(',').map((a) => `${screen}:${a}`); }), 'reports.statements:view', 'dashboard.home:view'];

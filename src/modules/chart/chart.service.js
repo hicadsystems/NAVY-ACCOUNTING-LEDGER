@@ -12,6 +12,7 @@ const { conflict, notFound, validationError } = require('../../shared/errors');
 const { toId, searchText, paging, readFields, throwIf } = require('../../shared/request');
 const money = require('../../shared/money');
 const ledger = require('../ledger/ledger.api');
+const investments = require('../investments/investments.setup.repo');
 const repo = require('./chart.repo');
 
 const { classOf, CLASSES } = ledger.accountSql;
@@ -141,6 +142,8 @@ async function updateMain(rawId, body, actor) {
       const use = control ? null : await repo.mains.fundUsing(before.id, tx.connection);
       if (control) throw inUse(`${before.code} ${before.name} holds the members’ accounts of ${control.name}, so it stays active.`);
       if (use) throw inUse(`${use.account}, under it, is an account of ${use.name}. Choose another on Fund Type first.`);
+      const invested = await investments.use({ mainId: before.id }, tx.connection);
+      if (invested) throw inUse(`${invested.code}, under it, is an account the investments of ${invested.fund} post to, so it stays active.`);
     }
     await repo.mains.update(before.id, values, tx.connection);
     await audit.record(tx, actor, { action: 'UPDATE', table: 'main_accounts', recordId: before.code, before, after: await repo.mains.raw(before.id, tx.connection) });
@@ -217,6 +220,8 @@ async function updateAccount(rawId, body, actor) {
     if (before.is_active && !active) {
       const use = await repo.accounts.fundUse(before.id, tx.connection);
       if (use) throw inUse(`${before.code} ${before.name} is the ${use.purpose} of ${use.name}. Choose another on Fund Type first.`);
+      const invested = await investments.use({ accountId: before.id }, tx.connection);
+      if (invested) throw inUse(`The investments of ${invested.fund} post to ${before.code} ${before.name}, so it stays active.`);
     }
     await repo.accounts.update(before.id, { name: values.name, is_active: active }, tx.connection);
     await audit.record(tx, actor, { action: 'UPDATE', table: 'accounts', recordId: before.code, before, after: await repo.accounts.raw(before.id, tx.connection) });

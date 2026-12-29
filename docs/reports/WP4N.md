@@ -45,7 +45,7 @@ page's five views at 1440 and 390 px, light and dark.
 ```
 npm test            tests 58, pass 58, fail 0, skipped 0
 npm run test:db     tests 75, pass 72, fail 0, skipped 3
-npm run check       check: 779 files, no problems
+npm run check       check: 780 files, no problems
 npm run guide:check 6 chapters, 31 sections, 67 tasks, 41 pictures
 
 names               158 passed, 0 failed     128.5 s

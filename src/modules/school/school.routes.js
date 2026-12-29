@@ -71,7 +71,7 @@ router.put('/people/:id', may('parents', 'edit'), json((req) => people.update(re
 
 router.get('/schools', may('setup', 'view'), list((req) => setup.schools(req.query)));
 router.get('/schools/print', may('setup', 'view'), pdf((req) => reports.printSchools(req.query, req.user.fullName)));
-router.get('/schools/export', may('setup', 'view'), xlsx((req) => reports.exportSchools(req.query)));
+router.get('/schools/export', may('setup', 'view'), xlsx((req) => reports.exportSchools(req.query, req.user.fullName)));
 router.post('/schools', may('setup', 'add'), json((req) => setup.createSchool(req.body, req.actor), 201));
 router.put('/schools/:id', may('setup', 'edit'), json((req) => setup.updateSchool(req.params.id, req.body, req.actor)));
 router.post('/schools/:id/use', may('setup', 'edit'), json((req) => setup.useSchool(req.params.id, req.body, req.actor)));
@@ -81,7 +81,7 @@ router.put('/classes/:id', may('setup', 'edit'), json((req) => setup.updateClass
 router.post('/classes/:id/use', may('setup', 'edit'), json((req) => setup.useClass(req.params.id, req.body, req.actor)));
 router.get('/fees', may('setup', 'view'), json((req) => setup.fees(req.query)));
 router.get('/fees/print', may('setup', 'view'), pdf((req) => reports.printFees(req.query, req.user.fullName)));
-router.get('/fees/export', may('setup', 'view'), xlsx((req) => reports.exportFees(req.query)));
+router.get('/fees/export', may('setup', 'view'), xlsx((req) => reports.exportFees(req.query, req.user.fullName)));
 router.post('/fees', may('setup', 'add'), json((req) => setup.createFee(req.body, req.actor), 201));
 router.put('/fees/:id', may('setup', 'edit'), json((req) => setup.updateFee(req.params.id, req.body, req.actor)));
 router.get('/amounts', may('setup', 'view'), json((req) => setup.amounts(req.user)));
@@ -91,9 +91,9 @@ router.post('/amounts/:id/reject', may('setup', 'approve'), json((req) => setup.
 
 router.get('/reports/roll', may('reports', 'view'), list((req) => reports.roll(req.query)));
 router.get('/reports/roll/print', may('reports', 'view'), pdf((req) => reports.printRoll(req.query, req.user.fullName)));
-router.get('/reports/roll/export', may('reports', 'view'), xlsx((req) => reports.exportRoll(req.query)));
+router.get('/reports/roll/export', may('reports', 'view'), xlsx((req) => reports.exportRoll(req.query, req.user.fullName)));
 router.get('/reports/summary', may('reports', 'view'), json(() => reports.summary()));
 router.get('/reports/summary/print', may('reports', 'view'), pdf((req) => reports.printSummary(req.user.fullName)));
-router.get('/reports/summary/export', may('reports', 'view'), xlsx(() => reports.exportSummary()));
+router.get('/reports/summary/export', may('reports', 'view'), xlsx((req) => reports.exportSummary(req.user.fullName)));
 
 module.exports = router;

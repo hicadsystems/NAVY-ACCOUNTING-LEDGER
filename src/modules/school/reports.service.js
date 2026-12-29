@@ -41,11 +41,12 @@ async function overview() {
     waiting: amounts.waiting.map(({ id, kindLabel, fromLabel, enteredBy, enteredAt }) => ({ id, kindLabel, fromLabel, enteredBy, enteredAt })),
   };
 }
+/** The total of the strengths is there only when every school's is known: a part of it would read as the whole. */
 async function summary() {
   const rows = (await repo.bySchool()).map(schoolRow).filter((s) => s.active || s.students || s.left);
   return { groups: [['secondary', 'NNSS (Secondary)'], ['primary', 'NNPS (Primary)']].map(([level, heading]) => {
     const of = rows.filter((r) => r.level === level);
-    return { level, heading, rows: of, totals: Object.fromEntries(['strength', 'students', 'day', 'boarding', 'left'].map((k) => [k, total(of, k)])) };
+    return { level, heading, rows: of, totals: { ...Object.fromEntries(['students', 'day', 'boarding', 'left'].map((k) => [k, total(of, k)])), strength: of.every((s) => s.strength !== null) ? total(of, 'strength') : null } };
   }) };
 }
 
@@ -78,15 +79,16 @@ async function namesOf(f) {
 }
 const ageText = (s) => (s.age === null ? '' : String(s.age));
 
+const rollFacts = (rows, names, { sort, status, f }) => [
+  ['School', names.school], ['Class', names.class], ['Status', ROLL_STATUS[status]], ['Parent Status', rules.PARENT_STATUSES[f.parentStatus] || 'All'],
+  ['Sorted By', SORTS[sort]], ['Students', String(rows.length)], ...(f.q ? [['Search', f.q]] : []),
+];
 async function printRoll(query, generatedBy) {
-  const { sort, status, f } = readRoll(query);
+  const { sort, f } = readRoll(query);
   const [rows, names] = await Promise.all([whole(f, sort, MOST_PAPER, 'printout'), namesOf(f)]);
   const buffer = await renderPdf('nominal-roll', {
     title: 'NOMINAL ROLL', generatedBy, subtitle: sub(count(rows.length, 'student')),
-    facts: [
-      { label: 'School', value: names.school }, { label: 'Class', value: names.class }, { label: 'Status', value: ROLL_STATUS[status] }, { label: 'Parent Status', value: rules.PARENT_STATUSES[f.parentStatus] || 'All' },
-      { label: 'Sorted By', value: SORTS[sort] }, { label: 'Students', value: String(rows.length) }, ...(f.q ? [{ label: 'Search', value: f.q }] : []),
-    ],
+    facts: rollFacts(rows, names, readRoll(query)).map(([label, value]) => ({ label, value })),
     table: {
       dense: true,
       columns: [
@@ -98,14 +100,21 @@ async function printRoll(query, generatedBy) {
   });
   return { buffer, fileName: `NAVY-LEDGER_nominal-roll_${clock.today()}.pdf` };
 }
-const column = (key, header, width, more = {}) => ({ key, header, width, ...more });
-async function exportRoll(query) {
-  const { sort, f } = readRoll(query);
-  const rows = await whole(f, sort, MOST_EXCEL, 'workbook');
-  const buffer = await excel.buildListWorkbook('Nominal Roll', [
-    column('regNumber', 'Reg_Number', 18, { text: true }), column('name', 'Full_Name', 34), column('genderLabel', 'Sex', 10), column('age', 'Age', 8), column('school', 'School', 26), column('class', 'Class', 14),
-    column('parent', 'Parent_Name', 34), column('parentStatusLabel', 'Parent_Status', 16), column('boardingLabel', 'School_Type', 14), column('statusLabel', 'Status', 12),
-  ], rows.map((s) => ({ ...s, age: ageText(s), parent: s.parentName || s.oldParentName })));
+// a workbook's heading: the scheme, for its records belong to no fund, then what the page has in force
+const SCHEME = ['Scheme', rules.SCHEME_NAME];
+const column = (key, header, width) => ({ key, header, width, text: true });
+const number = (key, header, width) => ({ key, header, width, kind: 'number' });
+async function exportRoll(query, by) {
+  const asked = readRoll(query);
+  const [rows, names] = await Promise.all([whole(asked.f, asked.sort, MOST_EXCEL, 'workbook'), namesOf(asked.f)]);
+  const buffer = await excel.buildExportWorkbook('Nominal Roll', {
+    title: 'Nominal Roll', by, about: [SCHEME, ...rollFacts(rows, names, asked)],
+    columns: [
+      column('regNumber', 'Registration Number', 20), column('name', 'Full Name', 30), column('parent', 'Parent Name', 30), column('genderLabel', 'Gender', 10), number('age', 'Age', 8), column('school', 'School Name', 24), column('levelLabel', 'School Type', 14),
+      column('class', 'Class', 14), column('boardingLabel', 'Day or Boarding', 18), column('parentStatusLabel', 'Parent Status', 16), column('statusLabel', 'Status', 12),
+    ],
+    rows: rows.map((s) => ({ ...s, parent: s.parentName || s.oldParentName })), notes: rows.length ? [] : ['No student is in this list.'],
+  });
   return { buffer, fileName: `NAVY-LEDGER_nominal-roll_${clock.today()}.xlsx` };
 }
 
@@ -146,9 +155,14 @@ async function printSummary(generatedBy) {
   });
   return { buffer, fileName: `NAVY-LEDGER_school-summary_${clock.today()}.pdf` };
 }
-async function exportSummary() {
+async function exportSummary(by) {
   const { groups } = await summary();
-  const buffer = await excel.buildListWorkbook('School Summary', [column('school', 'School', 28), column('levelLabel', 'Level', 14), column('strength', 'Strength', 12), column('students', 'Students_In_Scheme', 20), column('day', 'Day', 10), column('boarding', 'Boarding', 12), column('left', 'Left', 10)], groups.flatMap((g) => g.rows));
+  const buffer = await excel.buildExportWorkbook('School Summary', {
+    title: 'School Summary', by, about: [SCHEME, ['Academic Session', rules.sessionOf(clock.today())]],
+    columns: [column('school', 'School', 30), number('strength', 'Strength', 12), number('students', 'Students in the Scheme', 24), number('day', 'Day', 10), number('boarding', 'Boarding', 12), number('left', 'Left', 10)],
+    rows: groups.flatMap((g) => [{ school: g.heading, part: 'group' }, ...g.rows, { school: 'Total', ...g.totals, part: 'total' }]),
+    notes: groups.some((g) => g.totals.strength === null) ? ['The strengths are added up only when every school of the level has one.'] : [],
+  });
   return { buffer, fileName: `NAVY-LEDGER_school-summary_${clock.today()}.xlsx` };
 }
 
@@ -167,12 +181,16 @@ async function printSchools(query, generatedBy) {
   });
   return { buffer, fileName: `NAVY-LEDGER_schools_${clock.today()}.pdf` };
 }
-async function exportSchools(query) {
+async function exportSchools(query, by) {
   const { rows } = await setup.schools({ q: query.q }, SCHOOLS_MOST);
-  const buffer = await excel.buildListWorkbook('Schools', [
-    column('code', 'School_Code', 14, { text: true }), column('name', 'Name', 30), column('address', 'Address', 40), column('city', 'City', 18), column('state', 'State', 18), column('levelLabel', 'Level', 14), column('localGovernment', 'Local_Government', 22),
-    column('strength', 'Strength', 12), column('students', 'Students_In_Scheme', 20), column('status', 'Status', 12),
-  ], rows.map((s) => ({ ...s, status: s.active ? 'Active' : 'Inactive' })));
+  const buffer = await excel.buildExportWorkbook('Schools', {
+    title: 'Schools', by, about: [SCHEME, ['Schools', String(rows.length)], ['Search', searchText(query.q)]],
+    columns: [
+      column('code', 'School Code', 14), column('name', 'Name', 30), column('address', 'Address', 40), column('city', 'City', 18), column('state', 'State', 18), column('localGovernment', 'Local Government', 22), column('levelLabel', 'Level', 14),
+      number('strength', 'Strength', 12), number('students', 'Students in the Scheme', 24), column('status', 'Status', 12),
+    ],
+    rows: rows.map((s) => ({ ...s, status: s.active ? 'Active' : 'Inactive' })),
+  });
   return { buffer, fileName: `NAVY-LEDGER_schools_${clock.today()}.xlsx` };
 }
 
@@ -191,9 +209,13 @@ async function printFees(query, generatedBy) {
   });
   return { buffer, fileName: `NAVY-LEDGER_school-fees_${f.session.replace('/', '-')}_term-${f.term}.pdf` };
 }
-async function exportFees(query) {
+async function exportFees(query, by) {
   const f = await feeRows(query);
-  const buffer = await excel.buildListWorkbook('School Fees', [column('session', 'School_Session', 16), column('termLabel', 'Term', 16), column('boardingLabel', 'School_Type', 14), column('parentStatusLabel', 'Parent_Status', 16), column('levelLabel', 'Category', 16), column('amount', 'Amount', 18, { text: true })], f.rows);
+  const buffer = await excel.buildExportWorkbook('School Fees', {
+    title: 'School Fees', by, about: [SCHEME, ['School Session', f.session], ['Term', f.termLabel]],
+    columns: [column('levelLabel', 'Category', 16), column('parentStatusLabel', 'Parent Status', 18), column('boardingLabel', 'School Type', 16), { key: 'amount', header: 'Amount (NGN)', width: 20, kind: 'money' }],
+    rows: f.rows, notes: f.rows.length ? [] : ['No fee is set for this term.'],
+  });
   return { buffer, fileName: `NAVY-LEDGER_school-fees_${f.session.replace('/', '-')}_term-${f.term}.xlsx` };
 }
 

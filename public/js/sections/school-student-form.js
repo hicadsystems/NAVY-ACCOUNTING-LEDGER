@@ -11,7 +11,7 @@ import { formatDisplayDate, parseDisplayDate, yearsBetween } from '../core/dates
 import { cx, h } from '../ui/html.js';
 import { button } from '../ui/button.js';
 import { openDialog } from '../ui/dialog.js';
-import { field } from '../ui/field.js';
+import { clearFieldErrors, field } from '../ui/field.js';
 import { toast } from '../ui/toast.js';
 import { note } from './accounts-common.js';
 import { date, grid, parentSelect, personFields, personSelect, read, readDate, readPerson, select, send, text, usable } from './school-common.js';
@@ -132,6 +132,7 @@ export async function studentForm(options, { student = null, memberId = null } =
     children = found.children;
     drawChildren();
     if (!student) fillNames();
+    if (!first) clearFieldErrors(form); // the boxes are filled now
     draw();
   }
 

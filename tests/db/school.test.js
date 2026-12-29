@@ -304,12 +304,25 @@ test('the roll, the lists, the schools and the fees on paper and in Excel', asyn
     const r = await ada.get(`${S}/${url}`);
     assert.deepEqual([r.status, r.body.subarray(0, 5).toString()], [200, '%PDF-'], url);
   }
-  const read = async (url, columns) => { const r = await ada.get(`${S}/${url}`); assert.equal(r.status, 200, url); return excel.readUpload(r.body, columns.map((c) => ({ key: c, header: c, required: true }))); };
-  const roll = await read('reports/roll/export?status=all', ['Reg_Number', 'Full_Name', 'Sex', 'Age', 'School', 'Class', 'Parent_Name', 'Parent_Status']);
-  assert.deepEqual([roll.headerErrors, roll.rows.length], [[], (await db.query('SELECT COUNT(*) AS n FROM school_students'))[0].n]);
-  assert.deepEqual((await read('fees/export?session=2026/2027&term=1', ['School_Session', 'Term', 'School_Type', 'Parent_Status', 'Category', 'Amount'])).rows.map((r) => r.data.Amount), ['36000.00']);
-  assert.equal((await read('schools/export', ['School_Code', 'Name'])).rows.length, 3);
-  assert.equal((await read('reports/summary/export', ['School', 'Strength'])).rows.length, 3);
+  // a workbook opens with what it is, who made it and when; its table's header is the first row with these names
+  const read = async (url, title, columns) => {
+    const r = await ada.get(`${S}/${url}`);
+    assert.equal(r.status, 200, url);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(r.body);
+    const rows = [];
+    wb.worksheets[0].eachRow((x) => rows.push(x.values.slice(1).map((v) => String(v ?? ''))));
+    assert.equal(rows[1][0], title);
+    assert.ok(rows.some((x) => x[0].startsWith('Scheme: ')) && rows.some((x) => /^Made by .+ on \d\d\/\d\d\/\d{4}/.test(x[0])), url);
+    const at = rows.findIndex((x) => columns.every((c) => x.includes(c)));
+    assert.ok(at > 0, `${url}: ${JSON.stringify(rows)}`);
+    return rows.slice(at + 1);
+  };
+  const roll = await read('reports/roll/export?status=all', 'Nominal Roll', ['Registration Number', 'Full Name', 'Gender', 'Age', 'School Name', 'Class', 'Parent Name', 'Parent Status']);
+  assert.equal(roll.length, (await db.query('SELECT COUNT(*) AS n FROM school_students'))[0].n);
+  assert.deepEqual((await read('fees/export?session=2026/2027&term=1', 'School Fees', ['Category', 'Parent Status', 'School Type', 'Amount (NGN)'])).map((r) => r[3]), ['36000.00']);
+  assert.equal((await read('schools/export', 'Schools', ['School Code', 'Name'])).length, 3);
+  assert.equal((await read('reports/summary/export', 'School Summary', ['School', 'Strength'])).filter((r) => ['NNSS (Secondary)', 'NNPS (Primary)', 'Total'].includes(r[0])).length, 4);
 });
 
 test('two records of one member joined: the students go to the older, unless one child is on both', async () => {

@@ -11,7 +11,7 @@
 const audit = require('../../shared/audit');
 const clock = require('../../shared/clock');
 const excel = require('../../shared/excel');
-const { parseIsoDate } = require('../../shared/dates');
+const { parseTypedDate } = require('../../shared/dates');
 const { validationError } = require('../../shared/errors');
 const { EMAIL, PHONE } = require('../users/users.service');
 const rules = require('./school.rules');
@@ -21,46 +21,47 @@ const { inTransaction, YOUNGEST, OLDEST } = require('./students.service');
 
 const MAX_ROWS = 10000;
 const SHOWN = 100; // rows and mistakes sent back to the screen
+// the values to choose from in every row; what the old files say is taken too (RATING, a school's name)
 const STATUSES = Object.keys(rules.PARENT_STATUSES).join(', ');
+const SEXES = { title: 'Sex', only: false, values: [['M', 'Male'], ['F', 'Female']] };
+const PARENTS = { title: 'ParentalStatus', only: false, values: Object.keys(rules.PARENT_STATUSES) };
 const COLUMNS = [
-  { key: 'reg', header: 'Reg_Number', width: 18, required: true, text: true, aliases: ['RegNumber', 'Registration Number'] },
-  { key: 'surname', header: 'Surname', width: 20, required: true },
-  { key: 'first', header: 'FirstName', width: 20, required: true, aliases: ['First Name'] },
-  { key: 'middle', header: 'MiddleName', width: 20, aliases: ['Middle Name'] },
-  { key: 'sex', header: 'Sex', width: 10, required: true, aliases: ['Gender'] },
-  { key: 'birth', header: 'DateOfBirth', width: 16, text: true, aliases: ['Date Of Birth', 'DOB'] },
-  { key: 'age', header: 'Age', width: 8 },
-  { key: 'category', header: 'ClassCategory', width: 18, aliases: ['Class Category'] },
-  { key: 'status', header: 'ParentalStatus', width: 18, required: true, aliases: ['Parental Status', 'ParentStatus'] },
-  { key: 'school', header: 'SchoolCode', width: 24, required: true, aliases: ['School', 'School Code', 'SchoolName'] },
-  { key: 'started', header: 'CommencementDate', width: 20, required: true, text: true, aliases: ['Commencement Date'] },
-  { key: 'cls', header: 'Class', width: 14, required: true },
-  { key: 'phone', header: 'PhoneNumber', width: 18, text: true, aliases: ['Phone Number', 'Phone'] },
-  { key: 'email', header: 'Email', width: 28 },
+  { key: 'reg', header: 'Reg_Number', width: 18, required: true, text: true, aliases: ['RegNumber', 'Registration Number'], accepts: 'The registration number, at most 30 characters. No two students have the same one.', example: 'WS/0001' },
+  { key: 'surname', header: 'Surname', width: 20, required: true, text: true, accepts: 'The student’s surname.', example: 'Example' },
+  { key: 'first', header: 'FirstName', width: 20, required: true, text: true, aliases: ['First Name'], accepts: 'The first name.', example: 'Ada' },
+  { key: 'middle', header: 'MiddleName', width: 20, text: true, aliases: ['Middle Name'], accepts: 'The middle name, when there is one.', example: '' },
+  { key: 'sex', header: 'Sex', width: 10, required: true, text: true, aliases: ['Gender'], list: SEXES, accepts: 'M or F. Male and Female are taken too.', example: 'F' },
+  { key: 'birth', header: 'DateOfBirth', width: 16, kind: 'date', aliases: ['Date Of Birth', 'DOB'], must: 'DateOfBirth or Age', accepts: 'The date of birth as dd/mm/yyyy. The age is worked out from it.', example: '09/03/2015' },
+  { key: 'age', header: 'Age', width: 8, kind: 'number', must: 'DateOfBirth or Age', accepts: 'The age in years, only when the date of birth is not known.', example: '' },
+  { key: 'category', header: 'ClassCategory', width: 18, text: true, aliases: ['Class Category'], accepts: 'For example Science or Arts.', example: '' },
+  { key: 'status', header: 'ParentalStatus', width: 18, required: true, text: true, aliases: ['Parental Status', 'ParentStatus'], list: PARENTS, accepts: 'What the parent is. RATING and Ratings are the same.', example: 'Ratings' },
+  { key: 'school', header: 'SchoolCode', width: 24, required: true, text: true, aliases: ['School', 'School Code', 'SchoolName'], accepts: 'The code of the school. Its name is taken too.' },
+  { key: 'started', header: 'CommencementDate', width: 20, required: true, kind: 'date', aliases: ['Commencement Date'], accepts: 'The day the student started, as dd/mm/yyyy, not after today.', example: '08/09/2025' },
+  { key: 'cls', header: 'Class', width: 14, required: true, text: true, accepts: 'A class of the school’s level.' },
+  { key: 'phone', header: 'PhoneNumber', width: 18, text: true, aliases: ['Phone Number', 'Phone'], accepts: 'The student’s phone number, when there is one.', example: '' },
+  { key: 'email', header: 'Email', width: 28, text: true, accepts: 'The student’s e-mail address, when there is one.', example: '' },
+];
+const NOTES = [
+  ['Parents', 'The file holds no parent. After it is saved, link each parent under To Link.'],
+  ['All or none', 'Every row is checked first. If one has a mistake nothing is saved, and each mistake is named with its row.'],
 ];
 
 async function template() {
   const [schools, classes] = await Promise.all([setup.allSchools(), setup.classes()]);
-  const names = (rows) => rows.filter((r) => r.is_active).map((r) => r.name).join(', ');
-  const buffer = await excel.buildTemplateWorkbook('Students', COLUMNS, [
-    ['How to fill it', 'One student a row, from row 2 of the first sheet. Keep the header row. Columns marked * are needed.'],
-    ['Reg_Number', 'The registration number. No two students have the same one.'],
-    ['Sex', 'M or F, or Male or Female.'],
-    ['DateOfBirth and Age', 'Give the date of birth, day first: 09/03/2015. When it is not known give the age in years.'],
-    ['ParentalStatus', `${STATUSES}. RATING and Ratings are the same.`],
-    ['SchoolCode', 'The code or the name of the school. Secondary and primary schools: ' + names(schools)],
-    ['CommencementDate', 'The day the student started, day first: 08/09/2026.'],
-    ['Class', `The name of the class: ${names(classes)}`],
-    ['Parents', 'The file holds no parent. After it is saved, link each parent under To Link.'],
-    ['All or none', 'Every row is checked first. If one has a mistake nothing is saved, and each mistake is named with its row.'],
-  ]);
+  const inUse = (rows) => rows.filter((r) => r.is_active);
+  const school = { title: 'SchoolCode', only: false, values: inUse(schools).map((r) => [r.code, r.name]) };
+  const cls = { title: 'Class', values: inUse(classes).map((r) => [r.name, rules.LEVELS[r.level]]) };
+  // the example is of a school there is and a class of its level
+  const [one] = inUse(schools);
+  const first = one && inUse(classes).find((r) => r.level === one.level);
+  const own = { school: { list: school, example: one ? one.code : '' }, cls: { list: cls, example: first ? first.name : '' } };
+  const buffer = await excel.buildTemplateWorkbook('Students', COLUMNS.map((c) => ({ ...c, ...own[c.key] })), NOTES, { title: 'New Student Upload', about: [['Scheme', rules.SCHEME_NAME]] });
   return { buffer, fileName: 'NAVY-LEDGER_student-upload_template.xlsx' };
 }
 
-/** A day written 08/09/2026 or 2026-09-08. */
+/** A day written 08/09/2026, as the old files also have it 8.9.2026, or 2026-09-08 when Excel had made it a date. */
 function readDate(text) {
-  const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(text);
-  const d = parseIsoDate(m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : text);
+  const d = parseTypedDate(String(text).replace(/^(\d{1,2})[.-](\d{1,2})[.-](\d{4})$/, '$1/$2/$3'));
   return d.valid ? d.value : null;
 }
 const SEX = { m: 'male', male: 'male', f: 'female', female: 'female' };

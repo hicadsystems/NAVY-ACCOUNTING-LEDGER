@@ -16,6 +16,7 @@
     "test:speed:members": "node tests/speed/members-speed.js",
     "test:speed:payroll": "node tests/speed/payroll-speed.js",
     "test:speed:statements": "node tests/speed/statements-speed.js",
+    "test:speed:school": "node tests/speed/school-speed.js",
     "check": "node scripts/check.js",
     "migrate": "node migrate.js up",
     "migrate:make": "node migrate.js make",
@@ -41,6 +42,7 @@
     "payroll:made-up": "node scripts/dev/made-up-payroll.js",
     "demo:books": "node scripts/dev/demo-books.js",
     "demo:members": "node scripts/dev/demo-members.js",
+    "demo:school": "node scripts/dev/demo-school.js",
     "cron:daily": "node scripts/cron/daily.js",
     "cron:backup": "node scripts/cron/backup.js",
     "backup:restore": "node scripts/backup/restore.js"

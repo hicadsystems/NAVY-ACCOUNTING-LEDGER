@@ -1,7 +1,7 @@
 {
   "getting-started-account-menu": {
     "spec": "d613c895d53c8f36",
-    "source": "962b9b9266492a8d",
+    "source": "f1214c7a6da724e4",
     "devices": [
       "desktop",
       "phone"
@@ -46,7 +46,7 @@
   },
   "getting-started-lock-screen": {
     "spec": "594cf704112fafee",
-    "source": "962b9b9266492a8d",
+    "source": "f1214c7a6da724e4",
     "devices": [
       "desktop",
       "phone"
@@ -77,7 +77,7 @@
   },
   "getting-started-search": {
     "spec": "dc758e1be8cc4ac1",
-    "source": "962b9b9266492a8d",
+    "source": "f1214c7a6da724e4",
     "devices": [
       "desktop",
       "phone"

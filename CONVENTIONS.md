@@ -30,7 +30,7 @@ src/
                              settings/ (values the business may change), crypto/, mail/, jobs/, backup/,
                              printouts/ (Handlebars to PDF)
   templates/printouts/       the printout templates, partials, printout.css, helpers.js, fonts
-  modules/                   one folder each. payroll-source reads payroll; members, contributions; ledger, documents, chart ...
+  modules/                   one folder each. payroll-source reads payroll; members, contributions; school; ledger, documents, chart ...
 public/
   index.html                 sign in and forgot password
   app.html                   the shell: rail, top bar, module tabs, phone header, page, bottom bar
@@ -139,6 +139,9 @@ await ledger.transaction(async (tx) => {
 - **Contributions from payroll** are credited by `contributions.credits.js`, inside the posting's own transaction, with its source
   key. What was due is worked out from the amounts by rank; who is due is the fund's own rule (`funds.contributions_due`), and it and the
   other rules are together in `contributions.rules.js`.
+- **The School** (`src/modules/school`) keeps records and posts nothing. Its unconfirmed rules are together in `school.rules.js`. A
+  student has a member, a civilian parent, a guardian or nobody, never two of them; the parent's status is read from the member, never
+  kept. An old parent name is text until a person links it. The charge and claim sum of a month come from `setup.repo.js` `amountFor`.
 
 ## Payroll months
 

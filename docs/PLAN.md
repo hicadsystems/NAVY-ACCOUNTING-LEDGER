@@ -182,7 +182,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP10A | On `main`, 29/12/2026. A6 to A9 and the separate line for earlier years not yet closed wait to be confirmed. Close the Year (WP10) must keep its own entries out of the Surplus & Deficit Report of the year it closes |
 | WP4B | On `main`, 29/12/2026 |
 | WP6R | Running from 29/12/2026 |
-| WP9A | Done, being checked |
+| WP9A | On `main`, 29/12/2026. Its working choices (parental status from the payroll class, session from September, uploaded students start as Day) wait to be confirmed |
 | WP10 | Running from 29/12/2026, without Close the Year (A5) |
 | WP7, WP8, WP9 | Waiting for the database script |
 | WP11 to WP13 | Waiting |

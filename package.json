@@ -15,6 +15,7 @@
     "test:speed": "node tests/speed/ledger-speed.js",
     "test:speed:members": "node tests/speed/members-speed.js",
     "test:speed:payroll": "node tests/speed/payroll-speed.js",
+    "test:speed:statements": "node tests/speed/statements-speed.js",
     "check": "node scripts/check.js",
     "migrate": "node migrate.js up",
     "migrate:make": "node migrate.js make",

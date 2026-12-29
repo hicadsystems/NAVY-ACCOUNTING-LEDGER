@@ -51,7 +51,9 @@ export const OLD_JOBS = [
   // Static Table
   ['tables', 'Relationship', 'tables/relationship', {}],
   ['tables', 'Create Relationship', 'tables/relationship', { may: add('tables.relationship'), intent: { open: true } }],
-  // the old Reports menu: these three are answered by pages built already
+  // Reports, with the spellings of the old menu
+  ['reports', 'Balance Sheet Report', 'reports/balance-sheet', { also: ['Balsheet Report', 'BalanceSheet Report'] }],
+  ['reports', 'Surplus & Deficit Report', 'reports/surplus', { also: ['Suplus/Deficit Report', 'Surplus and Deficit'] }],
   ['reports', 'Trial Balance Report', 'accounts/trial-balance', { intent: { mode: 'all' } }],
   ['reports', 'Main Trial Balance Report', 'accounts/trial-balance', { intent: { mode: 'main' } }],
   ['reports', 'Audit Trail', 'accounts/history', { also: ['Account History'] }],

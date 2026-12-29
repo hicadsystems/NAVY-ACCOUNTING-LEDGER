@@ -71,6 +71,6 @@ const ACCOUNTS = ['documents:view,add,edit,delete,approve', 'chart:view,add,edit
 const PERSONNEL = ['members.register:view', 'members.refresh:view,add,approve', 'members.beneficiaries:view,add,edit,approve', 'contributions.monthly:view', 'contributions.rates:view,add,approve', 'payroll.months:view,add,edit,approve', 'payroll.codes:view,edit,approve'];
 /** Every accounting and personnel privilege: whoever has them all is stopped by the rules alone. */
 const EVERY = [...ACCOUNTS.flatMap((s) => { const [screen, actions] = s.split(':'); return actions.split(',').map((a) => `accounts.${screen}:${a}`); }),
-  ...PERSONNEL.flatMap((s) => { const [screen, actions] = s.split(':'); return actions.split(',').map((a) => `${screen}:${a}`); }), 'dashboard.home:view'];
+  ...PERSONNEL.flatMap((s) => { const [screen, actions] = s.split(':'); return actions.split(',').map((a) => `${screen}:${a}`); }), 'reports.statements:view', 'dashboard.home:view'];
 
 module.exports = { start, EVERY };

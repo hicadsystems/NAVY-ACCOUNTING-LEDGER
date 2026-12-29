@@ -203,7 +203,11 @@ const NO_DIALOG = new Set(['admin/password', 'admin/settings', 'guide', 'guide/g
   // the demo funds have nothing posted until npm run demo:books, so these have no row to open
   'accounts/history', 'accounts/trial-balance', 'accounts/month-end', 'accounts/year-end',
   // and no member until payroll is read, in a fund that takes no contributions; members-walkthrough.js opens these
-  'members', 'members/refresh', 'contributions/monthly', 'contributions/discrepancies', 'contributions/rates']);
+  // the statements' lines open the accounts behind them: statements-walkthrough.js opens those dialogs
+  'reports', 'reports/balance-sheet', 'reports/surplus',
+  'members', 'members/refresh', 'contributions/monthly', 'contributions/discrepancies', 'contributions/rates',
+  // nothing is taken in and no pay code is known until payroll is read; payroll-walkthrough.js opens these
+  'payroll/months', 'payroll/codes']);
 
 async function pagesIn(browser, viewport, theme, routes) {
   const label = `${viewport.width}px ${theme}`;

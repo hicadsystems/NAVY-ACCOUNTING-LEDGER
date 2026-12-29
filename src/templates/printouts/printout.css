@@ -135,6 +135,13 @@ table.data tr.none td { text-align: center; color: var(--muted); font-style: ita
 table.data.blank td { height: 9mm; }
 
 p.note { margin: 2mm 0 3mm; padding: 2mm 3mm; border-left: 2pt solid var(--blue); background: rgba(59,125,221,0.07); color: var(--ink); font-size: 8.5pt; }
+/* a statement that does not balance says so in red. #a61b1b: 7.5:1 on the page */
+p.note.wrong { border-left-color: #a61b1b; background: rgba(166,27,27,0.07); color: #a61b1b; font-weight: 700; }
+
+/* a statement's totals, notes and signatures: on one page, so that no page holds signatures alone */
+.keep { break-inside: avoid; page-break-inside: avoid; }
+.sec-note.says { margin: 2mm 0 0; }
+.sec-note.says p { margin: 0 0 1mm; }
 
 /* ---- signature blocks: kept together, never split from the page's last lines ---- */
 .signatures { display: grid; grid-template-columns: repeat(var(--n, 2), 1fr); column-gap: 10mm; margin-top: 12mm; break-inside: avoid; page-break-inside: avoid; }

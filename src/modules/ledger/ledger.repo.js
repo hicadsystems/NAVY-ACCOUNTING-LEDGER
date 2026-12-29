@@ -331,6 +331,73 @@ async function classMovement(fundId, first, from, to, conn = null) {
   );
 }
 
+// ---- movements over several ranges of months at once, for the statements ----
+
+/*
+ * What a statement reads: debits less credits of each range of months, for one fund or several, all in one question.
+ * ranges: [{ from, to }], both months given. For range i the row has net<i>, exact decimal text, and posted<i>, 1 when
+ * anything at all was posted in it.
+ */
+const latest = (ranges) => ranges.reduce((last, r) => (r.to > last ? r.to : last), ranges[0].to);
+const moved = (fundIds, ranges) => ({
+  sql: `(SELECT b.fund_id, b.account_id, ${ranges.map((_, i) => `SUM(IF(b.period BETWEEN ? AND ?, b.debit - b.credit, 0.00)) AS net${i}, MAX(b.period BETWEEN ? AND ?) AS posted${i}`).join(', ')}
+           FROM account_balances b WHERE b.fund_id IN (?) AND b.period <= ? GROUP BY b.fund_id, b.account_id) n`,
+  params: [...ranges.flatMap((r) => [r.from, r.to, r.from, r.to]), fundIds, latest(ranges)],
+});
+const summed = (ranges) => ranges.map((_, i) => `SUM(n.net${i}) AS net${i}, MAX(n.posted${i}) AS posted${i}`).join(', ');
+const anyNet = (ranges) => `(${ranges.map((_, i) => `n.net${i} <> 0`).join(' OR ')})`;
+const anyPosted = (ranges) => `(${ranges.map((_, i) => `n.posted${i}`).join(' OR ')})`;
+
+/** By main account. */
+async function movedByMain(fundIds, ranges, conn = null) {
+  const n = moved(fundIds, ranges);
+  return db.query(`SELECT a.main_id, ${summed(ranges)} FROM ${n.sql} JOIN accounts a ON a.id = n.account_id GROUP BY a.main_id`, n.params, conn);
+}
+
+/**
+ * The accounts under some main accounts, in chart order: each ordinary account of each fund, and the members' accounts of
+ * a main account as one row (account_id null). `live` is how many accounts of the row are not at nil in every range.
+ */
+async function movedByAccount(fundIds, mainIds, ranges, conn = null) {
+  const n = moved(fundIds, ranges);
+  return db.query(
+    `SELECT m.id AS main_id, m.code AS main_code, m.name AS main_name, IF(a.member_id IS NULL, a.id, NULL) AS account_id,
+            IF(a.member_id IS NULL, n.fund_id, NULL) AS fund_id, MAX(a.code) AS code, MAX(a.name) AS name,
+            COUNT(*) AS accounts, SUM(IF(${anyNet(ranges)}, 1, 0)) AS live, ${summed(ranges)}
+       FROM ${n.sql} JOIN accounts a ON a.id = n.account_id JOIN main_accounts m ON m.id = a.main_id
+      WHERE a.main_id IN (?) AND ${anyPosted(ranges)}
+      GROUP BY 1, 2, 3, 4, 5
+      ORDER BY m.code, account_id, fund_id`,
+    [...n.params, mainIds],
+    conn
+  );
+}
+
+/** The members' accounts under one main account added up: { accounts, live, net0, ... }. */
+async function movedMembersTotal(fundIds, mainId, ranges, conn = null) {
+  const n = moved(fundIds, ranges);
+  return (await db.query(
+    `SELECT COUNT(*) AS accounts, COALESCE(SUM(IF(${anyNet(ranges)}, 1, 0)), 0) AS live, ${ranges.map((_, i) => `COALESCE(SUM(n.net${i}), 0.00) AS net${i}`).join(', ')}
+       FROM ${n.sql} JOIN accounts a ON a.id = n.account_id
+      WHERE a.main_id = ? AND a.member_id IS NOT NULL AND ${anyPosted(ranges)}`,
+    [...n.params, mainId],
+    conn
+  ))[0];
+}
+
+/** A page of them, those at nil in every range left out. */
+async function movedMembers(fundIds, mainId, ranges, limit, offset, conn = null) {
+  const n = moved(fundIds, ranges);
+  return db.query(
+    `SELECT a.id AS account_id, n.fund_id, ${CODE} AS code, ${NAME} AS name, ${ranges.map((_, i) => `n.net${i}, n.posted${i}`).join(', ')}
+       FROM ${n.sql} JOIN accounts a ON a.id = n.account_id ${JOIN}
+      WHERE a.main_id = ? AND a.member_id IS NOT NULL AND ${anyNet(ranges)}
+      ORDER BY ${ORDER} LIMIT ? OFFSET ?`,
+    [...n.params, mainId, limit, offset],
+    conn
+  );
+}
+
 /** Whether an account has ever been posted to. */
 async function isPosted(accountId, conn = null) {
   const rows = await db.query('SELECT 1 FROM account_balances WHERE account_id = ? LIMIT 1', [accountId], conn);
@@ -435,6 +502,6 @@ module.exports = {
   insertEntry, insertLines, addMovements, nextNumber,
   findEntry, entryLines, latestEntries, hasEntries, userName,
   movement, countHistory, sumBefore, historyPage, trialTotals, trialAccounts, trialMains,
-  balancesOf, balancesByMain, balancesByFund, classMovement, isPosted,
+  balancesOf, balancesByMain, balancesByFund, classMovement, movedByMain, movedByAccount, movedMembersTotal, movedMembers, isPosted,
   fundMains, findMemberAccount, insertMemberAccount, memberAccounts, insertMemberAccounts,
 };

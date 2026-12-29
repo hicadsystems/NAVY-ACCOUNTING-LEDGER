@@ -300,7 +300,7 @@ async function printTab(fund, tab, query, generatedBy) {
   const [title, columns, rows] = await read();
   const balanceAt = columns.length - 1;
   const buffer = await renderPdf('static-table-list', {
-    title, generatedBy, orientation: 'portrait', subtitle: `${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}  |  Printed ${today()}`,
+    fund: fund.name, title, generatedBy, orientation: 'portrait', subtitle: `${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}  |  Printed ${today()}`,
     facts: [{ label: 'Fund', value: fund.name }, { label: 'Balances', value: 'To date' }, { label: 'Search', value: search || 'None' }],
     table: {
       columns: columns.map(([label, kind], i) => ({ label, kind, key: `c${i}`, nowrap: i === balanceAt || kind === 'code' })),

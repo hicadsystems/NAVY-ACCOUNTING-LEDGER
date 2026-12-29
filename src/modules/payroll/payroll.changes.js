@@ -7,7 +7,7 @@
  *   compareOne(id, actor)        the same for one month
  *
  * A month payroll changed or withdrew gets a mark and the list of the lines that differ. Nothing is reversed by itself: a
- * person asks for that and another approves it (payroll.approve.js, working choice P5). A month published again with the
+ * person asks for that and another approves it (payroll.approve.js, the owner's answer P5). A month published again with the
  * same lines, or with others only in codes that are not for the ledger, is no change. When payroll cannot be asked, the mark
  * stays as it was and the page says so.
  */

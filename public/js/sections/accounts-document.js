@@ -59,6 +59,7 @@ export async function openDocument(id, { onChange = () => {} } = {}) {
       d.status === 'waiting' && !d.own && d.aboutMe && note(ABOUT),
       d.status === 'waiting' && !d.own && !may('approve') && note('Waiting for someone who may approve.', 'quiet'),
       ['draft', 'rejected'].includes(d.status) && d.difference && note(`Debit and credit differ by ${formatMoney(d.difference.amount)}: ${d.difference.short} is short.`),
+      d.bankMissing && note(d.bankMissing),
     ].filter(Boolean);
     const linesBox = h('div', {}, documentLines(d.lines, d));
     const more = d.lines.length < d.lineCount

@@ -25,10 +25,12 @@ const repo = require('./documents.repo');
 const KINDS = Object.freeze({ receipt: 'Receipt', payment: 'Payment', journal: 'Journal', opening: 'Opening Balances', payroll: 'Payroll', investment: 'Investment' });
 const ENTERED = ['receipt', 'payment', 'journal']; // the kinds a person enters here
 const STATUSES = ['draft', 'waiting', 'rejected', 'posted', 'reversed'];
+const WITH_BANK = ['receipt', 'payment']; // the kinds that move money at the bank; anything else is a journal (A2)
 const MAX_LINES = 200; // of a document entered by hand
 const LINES_PAGE = 100;
 const OWN_TEXT = 'You entered this, so another person must approve it.';
 const ABOUT_TEXT = 'This is about your own member record, so another person must approve it.';
+const bankText = (kind) => `A ${KINDS[kind].toLowerCase()} needs a bank account of the fund in one of its lines. If no money moved at the bank, enter a journal.`;
 const REQUEST_KEY = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 // ---- reading ----
@@ -72,11 +74,18 @@ async function get(fund, rawId, user) {
   const d = id ? await repo.find(fund.id, id) : null;
   if (!d) throw notFound('That document is not in this fund.');
   const difference = differenceOf(d.total_debit, d.total_credit);
+  // what is posted stays as it is; what is not yet cannot be, without a bank account
+  const canEdit = ['draft', 'rejected'].includes(d.status) && !d.reverses_id && ENTERED.includes(d.kind);
+  // one that may be edited goes to the form with every line it has
+  const lines = await repo.lines(id, { limit: canEdit ? MAX_LINES : LINES_PAGE });
+  const open = WITH_BANK.includes(d.kind) && ['draft', 'waiting', 'rejected'].includes(d.status);
+  const banks = open ? await repo.banksAmong(fund.id, [...new Set((canEdit ? lines : await repo.lines(id)).map((l) => l.account_id))]) : [];
+  const bankMissing = open && !banks.length ? bankText(d.kind) : null;
   const reversal = d.reversal_id ? { id: d.reversal_id, number: d.reversal_number, status: d.reversal_status } : null;
   return {
     ...row(d),
     fund: fund.name, month: periods.label(d.period), version: d.version,
-    debit: d.total_debit, credit: d.total_credit, difference,
+    debit: d.total_debit, credit: d.total_credit, difference, banks, bankMissing,
     enteredBy: person(d, 'entered_user'), enteredAt: d.entered_at,
     changedBy: d.changed_by === d.entered_by ? null : person(d, 'changed_user'), changedAt: d.changed_at,
     sentBy: person(d, 'sent_user'), sentAt: d.sent_at,
@@ -86,11 +95,11 @@ async function get(fund, rawId, user) {
     reversal,
     own: d.entered_by === user.id || d.changed_by === user.id,
     aboutMe: user.memberId ? await repo.touchesMember(id, user.memberId) : false,
-    canSend: d.status === 'draft' && !difference && money.parse(d.total_debit) > 0n,
-    canEdit: ['draft', 'rejected'].includes(d.status) && !d.reverses_id && ENTERED.includes(d.kind),
+    canSend: d.status === 'draft' && !difference && !bankMissing && money.parse(d.total_debit) > 0n,
+    canEdit,
     canReverse: d.status === 'posted' && !d.reverses_id && !reversal && ENTERED.includes(d.kind),
     lineCount: await repo.countLines(id),
-    lines: (await repo.lines(id, { limit: LINES_PAGE })).map(lineShape),
+    lines: lines.map(lineShape),
   };
 }
 
@@ -166,6 +175,12 @@ async function assertAccounts(fund, lines, conn) {
   }
 }
 
+/** A receipt or a payment always has a bank account of the fund in its lines (the owner's answer A2). */
+async function assertBank(fund, kind, lines, conn) {
+  if (!WITH_BANK.includes(kind) || (await repo.banksAmong(fund.id, [...new Set(lines.map((l) => l.accountId))], conn)).length) return;
+  throw validationError(bankText(kind), { lines: bankText(kind) });
+}
+
 /** What the audit trail keeps of a document: the heading and its lines in one field. */
 const forAudit = (d, lines) => ({
   status: d.status, date: d.document_date, reference: d.reference, narration: d.narration, debit: d.total_debit, credit: d.total_credit,
@@ -210,6 +225,7 @@ async function create(fund, body, actor) {
       // the month stays open until this is saved, and month-end then counts it
       await ledger.holdOpenPeriod(tx, fund.id, head.period);
       await assertAccounts(fund, lines, tx.connection);
+      if (send) await assertBank(fund, kind, lines, tx.connection);
       const number = await ledger.nextNumber(tx, { fundId: fund.id, kind, date: head.date });
       const id = await repo.insert({
         ...head, fundId: fund.id, kind, number, status: send ? 'waiting' : 'draft', debit, credit, enteredBy: actor.userId, sentBy: send ? actor.userId : null, requestKey,
@@ -236,6 +252,7 @@ async function update(fund, rawId, body, actor) {
     if (d.reverses_id) throw conflict('A reversal has exactly the opposite lines, so it is not edited. Discard it and reverse the document again.', 'IS_A_REVERSAL');
     await ledger.holdOpenPeriod(tx, fund.id, head.period);
     await assertAccounts(fund, lines, tx.connection);
+    if (send) await assertBank(fund, d.kind, lines, tx.connection);
     const before = await snapshot(d.id, tx.connection);
     await repo.update(d.id, { ...head, debit, credit, status: send ? 'waiting' : 'draft', changedBy: actor.userId, sentBy: send ? actor.userId : null }, tx.connection);
     await repo.deleteLines(d.id, tx.connection);
@@ -251,7 +268,9 @@ async function send(fund, rawId, body, actor) {
     await ledger.holdOpenPeriod(tx, fund.id, d.period);
     const lines = await repo.lines(d.id, {}, tx.connection);
     readLines({ lines: lines.map((l) => ({ accountId: l.account_id, debit: l.debit, credit: l.credit })) }, true);
-    await assertAccounts(fund, lines.map((l) => ({ accountId: l.account_id })), tx.connection);
+    const used = lines.map((l) => ({ accountId: l.account_id }));
+    await assertAccounts(fund, used, tx.connection);
+    await assertBank(fund, d.kind, used, tx.connection);
     await repo.markSent(d.id, actor.userId, tx.connection);
     await audit.record(tx, actor, { action: 'UPDATE', table: 'documents', recordId: d.number, changes: [{ field: 'status', from: d.status, to: 'waiting' }] });
     return { id: d.id };
@@ -301,6 +320,8 @@ async function approve(fund, rawId, body, user, actor) {
       });
     } else {
       const lines = await repo.lines(d.id, {}, tx.connection);
+      // one sent before the rule, or whose account is no longer a bank account
+      await assertBank(fund, d.kind, lines.map((l) => ({ accountId: l.account_id })), tx.connection);
       done = await ledger.post(tx, actor, {
         fundId: fund.id, date: d.document_date, kind: d.kind, number: d.number, reference: d.reference, narration: d.narration, sourceKey: `document:${d.id}`, ...people,
         lines: lines.map((l) => ({ accountId: l.account_id, debit: l.debit, credit: l.credit, memo: l.memo })),
@@ -352,10 +373,12 @@ async function reverse(fund, rawId, body, actor) {
 
 /**
  * Makes a document and posts it in the caller's transaction, for work a second person has just approved elsewhere
- * (opening balances, a payroll month): { id, number, entryId }. `actor` approves. Throws when the source key stands.
+ * (opening balances, a payroll month): { id, number, entryId }. `actor` approves. Throws when the source key stands,
+ * and for a receipt or payment without a bank account of the fund.
  */
 async function createPosted(tx, actor, d) {
   const total = (side) => money.toDecimal(d.lines.reduce((t, l) => money.add(t, money.parse(l[side])), 0n));
+  await assertBank({ id: d.fundId }, d.kind, d.lines, tx.connection);
   const number = await ledger.nextNumber(tx, d);
   const done = await ledger.post(tx, actor, { ...d, number });
   if (!done.posted) throw conflict(`This is already posted as ${done.number}.`, 'ALREADY_POSTED');
@@ -411,12 +434,11 @@ const OPTIONS_PAGE = 10;
 async function accountOptions(fund, { q, page, usable }) {
   const at = toId(page) || 1;
   const rows = await repo.accountOptions(fund.id, { q: searchText(q), usable: usable === '1', limit: OPTIONS_PAGE + 1, offset: (at - 1) * OPTIONS_PAGE });
-  return { rows: rows.slice(0, OPTIONS_PAGE).map((a) => ({ ...a, active: !!a.active })), more: rows.length > OPTIONS_PAGE };
+  return { rows: rows.slice(0, OPTIONS_PAGE).map((a) => ({ ...a, active: !!a.active, bank: !!a.bank })), more: rows.length > OPTIONS_PAGE };
 }
 
 /** What a new document starts from: the open month, and the bank account put on the first line of a receipt or payment. */
 async function start(fund) {
-  // Working choice A2 (docs/legacy/differences.md 4.2): the bank line is put in, not demanded
   return { period: fund.period, month: periods.label(fund.period), bank: await repo.fundBank(fund.id) };
 }
 

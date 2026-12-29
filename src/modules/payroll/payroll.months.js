@@ -122,7 +122,7 @@ async function get(rawId, user) {
     own: mayNotApprove(m, user.id), ownText: OWN_TEXT,
     can: {
       match: m.status === 'checking' || (m.status === 'posted' && !waiting && !m.reversal_by), discard: m.status === 'checking', outside: m.status === 'checking' && m.source === 'ippis',
-      send: m.status === 'checking' && same && !problem && (m.source !== 'ippis' || m.outside_total !== null), decide: m.status === 'waiting',
+      send: m.status === 'checking' && same && !problem, decide: m.status === 'waiting',
       sendSupplement: m.status === 'posted' && same && !waiting && !m.reversal_by && s.toPost.lines > 0 && !problem, decideSupplement: !!waiting,
       reverse: m.status === 'posted' && !m.reversal_by && !waiting, decideReversal: m.status === 'posted' && !!m.reversal_by, compare: open || m.status === 'posted',
     },

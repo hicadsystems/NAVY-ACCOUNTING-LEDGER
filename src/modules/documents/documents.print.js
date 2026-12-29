@@ -2,6 +2,7 @@
 
 /* A document as a voucher: receipt, payment or journal, from the approved printouts. */
 const periods = require('../../shared/period');
+const { signatures } = require('../../shared/organisation');
 const { renderPdf } = require('../../shared/printouts');
 const { notFound } = require('../../shared/errors');
 const { toId } = require('../../shared/request');
@@ -24,10 +25,8 @@ async function printVoucher(fund, rawId, generatedBy) {
   const lines = await repo.lines(d.id);
   const [template, title] = VOUCHERS[d.kind];
   const reason = d.reversal_reason || d.reject_reason;
-  const signatures = [{ role: 'Prepared By', name: d.entered_user_name }, { role: 'Approved By', name: d.approved_user_name || '' }];
-  if (d.kind === 'payment') signatures.push({ role: 'Received By', name: '' });
   const buffer = await renderPdf(template, {
-    title, ref: d.number, generatedBy, subtitle: `${fund.name}  |  ${periods.label(d.period)}`,
+    fund: fund.name, title, ref: d.number, generatedBy, subtitle: periods.label(d.period),
     facts: [
       { label: 'Document Date', value: d.document_date, kind: 'date' }, { label: 'Reference No', value: d.reference }, { label: 'Status', value: STATUS[d.status] },
       { label: 'Total', value: d.total_debit, kind: 'money', nowrap: true }, { label: 'Narration', value: d.narration }, ...(reason ? [{ label: 'Reason', value: reason }] : []),
@@ -40,7 +39,7 @@ async function printVoucher(fund, rawId, generatedBy) {
       rows: lines.map((l) => ({ code: l.code, name: l.name, memo: l.memo || '', debit: blank(l.debit), credit: blank(l.credit) })),
       totals: { name: 'Total', debit: d.total_debit, credit: d.total_credit },
     },
-    signatures,
+    signatures: signatures('voucher', [d.entered_user_name, d.approved_user_name]),
   });
   return { buffer, fileName: `NAVY-LEDGER_${fund.code}_${d.number}.pdf` };
 }

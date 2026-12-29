@@ -74,7 +74,8 @@ body::before {
 }
 .doc-header img { width: 14mm; height: auto; display: block; grid-row: 1 / span 2; }
 .doc-header .org { font-size: 13pt; font-weight: 700; color: var(--ink); line-height: 1.2; letter-spacing: 0.01em; }
-.doc-header .sys { font-size: 8.5pt; color: var(--muted); margin-top: 0.4mm; }
+.doc-header .org.two { font-size: 10.5pt; }
+.doc-header .fund { font-size: 10pt; font-weight: 600; color: var(--ink); margin-top: 0.6mm; line-height: 1.25; padding-right: 30mm; }
 .doc-header .title { font-family: var(--font-head); font-size: 12.5pt; font-weight: 700; color: var(--navy); margin-top: 2mm; line-height: 1.25; }
 .doc-header .subtitle { grid-column: 2; text-align: right; font-size: 8.5pt; color: var(--muted); margin-top: 0.5mm; }
 .doc-header .ref { position: absolute; top: 0; right: 0; text-align: right; font-family: var(--font-mono); font-size: 9.5pt; color: var(--ink); font-weight: 700; }

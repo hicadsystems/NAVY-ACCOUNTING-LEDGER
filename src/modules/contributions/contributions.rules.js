@@ -1,19 +1,20 @@
 'use strict';
 
 /*
- * The rules of contributions, all of them here. Nobody has confirmed these (docs/legacy/differences.md 4.3, M1 to M6);
- * each is as the approved demo has it:
+ * The rules of contributions, all of them here (docs/legacy/differences.md 4.3). The owner agreed to M1 to M4 on 29/12/2026
+ * (docs/decisions/Answers.md); nobody has been asked about M5 and M6, which are as the approved demo has them:
  *
  *   M1  contributions arrive by the payroll link alone (contributions.credits.js); no file is taken
  *   M2  an amount applies from its month on. Back months are not adjusted: a past month keeps its amount
- *   M3  whoever is due (below) is due the amount of the rank; no amount for contract or retired people
- *   M4  nothing is done about fund code "10"
+ *   M3  whoever is due (below) is due the amount of the rank; Contract and Retired stand in the Rank table and
+ *       may have an amount; blank, none is due (ref_rank.amount_optional). A member who has left is not due
+ *   M4  every fund is alike, code "10" too: Pay Per-Rank prints its month for each
  *   M5  no 10 per cent is added
  *   M6  no interest is worked out on contributions
  *
  *   the month a person joins or leaves   due whole: joined on or before its last day, not left before its first
  *
- * And the one the owner has answered (docs/PLAN.md section 10, 29/12/2026): who is due in a fund is said by the fund,
+ * And who is due (docs/PLAN.md section 10, 29/12/2026): who is due in a fund is said by the fund,
  * on Fund Type (funds.contributions_due):
  *
  *   everyone   every active member

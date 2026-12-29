@@ -1,6 +1,9 @@
 'use strict';
 
-/* The dashboard's figures, of the session's fund. Each part is given only to a person who may open its own screen. */
+/*
+ * The dashboard's figures, of the session's fund. Each part is given only to a person who may open its own screen. The surplus and
+ * what members owe are for whoever may see the statements (Y7, docs/decisions/Answers.md): a surplus is a plus, a deficit a minus.
+ */
 const money = require('../../shared/money');
 const periods = require('../../shared/period');
 const { person } = require('../../shared/person');
@@ -25,8 +28,8 @@ async function figures(fund, user) {
   const cash = money.add(money.parse(await at(f.bank_account_id)), money.parse(await at(f.trustee_account_id)));
   const mains = await ledger.mainBalances(fund.id);
   const under = (id) => money.parse(mains.get(id) || '0.00');
-  const year = fund.period.slice(0, 4);
-  const { surplus } = await ledger.incomeAndExpenses(fund.id, `${year}01`, fund.period);
+  const reports = can(user, 'reports.statements', 'view');
+  const surplus = reports ? (await ledger.incomeAndExpenses(fund.id, `${fund.period.slice(0, 4)}01`, fund.period)).surplus : null;
 
   // the count is of everything; only the first few are listed
   const items = (await documents.waiting(fund.id, WAITING_SHOWN)).map((d) => ({
@@ -58,7 +61,7 @@ async function figures(fund, user) {
   return {
     cash: money.toDecimal(cash),
     contributions: f.contribution_main_id ? money.toDecimal(-under(f.contribution_main_id)) : null, // owed to members: a credit
-    loans: f.loan_main_id ? money.toDecimal(under(f.loan_main_id)) : null,
+    loans: reports && f.loan_main_id ? money.toDecimal(under(f.loan_main_id)) : null,
     surplus,
     waitingCount,
     waiting: items,

@@ -116,7 +116,7 @@ const TABLES = Object.freeze({
     label: 'Pay Codes',
     of: 'both',
     needs: ['code', 'name'],
-    columns: { code: ['PaymentType', 'Pay Code'], name: ['elmDesc', 'Description'] },
+    columns: { code: ['PaymentType', 'Pay Code'], name: ['elmDesc', 'Description'], byIppis: ['ipis', 'Comes Through IPPIS'] },
   },
   // the row BT05: the month a class is working on, and how far it has come
   period: {

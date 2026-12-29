@@ -222,6 +222,18 @@ async function remove(id, conn) {
 
 // ---- the accounts a line may name ----
 
+/*
+ * A bank account of the fund: the one named as its Bank Account on Fund Type, or an account it may post to under a main
+ * account of the sub type Bank, which is how the old system knew one (its sub type 4). Takes the fund id once.
+ */
+const IS_BANK = "(a.id = (SELECT f.bank_account_id FROM funds f WHERE f.id = ?) OR (a.member_id IS NULL AND m.kind = 'Bank'))";
+
+/** Which of these accounts, all of them the fund's own, are its bank accounts: their ids. */
+async function banksAmong(fundId, ids, conn = null) {
+  if (!ids.length) return [];
+  return (await db.query(`SELECT a.id FROM accounts a ${JOIN} WHERE a.id IN (?) AND ${IS_BANK}`, [ids, fundId], conn)).map((a) => a.id);
+}
+
 /** Which of these accounts the fund may post to now. */
 async function postable(fundId, ids, conn) {
   if (!ids.length) return [];
@@ -235,11 +247,11 @@ async function postable(fundId, ids, conn) {
 async function accountOptions(fundId, { q, usable, limit, offset }, conn = null) {
   const found = q ? accountSql.search(q) : null;
   return db.query(
-    `SELECT a.id, ${CODE} AS code, ${NAME} AS name, a.is_active AND m.is_active AS active
+    `SELECT a.id, ${CODE} AS code, ${NAME} AS name, a.is_active AND m.is_active AS active, ${IS_BANK} AS bank
        FROM accounts a ${JOIN}
       WHERE ${OF_FUND} ${usable ? 'AND a.is_active = 1 AND m.is_active = 1' : ''} ${found ? `AND ${found.sql}` : ''}
       ORDER BY ${ORDER} LIMIT ? OFFSET ?`,
-    [fundId, fundId, ...(found ? found.params : []), limit, offset],
+    [fundId, fundId, fundId, ...(found ? found.params : []), limit, offset],
     conn
   );
 }
@@ -254,5 +266,5 @@ async function fundBank(fundId, conn = null) {
 
 module.exports = {
   count, list, byEntries, statusCounts, waiting, latestPosted, find, lock, raw, reversesId, byRequestKey, countLines, lines, touchesMember, countOfMembers, ofMembers,
-  insert, insertLines, insertOpposite, deleteLines, update, markSent, markRejected, markPosted, markReversed, remove, postable, accountOptions, accountOption, fundBank,
+  insert, insertLines, insertOpposite, deleteLines, update, markSent, markRejected, markPosted, markReversed, remove, postable, banksAmong, accountOptions, accountOption, fundBank,
 };

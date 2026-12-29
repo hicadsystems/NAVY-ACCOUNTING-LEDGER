@@ -266,7 +266,7 @@ async function reverse(tx, actor, input) {
 async function nextNumber(tx, { fundId, kind, date }) {
   const prefix = PREFIX[kind];
   if (!prefix) throw new Error(`No number is set for documents of kind "${kind}".`);
-  // Working choice A1 (docs/legacy/differences.md 4.2): numbering starts again each year. Only this line knows it.
+  // A1, agreed by the owner on 29/12/2026: numbering starts again each year. Only this line knows it.
   const year = date.slice(0, 4);
   const serial = await repo.nextNumber(fundId, prefix, year, tx.connection);
   return `${prefix}${year}${String(serial).padStart(4, '0')}`;

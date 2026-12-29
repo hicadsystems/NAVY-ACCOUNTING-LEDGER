@@ -6,6 +6,8 @@ const assert = require('node:assert/strict');
 const { scan, applies } = require('../../scripts/checks/payroll');
 const { grants } = require('../../src/modules/payroll-source/payroll.grants');
 const { TABLES } = require('../../src/modules/payroll-source/payroll.columns');
+const { yesNo } = require('../../src/modules/payroll-source/payroll.rules');
+const { proposal } = require('../../src/modules/payroll/payroll.choices');
 
 const SOURCE = 'src/modules/payroll-source/payroll.reader.js';
 const OPENS = 'src/modules/payroll-source/payroll.db.js';
@@ -50,4 +52,12 @@ test('the login is given the listed columns by name, and nothing that is a sign-
   assert.ok(!all.some((g) => g.database !== 'pay_central' && ['hr_employees', 'sync_publications', 'py_payrollclass'].includes(g.table)));
   assert.ok(all.some((g) => g.sql === "GRANT SELECT (`bpm`) ON `pay_3`.`py_ipis_payhistory` TO 'reader'@'localhost';"));
   for (const wrong of [{ classes: ['a`b'] }, { database: 'a`b' }, { user: "x'y" }, { host: "h' " }, { database: '' }]) assert.throws(() => grants({ database: 'pay', user: 'reader', host: 'localhost', ...wrong }));
+});
+
+test('a Yes or No of payroll is read whatever its spelling, and anything else is not known', () => {
+  assert.deepEqual(['Yes', ' y ', '1', 'TRUE', 'No', 'N', '0', '', null, 'maybe'].map(yesNo), [true, true, true, true, false, false, false, null, null, null]);
+});
+
+test('what a pay code may be is proposed from its first two letters, and nothing for the rest', () => {
+  assert.deepEqual(['PR401', 'pl501', 'BP1', 'BT05', 'PT1', 'FP9', 'XX1', ''].map(proposal), ['contribution', 'loan', 'none', 'none', 'none', 'none', null, null]);
 });

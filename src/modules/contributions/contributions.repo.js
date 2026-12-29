@@ -45,7 +45,7 @@ async function setFor(fundId, period, conn = null) {
   return (await db.query('SELECT id, from_period FROM contribution_rate_sets WHERE fund_id = ? AND approved_period <= ? ORDER BY approved_period DESC LIMIT 1', [fundId, period], conn))[0] || null;
 }
 
-const ranks = (conn = null) => db.query('SELECT id, name, code FROM ref_rank WHERE is_active = 1 ORDER BY sort_order, name', [], conn);
+const ranks = (conn = null) => db.query('SELECT id, name, code, amount_optional FROM ref_rank WHERE is_active = 1 ORDER BY sort_order, name', [], conn);
 
 async function insertSet({ fundId, from, by }, rows, conn) {
   const { insertId } = await db.query("INSERT INTO contribution_rate_sets (fund_id, waiting_fund_id, from_period, status, entered_by, created_by) VALUES (?, ?, ?, 'waiting', ?, ?)", [fundId, fundId, from, by, by], conn);
@@ -153,7 +153,7 @@ async function monthTotals(month) {
   ))[0];
 }
 
-/** Members who are due but whose rank has no amount: [{ rank_name, n }], so that nobody is left out in silence. */
+/** Members who are due but whose rank has no amount and needs one: [{ rank_name, n }], so that nobody is left out in silence. */
 async function withoutAmount({ setId, first, last, who, sent }) {
   const due = rules.due({ first, last, who, sent });
   return db.query(
@@ -161,7 +161,7 @@ async function withoutAmount({ setId, first, last, who, sent }) {
      SELECT COALESCE(k.name, r.rank_text) AS rank_name, COUNT(*) AS n
        FROM members m LEFT JOIN ranked r ON r.member_id = m.id AND r.n = 1 LEFT JOIN ref_rank k ON k.id = r.rank_id
        LEFT JOIN contribution_rates t ON t.set_id = ? AND t.rank_id = r.rank_id
-      WHERE ${due.sql} AND t.id IS NULL GROUP BY COALESCE(k.name, r.rank_text) ORDER BY n DESC`,
+      WHERE ${due.sql} AND t.id IS NULL AND NOT COALESCE(k.amount_optional, 0) GROUP BY COALESCE(k.name, r.rank_text) ORDER BY n DESC`,
     [last, setId || 0, ...due.params]
   );
 }

@@ -30,7 +30,7 @@ const madeUp = require('./made-up-payroll');
 
 const PEOPLE = 60;
 const MONTH = '202612';
-const NVP = ['1500.00', '1500.00', '2000.00', '2500.00', '3000.00', '3500.00', '4000.00', '4500.00', '5000.00', '6000.00', '7000.00', '8500.00', '10000.00', '12000.00', '15000.00'];
+const NVP = ['1500.00', '1500.00', '2000.00', '2500.00', '3000.00', '3500.00', '4000.00', '4500.00', '5000.00', '5500.00', '6000.00', '7000.00', '8500.00', '10000.00', '12000.00', '15000.00'];
 const amountOf = (list, i) => list[Math.min(i, list.length - 1)];
 const half = (amount) => money.toDecimal(money.parse(amount) / 2n);
 const everything = () => true;
@@ -61,7 +61,7 @@ async function main() {
 async function books(who, funds, payroll) {
   // the amounts of each rank
   const { ranks } = await contributions.rates(funds.NVP, who.accountant);
-  const enter = (fund, from, amount) => contributions.enterRates(fund, { from, amounts: ranks.map((k, i) => ({ rankId: k.id, amount: amount(i) })) }, who.accountant);
+  const enter = (fund, from, amount) => contributions.enterRates(fund, { from, amounts: ranks.map((k, i) => ({ rankId: k.id, amount: k.optional ? '' : amount(i) })) }, who.accountant);
   for (const [fund, amount] of [[funds.NVP, (i) => amountOf(NVP, i)], [funds.DPF, (i) => half(amountOf(NVP, i))]]) {
     await contributions.approveRates(fund, (await enter(fund, MONTH, amount)).id, who.approver);
   }

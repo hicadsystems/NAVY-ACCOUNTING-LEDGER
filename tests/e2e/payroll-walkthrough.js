@@ -286,6 +286,7 @@ async function month() {
   await code.getByRole('button', { name: 'Match for Navy Payroll' }).click();
   code = dialog(page);
   await settle(code);
+  check((await code.locator('input[name="goesTo"]').inputValue()) === 'contribution' && /Proposed because the code begins with PR/.test(await code.innerText()), 'codes: a PR code nobody has matched is proposed as a contribution, and the fund is left to choose');
   await press(code, 'Send for Approval');
   await code.locator('[data-field-error]:visible').first().waitFor();
   await choose(page, code, 'goesTo', 'A Contribution');
@@ -321,7 +322,8 @@ async function ippis() {
   const { page } = enter;
   const id = await takeIn(enter, '1', 'ippis');
   const total = kobo((await enter.api(`/api/payroll/months/${id}`)).data.total);
-  check(await main(page).getByRole('button', { name: 'Send for Approval' }).isDisabled(), 'ippis: it is not sent before the total on the schedule is entered');
+  const card = main(page).locator('[data-ippis-total]');
+  check(await main(page).getByRole('button', { name: 'Send for Approval' }).isEnabled() && /Not entered/.test(await card.innerText()) && (await card.innerText()).includes('people an IPPIS import skipped show only against the schedule'), 'ippis: without the total on the schedule it says so and what that hides, and may still be sent');
   const enterTotal = async (button, value) => { await press(main(page), button); const dlg = dialog(page); await settle(dlg); await dlg.locator('[name="total"]').fill(value); await press(dlg, 'Save'); return dlg; };
   const dlg = await enterTotal('Enter Total', 'about 15,000');
   await dlg.locator('[data-field-error]:visible').first().waitFor();

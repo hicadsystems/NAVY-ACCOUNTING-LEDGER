@@ -12,8 +12,8 @@ A question that has been answered moves to `docs/PLAN.md` section 10.
 | Q3 | Has a month published by Payslip Sync really reached the online server? The owner says the sync exporter does it; to be seen on the server | Go-live of WP6 |
 | Q8 | Member balances may be wrong in the old system (F3, F4): which is the truth, the balance table or the history | WP11 |
 | Q12 | School: which fund and which accounts move at each step. What puts a student on claim is answered | Posting in WP9 |
-| Q15 | The names of the payroll tables and columns that hold a member's photo, birth date, phone, children, spouse and next of kin. The owner says they are there | Go-live of WP5 |
 | Q18 | Which account of a fund does a payroll month debit: its bank account (as built) or its NHQ trustee account (F7) | Go-live of WP6 |
+| Q19 | Do yearly amounts (indicator P, X or none) grow every month in the live payroll? In the exported `sp_calculate_01_complete_optimized` last month's `amtthismth` is added to a twelfth of the yearly amount, and nothing in the export or the app clears it. Two payslips in a row of one member with an unchanged yearly deduction answer it. If they grow, it is put right in payroll first | Go-live of WP6 |
 
 The module questions are in `docs/legacy/differences.md` section 4; F1 to F10 come first. The database script may answer
 many of them.

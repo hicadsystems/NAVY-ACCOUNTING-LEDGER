@@ -181,7 +181,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP6 | On `main`, 29/12/2026; Q4, P1 and P5 agreed by the owner. No real payroll has been read yet (Q15), and real money waits for Q18 |
 | WP10A | On `main`, 29/12/2026. A6 to A9 and the separate line for earlier years not yet closed wait to be confirmed. Close the Year (WP10) must keep its own entries out of the Surplus & Deficit Report of the year it closes |
 | WP4B | On `main`, 29/12/2026 |
-| WP6R | Running from 29/12/2026 |
+| WP6R | On `main`, 29/12/2026: two months of six classes of the real payroll app, every posting and balance equal to payroll's (docs/reports/WP6R.md). No real payroll month is posted until Q19 is answered |
 | WP9A | On `main`, 29/12/2026. The owner confirmed parental status from the payroll class and the session from September; uploaded students start as Day until told otherwise |
 | WP10 | On `main`, 29/12/2026, without Close the Year (A5). Nothing can be placed until a fund's four investment accounts are chosen and approved; old deposits and shares come in with WP11 (`bringIn`) |
 | WP7, WP8, WP9 | Waiting for the database script |

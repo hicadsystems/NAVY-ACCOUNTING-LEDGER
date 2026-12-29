@@ -18,7 +18,7 @@
  *   tabs      at 390 px, a page's own tab that is off the edge is brought to the middle
  *   scroll    the side menu keeps its scroll place from page to page and shows the open line
  *   signin    the sea chart at 1440 and 390 px, light and dark: it stands still but for the ships, stays still for
- *             reduced motion, and the words keep a contrast of 4.5:1 or better
+ *             reduced motion, and the words keep a contrast of 4.5:1 or better on every view that shares the canvas
  */
 const fs = require('fs');
 const path = require('path');
@@ -424,7 +424,57 @@ async function guest(viewport, theme, options = {}) {
   return { context, page, phone, theme, errors };
 }
 
+/** Accounts made now, to see the page that asks for a first password. Resolves [{ username, password }]. */
+async function newcomers(count) {
+  const admin = await person('admin');
+  const { data: meta } = await admin.api('/api/users/meta');
+  const out = [];
+  for (let i = 1; i <= count; i += 1) {
+    const username = `newcomer${i}`;
+    const res = await admin.context.request.post(`${BASE}/api/users`, { data: { username, fullName: `Demo Newcomer ${i}`, roleId: meta.roles.find((r) => r.name === 'Auditor').id }, headers: HEADERS });
+    const body = await res.json();
+    if (!res.ok()) throw new Error(`${username} could not be added: ${JSON.stringify(body)}`);
+    out.push({ username, password: body.data.oneTimePassword });
+  }
+  await admin.done('the new accounts');
+  return out;
+}
+
+/** The later steps of signing in, on the same canvas: the two-step code, the first password and the authenticator. */
+async function steps(who, label, newcomer) {
+  const { page } = who;
+  const measure = async (name) => {
+    let low = await contrast(page);
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const foot = await contrast(page);
+    if (foot.ratio < low.ratio) low = foot;
+    check(low.ratio >= 4.5, `${label}, ${name}: every line of text is ${low.ratio.toFixed(2)}:1 or better`, `"${low.text}"`);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await shot(who, `signin-${name.replace(/ /g, '-')}`);
+  };
+  const signInAs = async (username, password, form) => {
+    await who.context.clearCookies();
+    await page.goto(`${BASE}/index.html`);
+    await page.locator('#login-fund-row').waitFor();
+    await page.fill('#username', username);
+    await page.fill('#password', password);
+    await page.click('#login-submit');
+    await page.locator(form).waitFor();
+  };
+  await signInAs('auditor', PASSWORD, '#code-form');
+  await measure('two-step code');
+  await signInAs(newcomer.username, newcomer.password, '#password-form');
+  await measure('first password');
+  await page.fill('#setup-current', newcomer.password);
+  await page.fill('#setup-new', 'Harbour-Ledger-2026!');
+  await page.fill('#setup-confirm', 'Harbour-Ledger-2026!');
+  await page.click('#password-submit');
+  await page.locator('#enrol-qr').waitFor();
+  await measure('authenticator');
+}
+
 async function signin() {
+  const waiting = await newcomers(4);
   for (const viewport of [DESKTOP, PHONE]) {
     for (const theme of ['light', 'dark']) {
       const label = `sign-in, ${viewport.width} px ${theme}`;
@@ -456,6 +506,7 @@ async function signin() {
       await measured.page.locator('#forgot-form').waitFor();
       low = await contrast(measured.page);
       check(low.ratio >= 4.5, `${label}, forgotten password: every line of text is ${low.ratio.toFixed(2)}:1 or better`, `"${low.text}"`);
+      await steps(measured, label, waiting.shift());
       check(!who.errors.length && !measured.errors.length, `${label}: no browser errors`, [...who.errors, ...measured.errors].join(' | '));
       await measured.context.close();
 

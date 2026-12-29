@@ -5,8 +5,8 @@
  * here. A change is sent as the whole list and waits; the list in force stays until a second person approves the new
  * one, and is then kept as history. Nobody enters, changes, approves or rejects their own.
  *
- * Working choice M7 (docs/legacy/differences.md): the shares may add up to less than 100% (the screen says so), never
- * to more. Only `readList` knows it.
+ * M7 (docs/decisions/Answers.md): the shares may add up to less than 100%, never to more; only `readList` knows it. No claim is
+ * paid until they make 100%: the page says so, and the claims module refuses it when it pays by these shares.
  */
 const audit = require('../../shared/audit');
 const db = require('../../db');

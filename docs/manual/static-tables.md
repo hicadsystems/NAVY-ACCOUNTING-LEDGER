@@ -53,7 +53,7 @@ A value that records use cannot be deleted. The dialog says where it is in use, 
 
 | Tab | What it holds |
 |---|---|
-| {needs="tables.rank view"} **Rank** | The rank, a **Code** of up to ten letters such as `LCDR`, and an **Order**, a whole number from 1 to 999. The lowest comes first |
+| {needs="tables.rank view"} **Rank** | The rank, a **Code** of up to ten letters such as `LCDR`, and an **Order**, a whole number from 1 to 999. The lowest comes first. **Amount May Be Blank** is Yes for **Contract** and **Retired**: on Pay Per-Rank they may have no amount |
 | {needs="tables.states view"} **States** | The state and a **Code** of up to five letters |
 | {needs="tables.local-government view"} **Local Government** | The local government, its **State**, and a **Code** which may stay empty |
 | {needs="tables.relationship view"} **Relationship** | The relationship and a **Code** which may stay empty |

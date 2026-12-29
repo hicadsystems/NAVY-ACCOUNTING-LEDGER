@@ -250,6 +250,13 @@ async function documents(viewport, theme, fund, tag) {
   await form.getByLabel('Credit Amount, Line 1').fill('300.10');
   await pickAccount(page, form.getByLabel('Account Code, Line 2').first(), '5010-0001');
   await form.getByLabel('Debit Amount, Line 2').fill('300.10');
+  // a payment always has a bank account of the fund in it: without one the form says so and does not send it
+  await pickAccount(page, form.getByLabel('Account Code, Line 1').first(), other.code);
+  await visible(form, 'If no money moved at the bank, enter a journal.').waitFor();
+  check(await form.getByRole('button', { name: 'Send for Approval' }).isDisabled(), `${label}: a payment that balances and has no bank account cannot be sent, and the form says why`);
+  await shot(enter, 'no-bank');
+  await pickAccount(page, form.getByLabel('Account Code, Line 1').first(), start.bank.code);
+  await visible(form, 'The document balances and can be sent for approval.').waitFor();
   await press(form, 'Send for Approval');
   await toast(page, 'sent for approval');
   await go(approve, 'accounts/documents?status=waiting');

@@ -7,6 +7,7 @@
 const db = require('../../db');
 const audit = require('../../shared/audit');
 const periods = require('../../shared/period');
+const { ALL_FUNDS } = require('../../shared/organisation');
 const { renderPdf, today, todayIso } = require('../../shared/printouts');
 const { conflict, notFound, validationError } = require('../../shared/errors');
 const { toId, searchText, paging, readFields, throwIf } = require('../../shared/request');
@@ -198,7 +199,7 @@ async function addRate(rawId, body, actor) {
 async function printList({ q }, generatedBy) {
   const rows = (await repo.list(searchText(q), MAX_LIST, 0)).map(shape);
   const buffer = await renderPdf('static-table-list', {
-    title: 'FUND TYPE', generatedBy, orientation: 'portrait', subtitle: `${rows.length} ${rows.length === 1 ? 'fund' : 'funds'}  |  Printed ${today()}`,
+    fund: ALL_FUNDS, title: 'FUND TYPE', generatedBy, orientation: 'portrait', subtitle: `${rows.length} ${rows.length === 1 ? 'fund' : 'funds'}  |  Printed ${today()}`,
     facts: [{ label: 'Search', value: searchText(q) || 'None' }],
     table: {
       columns: [{ label: 'Code', key: 'code', kind: 'code', w: '8%' }, { label: 'Description', key: 'name', kind: 'name' }, { label: 'Start Date', key: 'startDate', nowrap: true, w: '13%' }, { label: 'Processing Month', key: 'month', w: '13%' }, { label: 'Processing Year', key: 'year', w: '11%' }, { label: 'Member Accounts', key: 'members', w: '24%' }],

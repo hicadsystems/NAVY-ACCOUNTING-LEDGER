@@ -6,6 +6,7 @@
  */
 const db = require('../../db');
 const audit = require('../../shared/audit');
+const { ALL_FUNDS } = require('../../shared/organisation');
 const { renderPdf, today } = require('../../shared/printouts');
 const { bySlug, stem } = require('./tables.config');
 const repo = require('./tables.repo');
@@ -224,7 +225,8 @@ async function printList(slug, query = {}, generatedBy = '') {
     ...Object.fromEntries(listed.map((c, i) => [`c${i}`, cell(c, row)])),
     active: row.is_active ? 'Yes' : 'No',
   }));
-  const data = {
+  const buffer = await renderPdf('static-table-list', {
+    fund: ALL_FUNDS,
     title: String(meta.title).toUpperCase(),
     generatedBy,
     subtitle: `${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}  |  Printed ${today()}`,
@@ -236,8 +238,7 @@ async function printList(slug, query = {}, generatedBy = '') {
       { label: 'Status', value: status === 'active' ? 'Active only' : status === 'inactive' ? 'Inactive only' : 'All' },
     ],
     table: { columns, rows: shaped },
-  };
-  const buffer = await renderPdf('static-table-list', data);
+  });
   return { buffer, fileName: `NAVY-LEDGER_${slug}_list.pdf` };
 }
 

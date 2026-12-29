@@ -22,7 +22,8 @@ const MOST_EXCEL = 60000;
 const ROLL_STATUS = { current: 'Current', active: 'Active', on_claim: 'On Claim', left: 'Former', all: 'All' };
 const SORTS = { name: 'Name', reg: 'Registration Number', school: 'School', class: 'Class', age: 'Age' };
 const pick = (map, key, fallback) => (Object.prototype.hasOwnProperty.call(map, String(key)) ? key : fallback);
-const sub = (what) => `${rules.SCHEME_NAME}  |  ${what}  |  Printed ${today()}`;
+// the school is not one fund's yet: the scheme's name stands in the heading where a fund's would
+const sub = (what) => `${what}  |  Printed ${today()}`;
 const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const total = (rows, key) => rows.reduce((n, r) => n + (r[key] || 0), 0);
 
@@ -86,7 +87,7 @@ const rollFacts = (rows, names, { sort, status, f }) => [
 async function printRoll(query, generatedBy) {
   const { sort, f } = readRoll(query);
   const [rows, names] = await Promise.all([whole(f, sort, MOST_PAPER, 'printout'), namesOf(f)]);
-  const buffer = await renderPdf('nominal-roll', {
+  const buffer = await renderPdf('nominal-roll', { fund: rules.SCHEME_NAME,
     title: 'NOMINAL ROLL', generatedBy, subtitle: sub(count(rows.length, 'student')),
     facts: rollFacts(rows, names, readRoll(query)).map(([label, value]) => ({ label, value })),
     table: {
@@ -123,7 +124,7 @@ async function printStudents(query, generatedBy) {
   const f = { status: query.tab === 'former' ? 'left' : 'current', schoolId: toId(query.schoolId), q: searchText(query.q) };
   const [rows, names] = await Promise.all([whole(f, 'name', MOST_PAPER, 'printout'), namesOf(f)]);
   const former = f.status === 'left';
-  const buffer = await renderPdf('student-list', {
+  const buffer = await renderPdf('student-list', { fund: rules.SCHEME_NAME,
     title: former ? 'FORMER STUDENTS' : 'STUDENTS', generatedBy, subtitle: sub(count(rows.length, 'student')),
     facts: [{ label: 'School', value: names.school }, { label: 'Students', value: String(rows.length) }, ...(f.q ? [{ label: 'Search', value: f.q }] : [])],
     table: {
@@ -143,7 +144,7 @@ async function printStudents(query, generatedBy) {
 const text = (v) => (v === null || v === undefined ? '' : String(v));
 async function printSummary(generatedBy) {
   const { groups } = await summary();
-  const buffer = await renderPdf('school-summary', {
+  const buffer = await renderPdf('school-summary', { fund: rules.SCHEME_NAME,
     title: 'SCHOOL SUMMARY', generatedBy, subtitle: sub(count(total(groups.flatMap((g) => g.rows), 'students'), 'student')),
     facts: [{ label: 'Analysis Of', value: `Nigerian Navy ${rules.SCHEME_NAME}` }, { label: 'Academic Session', value: rules.sessionOf(clock.today()) }],
     groups: groups.map((g) => ({
@@ -169,7 +170,7 @@ async function exportSummary(by) {
 const SCHOOLS_MOST = 2000;
 async function printSchools(query, generatedBy) {
   const { rows } = await setup.schools({ q: query.q }, SCHOOLS_MOST);
-  const buffer = await renderPdf('static-table-list', {
+  const buffer = await renderPdf('static-table-list', { fund: rules.SCHEME_NAME,
     title: 'SCHOOLS', generatedBy, orientation: 'landscape', subtitle: sub(count(rows.length, 'school')), facts: searchText(query.q) ? [{ label: 'Search', value: searchText(query.q) }] : [],
     table: {
       columns: [
@@ -200,7 +201,7 @@ async function feeRows(query) {
 }
 async function printFees(query, generatedBy) {
   const f = await feeRows(query);
-  const buffer = await renderPdf('school-fees', {
+  const buffer = await renderPdf('school-fees', { fund: rules.SCHEME_NAME,
     title: 'SCHOOL FEES', generatedBy, subtitle: sub(`${f.termLabel} ${f.session}`), facts: [{ label: 'Session', value: f.session }, { label: 'Entries', value: String(f.rows.length) }],
     table: {
       columns: [{ label: 'Session', key: 'session', w: '14%' }, { label: 'Term', key: 'termLabel', w: '16%' }, { label: 'Parent Status', key: 'parentStatusLabel', w: '16%' }, { label: 'Type', key: 'boardingLabel', w: '13%' }, { label: 'Category', key: 'levelLabel' }, { label: 'Amount', key: 'amount', kind: 'money', w: '18%' }],

@@ -52,6 +52,7 @@ const TABLES = [
       nameColumn('Rank'),
       code(10, { required: true, list: true, hint: 'The short form written before a name, for example LCDR' }),
       { key: 'sort_order', label: 'Order', type: 'number', required: true, min: 1, max: 999, list: true, hint: 'Lowest first: the order of the ranks in the lists' },
+      { key: 'amount_optional', label: 'Amount May Be Blank', type: 'bool', hint: 'On Pay Per-Rank. Yes for Contract and Retired: a blank amount means none is due' },
     ],
   },
   {

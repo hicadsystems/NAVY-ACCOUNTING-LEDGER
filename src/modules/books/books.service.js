@@ -45,7 +45,7 @@ const range = (from, to) => (from === to ? periods.label(from) : `${periods.labe
 async function printHistory(fund, query, generatedBy) {
   const h = await readHistory(fund, query, false);
   const buffer = await renderPdf('account-history', {
-    title: 'AUDIT TRAIL: ACCOUNT HISTORY', ref: h.account.code, generatedBy, subtitle: `${fund.name}  |  Printed ${today()}`,
+    fund: fund.name, title: 'AUDIT TRAIL: ACCOUNT HISTORY', ref: h.account.code, generatedBy, subtitle: `Printed ${today()}`,
     facts: [
       { label: 'Account', value: h.account.name }, { label: 'Period', value: range(h.from, h.to) }, { label: 'Fund', value: fund.name },
       { label: 'Brought Forward', value: sided(h.opening) }, { label: 'Balance', value: sided(h.closing) },
@@ -96,7 +96,7 @@ const indicator = (t) => (t.mode === 'one' ? `${MODES.one} ${t.main.code}` : MOD
 async function printTrial(fund, query, generatedBy) {
   const t = await readTrial(fund, query, false);
   const buffer = await renderPdf('trial-balance', {
-    title: t.mode === 'main' ? 'MAIN TRIAL BALANCE' : 'TRIAL BALANCE', generatedBy, subtitle: `${fund.name}  |  Printed ${today()}`,
+    fund: fund.name, title: t.mode === 'main' ? 'MAIN TRIAL BALANCE' : 'TRIAL BALANCE', generatedBy, subtitle: `Printed ${today()}`,
     facts: [{ label: 'Fund', value: fund.name }, { label: 'At the End Of', value: periods.label(t.upTo) }, { label: 'Indicator', value: indicator(t) }],
     table: {
       columns: [

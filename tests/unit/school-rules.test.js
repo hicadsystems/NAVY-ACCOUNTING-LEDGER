@@ -1,6 +1,7 @@
 'use strict';
 
 /* The school's rules, worked out by hand. */
+process.env.NODE_ENV = 'test';
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const rules = require('../../src/modules/school/school.rules');

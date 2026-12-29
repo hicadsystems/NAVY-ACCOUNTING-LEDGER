@@ -8,6 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const ExcelJS = require('exceljs');
 const h = require('./harness').open('statements');
+const { heading } = require('./pdf');
 const { start, EVERY } = require('./api');
 const ledger = require('../../src/modules/ledger/ledger.api');
 const service = require('../../src/modules/reports/reports.service');
@@ -246,14 +247,14 @@ test('a main account without a line, and a sheet that does not balance, are said
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load((await print.sheetExcel(alpha, { upTo: '202612' }, 'Ada Printer')).buffer);
     const rows = Array.from(wb.worksheets[0].getSheetValues(), (r) => (r ? r.slice(1) : [])).slice(1);
-    assert.ok(rows.some((r) => r[0] === 'Does not balance, by' && r[1] === '0.01'));
+    assert.ok(rows.some((r) => r[0] === 'Does not balance, by' && r[1] === 0.01));
   } finally {
     await db.query("UPDATE account_balances SET debit = debit - 0.01 WHERE fund_id = ? AND account_id = ? AND period = '202612'", [alpha.id, w.acc.bankA]);
     await lineOfTrustee(line.cash);
   }
 });
 
-test('paper and Excel: brackets, the heading, the signatures, amounts as text', async () => {
+test('paper and Excel: brackets, the heading, the signatures, amounts as numbers to add up', async () => {
   assert.deepEqual(['-1234567.80', '0.00', '12.05'].map(rules.bracketed), ['(₦1,234,567.80)', '₦0.00', '₦12.05']);
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load((await print.sheetExcel(alpha, { upTo: '202612' }, 'Ada Printer')).buffer);
@@ -261,9 +262,9 @@ test('paper and Excel: brackets, the heading, the signatures, amounts as text', 
   assert.deepEqual(rows.slice(1, 5).map((r) => r[0]), ['Balance Sheet', 'Fund: Alpha Fund', 'As at the end of: December 2026', 'Against: December 2025']);
   assert.match(rows[5][0], /^Made by Ada Printer on /);
   assert.deepEqual(rows[wb.worksheets[0].views[0].ySplit - 1], ['Line', 'December 2026 (NGN)', 'December 2025 (NGN)']);
-  assert.deepEqual(rows.find((r) => r[0] === 'Cash'), ['Cash', '-21030.50', '103749.50']);
+  assert.deepEqual(rows.find((r) => r[0] === 'Cash'), ['Cash', -21030.5, 103749.5]);
   await wb.xlsx.load((await print.surplusExcel(alpha, { upTo: '202612', mode: 'month' }, 'Ada Printer')).buffer);
-  assert.ok(wb.worksheets[0].getSheetValues().some((r) => r && r[1] === 'Surplus / (Deficit)' && r[2] === '-2080.00'));
+  assert.ok(wb.worksheets[0].getSheetValues().some((r) => r && r[1] === 'Surplus / (Deficit)' && r[2] === -2080));
 
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const text = async ({ buffer }) => {
@@ -275,9 +276,9 @@ test('paper and Excel: brackets, the heading, the signatures, amounts as text', 
     return all.replace(/\s+/g, ' ');
   };
   const sheet = await text(await print.printSheet(alpha, { upTo: '202612' }, 'Ada Printer'));
-  for (const part of ['BALANCE SHEET', 'Alpha Fund', 'As at the End of', 'December 2026', '(₦21,030.50)', 'The balance sheet balances', 'Prepared By', 'Checked By', 'Approved By', 'Ada Printer']) assert.ok(sheet.includes(part), `${part}: ${sheet}`);
+  for (const part of [heading('Alpha Fund', 'BALANCE SHEET'), 'As at the End of', 'December 2026', '(₦21,030.50)', 'The balance sheet balances', 'Prepared By', 'Checked By', 'Approved By', 'Ada Printer']) assert.ok(sheet.includes(part), `${part}: ${sheet}`);
   const surplus = await text(await print.printSurplus(alpha, { upTo: '202612', funds: 'all' }, 'Ada Printer'));
-  for (const part of ['SURPLUS AND DEFICIT', 'All Funds', '(₦1,779.00)', 'Checked By']) assert.ok(surplus.includes(part), `${part}: ${surplus}`);
+  for (const part of [heading('All Funds', 'SURPLUS AND DEFICIT'), '(₦1,779.00)', 'Checked By']) assert.ok(surplus.includes(part), `${part}: ${surplus}`);
 });
 
 const PATHS = ['/balance-sheet', '/balance-sheet/accounts?line=surplus', '/balance-sheet/print', '/balance-sheet/excel', '/surplus', '/surplus/accounts', '/surplus/print', '/surplus/excel'].map((p) => `/api/reports${p}`);
@@ -309,6 +310,16 @@ test('without the privilege, and for a fund that is not the session’s, every r
   }
   const answer = await full.get('/api/reports/balance-sheet/accounts?line=surplus&upTo=202612');
   assert.deepEqual([answer.status, answer.body.meta.total], [200, 4]);
+});
+
+test('the dashboard: the surplus and what members owe only for whoever may see the statements; a surplus is a plus, a deficit a minus', async () => {
+  const sees = async (username, fund, may) => { const { body } = await (await app.person({ username, fund: fund.id, may })).get('/api/dashboard'); return [body.data.figures.surplus, body.data.figures.loans, body.data.figures.cash]; };
+  const both = ['dashboard.home:view', 'accounts.documents:view', 'reports.statements:view'];
+  const alone = both.slice(0, 2);
+  const [surplus, loans, cash] = await sees('seer', alpha, both);
+  assert.deepEqual([surplus, loans], ['50000.00', '120000.00']); // January 2027 alone; the loan of member 3
+  assert.equal((await sees('seer2', beta, both))[0], '-999.00');
+  assert.deepEqual(await sees('clerk', alpha, alone), [null, null, cash]);
 });
 
 test('only what the ledger holds is read: nothing is written by any of it', async () => {

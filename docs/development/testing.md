@@ -21,6 +21,8 @@ A failing test is reported, never skipped, loosened or deleted.
 cover the money and period helpers, the Excel helper, the settings rules, the encryption and backup archive, the
 request header and confirmation guards, and mail. **Every money rule has a test** with
 figures worked out by hand in the test.
+`printouts.test.js` fails when a printout is made without saying whose it is (`fund:` first in its data). `tests/db/pdf.js` reads
+the words of a finished PDF for the database tests.
 
 ## Database tests
 

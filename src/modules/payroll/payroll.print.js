@@ -2,6 +2,7 @@
 
 /* The Payroll Posting Summary, the lines not posted and the discrepancies of a payroll month, on paper and in Excel. */
 const money = require('../../shared/money');
+const { ALL_FUNDS } = require('../../shared/organisation');
 const { renderPdf, today } = require('../../shared/printouts');
 const { buildExportWorkbook } = require('../../shared/excel');
 const { conflict } = require('../../shared/errors');
@@ -24,6 +25,8 @@ const factsOf = (m) => [
   { label: 'Source', value: SOURCES[m.source] }, { label: 'Class', value: m.class_name }, { label: 'Month', value: periods.label(m.period) },
   { label: 'Published', value: String(m.published_at).slice(0, 10), kind: 'date' }, { label: 'Package', value: m.package_id }, { label: 'Status', value: STATUS[m.status] },
 ];
+/** The total on the IPPIS schedule and how far it is from ours. */
+const scheduleOf = (d) => (d.outside ? [{ label: 'Total on the IPPIS Schedule', value: d.outside.total === null ? 'Not entered' : naira(d.outside.total) }, ...(d.outside.gap === null ? [] : [{ label: 'Schedule Less Our Total', value: naira(d.outside.gap) }])] : []);
 const subtitle = (m) => `${SOURCES[m.source]}  |  ${m.class_name}  |  ${periods.label(m.period)}`;
 
 const FUND_COLUMNS = [
@@ -57,9 +60,15 @@ async function summary(rawId, user) {
     ...(left ? left.map((l) => ({ svc: l.number, name: l.name || 'N/A', code: l.code, why: l.why, amount: l.amount })) : [{ svc: '', name: `${named} lines, each in the Excel file`, code: '', why: '', amount: total([d.sums.leftOut.amount, negative(rest.amount)]) }]),
     ...(rest.lines ? [{ svc: '', name: `${rest.lines} lines`, code: '', why: 'Not for the ledger', amount: rest.amount }] : []),
   ];
+  const codes = (await months.codes(d.id, {})).rows.map((c) => ({ ...c, description: c.description || 'N/A', to: c.goesTo ? (c.fund || 'Not for the ledger') : 'Not matched', lines: String(c.lines) }));
   const buffer = await renderPdf('payroll-posting-summary', {
-    title: 'PAYROLL POSTING SUMMARY', generatedBy: user.fullName, subtitle: subtitle(m), facts: factsOf(m),
+    fund: [...new Set(parts.map((p) => p.fund))].join(', ') || ALL_FUNDS, title: 'PAYROLL POSTING SUMMARY', generatedBy: user.fullName, subtitle: subtitle(m), facts: [...factsOf(m), ...scheduleOf(d)],
     summary: [{ label: 'Lines', value: String(d.lines) }, { label: 'Total in Payroll', value: naira(d.total) }, { label: 'Posted', value: naira(d.sums.posted.amount) }, { label: 'Not Posted', value: naira(total([d.total, negative(d.sums.posted.amount)])) }],
+    codes: {
+      heading: 'By Pay Code',
+      columns: [{ label: 'Pay Code', key: 'code', kind: 'code', w: '14%' }, { label: 'Description in Payroll', key: 'description' }, { label: 'Goes To', key: 'to', w: '28%' }, { label: 'Lines', key: 'lines', kind: 'num', w: '10%' }, { label: 'Amount', key: 'amount', kind: kindOf([...codes, { amount: d.total }]), nowrap: true, w: '18%' }],
+      rows: codes, totals: { description: 'Total', lines: String(d.lines), amount: d.total },
+    },
     funds,
     left: {
       heading: 'Lines Not Posted', empty: 'Every line is posted.',
@@ -104,7 +113,7 @@ async function unmatchedRows(rawId, most) {
 async function unmatched(rawId, user) {
   const { rows, month } = await unmatchedRows(rawId, MOST);
   const buffer = await renderPdf('static-table-list', {
-    title: 'PAYROLL LINES NOT MATCHED', generatedBy: user.fullName, orientation: 'landscape', subtitle: `${subtitle(month)}  |  ${rows.length} ${rows.length === 1 ? 'line' : 'lines'}  |  Printed ${today()}`, facts: factsOf(month),
+    fund: ALL_FUNDS, title: 'PAYROLL LINES NOT MATCHED', generatedBy: user.fullName, orientation: 'landscape', subtitle: `${subtitle(month)}  |  ${rows.length} ${rows.length === 1 ? 'line' : 'lines'}  |  Printed ${today()}`, facts: factsOf(month),
     table: {
       columns: [{ label: 'No', kind: 'index', w: '5%' }, ...LEFT_COLUMNS.map(([key, label, kind, w]) => ({ key, label, ...(kind ? { kind: kind === 'money' ? kindOf(rows) : kind } : {}), ...(w ? { w } : {}), ...(kind === 'money' ? { nowrap: true } : {}) }))],
       rows, empty: 'Every line is matched.', ...(rows.length ? { totals: { why: 'Total', amount: total(rows.map((r) => r.amount)) } } : {}),
@@ -140,7 +149,7 @@ async function givenRows(rawId, query, most) {
 async function discrepancies(rawId, query, user) {
   const r = await givenRows(rawId, query, MOST);
   const buffer = await renderPdf('discrepancy-list', {
-    title: 'PAYROLL DISCREPANCY REPORT', generatedBy: user.fullName, orientation: 'landscape', subtitle: `${r.fund ? r.fund.name : 'No fund'}  |  ${subtitle(r.month)}`,
+    fund: r.fund ? r.fund.name : ALL_FUNDS, title: 'PAYROLL DISCREPANCY REPORT', generatedBy: user.fullName, orientation: 'landscape', subtitle: subtitle(r.month),
     facts: [...factsOf(r.month).slice(0, 3), { label: 'Members Listed', value: String(r.total) }],
     table: { columns: [{ label: 'No', kind: 'index', w: '4%' }, ...GIVEN.map(([key, label, kind, w]) => ({ key, label, ...(kind ? { kind } : {}), ...(w ? { w } : {}), ...(kind === 'money' ? { nowrap: true } : {}) }))], rows: r.rows, empty: 'Nothing is different this month.' },
   });

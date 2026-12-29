@@ -47,6 +47,8 @@ async function main() {
     for (const name of names) {
       try {
         const data = JSON.parse(fs.readFileSync(path.join(__dirname, `${name}.sample.json`), 'utf8'));
+        // the heading names the fund, as a screen's own data does
+        data.fund = data.fund || (data.facts || []).filter((f) => f.label === 'Fund').map((f) => f.value)[0];
         const file = path.join(OUT, `${name}.pdf`);
         fs.writeFileSync(file, await renderPdf(name, data));
         console.log(`ok   ${file}`);

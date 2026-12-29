@@ -142,6 +142,7 @@ by the owner), Static Tables, Reports, System Administration (users, roles, audi
 | WP7 | `loans` | Application, eligibility, approval, repayment, reversal | WP6 |
 | WP8 | `claims-navip` | Claims, NAVIP | WP7 |
 | WP4B | `answers` | The owner's answers of 29/12/2026 put into what is built. Migration block `16` | WP6 |
+| WP6R | `payroll-rehearsal` | NAVY-PAYROLL itself run here with made-up people, joined to the ledger. Migration block `17` | WP6, WP4B |
 | WP9A | `school-records` | Schools, classes, fees, parents, guardians, students, nominal roll: nothing that posts | WP3, WP5 |
 | WP9 | `school` | Terms, charges, payments, claims and their postings | WP9A; the database script |
 | WP10A | `statements` | Balance sheet, surplus and deficit, the Reports page. Reads only | WP5 |
@@ -179,8 +180,9 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP5 | On `main`, 29/12/2026. No contribution upload (M1); no real payroll has been read yet (Q15) |
 | WP6 | On `main`, 29/12/2026; Q4, P1 and P5 agreed by the owner. No real payroll has been read yet (Q15), and real money waits for Q18 |
 | WP10A | On `main`, 29/12/2026. A6 to A9 and the separate line for earlier years not yet closed wait to be confirmed. Close the Year (WP10) must keep its own entries out of the Surplus & Deficit Report of the year it closes |
-| WP4B | Running from 29/12/2026 |
-| WP9A | Running from 29/12/2026 |
+| WP4B | On `main`, 29/12/2026 |
+| WP6R | Running from 29/12/2026 |
+| WP9A | Done, being checked |
 | WP10 | Running from 29/12/2026, without Close the Year (A5) |
 | WP7, WP8, WP9 | Waiting for the database script |
 | WP11 to WP13 | Waiting |
@@ -228,3 +230,4 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 29/12/2026 | The owner answered the questions document; every answer and what it changes is in `docs/decisions/Answers.md`, which counts over older documents. Among them: a payroll month is approved once, whole, by a second person (Q4), taken when published (P1), and reversed whole and taken again when payroll changes it (P5) | owner |
 | 29/12/2026 | Every upload has a designed .xlsx template, as CIRERMS and NAVALPERS have, and every Excel export the same care | owner |
 | 29/12/2026 | Investments post to the ledger: placing, interest, maturity and dividends, once approved | owner |
+| 29/12/2026 | Payroll is tried by running NAVY-PAYROLL itself here with made-up people, from the owner's export of its structure (no records) | owner |

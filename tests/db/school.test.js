@@ -320,7 +320,8 @@ test('the roll, the lists, the schools and the fees on paper and in Excel', asyn
   };
   const roll = await read('reports/roll/export?status=all', 'Nominal Roll', ['Registration Number', 'Full Name', 'Gender', 'Age', 'School Name', 'Class', 'Parent Name', 'Parent Status']);
   assert.equal(roll.length, (await db.query('SELECT COUNT(*) AS n FROM school_students'))[0].n);
-  assert.deepEqual((await read('fees/export?session=2026/2027&term=1', 'School Fees', ['Category', 'Parent Status', 'School Type', 'Amount (NGN)'])).map((r) => r[3]), ['36000.00']);
+  // an amount is a number in Excel, so that it can be added up
+  assert.deepEqual((await read('fees/export?session=2026/2027&term=1', 'School Fees', ['Category', 'Parent Status', 'School Type', 'Amount (NGN)'])).map((r) => r[3]), ['36000']);
   assert.equal((await read('schools/export', 'Schools', ['School Code', 'Name'])).length, 3);
   assert.equal((await read('reports/summary/export', 'School Summary', ['School', 'Strength'])).filter((r) => ['NNSS (Secondary)', 'NNPS (Primary)', 'Total'].includes(r[0])).length, 4);
 });

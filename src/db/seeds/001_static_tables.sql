@@ -1,5 +1,8 @@
 -- The Static Tables' demo rows: Rank, State, Local Government and Relationship. Placeholder lists
 -- until the old system's own are imported. Insert-only-missing and safe to rerun.
+--
+-- Rank holds 22 (docs/decisions/Answers.md, M3): the Navy's 20 in order, then Contract (21) and Retired (22). The old code names 17 of
+-- the 20; Midshipman, Acting Sub-Lieutenant and Admiral of the Fleet are the usual names for the other three.
 
 INSERT IGNORE INTO ref_rank (name, code, sort_order) VALUES
   ('Ordinary Seaman', 'OS', 1),
@@ -11,15 +14,21 @@ INSERT IGNORE INTO ref_rank (name, code, sort_order) VALUES
   ('Master Warrant Officer', 'MWO', 7),
   ('Navy Warrant Officer', 'NWO', 8),
   ('Midshipman', 'MID', 9),
-  ('Sub-Lieutenant', 'SLT', 10),
-  ('Lieutenant', 'LT', 11),
-  ('Lieutenant Commander', 'LCDR', 12),
-  ('Commander', 'CDR', 13),
-  ('Captain', 'CAPT', 14),
-  ('Commodore', 'CDRE', 15),
-  ('Rear Admiral', 'RADM', 16),
-  ('Vice Admiral', 'VADM', 17),
-  ('Admiral', 'ADM', 18);
+  ('Acting Sub-Lieutenant', 'ASLT', 10),
+  ('Sub-Lieutenant', 'SLT', 11),
+  ('Lieutenant', 'LT', 12),
+  ('Lieutenant Commander', 'LCDR', 13),
+  ('Commander', 'CDR', 14),
+  ('Captain', 'CAPT', 15),
+  ('Commodore', 'CDRE', 16),
+  ('Rear Admiral', 'RADM', 17),
+  ('Vice Admiral', 'VADM', 18),
+  ('Admiral', 'ADM', 19),
+  ('Admiral of the Fleet', 'AF', 20);
+
+INSERT IGNORE INTO ref_rank (name, code, sort_order, amount_optional) VALUES
+  ('Contract', 'CONTRACT', 21, 1),
+  ('Retired', 'RETIRED', 22, 1);
 
 INSERT IGNORE INTO ref_state (name, code, sort_order) VALUES
   ('Abia', 'AB', 1),

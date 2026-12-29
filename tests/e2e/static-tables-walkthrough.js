@@ -727,7 +727,7 @@ async function auditRun(browser, db) {
 // The specification (PLAN 9c): each table's fields, lengths and rules, field by field
 // ---------------------------------------------------------------------------
 const SPEC = {
-  rank: { fields: { name: [150, true], code: [10, true], sort_order: [1, true] } },
+  rank: { fields: { name: [150, true], code: [10, true], sort_order: [1, true], amount_optional: [null, false] } },
   states: { fields: { name: [150, true], code: [5, true] } },
   'local-government': { fields: { name: [150, true], state_id: [null, true], code: [10, false] } },
   relationship: { fields: { name: [150, true], code: [5, false] } },
@@ -781,7 +781,7 @@ async function specification(browser) {
   check(lagos && lagos.code === 'LA', 'lookups: a state carries its code (Lagos, LA)');
   check(seeded(lookups.states).length === 37 && lookups.states.every((x) => x.code), 'seed: 37 states, every one with a code', `${seeded(lookups.states).length}`);
   check(lookups.ranks.find((x) => x.name === 'Lieutenant Commander').code === 'LCDR', 'lookups: a rank carries its code');
-  check(seeded(lookups.ranks).map((r) => r.code).join(',') === 'OS,SM,AB,LS,PO,WO,MWO,NWO,MID,SLT,LT,LCDR,CDR,CAPT,CDRE,RADM,VADM,ADM', 'ranks have codes, in rank order, lowest first', lookups.ranks.map((r) => r.code).join(','));
+  check(seeded(lookups.ranks).map((r) => r.code).join(',') === 'OS,SM,AB,LS,PO,WO,MWO,NWO,MID,ASLT,SLT,LT,LCDR,CDR,CAPT,CDRE,RADM,VADM,ADM,AF,CONTRACT,RETIRED', 'ranks have codes, in rank order, lowest first', lookups.ranks.map((r) => r.code).join(','));
   check(lookups.localGovernments.length >= 80 && lookups.localGovernments.every((x) => lookups.states.some((z) => z.id === x.stateId)), 'seed: every local government sits under a state', `${lookups.localGovernments.length}`);
   check(seeded(lookups.relationships).length > 5, 'seed: the relationships', `${lookups.relationships.length}`);
   const catalogue = JSON.stringify((await api(page, 'GET', '/api/access/privileges')).body || {});

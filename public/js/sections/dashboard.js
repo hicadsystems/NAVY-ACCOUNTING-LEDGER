@@ -46,10 +46,10 @@ export async function mountDashboard(outlet, { info } = {}) {
       statTile({ money: true, label: 'Cash at Bank and Trustee', value: formatMoney(f.cash), icon: 'database', tone: 'brand', sub: `${d.fund}, to date`, href: allow('accounts.trial', 'accounts/trial-balance') }),
       f.contributions !== null
         ? statTile({ money: true, label: 'Members’ Contributions', value: formatMoney(f.contributions), icon: 'users', tone: 'secondary', sub: 'Held for members' })
-        : statTile({ money: true, label: 'Loans to Members', value: formatMoney(f.loans), icon: 'users', tone: 'secondary', sub: 'Still to be repaid' }),
-      statTile({ money: true, label: 'Surplus This Year', value: formatMoney(f.surplus), icon: 'sliders-horizontal', tone: 'primary', sub: `Income less expenses, ${d.year}`, href: allow('accounts.yearend', 'accounts/year-end') }),
+        : f.loans === null ? null : statTile({ money: true, label: 'Loans to Members', value: formatMoney(f.loans), icon: 'users', tone: 'secondary', sub: 'Still to be repaid' }),
+      f.surplus === null ? null : statTile({ money: true, label: 'Surplus This Year', value: formatMoney(f.surplus), icon: 'sliders-horizontal', tone: 'primary', sub: `Income less expenses, ${d.year}`, href: allow('accounts.yearend', 'accounts/year-end') }),
       statTile({ money: true, label: 'Waiting for Approval', value: String(f.waitingCount), icon: 'shield-check', tone: 'destructive', sub: 'Needs a second person', href: '#accounts/documents?status=waiting' }),
-    ];
+    ].filter(Boolean);
     const head = [pageHeader({ title, subtitle: `${d.fund} · open month ${d.month}` }), tileRow(tiles)];
     if (!f.hasBooks && !f.openingLoaded) {
       outlet.replaceChildren(...head, card({

@@ -3,7 +3,7 @@
 /*
  * Contributions: the amount each rank gives a fund from a month on, what each member was due for a month against what
  * payroll brought, and the differences. Nothing here posts (contributions.credits.js gives the payroll link its
- * lines). The unconfirmed rules are in contributions.rules.js.
+ * lines). The rules are in contributions.rules.js.
  */
 const audit = require('../../shared/audit');
 const money = require('../../shared/money');
@@ -44,19 +44,21 @@ async function rates(fund, user) {
   const sets = await repo.sets(fund.id);
   const current = await repo.setFor(fund.id, fund.period);
   const amounts = await repo.amounts(sets.map((s) => s.id));
+  const ranks = await repo.ranks();
   const shape = (s) => ({
     id: s.id, from: s.from_period, fromLabel: periods.label(s.from_period), state: standing(s, current, fund.period), enteredBy: person(s, 'entered'), enteredAt: s.entered_at,
     decidedBy: person(s, 'decided'), decidedAt: s.decided_at, reason: s.reason, own: s.entered_by === user.id,
-    amounts: amounts.filter((a) => a.set_id === s.id).map((a) => ({ rankId: a.rank_id, rank: a.rank_name, code: a.rank_code, amount: a.amount })),
+    amounts: amounts.filter((a) => a.set_id === s.id).map((a) => ({ rankId: a.rank_id, rank: a.rank_name, code: a.rank_code, amount: a.amount }))
+      .concat(ranks.filter((r) => r.amount_optional && !amounts.some((a) => a.set_id === s.id && a.rank_id === r.id)).map((r) => ({ rankId: r.id, rank: r.name, code: r.code, amount: null }))), // none is due
   });
   const list = sets.map(shape);
   return {
     who, period: fund.period, inForce: list.find((s) => s.state === 'in-force') || null, waiting: list.find((s) => s.state === 'waiting') || null, sets: list,
-    ranks: (await repo.ranks()).map((r) => ({ id: r.id, name: r.name, code: r.code })),
+    ranks: ranks.map((r) => ({ id: r.id, name: r.name, code: r.code, optional: !!r.amount_optional })),
   };
 }
 
-/** body: { from, amounts: [{ rankId, amount }] }: every active rank, above zero, from a month that is not closed. */
+/** body: { from, amounts: [{ rankId, amount }] }: every active rank, above zero, from a month that is not closed. Contract and Retired may be blank. */
 async function enterRates(fund, body, actor) {
   await contributing(fund);
   const from = readMonth(body && body.from, '', 'from');
@@ -65,13 +67,15 @@ async function enterRates(fund, body, actor) {
   const ranks = await repo.ranks();
   const sent = new Map((Array.isArray(body.amounts) ? body.amounts : []).filter(Boolean).map((a) => [toId(a.rankId), a.amount]));
   const errors = {};
-  const rows = ranks.map((r) => {
+  const blank = (r) => !!r.amount_optional && String(sent.get(r.id) ?? '').trim() === '';
+  const rows = ranks.filter((r) => !blank(r)).map((r) => {
     let kobo = 0n;
     try { kobo = money.parse(sent.get(r.id)); } catch (_) { kobo = 0n; }
     if (kobo <= 0n) errors[`amounts.${r.id}`] = 'Give an amount above zero, like 1,500.00.';
     return { rankId: r.id, amount: money.toDecimal(kobo), code: r.code };
   });
   if (!ranks.length) throw validationError('The Rank table is empty.');
+  if (!rows.length) throw validationError('Give at least one amount.');
   if (Object.keys(errors).length) throw validationError('Every rank needs an amount above zero, with two decimals at most.', errors);
   try {
     return await ledger.transaction(async (tx) => {

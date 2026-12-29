@@ -101,12 +101,13 @@ test('an export: title, fund, filter, who and when, a frozen band, amounts on th
   const rows = sheet.getSheetValues().map((r) => (r ? r.slice(1) : []));
   assert.deepEqual(rows.slice(1, 5).flat(), ['NIGERIAN NAVY, DIRECTORATE OF NON-PROFIT FUNDS', 'Members Owing', 'Fund: Alpha Fund', 'Month: December 2026']);
   assert.match(rows[5][0], /^Made by Ada Printer on \d\d\/\d\d\/\d{4} \d\d:\d\d$/);
-  assert.deepEqual(rows.slice(7, 11), [['Service Number', 'Amount (NGN)'], ['0042', '-16250.50'], ['=1+1', '90000000000000000.01'], ['Total', '89999999999983749.51']]);
+  assert.deepEqual(rows.slice(7, 11), [['Service Number', 'Amount (NGN)'], ['0042', -16250.5], ['=1+1', '90000000000000000.01'], ['Total', '89999999999983749.51']]);
   assert.equal(rows[12][0], 'Two members.');
   assert.deepEqual([sheet.views[0].state, sheet.views[0].ySplit, sheet.getCell('A7').fill.fgColor.argb], ['frozen', 7, BAND]);
   assert.deepEqual(['B7', 'B8', 'B10'].map((c) => sheet.getCell(c).alignment.horizontal), ['right', 'right', 'right']);
   assert.deepEqual([sheet.getCell('A9').type, sheet.getCell('A10').font.bold], [ExcelJS.ValueType.String, true]);
-  assert.ok(sheet.getColumn(2).width >= '90000000000000000.01'.length);
+  assert.deepEqual([sheet.getCell('B8').numFmt, sheet.getCell('B9').type], ['#,##0.00', ExcelJS.ValueType.String]); // a number to add up; too long for one, text
+  assert.ok(sheet.getColumn(2).width >= '90,000,000,000,000,000.01'.length);
   await assert.rejects(excel.buildExportWorkbook('List', { title: 'No one', columns, rows: [] }), /who asked/);
 });
 

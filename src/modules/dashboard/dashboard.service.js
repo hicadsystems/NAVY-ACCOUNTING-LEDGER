@@ -12,9 +12,12 @@ const periodsRepo = require('../periods/periods.repo');
 const periodsService = require('../periods/periods.service');
 const openingRepo = require('../opening/opening.repo');
 const fundsRepo = require('../funds/funds.repo');
+const investments = require('../investments/investments.service');
+const { waitingCount: investmentsWaiting } = require('../investments/investments.repo');
 
 const WAITING_SHOWN = 8;
 const LATEST = 6;
+const INVESTMENTS = 'investments.register';
 
 async function figures(fund, user) {
   const f = await fundsRepo.find(fund.id);
@@ -35,6 +38,10 @@ async function figures(fund, user) {
   const opening = await openingRepo.live(fund.id);
   const openingWaits = opening && opening.status === 'waiting' && can(user, 'accounts.opening', 'view');
   if (openingWaits) items.push({ title: 'Open Balance', text: opening.file_name, by: person(opening, 'entered'), href: 'accounts/opening' });
+  if (can(user, INVESTMENTS, 'view')) {
+    items.push(...(await investments.waiting([fund.id], user, WAITING_SHOWN)).map((i) => ({ title: `${i.reversal ? `Reversal: ${i.event}` : i.event} ${i.voucher}`, text: i.name, amount: i.amount, by: i.by, href: `investments/${i.id}` })));
+    waitingCount += await investmentsWaiting([fund.id]);
+  }
   waitingCount += (request ? 1 : 0) + (openingWaits ? 1 : 0);
 
   let monthEnd = null;
@@ -65,7 +72,7 @@ async function figures(fund, user) {
 async function get(user) {
   const { fund } = user;
   if (!fund) return { fund: null };
-  const base = { fund: fund.name, year: fund.period.slice(0, 4), month: periods.label(fund.period) };
+  const base = { fund: fund.name, year: fund.period.slice(0, 4), month: periods.label(fund.period), investments: can(user, INVESTMENTS, 'view') ? await investments.dueSoon(fund.id) : null };
   if (!can(user, 'accounts.documents', 'view')) return { ...base, figures: null };
   return { ...base, figures: await figures(fund, user) };
 }

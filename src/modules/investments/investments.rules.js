@@ -63,12 +63,12 @@ const nameOf = (i) => (i.kind === 'shares' ? i.stock_name : i.bank_name);
 
 function narration(i, e, date) {
   const text = {
-    placing: i.kind === 'shares' ? `Shares bought: ${nameOf(i)}, ${i.units} units` : `Money market placement, ${daysBetween(i.placed_on, i.due_on || i.placed_on)} days, ${nameOf(i)}`,
-    interest: `Interest received, ${i.voucher}, ${nameOf(i)}`,
-    dividend: `Dividend received, ${i.voucher}, ${nameOf(i)}`,
-    'taken-back': `Deposit taken back${money.parse(e.principal) < money.parse(i.principal) ? ' in part' : ''}, ${i.voucher}, ${nameOf(i)}`,
-    'rolled-over': `Deposit rolled over${money.parse(e.rolled) < money.parse(e.principal) ? ' in part' : ''}, ${i.voucher}, ${nameOf(i)}`,
-  }[e.kind];
+    placing: () => (i.kind === 'shares' ? `Shares bought: ${nameOf(i)}, ${i.units} units` : `Money market placement, ${daysBetween(i.placed_on, i.due_on)} days, ${nameOf(i)}`),
+    interest: () => `Interest received, ${i.voucher}, ${nameOf(i)}`,
+    dividend: () => `Dividend received, ${i.voucher}, ${nameOf(i)}`,
+    'taken-back': () => `Deposit taken back${money.parse(e.principal) < money.parse(i.principal) ? ' in part' : ''}, ${i.voucher}, ${nameOf(i)}`,
+    'rolled-over': () => `Deposit rolled over${money.parse(e.rolled) < money.parse(e.principal) ? ' in part' : ''}, ${i.voucher}, ${nameOf(i)}`,
+  }[e.kind]();
   // the date the paper has is never lost: the end of a long name gives way
   const dated = date === e.event_date ? '' : `, dated ${dmy(e.event_date)}`;
   return `${text.slice(0, 200 - dated.length)}${dated}`;

@@ -152,7 +152,7 @@ async function voucherTaken(voucher, conn = null) {
 
 const FIELDS = ['fund_id', 'kind', 'origin', 'voucher', 'live_voucher', 'bank_id', 'stock_id', 'registrar_id', 'units', 'remark', 'cheque_number', 'placed_on', 'due_on', 'rate', 'amount', 'principal', 'account_id', 'status', 'created_by'];
 async function insert(values, conn) {
-  const row = { origin: 'placed', live_voucher: values.voucher, remark: '', cheque_number: '', principal: '0.00', status: 'waiting', ...values };
+  const row = { origin: 'placed', live_voucher: values.voucher, principal: '0.00', status: 'waiting', ...values, remark: values.remark || '', cheque_number: values.cheque_number || '' };
   return (await db.query(`INSERT INTO investments (${FIELDS.join(', ')}) VALUES (?)`, [FIELDS.map((k) => row[k] ?? null)], conn)).insertId;
 }
 

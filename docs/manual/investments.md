@@ -76,7 +76,7 @@ Shares are kept at what they cost. No price or market value is kept.
 
 1. Open [Investment Register](#investments). Under **Waiting for Approval**, press the line.
 2. Read **What Was Entered** against the bank's paper, then **What Will Be Posted**.
-3. Press **Approve and Post**, and confirm who you are.
+3. Press **Approve and Post**, and once more in the question that opens.
 
 ![An investment waiting for approval](shot:investments-waiting-page)
 

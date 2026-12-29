@@ -22,6 +22,11 @@ async function funds() {
   );
 }
 
+/** The main account members' contribution accounts hang on: a member's account number is this and the service number. */
+async function mainCode(fundId) {
+  return (await db.query('SELECT m.code FROM funds f JOIN main_accounts m ON m.id = f.contribution_main_id WHERE f.id = ?', [fundId]))[0].code;
+}
+
 async function sets(fundId, conn = null) {
   return db.query(`${SET} WHERE s.fund_id = ? ORDER BY s.from_period DESC, s.id DESC`, [fundId], conn);
 }
@@ -170,5 +175,5 @@ async function amountFor(setId, rankId) {
 }
 
 module.exports = {
-  funds, sets, lockSet, amounts, setFor, ranks, insertSet, approveSet, rejectSet, countMonth, monthRows, monthTotals, withoutAmount, memberMonth, amountFor,
+  funds, mainCode, sets, lockSet, amounts, setFor, ranks, insertSet, approveSet, rejectSet, countMonth, monthRows, monthTotals, withoutAmount, memberMonth, amountFor,
 };

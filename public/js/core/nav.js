@@ -24,6 +24,7 @@ export const TABLES = [
   { slug: 'states', tab: 'States', title: 'States' },
   { slug: 'local-government', tab: 'Local Government', title: 'Local Governments' },
   { slug: 'relationship', tab: 'Relationship', title: 'Relationships' },
+  { slug: 'bank', tab: 'Bank', title: 'Banks' },
 ];
 
 /*
@@ -60,8 +61,29 @@ export const AREAS = [
           { route: 'accounts/funds', label: 'Fund Type', screen: 'accounts.funds' },
         ],
       },
-      // then: members 'Personnel' (icon users): Personnel, Refresh From Payroll
-      // then: contributions 'Contribution' (icon database): Contribution Generated, Discrepancy, Pay Per-Rank
+      {
+        key: 'members',
+        label: 'Personnel',
+        short: 'Personnel',
+        icon: 'users',
+        href: 'members',
+        tabs: [
+          { route: 'members', label: 'Personnel', screen: 'members.register' },
+          { route: 'members/refresh', label: 'Refresh From Payroll', screen: 'members.refresh' },
+        ],
+      },
+      {
+        key: 'contributions',
+        label: 'Contribution',
+        short: 'Contribution',
+        icon: 'database',
+        href: 'contributions/monthly',
+        tabs: [
+          { route: 'contributions/monthly', label: 'Contribution Generated', screen: 'contributions.monthly' },
+          { route: 'contributions/discrepancies', label: 'Discrepancy', screen: 'contributions.monthly' },
+          { route: 'contributions/rates', label: 'Pay Per-Rank', screen: 'contributions.rates' },
+        ],
+      },
       // then: payroll 'Payroll' (icon refresh-cw): Months, Pay Codes
     ],
   },
@@ -176,6 +198,17 @@ export const PAGES = [
     ['period', 'year-end', 'Year End', 'accounts.yearend', 'accounts-year-end.js', 'mountYearEnd'],
   ].map(([module, route, short, screen, file, mount]) => ({
     pattern: `accounts/${route}`, module, tab: `accounts/${route}`, title: nameOf(`accounts/${route}`), short, screen, fund: route !== 'funds', view: { file, mount },
+  })),
+  // Personnel: the members belong to no fund; a record keeps its list's tab. Contribution is about the fund in view.
+  { pattern: 'members', module: 'members', tab: 'members', title: 'Personnel', short: 'Personnel', screen: 'members.register', view: { file: 'members.js', mount: 'mountMembers' } },
+  { pattern: 'members/refresh', module: 'members', tab: 'members/refresh', title: 'Refresh From Payroll', short: 'Refresh', screen: 'members.refresh', view: { file: 'members-refresh.js', mount: 'mountRefresh' } },
+  { pattern: 'members/:id', module: 'members', tab: 'members', title: 'Personnel', short: 'Personnel', back: 'members', screen: 'members.register', view: { file: 'members-record.js', mount: 'mountMember' } },
+  ...[
+    ['monthly', 'Generated', 'contributions.monthly', 'contributions.js', 'mountMonthly'],
+    ['discrepancies', 'Discrepancy', 'contributions.monthly', 'contributions.js', 'mountDiscrepancies'],
+    ['rates', 'Pay Per-Rank', 'contributions.rates', 'contributions-rates.js', 'mountRates'],
+  ].map(([route, short, screen, file, mount]) => ({
+    pattern: `contributions/${route}`, module: 'contributions', tab: `contributions/${route}`, title: nameOf(`contributions/${route}`), short, screen, fund: true, view: { file, mount },
   })),
   ...TABLES.map((t) => ({
     pattern: `tables/${t.slug}`,

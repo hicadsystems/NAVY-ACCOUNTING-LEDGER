@@ -1,6 +1,6 @@
 /*
  * My Profile (account.profile): the signed-in person's own account, from the account menu. The photo, phone and
- * e-mail, password, two-step sign-in and recovery codes, light or dark, and where they are signed in. Every
+ * e-mail, the member record the account is linked to, password, two-step sign-in and recovery codes, light or dark, and where they are signed in. Every
  * signed-in person opens it; the server only ever acts on the account of the session.
  *
  *   mountProfile(outlet, { info })      (the page's `view` in core/nav.js)
@@ -8,6 +8,8 @@
  * Phones: one column; the sessions are cards.
  */
 import { api } from '../core/api.js';
+import { can } from '../core/access.js';
+import { formatDisplayDate } from '../core/dates.js';
 import { currentTheme, setTheme, onThemeChange } from '../core/theme.js';
 import { icon } from '../core/icons.js';
 import { cx, h, fill } from '../ui/html.js';
@@ -22,11 +24,13 @@ import { field, textInput, setFieldErrors, clearFieldErrors } from '../ui/field.
 import { openDialog } from '../ui/dialog.js';
 import { confirmDialog } from '../ui/confirm.js';
 import { emptyState } from '../ui/empty-state.js';
+import { facts } from '../ui/facts.js';
 import { toast } from '../ui/toast.js';
 import { confirmIdentity } from '../shell/confirm-identity.js';
 import { openChangePassword } from '../shell/password.js';
 import { getUser, updateUser } from '../shell/session.js';
 import { openPhotoUpload } from './profile-photo.js';
+import { notSent, refreshedLine } from './members-common.js';
 import { stamp, dateOnly } from './admin-common.js';
 
 const failed = (err, fallback) => toast(err.message || fallback, 'error');
@@ -101,6 +105,20 @@ export async function mountProfile(outlet, { info } = {}) {
       save.disabled = false;
     }
   });
+
+  // ---- the member this account is linked to: payroll's record, to read
+  function memberBody() {
+    const m = me.member;
+    if (!m) return h('p', { className: 'text-sm text-muted-foreground', text: 'No member is linked to this account. An administrator links one on Manage Users.' });
+    const said = (key, value) => (m.notSent.includes(key) ? notSent() : value);
+    return [
+      facts([
+        ['Service Number', m.serviceNumber], ['Name', m.name], ['Rank', m.rank], ['Class', m.class], ['Date Joined', said('joinedOn', formatDisplayDate(m.joinedOn))], ['Location', said('location', m.location)],
+        ['Bank Name', said('bankCode', m.bank)], ['Account Number', said('bankAccount', m.accountNumber)],
+      ]),
+      h('div', { className: 'mt-3 flex flex-wrap items-center justify-between gap-2' }, [refreshedLine(m.refreshed), can('members.register') ? button({ label: 'Open My Record', icon: 'users', href: `#members/${m.id}` }) : null]),
+    ];
+  }
 
   // ---- password, two-step sign-in, recovery codes
   const line = (title, sub, action) => h('div', { className: 'flex flex-wrap items-center gap-3 border-t border-border py-3 first:border-t-0 first:pt-0 last:pb-0' }, [
@@ -323,6 +341,7 @@ export async function mountProfile(outlet, { info } = {}) {
       h('section', { className: cx(CARD, 'overflow-hidden') }, who),
       h('div', { className: 'col-span-2 min-w-0 space-y-4 phone:col-span-1' }, [
         panel('contact', { title: 'My Contact Details', body: contact }),
+        panel('member', { title: 'My Member Record', body: memberBody() }),
         panel('security', { title: 'Sign-In and Security', body: security }),
         panel('appearance', { title: 'Light or Dark', body: h('div', { className: 'flex max-w-xs gap-1 rounded-ctl bg-muted p-1' }, modes) }),
         panel('sessions', { title: 'Where I Am Signed In', actions: [endOthers], body: sessionsBox, padded: false }),

@@ -5,6 +5,7 @@
  * Reactivate. Only an administrator changes an administrator's account or gives the Administrator role, and nobody else
  * changes an account, or gives a role, holding a privilege their own role lacks: the server says which (mayChange,
  * givable), and neither is offered.
+ * An administrator may link an account to a member of Personnel, one account each: the name is then the member's.
  * Add User and Edit User are a dialog too. A new account gets a random one-time password, shown once.
  * Nothing is deleted: an account is deactivated, which ends its sessions.
  *
@@ -29,6 +30,7 @@ import { field, textInput, selectInput, setFieldErrors, clearFieldErrors } from 
 import { openDialog } from '../ui/dialog.js';
 import { confirmDialog } from '../ui/confirm.js';
 import { toast } from '../ui/toast.js';
+import { memberSelect } from './members-common.js';
 import {
   accountHead, rowTooltip, showOneTimePassword, stamp, dateOnly, statusPill, twoFactorText, lockedUntil, resetTwoFactor, unlockAccount, outOfReach,
 } from './admin-common.js';
@@ -89,6 +91,11 @@ export async function mountAdminUsers(outlet, { info, intent = null } = {}) {
   outlet.replaceChildren(header, tb.el, lv.el);
   // Search Screens: Add User opens its form
   if (intent && intent.open && allow.add) openForm(null);
+  // a member's record opens the account linked to it
+  if (intent && intent.find) {
+    const found = (await api.get(`/api/users?q=${encodeURIComponent(intent.find)}`)).data.find((u) => u.username === intent.find);
+    if (found) openAccount(found);
+  }
 
   // ---- the account's dialog
   function openAccount(u) {
@@ -97,6 +104,7 @@ export async function mountAdminUsers(outlet, { info, intent = null } = {}) {
     const reach = u.mayChange;
     const locked = lockedUntil(u);
     const rows = [
+      ['Personnel', u.member ? `${u.member.serviceNumber} · ${u.member.name}` : 'Not linked'],
       ['Role', u.role],
       ['Email', u.email],
       ['Phone', u.phone],
@@ -201,11 +209,24 @@ export async function mountAdminUsers(outlet, { info, intent = null } = {}) {
     const userName = u
       ? field({ label: 'User Name', control: h('div', { className: 'rounded-ctl border border-border bg-subtle px-3 py-2 text-sm font-semibold', text: u.username }), hint: 'The user name cannot be changed.' })
       : field({ label: 'User Name *', control: textInput({ name: 'username', maxlength: 50, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' }), hint: 'What the person types to sign in: letters, digits, dots, hyphens or underscores.' });
-    // the old form's boxes in its order: email, user name, full name, role; the phone is new
+    // linked to a member, the account takes the member's name, and every refresh keeps it
+    const fullName = textInput({ name: 'fullName', value: u ? u.fullName : '', maxlength: 150, autocomplete: 'off', disabled: !!(u && u.member) });
+    const linked = u ? u.member : null;
+    const pick = me.fullAccess ? memberSelect({ name: 'memberId', label: 'Personnel', value: linked, onPick: named }) : null;
+    function named(m) {
+      if (m) fullName.value = m.name;
+      fullName.disabled = !!m;
+    }
+    const unlink = button({ label: 'Take Off', variant: 'ghost', icon: 'x', onClick: () => { pick.set(null); named(null); } });
+    const personnel = pick
+      ? field({ label: 'Personnel', optional: true, control: h('div', { className: 'flex items-center gap-1' }, [h('div', { className: 'min-w-0 flex-1' }, pick.el), unlink]), hint: 'The member this account belongs to. The name is then the member’s.' })
+      : field({ label: 'Personnel', control: h('div', { className: 'rounded-ctl border border-border bg-subtle px-3 py-2 text-sm', text: linked ? `${linked.serviceNumber} · ${linked.name}` : 'Not linked' }), hint: 'An administrator links an account to a member.' });
+    // the old form's boxes in its order: email, user name, full name, the person, role; the phone is new
     const form = h('form', { className: 'grid grid-cols-2 gap-4 phone:grid-cols-1', novalidate: true, autocomplete: 'off' }, [
       field({ label: 'Email', optional: true, control: textInput({ name: 'email', type: 'email', value: u ? u.email || '' : '', maxlength: 150 }), hint: 'Forgot Password sends its code here.' }),
       userName,
-      field({ label: 'Full Name *', control: textInput({ name: 'fullName', value: u ? u.fullName : '', maxlength: 150, autocomplete: 'off' }) }),
+      field({ label: 'Full Name *', control: fullName }),
+      personnel,
       field({
         label: 'Role *',
         control: selectInput({ name: 'roleId', options: (isSelf ? meta.roles : givable).map((r) => ({ value: r.id, label: r.name })), value: u ? u.roleId : '', disabled: isSelf }),
@@ -233,6 +254,7 @@ export async function mountAdminUsers(outlet, { info, intent = null } = {}) {
         roleId: isSelf ? u.roleId : val('roleId'),
         phone: val('phone'),
         email: val('email'),
+        ...(pick ? { memberId: pick.value() ? pick.value().id : null } : {}),
       };
       save.disabled = true;
       dlg.setDismissible(false);

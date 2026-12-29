@@ -31,6 +31,15 @@ export const OLD_JOBS = [
   ['accounts', 'Create Balance Sheet', 'accounts/chart', { may: add('accounts.chart'), intent: { tab: 'lines', open: true } }],
   ['accounts', 'Fund Type', 'accounts/funds', { also: ['Fund Type List'] }],
   ['accounts', 'Create Fund Type', 'accounts/funds', { may: add('accounts.funds'), intent: { open: true } }],
+  // Personnel: a person's beneficiaries are on their record, so the old Beneficiary page opens the list to pick them
+  ['members', 'Active Personnel', 'members', { intent: { tab: 'active' }, also: ['Personnels', 'Person'] }],
+  ['members', 'In-Active Personnel', 'members', { intent: { tab: 'left' }, also: ['Inactive Personels'] }],
+  ['members', 'Beneficiary', 'members', { may: ['members.beneficiaries', 'view'] }],
+  // Contribution
+  ['contributions', 'Contribution Generated', 'contributions/monthly', {}],
+  ['contributions', 'Contribution Discrepancy', 'contributions/discrepancies', { also: ['Discrepancy Report', 'Variance'] }],
+  ['contributions', 'Pay Per-Rank', 'contributions/rates', { also: ['Payperrank List', 'PFFundRate', 'Contribution Rates'] }],
+  ['contributions', 'Create Payperrank', 'contributions/rates', { may: add('contributions.rates'), intent: { open: true }, also: ['Create Pay Per-Rank'] }],
   // Period Processing
   ['period', 'Open Balance', 'accounts/opening', {}],
   ['period', 'Open Balance Upload', 'accounts/opening', { may: add('accounts.opening'), intent: { open: true }, also: ['Open Balance Application Upload'] }],

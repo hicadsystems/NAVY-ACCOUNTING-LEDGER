@@ -8,6 +8,7 @@
  *   GET  /options     ?q=&page=   ten at a time for the search select       (members.register, members.refresh or admin.users view)
  *   GET  /:id   /:id/family   /:id/accounts   /:id/contributions ?fund=                      (members.register view)
  *   GET  /:id/statement       ?account=&from=&to=&page=                                      (members.register view)
+ *   GET  /:id/statement/print ?account=&from=&to=                                            (members.register view)
  *   GET  /:id/documents       ?page=                        (members.register and accounts.documents view)
  *
  *   GET  /refresh     how the last one went, what payroll did not send, whether one asks     (members.refresh view)
@@ -23,6 +24,7 @@
  */
 const express = require('express');
 const service = require('./members.service');
+const print = require('./members.print');
 const runs = require('./members.runs');
 const settle = require('./members.settle');
 const beneficiaries = require('./beneficiaries.service');
@@ -30,7 +32,7 @@ const contributions = require('../contributions/contributions.service');
 const { requireAuth, requireConfirmed } = require('../../middleware/auth');
 const { requirePrivilege, requireAnyPrivilege } = require('../../middleware/access');
 const { asyncHandler } = require('../../shared/errors');
-const { toId, listAnswer } = require('../../shared/request');
+const { toId, listAnswer, sendPdf } = require('../../shared/request');
 
 const register = requirePrivilege('members.register', 'view');
 const refresh = (action) => requirePrivilege('members.refresh', action);
@@ -62,6 +64,7 @@ router.get('/:id/family', register, asyncHandler(async (req, res) => { res.json(
 router.get('/:id/accounts', register, asyncHandler(async (req, res) => { res.json({ data: await service.accounts(req.params.id) }); }));
 router.get('/:id/contributions', register, asyncHandler(async (req, res) => { res.json({ data: await contributions.ofMember(await service.find(req.params.id)) }); }));
 router.get('/:id/statement', register, asyncHandler(async (req, res) => listAnswer(res, await service.statement(req.params.id, req.query, req.user.fund))));
+router.get('/:id/statement/print', register, asyncHandler(async (req, res) => sendPdf(res, await print.printStatement(req.params.id, req.query, req.user))));
 router.get('/:id/documents', register, requirePrivilege('accounts.documents', 'view'), asyncHandler(async (req, res) => listAnswer(res, await service.memberDocuments(req.params.id, req.query))));
 
 router.get('/:id/beneficiaries', people('view'), asyncHandler(async (req, res) => { res.json({ data: await beneficiaries.get(await memberId(req), req.user) }); }));

@@ -10,7 +10,7 @@ const money = require('../../shared/money');
 const periods = require('../../shared/period');
 const { person } = require('../../shared/person');
 const { AppError, conflict, notFound, validationError } = require('../../shared/errors');
-const { toId, searchText, paging, readMonth, readReason } = require('../../shared/request');
+const { PAGE_SIZE, toId, searchText, paging, readMonth, readReason } = require('../../shared/request');
 const ledger = require('../ledger/ledger.api');
 const periodsRepo = require('../periods/periods.repo');
 const receipts = require('./contributions.receipts.repo');
@@ -147,12 +147,12 @@ const rowShape = (r) => ({
   received: r.state === 'not-taken' ? null : r.received, difference: r.difference, previous: r.previous, status: r.state, note: noteOf(r),
 });
 
-async function monthList(fund, query, state) {
+async function monthList(fund, query, state, pageSize = PAGE_SIZE) {
   await contributing(fund);
   const period = readMonth(query.month, fund.period);
   const month = await monthOf(fund.id, period);
   const f = { state, q: searchText(query.q) };
-  const p = paging(await repo.countMonth(month, f), query.page);
+  const p = paging(await repo.countMonth(month, f), query.page, pageSize);
   const totals = await repo.monthTotals(month);
   const without = await repo.withoutAmount(month);
   return {
@@ -168,8 +168,8 @@ async function monthList(fund, query, state) {
   };
 }
 
-const monthly = (fund, query) => monthList(fund, query, STATES.includes(query.status) ? query.status : '');
-const discrepancies = (fund, query) => monthList(fund, query, 'different');
+const monthly = (fund, query, pageSize) => monthList(fund, query, STATES.includes(query.status) ? query.status : '', pageSize);
+const discrepancies = (fund, query, pageSize) => monthList(fund, query, 'different', pageSize);
 
 /** One member's record: every fund that takes contributions, month by month, the newest first. `m` is members.repo's. */
 async function ofMember(m) {

@@ -60,13 +60,15 @@ export async function mountDashboard(outlet, { info } = {}) {
     if (!d.figures) { nothing('layout-dashboard', 'Nothing for Your Role Yet', 'The figures of your own module appear here when it is built.'); return; }
     const f = d.figures;
     const allow = (screen, href) => (can(screen) ? `#${href}` : '');
+    // the figure opens the place where all of it can be found; when it is in several, the panel under it lists them
+    const one = f.waitingIn.length > 1 ? null : f.waitingIn[0] || { href: 'accounts/documents?status=waiting' };
     const tiles = [
       statTile({ money: true, label: 'Cash at Bank and Trustee', value: formatMoney(f.cash), icon: 'database', tone: 'brand', sub: `${d.fund}, to date`, href: allow('accounts.trial', 'accounts/trial-balance') }),
       f.contributions !== null
         ? statTile({ money: true, label: 'Members’ Contributions', value: formatMoney(f.contributions), icon: 'users', tone: 'secondary', sub: 'Held for members' })
         : f.loans === null ? null : statTile({ money: true, label: 'Loans to Members', value: formatMoney(f.loans), icon: 'users', tone: 'secondary', sub: 'Still to be repaid' }),
       f.surplus === null ? null : statTile({ money: true, label: 'Surplus This Year', value: formatMoney(f.surplus), icon: 'sliders-horizontal', tone: 'primary', sub: `Income less expenses, ${d.year}`, href: allow('accounts.yearend', 'accounts/year-end') }),
-      statTile({ money: true, label: 'Waiting for Approval', value: String(f.waitingCount), icon: 'shield-check', tone: 'destructive', sub: 'Needs a second person', href: '#accounts/documents?status=waiting' }),
+      statTile({ money: true, label: 'Waiting for Approval', value: String(f.waitingCount), icon: 'shield-check', tone: 'destructive', sub: one ? 'Needs a second person' : 'Needs a second person, listed below', href: one ? `#${one.href}` : '' }),
     ].filter(Boolean);
     const head = [pageHeader({ title, subtitle: `${d.fund} · open month ${d.month}` }), tileRow(tiles)];
     if (!f.hasBooks && !f.openingLoaded) {
@@ -87,22 +89,22 @@ export async function mountDashboard(outlet, { info } = {}) {
     ];
     const row = (inner, { documentId, href }) => (href ? h('a', { href: `#${href}`, className: ROW }, inner) : h('button', { type: 'button', className: ROW, onClick: () => openDocument(documentId, { onChange: load }) }, inner));
     const me = (getUser() || {}).username;
-    const panel = (heading, body, link) => card({ title: heading, padded: false, body, actions: link ? button({ label: link[0], variant: 'ghost', href: link[1] }) : null });
+    const panel = (heading, body, links = []) => card({ title: heading, padded: false, body, actions: links.length ? links.map(([label, href]) => button({ label, variant: 'ghost', href })) : null });
 
     const waiting = panel('Waiting for Approval', f.waiting.length
       ? f.waiting.map((w) => row([
         avatar({ name: w.by ? w.by.name : '', initials: w.by ? w.by.initials : '', src: w.by ? w.by.photo : null, size: 'xs', className: 'shadow-none ring-0' }),
         ...words(w.title, `${w.text} · entered by ${w.by && w.by.username === me ? 'you' : w.by ? w.by.name : 'someone'}`, w.amount),
       ], w))
-      : emptyState({ icon: 'circle-check', title: 'Nothing Is Waiting' }), f.waitingCount > f.waiting.length ? ['All', '#accounts/documents?status=waiting'] : null);
+      : emptyState({ icon: 'circle-check', title: 'Nothing Is Waiting' }), f.waitingCount > f.waiting.length ? f.waitingIn.map((p) => [one ? 'All' : p.name, `#${p.href}`]) : []);
     const monthEnd = f.monthEnd ? panel(`Month End Processing, ${d.month}`, h('div', { className: 'p-4 text-sm' }, [
       h('p', { text: f.monthEnd.blocking ? `${plural(f.monthEnd.blocking, 'check still stops', 'checks still stop')} the month from being closed.` : 'Nothing here stops the month from being closed. Month End Processing works out its balances again.' }),
       h('ul', { className: 'mt-2 space-y-1.5' }, f.monthEnd.checks.map((c) => h('li', { className: 'flex items-start gap-2' }, [icon('circle-alert', 'icon mt-0.5 flex-none text-warning'), h('span', { text: c })]))),
       nightly(f.monthEnd.lastCheck),
-    ]), ['Open', '#accounts/month-end']) : null;
+    ]), [['Open', '#accounts/month-end']]) : null;
     const latest = panel('Latest Postings', f.latest.length
       ? f.latest.map((p) => row(words(`${p.number} · ${p.narration}`, `${formatDisplayDate(p.date)} · ${p.kindLabel}`, p.amount), { documentId: p.id }))
-      : emptyState({ icon: 'file-text', title: 'Nothing Is Posted Yet' }), ['All Documents', '#accounts/documents']);
+      : emptyState({ icon: 'file-text', title: 'Nothing Is Posted Yet' }), [['All Documents', '#accounts/documents']]);
     outlet.replaceChildren(...head, h('div', { className: 'grid grid-cols-2 items-start gap-4 phone:grid-cols-1' }, [h('div', { className: 'min-w-0 space-y-4' }, [waiting, monthEnd]), h('div', { className: 'min-w-0 space-y-4' }, [due, latest])]));
   }
 }

@@ -107,7 +107,7 @@ const texts = async (locator) => (await locator.allTextContents()).map((t) => t.
 
 // ---- the menu -----------------------------------------------------------------------------------------------
 
-const RAIL = ['Overview', 'Dashboard', 'Accounting', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Benefits', 'Investment Register', 'Period and Reports', 'Period Processing', 'Reports', 'Administration', 'Static Table', 'System Administration'];
+const RAIL = ['Overview', 'Dashboard', 'Accounting', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Benefits', 'Investment Register', 'School', 'School', 'Period and Reports', 'Period Processing', 'Reports', 'Administration', 'Static Table', 'System Administration'];
 const DOCUMENT_TABS = ['Document Enquiry', 'Chart of Account', 'Account History', 'Trial Balance', 'Fund Type'];
 const PERSONNEL_TABS = ['Personnel', 'Refresh From Payroll'];
 const CONTRIBUTION_TABS = ['Contribution Generated', 'Discrepancy', 'Pay Per-Rank'];
@@ -157,7 +157,7 @@ async function menu() {
   await phone.page.locator('#bottom-bar button').last().click();
   const sheet = phone.page.locator('#overlay-root [role="dialog"]');
   await sheet.waitFor();
-  same(await texts(sheet.locator('a')), ['Home', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Investment Register', 'Period Processing', 'Reports', 'Static Table', 'System Administration'], 'menu, 390 px: More lists the modules in the menu’s order');
+  same(await texts(sheet.locator('a')), ['Home', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Investment Register', 'School', 'Period Processing', 'Reports', 'Static Table', 'System Administration'], 'menu, 390 px: More lists the modules in the menu’s order');
   await shot(phone, 'menu-more');
   await phone.done('menu, 390 px');
 

@@ -11,7 +11,8 @@
  *   --jobs <n>      pictures taken at the same time (default 4)       --url <address>   the running app (default http://localhost:3000)
  *
  * Needs the app running on a fresh database with the demo seed and the demo books (npm run migrate:fresh, npm run
- * demo:books, npm run demo:members, npm run demo:investments, npm start) and the
+ * demo:books, npm run demo:members, npm run demo:investments,
+ * npm run demo:school, npm start) and the
  * machine's Playwright (NODE_PATH=$(npm root -g) when it is installed globally); it installs nothing. It reads .env for
  * that database and its encryption key, and turns two-step sign-in on for the demo accounts with a secret of this run.
  *

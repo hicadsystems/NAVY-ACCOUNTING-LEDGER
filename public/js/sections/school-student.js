@@ -1,0 +1,123 @@
+/*
+ * One student (#school/students/<id>): the details, the parent or guardian, and the history of every change. The payments
+ * and the claim join it here later.
+ */
+import { api } from '../core/api.js';
+import { can } from '../core/access.js';
+import { formatDisplayDate } from '../core/dates.js';
+import { icon } from '../core/icons.js';
+import { fill, h } from '../ui/html.js';
+import { button } from '../ui/button.js';
+import { byline } from '../ui/byline.js';
+import { card } from '../ui/card.js';
+import { facts } from '../ui/facts.js';
+import { openDialog } from '../ui/dialog.js';
+import { inPageTabs } from '../ui/tabs.js';
+import { toast } from '../ui/toast.js';
+import { lineTable, note } from './accounts-common.js';
+import { date, loadOptions, read, readDate, select, send, statusPill, text } from './school-common.js';
+import { face, memberLink } from './members-common.js';
+import { linkDialog } from './school-people.js';
+import { studentForm } from './school-student-form.js';
+
+export async function mountStudent(outlet, { params }) {
+  const options = await loadOptions();
+  let tab = 'details';
+  let s;
+  await load();
+
+  async function load() {
+    s = (await api.get(`/api/school/students/${encodeURIComponent(params.id)}`)).data;
+    const may = can('school.students', 'edit');
+    const body = h('div', { dataset: { studentTab: '' } });
+    const tabs = inPageTabs({ tabs: [{ key: 'details', label: 'Details' }, { key: 'history', label: 'History' }], active: tab, onChange: (key) => { tab = key; show(); } });
+    const show = () => body.replaceChildren(tab === 'history' ? history() : details(may));
+    fill(outlet, [
+      h('a', { href: '#school/students', className: 'mb-2 inline-flex items-center gap-1 text-sm font-medium text-secondary hover:underline phone:hidden' }, [icon('arrow-left'), 'Student Records']),
+      h('div', { className: 'mb-4 flex flex-wrap items-center gap-4 phone:gap-3' }, [
+        face(s.name, 'xl'),
+        h('div', { className: 'min-w-0 flex-1' }, [h('h1', { className: 'break-words text-2xl font-semibold tracking-tight phone:text-xl', text: s.name }), h('p', { className: 'text-sm text-muted-foreground', text: `${s.regNumber} · ${s.class} · ${s.school}` }), h('div', { className: 'mt-1' }, statusPill(s))]),
+        may ? h('div', { className: 'flex flex-wrap gap-2 phone:w-full' }, [
+          s.status === 'left' ? null : button({ label: 'Edit', icon: 'pencil', variant: 'primary', onClick: async () => { if (await studentForm(options, { student: s })) load(); } }),
+          button({ label: 'Change Status', icon: 'refresh-cw', onClick: changeStatus }),
+        ]) : null,
+      ]),
+      tabs.el, body,
+    ]);
+    show();
+  }
+
+  function details(may) {
+    const p = s.parent;
+    const g = s.guardian;
+    const link = async () => { if (await linkDialog(options, s)) load(); };
+    return h('div', { className: 'space-y-4' }, [
+      !p && s.status !== 'left' ? h('div', { className: 'flex flex-wrap items-center gap-3' }, [
+        h('div', { className: 'min-w-0 flex-1' }, note(s.oldParentName ? `The old record holds the parent’s name only: ${s.oldParentName}.` : 'No parent is linked to this student.')),
+        may ? button({ label: 'Link the Parent', icon: 'users', variant: 'primary', onClick: link }) : null,
+      ]) : null,
+      h('div', { className: 'grid grid-cols-2 items-start gap-4 phone:grid-cols-1' }, [
+        card({ title: 'Student', body: facts([
+          ['Registration Number', s.regNumber], ['Surname', s.surname], ['First Name', s.firstName], ['Middle Name', s.middleName], ['Parental Status', s.parentStatusLabel], ['Date of Birth', formatDisplayDate(s.birthDate)], ['Age', s.age === null ? '' : String(s.age)], ['Sex', s.genderLabel],
+          ['Email', s.email], ['Phone Number', s.phone], ['Class', s.class], ['School', s.school], ['Class Category', s.classCategory], ['Day or Boarding', s.boardingLabel], ['Status', s.statusLabel], ['Enrolment Date', formatDisplayDate(s.enrolledOn)],
+          ...(s.status === 'left' ? [['Exit Date', formatDisplayDate(s.leftOn)], ['Exit Reason', s.leftReason]] : []),
+        ]) }),
+        h('div', { className: 'min-w-0 space-y-4' }, [
+          card({ title: 'Parent', body: p ? h('div', { className: 'space-y-3' }, [
+            facts(p.kind === 'member'
+              ? [['Name', memberLink(p.id, p.name)], ['Is', 'A member'], ['Parent Status', s.parentStatusLabel], ['Service No', p.serviceNumber], ['Rank', p.rank], ['Phone', p.phone], ['Email', p.email]]
+              : [['Name', p.name], ['Is', 'A civilian'], ['Relationship', p.relationship], ['Parent Status', s.parentStatusLabel], ['Phone', p.phone], ['Email', p.email], ['Address', p.address]]),
+            p.kind === 'member' ? note('The parent’s details come from payroll and cannot be changed here.', 'quiet') : null,
+          ]) : h('p', { className: 'text-sm text-muted-foreground', text: 'No parent is linked.' }) }),
+          p ? null : card({ title: 'Guardian', body: g ? facts([['Name', g.name], ['Relationship', g.relationship], ['Phone', g.phone], ['Email', g.email], ['Address', g.address]]) : h('p', { className: 'text-sm text-muted-foreground', text: 'No guardian is recorded.' }) }),
+        ]),
+      ]),
+    ]);
+  }
+
+  const history = () => lineTable({
+    columns: [{ label: 'Date', render: (e) => formatDisplayDate(e.on) }, { label: 'What', render: (e) => h('span', { className: 'whitespace-pre-line', text: e.what.split('; ').join('\n') }) }, { label: 'Reason', render: (e) => e.reason || 'N/A' }, { label: 'By', render: (e) => (e.by ? byline(e.by) : 'N/A') }],
+    rows: s.history, phone: (e) => ({ title: e.what, subtitle: [formatDisplayDate(e.on), e.reason, e.by && e.by.name].filter(Boolean).join(' · ') }),
+  });
+
+  function changeStatus() {
+    const leaving = s.status !== 'left';
+    const form = h('form', { className: 'space-y-4', novalidate: true, autocomplete: 'off' }, [
+      h('p', { className: 'text-sm' }, [`${s.name} is `, h('b', { text: s.statusLabel }), ' and becomes ', h('b', { text: leaving ? 'Inactive' : 'Active' }), '.']),
+      date(leaving ? 'Exit Date *' : 'Date Taken Back *', 'on', options.today),
+      leaving ? select('Exit Reason *', 'reason', options.exitReasons, '') : text('Reason *', 'reason', '', { maxlength: 255 }),
+      h('p', { className: 'text-xs text-muted-foreground', text: 'A student is put on claim only by an approved claim, never here.' }),
+    ]);
+    const dlg = openDialog({ title: leaving ? 'Student Has Left' : 'Take the Student Back', body: form });
+    const go = button({ label: 'Change Status', icon: 'check', variant: 'primary', onClick: run });
+    dlg.setFooter([button({ label: 'Cancel', onClick: () => dlg.close() }), go]);
+    form.addEventListener('submit', (e) => { e.preventDefault(); run(); });
+    async function run() {
+      const done = await send(form, go, () => api.post(`/api/school/students/${s.id}/status`, { version: s.version, to: leaving ? 'left' : 'back', on: readDate(form, 'on'), reason: read(form, 'reason') }));
+      if (!done) return;
+      dlg.close();
+      toast('Status changed and kept in the history.');
+      await load();
+    }
+  }
+}
+
+/** The member's own page, Children in School: the students who are the member's children, and payroll's who are not here. */
+export async function drawMemberSchool(box, m) {
+  const f = (await api.get(`/api/school/members/${m.id}/children`)).data;
+  const mayAdd = can('school.students', 'add');
+  const add = async () => { if (await studentForm(await loadOptions(), { memberId: m.id })) await drawMemberSchool(box, m); };
+  const open = (s) => h('a', { href: `#school/students/${s.id}`, className: 'font-medium text-secondary hover:underline', text: s.name });
+  const left = f.children.filter((c) => !c.studentId);
+  box.replaceChildren(h('div', { className: 'space-y-4' }, [
+    mayAdd ? h('div', { className: 'flex justify-end' }, button({ label: 'New Student', icon: 'plus', variant: 'primary', onClick: add })) : null,
+    card({ title: 'Children in the School', body: lineTable({
+      columns: [{ label: 'Child', render: open }, { label: 'Registration Number', render: (s) => s.regNumber }, { label: 'Class', render: (s) => s.class }, { label: 'School', render: (s) => s.school }, { label: 'Status', render: statusPill }],
+      rows: f.students, none: 'No child of this member is in the school.', phone: (s) => ({ title: open(s), subtitle: `${s.regNumber} · ${s.class} · ${s.school}`, action: statusPill(s) }),
+    }) }),
+    card({ title: 'Payroll’s Children Not in School', body: lineTable({
+      columns: [{ label: 'Child', render: (c) => [c.lastName, c.firstName].filter(Boolean).join(' ') || 'Name not sent by payroll' }, { label: 'Date of Birth', render: (c) => formatDisplayDate(c.birthDate) || 'N/A' }],
+      rows: left, none: 'Payroll has no other child of this member.', phone: (c) => ({ title: [c.lastName, c.firstName].filter(Boolean).join(' ') || 'Name not sent by payroll', subtitle: `Born ${formatDisplayDate(c.birthDate) || 'N/A'}` }),
+    }) }),
+  ]));
+}

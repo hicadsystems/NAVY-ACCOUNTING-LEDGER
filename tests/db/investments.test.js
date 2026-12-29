@@ -460,9 +460,19 @@ test('the list, its figures, its filters, the printout and the Excel file are of
   const dash = ok(await ada.get('/api/dashboard'));
   assert.deepEqual([dash.investments.total, dash.investments.rows.map((r) => r.voucher)], [2, ['MM-7', 'MM-8']]);
   assert.ok(dash.figures.waiting.some((x) => x.href === `investments/${(o.waiting[0]).id}`));
+  // where the figure Waiting for Approval opens: the register, until a document waits beside it; then both are named
+  const register = { name: 'Investments', href: 'investments?tab=waiting', count: 2 };
+  assert.deepEqual([dash.figures.waitingCount, dash.figures.waitingIn], [2, [register]]);
+  const journal = ok(await ada.post('/api/documents', { kind: 'journal', date: today, reference: 'J-1', narration: 'Beside the register', requestKey: 'investments-dashboard-1', send: true,
+    lines: [{ accountId: w.acc.income, debit: '1.00', credit: '0.00' }, { accountId: w.acc.surplus, debit: '0.00', credit: '1.00' }] }), 201);
+  const papers = { name: 'Documents', href: 'accounts/documents?status=waiting', count: 1 };
+  const both = ok(await ada.get('/api/dashboard')).figures;
+  assert.deepEqual([both.waitingCount, both.waitingIn], [3, [papers, register]]);
   const eve = await app.person({ username: 'eve', fund: w.funds.a, may: EVERY.filter((p) => !p.startsWith('investments.')) });
   const hers = ok(await eve.get('/api/dashboard'));
   assert.ok(!hers.investments && !hers.figures.waiting.some((x) => /^investments/.test(x.href || '')));
+  assert.deepEqual(hers.figures.waitingIn, [papers]); // and whoever may not see the register is sent to the documents
+  ok(await ben.post(`/api/documents/${journal.id}/reject`, { version: journal.version, reason: 'Only to see it wait' }));
   today = '2027-07-28';
   ref.due = due;
 });

@@ -459,6 +459,20 @@ async function people() {
   await go(auditor, 'dashboard');
   await main(page).locator('[data-due-soon] a', { hasText: 'MM-2512' }).waitFor();
   check(true, 'people: the Dashboard names what falls due');
+  // the figure Waiting for Approval opens the one place that has all of it, and no list when there are two
+  const DOCS = { name: 'Documents', href: 'accounts/documents?status=waiting', count: 1 };
+  const REGISTER = { name: 'Investments', href: 'investments?tab=waiting', count: 2 };
+  for (const [places, opens] of [[[DOCS, REGISTER], null], [[DOCS], '#accounts/documents?status=waiting'], [[REGISTER], '#investments?tab=waiting']]) {
+    const answer = async (route) => { const r = await route.fetch(); const b = await r.json(); b.data.figures.waitingIn = places; await route.fulfill({ response: r, json: b }); };
+    await page.route('**/api/dashboard', answer);
+    await go(auditor, 'investments');
+    await go(auditor, 'dashboard');
+    same(await main(page).locator('a').filter({ hasText: 'Needs a second person' }).evaluateAll((all) => all.map((a) => a.getAttribute('href')).join()), opens || '', `people: with ${places.map((p) => p.name).join(' and ')} waiting, the figure opens ${opens || 'nothing, and the list under it has them'}`);
+    await page.unroute('**/api/dashboard', answer);
+  }
+  await main(page).locator('a').filter({ hasText: 'Needs a second person' }).click();
+  await main(page).getByRole('tab', { name: 'Waiting for Approval', selected: true }).waitFor();
+  check(true, 'people: and the register opens on Waiting for Approval');
   await go(auditor, 'reports');
   await main(page).getByRole('link', { name: /Stock List/ }).first().waitFor();
   check(await main(page).getByRole('link', { name: /Investment Register/ }).count() > 0, 'people: both are in the list of Reports');

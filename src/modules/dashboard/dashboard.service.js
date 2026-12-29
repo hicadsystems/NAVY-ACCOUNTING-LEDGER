@@ -35,17 +35,22 @@ async function figures(fund, user) {
   const items = (await documents.waiting(fund.id, WAITING_SHOWN)).map((d) => ({
     title: `${KINDS[d.kind]} ${d.number}`, text: d.narration, amount: d.total_debit, by: person(d, 'entered_user'), documentId: d.id,
   }));
-  let waitingCount = await documents.count(fund.id, { status: 'waiting' });
+  // where what waits can be found, each with how many: the figure opens the place when there is one
+  const places = [{ name: 'Documents', href: 'accounts/documents?status=waiting', count: await documents.count(fund.id, { status: 'waiting' }) }];
   const request = can(user, 'accounts.monthend', 'view') ? await periodsRepo.waitingRequest(fund.id) : null;
-  if (request) items.push({ title: 'Month End Processing', text: `Close ${periods.label(request.period)}`, by: person(request, 'requested'), href: 'accounts/month-end' });
+  if (request) {
+    items.push({ title: 'Month End Processing', text: `Close ${periods.label(request.period)}`, by: person(request, 'requested'), href: 'accounts/month-end' });
+    places.push({ name: 'Month End Processing', href: 'accounts/month-end', count: 1 });
+  }
   const opening = await openingRepo.live(fund.id);
-  const openingWaits = opening && opening.status === 'waiting' && can(user, 'accounts.opening', 'view');
-  if (openingWaits) items.push({ title: 'Open Balance', text: opening.file_name, by: person(opening, 'entered'), href: 'accounts/opening' });
+  if (opening && opening.status === 'waiting' && can(user, 'accounts.opening', 'view')) {
+    items.push({ title: 'Open Balance', text: opening.file_name, by: person(opening, 'entered'), href: 'accounts/opening' });
+    places.push({ name: 'Open Balance', href: 'accounts/opening', count: 1 });
+  }
   if (can(user, INVESTMENTS, 'view')) {
     items.push(...(await investments.waiting([fund.id], user, WAITING_SHOWN)).map((i) => ({ title: `${i.reversal ? `Reversal: ${i.event}` : i.event} ${i.voucher}`, text: i.name, amount: i.amount, by: i.by, href: `investments/${i.id}` })));
-    waitingCount += await investmentsWaiting([fund.id]);
+    places.push({ name: 'Investments', href: 'investments?tab=waiting', count: await investmentsWaiting([fund.id]) });
   }
-  waitingCount += (request ? 1 : 0) + (openingWaits ? 1 : 0);
 
   let monthEnd = null;
   if (can(user, 'accounts.monthend', 'view')) {
@@ -63,7 +68,8 @@ async function figures(fund, user) {
     contributions: f.contribution_main_id ? money.toDecimal(-under(f.contribution_main_id)) : null, // owed to members: a credit
     loans: reports && f.loan_main_id ? money.toDecimal(under(f.loan_main_id)) : null,
     surplus,
-    waitingCount,
+    waitingCount: places.reduce((n, p) => n + p.count, 0),
+    waitingIn: places.filter((p) => p.count > 0),
     waiting: items,
     monthEnd,
     latest: (await documents.latestPosted(fund.id, LATEST)).map((d) => ({ id: d.id, number: d.number, kindLabel: KINDS[d.kind], date: d.document_date, narration: d.narration, amount: d.total_debit })),

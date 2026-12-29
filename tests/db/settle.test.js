@@ -211,6 +211,6 @@ test('every table that points at a member is one the joining knows', async () =>
     'accounts.member_id', 'beneficiary_sets.member_id', 'contribution_receipts.member_id', 'member_family.member_id', 'member_numbers.member_id',
     'member_ranks.member_id', // the older record's own, with today's rank added
     'member_refresh_changes.member_id', // history: what a refresh said of each number then
-    'member_settlements.member_id', 'member_settlements.other_id', 'member_settlements.suggested_id', 'members.joined_into_id', 'payroll_lines.member_id', 'payroll_posted.member_id', 'users.member_id',
+    'member_settlements.member_id', 'member_settlements.other_id', 'member_settlements.suggested_id', 'members.joined_into_id', 'payroll_lines.member_id', 'payroll_posted.member_id', 'school_students.member_id', 'users.member_id',
   ], 'a new table points at members: handle it in members.settle.js join(), then add it here');
 });

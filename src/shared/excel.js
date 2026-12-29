@@ -15,7 +15,8 @@
  * date columns have it always: an amount keeps its kobo and 05/03/2027 stays the fifth of March.
  *
  * Amounts: hand them over as the strings the database gives ("1234.50"), in a column of kind money, never as
- * numbers. An uploaded cell is returned as a string; read an amount from it with money.parse, which refuses anything
+ * numbers. An export writes each as an Excel number, 1,234.50, so that a column can be added up there; one too long for Excel
+ * to hold to the kobo stays text (amountCell). An uploaded cell is returned as a string; read an amount from it with money.parse, which refuses anything
  * with more than two decimals instead of rounding it.
  */
 const ExcelJS = require('exceljs');
@@ -59,7 +60,8 @@ function newWorkbook() {
 function widthOf(column, rows = []) {
   let most = Math.max(column.width || 0, String(column.header).length + 5);
   for (const row of rows) {
-    const n = String(row[column.key] ?? '').length + 2;
+    const { length } = String(row[column.key] ?? '');
+    const n = length + 2 + (column.kind === 'money' ? Math.ceil(length / 3) : 0); // room for the commas, or Excel shows ####
     if (n > most) most = n;
   }
   return Math.min(most, Math.max(WIDEST, column.width || 0));
@@ -69,6 +71,14 @@ const styleOf = (c) => ({
   ...(isText(c) ? { numFmt: '@' } : {}),
   alignment: isRight(c) ? { horizontal: 'right', vertical: 'top', indent: 1 } : { vertical: 'top' },
 });
+
+const AMOUNT = '#,##0.00';
+
+/** What an export's money cell holds: an Excel number when it is exact to the kobo (15 digits), else the text as given. */
+function amountCell(value) {
+  const text = String(value ?? '').replace(/(\.\d\d)0+$/, '$1'); // payroll's have four decimals
+  return /^-?\d+(\.\d{1,2})?$/.test(text) && text.replace(/\D/g, '').length <= 15 ? Number(text) : text;
+}
 
 function onPaper(sheet, headerRow) {
   sheet.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: `${headerRow}:${headerRow}` };
@@ -106,7 +116,7 @@ async function buildExportWorkbook(sheetName, { title, about = [], by, columns, 
   const wb = newWorkbook();
   const sheet = wb.addWorksheet(sheetName);
   const all = totals ? [...rows, { ...totals, part: 'total' }] : rows;
-  sheet.columns = columns.map((c) => ({ key: c.key, width: widthOf(c, all), style: styleOf(c) }));
+  sheet.columns = columns.map((c) => ({ key: c.key, width: widthOf(c, all), style: { ...styleOf(c), ...(c.kind === 'money' ? { numFmt: AMOUNT } : {}) } }));
 
   const line = (text, font) => {
     const row = sheet.addRow([text]);
@@ -129,6 +139,7 @@ async function buildExportWorkbook(sheetName, { title, about = [], by, columns, 
 
   all.forEach((data) => {
     const row = sheet.addRow(pick(columns, data));
+    columns.forEach((c, i) => { if (c.kind === 'money') row.getCell(i + 1).value = amountCell(data[c.key]); });
     if (!data.part) return;
     columns.forEach((c, i) => {
       const cell = row.getCell(i + 1);

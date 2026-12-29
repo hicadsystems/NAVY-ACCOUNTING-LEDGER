@@ -122,3 +122,8 @@ Speed, with the limits the scripts hold themselves to:
   so a printout written before this branch is merged needs that one line.
 - Templates and exports use `buildTemplateWorkbook` and `buildExportWorkbook` (`fbda3f6`).
 - The lines of `docs/PLAN.md` section 9 on WP4, WP10A and WP4B are the administrator's to change: A1 to A3, A8 and A9 are now confirmed.
+
+## Added by the administrator before the merge
+
+Exports write amounts as Excel numbers (`1,234.50`), not text, so that a column can be added up; one with a third decimal or more than 15
+digits stays text. Four tests expected text and were changed. The template and an export were opened in LibreOffice and look as meant.

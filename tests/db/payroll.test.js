@@ -426,8 +426,7 @@ test('on paper and in Excel, and the audit trail has every step', async () => {
     if (what === 'summary') {
       // the total under the lines is payroll's own total of the month
       const { body } = await ada.get(`/api/payroll/months/${id}`);
-      const plain = (v) => v.replace(/0+$/, '');
-      assert.equal(plain(cells.find((r) => r[0] === 'Total')[4]), plain(body.data.total));
+      assert.equal(Number(cells.find((r) => r[0] === 'Total')[4]), Number(body.data.total)); // text when it has a third decimal
     }
   }
   // the summary carries our own total of each code, and for IPPIS the schedule's total or that there is none

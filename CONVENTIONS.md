@@ -30,7 +30,7 @@ src/
                              settings/ (values the business may change), crypto/, mail/, jobs/, backup/,
                              printouts/ (Handlebars to PDF)
   templates/printouts/       the printout templates, partials, printout.css, helpers.js, fonts
-  modules/                   one folder each: access, audit, auth, dashboard, guide, lookups, settings, tables, users
+  modules/                   one folder each. payroll-source reads payroll; members, contributions; ledger, documents, chart ...
 public/
   index.html                 sign in and forgot password
   app.html                   the shell: rail, top bar, module tabs, phone header, page, bottom bar
@@ -119,6 +119,25 @@ await ledger.transaction(async (tx) => {
 - **The fund** of a request is `req.fund`, set by `requireFund` from the session. Never take a fund from the browser.
 - **Test it** with `tests/db/harness.js` (a database of its own) against figures worked out by hand, and end with
   `ledger.check()` finding no difference.
+
+## Members and payroll
+
+- **Payroll is the source.** The ledger keeps a read-only copy. No route changes a member, ever: a wrong name is put right in
+  payroll. Only `members.refresh.repo.js` writes `members`, `member_numbers`, `member_ranks` and `member_family` (a refresh, and
+  the approved settling of a number); `npm run check` and `members-guard.test.js` hold it.
+- **Payroll is read** through `src/modules/payroll-source/payroll.reader.js` alone, by the columns of `payroll.columns.js`. A new
+  column goes in that list and in `docs/runbooks/payroll-login.md` (the grants are printed again and run). Never `SELECT *`, never a sign-in column.
+- **A refresh is all or nothing**, one at a time, and the same payroll twice changes nothing. A column or table that did not come
+  changes nothing here. More than the set share gone or left stops it, and a person says whether to go on.
+- **A member's id never changes; the service number does.** Point at `members.id` with a declared foreign key, never at a number.
+  Match numbers with `src/shared/service-number.js` (`keyOf`: no spaces, `/`, `-`, `.` or `_`, capitals).
+- **A new table with a member in it** also goes into the joining of two records (`members.settle.js`); `settle.test.js` fails until
+  it does.
+- **Nobody approves about themselves.** A user account may belong to a member (`req.user.memberId`). An approval that touches a
+  member refuses that member's own account with 403 `OWN_RECORD`, on the server.
+- **A member's account** is written main account and service number (`2110-NN/1234`), worked out from the member, never stored.
+- **Contributions from payroll** are credited by `contributions.credits.js`, inside the posting's own transaction, with its source
+  key. What was due is worked out from the amounts by rank; the unconfirmed rules are together in `contributions.rules.js`.
 
 ## Backend layering
 
@@ -240,7 +259,7 @@ A new module folder is **money code** to `npm run check` until `scripts/check.js
 
 ## Static Tables
 
-One engine for Rank, States, Local Government and Relationship, driven by `src/modules/tables/tables.config.js`; the
+One engine for Rank, States, Local Government, Relationship and Bank, driven by `src/modules/tables/tables.config.js`; the
 privilege of each is `tables.<slug>`. A row nothing uses is deleted; a row in use is refused (409 `IN_USE`) and made
 Inactive instead. To add one: its `ref_` migration, an entry in `tables.config.js` and in `TABLES` of `nav.js`, its
 seed. A table holding money or a rate is a module's own screen, not a Static Table.
@@ -294,11 +313,11 @@ seed. A table holding money or a rate is a module's own screen, not a Static Tab
 ## Checks
 
 - `npm test`: unit tests (Node's runner, `tests/unit/`). `npm run test:db`: the engine and its routes against a real
-  MySQL, in databases of their own. `npm run test:speed`: the books with 200,000 lines. Every money rule has a test.
+  MySQL, in databases of their own. `npm run test:speed`: the books with 200,000 lines; `test:speed:members`: 30,000 members. Every money rule has a test.
 - `npm run ledger:check`: every balance worked out again from the journal; also every night.
 - `npm run check` (`scripts/check.js`) fails on a stored procedure, function, trigger or view; a generated column; `parseFloat`,
   `Number(` or `toFixed` in money code, or `decimalNumbers: true`; a hex or literal white colour in `public/`; an inline
-  handler or script; a ledger table named outside `src/modules/ledger`; the names of the system this app was made from; a secret in the lines a branch adds
+  handler or script; a ledger table named outside `src/modules/ledger`; the payroll connection, or a write to the members' tables, outside its one file; the names of the system this app was made from; a secret in the lines a branch adds
   (`scripts/checks/secrets.js`); and a commit message with a co-author or session line (`scripts/checks/commits.js`).
 - Walkthroughs in `tests/e2e/` drive the app in a browser (see each file's header). Each prints its time and fails
   over 5 minutes.

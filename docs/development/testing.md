@@ -5,6 +5,7 @@
 | `npm test` | Unit tests |
 | `npm run test:db` | The money rules and the accounting routes against a real MySQL |
 | `npm run test:speed` | How fast the accounting pages answer with 200,000 journal lines |
+| `npm run test:speed:members` | A refresh of 30,000 members, and how fast their pages answer |
 | `npm run ledger:check` | Every balance worked out again from the journal of the database in `.env` |
 | `npm run check` | The code rules a machine can hold the project to |
 | `npm run guide:check` | The User Guide's chapters and pictures |
@@ -36,10 +37,16 @@ database user must be allowed to create databases. The figures are worked out by
 - `backup.test.js`: a database with funds, months, requests, openings and postings backed up, restored and compared row
   for row, then `ledger:check` on the copy, for every pair of MySQL's and MariaDB's clients. It looks for them on the
   PATH; `TEST_MYSQL_BIN` and `TEST_MARIADB_BIN` name other folders. A client that is not found is skipped by name.
+- `members-refresh.test.js`: every case of the refresh, against a second database (a made-up payroll) read with the granted
+  login: `open('name', { payroll: true })` of the harness gives any test one.
+- `settle.test.js`, `beneficiaries.test.js`, `contributions.test.js`, `member-links.test.js`: settling a number, beneficiaries,
+  what was due against what came, and what hangs on a member elsewhere (users, opening balances, own-record refusals).
+- `members-guard.test.js`: every route of the app that is not a GET is called, and none changes a member.
 - `guards.test.js`: every route refuses without the privilege, for the wrong fund and for a locked session.
 
 `npm run test:speed` fills a database of its own with 100,000 entries, times every accounting page and fails when one
-takes over a second. `npm run test:speed -- --plans` also prints how MySQL answers each query.
+takes over a second. `npm run test:speed:members` does the same with 30,000 members (a refresh over a minute fails it).
+`npm run test:speed -- --plans` also prints how MySQL answers each query.
 
 ## `npm run check`
 
@@ -52,6 +59,7 @@ there is one. Comments are ignored by the code rules.
 | `generated` | As `sql` | A generated column, in its long or short form |
 | `money` | Money code | `parseFloat`, `Number(`, `toFixed` |
 | `ledger` | `src/` and `scripts/`, outside `src/modules/ledger` | A ledger table named: every module posts and reads through `ledger.api.js` |
+| `payroll` | `src/`, `scripts/` and `migrate.js` | The payroll connection opened anywhere but `payroll.db.js`; `SELECT *`, a sign-in column or a write in that module; the members' tables written anywhere but `members.refresh.repo.js` |
 | `money` | `src/` and `migrate.js` | `decimalNumbers: true` |
 | `colour` | `public/` (not `choices.js`, `output.css` or `icons.svg`) | A hex colour or white. The theme colour `meta` tags are exempt |
 | `inline` | Pages and templates, and JavaScript in `public/js/` and `src/` | An inline event handler, or a `<script>` without `src` |

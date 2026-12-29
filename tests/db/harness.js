@@ -10,12 +10,13 @@
  *   const w = await h.world();                         // people, a small chart and two funds
  *
  * With { payroll: true } a second database stands beside it, a made-up payroll read by a login that has only the named
- * columns (h.payroll.make(), h.payroll.query()), and the app is set to read it.
+ * columns (h.payroll.make(), h.payroll.query()), and the app is set to read it. With { reader } the app reads the payroll
+ * those settings name instead ({ host, port, database, user, password }: scripts/dev/payroll-rehearsal).
  */
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
 
-function open(name, { payroll = false } = {}) {
+function open(name, { payroll = false, reader = null } = {}) {
   const database = `${(process.env.DB_NAME || 'navy_ledger').slice(0, 30)}_test_${name}`;
   if (!/^[a-z0-9_]+$/i.test(database)) throw new Error('The database name has a character it may not have.');
   if (!['development', 'test'].includes(process.env.NODE_ENV)) throw new Error('These tests are for a development database: set NODE_ENV=development in .env.');
@@ -24,11 +25,12 @@ function open(name, { payroll = false } = {}) {
   const beside = payroll ? {
     database: `${database}_payroll_made_up`, user: `${database}_pay`.slice(-32), password: require('crypto').randomBytes(12).toString('hex'), // eslint-disable-line global-require
   } : null;
-  process.env.PAYROLL_DB_HOST = beside ? process.env.DB_HOST || '127.0.0.1' : '';
-  process.env.PAYROLL_DB_PORT = process.env.DB_PORT || '3306';
-  process.env.PAYROLL_DB_NAME = beside ? beside.database : '';
-  process.env.PAYROLL_DB_USER = beside ? beside.user : '';
-  process.env.PAYROLL_DB_PASSWORD = beside ? beside.password : '';
+  const from = reader || (beside ? { host: process.env.DB_HOST || '127.0.0.1', port: process.env.DB_PORT || '3306', ...beside } : { host: '', port: '3306', database: '', user: '', password: '' });
+  process.env.PAYROLL_DB_HOST = from.host;
+  process.env.PAYROLL_DB_PORT = String(from.port);
+  process.env.PAYROLL_DB_NAME = from.database;
+  process.env.PAYROLL_DB_USER = from.user;
+  process.env.PAYROLL_DB_PASSWORD = from.password;
   // eslint-disable-next-line global-require
   const mysql = require('mysql2/promise');
   // eslint-disable-next-line global-require

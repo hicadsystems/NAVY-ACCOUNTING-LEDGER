@@ -55,7 +55,13 @@ const closeAll = async (office) => { for (const c of CLASSES) await month.close(
 
 async function between(office) {
   const moved = await (await signIn(office, operator('1'), '1')).post('/payroll-change/payroll-class', { Empl_ID: number('3', 7), PayrollClass: '2' });
-  return { moved: moved.data };
+  const left = [];
+  for (const c of CLASSES) {
+    const id = number(c.code, 4);
+    await (await signIn(office, operator(c.code), c.code)).put(`/personnel/employees/${id.replace(/\//g, '_SLASH_')}`, { DateLeft: `${text(SECOND)}10`, exittype: 'RET' });
+    left.push(id);
+  }
+  return { moved: moved.data, left };
 }
 
 module.exports = { FIRST, SECOND, text, next, workAll, publishAll, closeAll, between, ippis };

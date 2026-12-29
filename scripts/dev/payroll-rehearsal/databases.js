@@ -6,7 +6,7 @@
  * lines get the name of the class database on the way to the mysql program, and nothing else is touched: the procedures
  * go on naming the central one.
  */
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const mysql = require('mysql2/promise');
@@ -52,7 +52,7 @@ async function drop(site) {
     throw new Error(`There is a payroll database on ${site.host}:${site.port} already that the rehearsal did not make. It was left alone.`);
   }
   for (const c of CLASSES) await conn.query(`DROP DATABASE IF EXISTS \`${c.database}\``);
-  await conn.query(`DROP USER IF EXISTS '${APP_USER}'@'%'`);
+  await conn.query(`DROP USER IF EXISTS '${APP_USER}'@'%', '${READER}'@'%'`);
   await conn.end();
 }
 
@@ -69,10 +69,44 @@ async function create(site) {
   await conn.end();
 }
 
+// the login the ledger reads the online payroll with: what npm run payroll:grants prints, run as the runbook says
+const READER = 'rehearsal_ledger_reader';
+async function reader(site) {
+  const host = '127.0.0.1';
+  const others = CLASSES.map((c) => c.database).filter((d) => d !== CENTRAL).join(',');
+  const printed = execFileSync(process.execPath, [path.join(__dirname, '..', '..', 'payroll-grants.js'), '--database', CENTRAL, '--classes', others, '--user', READER, '--host', '%'], { encoding: 'utf8' });
+  const conn = await connect(site);
+  await conn.query(`DROP USER IF EXISTS '${READER}'@'%'`);
+  const refused = [];
+  let given = 0;
+  for (const line of printed.replace('<a long random password>', secrets().reader).split('\n').filter((l) => /^(CREATE|GRANT|SHOW) /.test(l))) {
+    try {
+      await conn.query(line);
+      if (line.startsWith('GRANT')) given += 1;
+    } catch (err) {
+      if (!['ER_BAD_FIELD_ERROR', 'ER_NO_SUCH_TABLE'].includes(err.code)) throw err; // those two are expected, says the runbook
+      refused.push(`${err.code} ${/ON `(.*?)`\.`(.*?)`/.exec(line).slice(1).join('.')} ${/\(`(.*?)`\)/.exec(line)[1]}`);
+    }
+  }
+  await conn.end();
+  return { given, refused, settings: { host, port: site.port, database: CENTRAL, user: READER, password: secrets().reader } };
+}
+
+/** The four questions of the runbook, asked as the ledger's login: what payroll's server answers each. */
+async function proofs(settings) {
+  const conn = await mysql.createConnection({ ...settings, allowPublicKeyRetrieval: true }); // this machine
+  const out = [];
+  for (const sql of ['SELECT password FROM hr_employees LIMIT 1', 'SELECT * FROM hr_employees LIMIT 1', 'UPDATE hr_employees SET Surname = Surname LIMIT 1', 'DELETE FROM sync_publications LIMIT 1']) {
+    out.push([sql, await conn.query(sql).then(() => 'ALLOWED', (err) => err.code)]);
+  }
+  await conn.end();
+  return out;
+}
+
 async function insert(conn, table, rows) {
   if (!rows.length) return;
   const keys = Object.keys(rows[0]);
   await conn.query(`INSERT INTO ${table} (${keys.map((k) => `\`${k}\``).join(', ')}) VALUES ?`, [rows.map((r) => keys.map((k) => (r[k] === undefined ? null : r[k])))]);
 }
 
-module.exports = { APP_USER, connect, create, drop, insert };
+module.exports = { APP_USER, connect, create, drop, insert, reader, proofs };

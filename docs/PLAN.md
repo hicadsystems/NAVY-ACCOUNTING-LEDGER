@@ -214,3 +214,5 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 28/12/2026 | The school's pages are lines of the side menu: Overview, Student Records (with Parent, Guardian, To Link), Payment Processing (with Defaulter for the Year), Student Claims, School Administration, School Reports. This replaces the line of tabs | owner |
 | 28/12/2026 | A page's own tabs bring the open one to the middle of a row that overflows, as the module's tabs do | owner |
 | 28/12/2026 | The joined demo is approved | owner |
+| 29/12/2026 | Who is in the Dependant Fund depends on what comes from payroll (Q16). Built as: each fund says who is due in it, every active member or only those payroll has sent a contribution for; the Dependant Fund is the second kind, and a member is due in it from the first month payroll sends one | owner; how it is built, administrator |
+| 29/12/2026 | A member's rank is payroll's `Title` (Q17) | owner |

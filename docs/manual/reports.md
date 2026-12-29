@@ -71,7 +71,7 @@ For the year to date, the surplus is the same as **Surplus / (Deficit) for the Y
 
 1. Choose the month and the fund as you want them on paper.
 2. Press **Print**. The paper has lines to sign: **Prepared By**, **Checked By** and **Approved By**.
-3. For a spreadsheet, press **Download Excel**. Amounts are written as text, so that no kobo is lost.
+3. For a spreadsheet, press **Download Excel**. The file says which fund and month it is, who made it and when. Amounts are written as text, so that no kobo is lost.
 
 A month that is still open can change until it is closed. Print the statement to be signed after [Month End Processing](#accounts/month-end).
 

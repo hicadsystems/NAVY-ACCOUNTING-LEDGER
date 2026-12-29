@@ -64,6 +64,15 @@ function parseIsoDate(input) {
   return { valid: true, value: normalised };
 }
 
+/** A date in an uploaded file: dd/mm/yyyy as a person types it, or yyyy-mm-dd when Excel had made it a date. The same answer. */
+function parseTypedDate(input) {
+  const typed = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(input ?? '').trim());
+  const read = parseIsoDate(typed ? `${typed[3]}-${typed[2].padStart(2, '0')}-${typed[1].padStart(2, '0')}` : input);
+  if (read.valid) return read;
+  return { valid: false, error: `"${String(input).trim()}" is not a date. Write it as dd/mm/yyyy, for example 05/03/2027.` };
+}
+
 module.exports = {
   parseIsoDate,
+  parseTypedDate,
 };

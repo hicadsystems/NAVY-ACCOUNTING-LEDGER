@@ -3,12 +3,15 @@
 /* The Payroll Posting Summary, the lines not posted and the discrepancies of a payroll month, on paper and in Excel. */
 const money = require('../../shared/money');
 const { renderPdf, today } = require('../../shared/printouts');
-const { buildListWorkbook } = require('../../shared/excel');
+const { buildExportWorkbook } = require('../../shared/excel');
 const { conflict } = require('../../shared/errors');
 const { SOURCES, total } = require('../payroll-source/payroll.rules');
 const periods = require('../../shared/period');
 const months = require('./payroll.months');
 const repo = require('./payroll.repo');
+
+// the heading of every Excel file of a month
+const aboutOf = (m, fund = null) => [...(fund ? [['Fund', fund]] : []), ['Source', SOURCES[m.source]], ['Class', m.class_name], ['Month', periods.label(m.period)], ['Package', m.package_id], ['Status', STATUS[m.status]]];
 
 // one printout at most: about 200 pages. Excel takes them all
 const MOST = 8000;
@@ -73,12 +76,15 @@ const kindOf = (rows) => (rows.every((r) => /\.\d{2}$/.test(r.amount)) ? 'money'
 const negative = (v) => (v.startsWith('-') ? v.slice(1) : `-${v}`);
 
 /** Every line of the month and where it stands, for Excel. */
-async function summaryExcel(rawId) {
+async function summaryExcel(rawId, user) {
   const { rows, month } = await months.lines(rawId, { list: 'all' }, ALL);
   const text = (key, header, width) => ({ key, header, width, text: true });
-  const buffer = await buildListWorkbook('Lines', [
-    text('number', 'Service Number', 18), text('name', 'Name', 32), text('code', 'Pay Code', 12), text('description', 'Description', 30), text('amount', 'Amount', 16), text('fund', 'Fund', 22), text('stands', 'State', 44),
-  ], rows.map((l) => ({ ...l, stands: l.state === 'matched' ? (l.posted ? 'Posted' : 'To be posted') : l.why })));
+  const buffer = await buildExportWorkbook('Lines', {
+    title: 'Payroll Lines', about: aboutOf(month, 'Every fund'), by: user.fullName,
+    columns: [text('number', 'Service Number', 18), text('name', 'Name', 32), text('code', 'Pay Code', 12), text('description', 'Description', 30), { key: 'amount', header: 'Amount (NGN)', width: 18, kind: 'money' }, text('fund', 'Fund', 22), text('stands', 'State', 30)],
+    rows: rows.map((l) => ({ ...l, stands: l.state === 'matched' ? (l.posted ? 'Posted' : 'To be posted') : l.why })),
+    totals: { number: 'Total', amount: total(rows.map((l) => l.amount)) },
+  });
   return { buffer, fileName: fileOf('lines', month, 'xlsx') };
 }
 
@@ -107,9 +113,16 @@ async function unmatched(rawId, user) {
   return { buffer, fileName: fileOf('unmatched', month, 'pdf') };
 }
 
-async function unmatchedExcel(rawId) {
+// the same columns as on paper
+const inExcel = (columns) => columns.map(([key, header, kind]) => (kind === 'money' ? { key, header: `${header} (NGN)`, width: 20, kind } : { key, header, width: 14, text: true }));
+
+async function unmatchedExcel(rawId, user) {
   const { rows, month } = await unmatchedRows(rawId, ALL);
-  return { buffer: await buildListWorkbook('Not matched', LEFT_COLUMNS.map(([key, header]) => ({ key, header, width: 24, text: true })), rows), fileName: fileOf('unmatched', month, 'xlsx') };
+  const buffer = await buildExportWorkbook('Not matched', {
+    title: 'Payroll Lines Not Matched', about: aboutOf(month), by: user.fullName, columns: inExcel(LEFT_COLUMNS), rows,
+    totals: rows.length ? { number: 'Total', amount: total(rows.map((r) => r.amount)) } : null, notes: rows.length ? [] : ['Every line is matched.'],
+  });
+  return { buffer, fileName: fileOf('unmatched', month, 'xlsx') };
 }
 
 // ---- short, over and missing ----
@@ -134,9 +147,13 @@ async function discrepancies(rawId, query, user) {
   return { buffer, fileName: fileOf('discrepancy', r.month, 'pdf') };
 }
 
-async function discrepanciesExcel(rawId, query) {
+async function discrepanciesExcel(rawId, query, user) {
   const r = await givenRows(rawId, query, ALL);
-  return { buffer: await buildListWorkbook('Discrepancies', GIVEN.map(([key, header]) => ({ key, header, width: 22, text: true })), r.rows), fileName: fileOf('discrepancy', r.month, 'xlsx') };
+  const buffer = await buildExportWorkbook('Discrepancies', {
+    title: 'Payroll Discrepancy Report', about: [...aboutOf(r.month, r.fund ? r.fund.name : 'No fund'), ['Members listed', String(r.total)]], by: user.fullName,
+    columns: inExcel(GIVEN), rows: r.rows, notes: r.rows.length ? [] : ['Nothing is different this month.'],
+  });
+  return { buffer, fileName: fileOf('discrepancy', r.month, 'xlsx') };
 }
 
 module.exports = { summary, summaryExcel, unmatched, unmatchedExcel, discrepancies, discrepanciesExcel };

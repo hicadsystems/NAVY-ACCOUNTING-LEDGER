@@ -11,6 +11,7 @@ process.env.TEST_POOL = '50';
 const h = require('./harness').open('documents');
 const { start, EVERY } = require('./api');
 const clock = require('../../src/shared/clock');
+const ExcelJS = require('exceljs');
 const excel = require('../../src/shared/excel');
 const openingService = require('../../src/modules/opening/opening.service');
 const ledger = require('../../src/modules/ledger/ledger.api');
@@ -229,6 +230,22 @@ test('opening balances: every mistake is listed, nothing is saved; then two peop
   const doc = ok(await bea.get(`/api/documents/${state.documentId}`));
   assert.deepEqual([doc.kind, doc.date, doc.status, doc.canReverse], ['opening', '2026-12-01', 'posted', false]);
   await clean();
+});
+
+test('the opening template offers the fund’s own accounts, and is read back once it is filled', async () => {
+  const bea = await ada.as(w.funds.b);
+  const file = await bea.get('/api/opening/template');
+  assert.equal(file.status, 200);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(file.body);
+  assert.deepEqual(wb.worksheets.map((x) => x.name), ['Open Balance', 'Guidance', 'Lists']);
+  const offered = wb.getWorksheet('Lists').getSheetValues().filter(Boolean).map((r) => r[1]);
+  // Beta's bank and trustee accounts, and not Alpha's
+  assert.deepEqual(['1010-0002', '1020-0002', '3010-0001', '1010-0001', '1020-0001'].map((c) => offered.includes(c)), [true, true, true, false, false]);
+  wb.worksheets[0].addRow(['1010-0002', '12.50', '']);
+  wb.worksheets[0].addRow(['3010-0001', '', '12.50']);
+  const read = ok(await bea.file('/api/opening/check', await wb.xlsx.writeBuffer()));
+  assert.deepEqual([read.ok, read.count, read.total], [true, 2, '12.50']);
 });
 
 test('month-end: what waits stops it, two people close it, the next month opens, and nothing is posted to it again', async () => {

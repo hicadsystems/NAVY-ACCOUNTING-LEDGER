@@ -8,7 +8,7 @@ const db = require('../../db');
 const { personColumns, personJoin } = require('../../shared/person');
 const { accountSql } = require('../ledger/ledger.api');
 
-const { CODE, NAME, JOIN, OF_FUND } = accountSql;
+const { CODE, NAME, ORDER, JOIN, OF_FUND } = accountSql;
 const CHUNK = 500;
 
 /** The file that waits or is loaded, or null. */
@@ -63,6 +63,15 @@ async function accountsByCode(fundId, codes, conn = null) {
   );
 }
 
+/** The ordinary accounts this fund may post to now, for the template's list: [{ code, name }]. */
+async function accountsToOffer(fundId, conn = null) {
+  return db.query(
+    `SELECT a.code, a.name FROM accounts a ${JOIN} WHERE a.member_id IS NULL AND a.is_active = 1 AND m.is_active = 1 AND ${OF_FUND} ORDER BY ${ORDER}`,
+    [fundId, fundId],
+    conn
+  );
+}
+
 /** The main accounts members' accounts hang on, in any fund: [{ fund_id, code, name, type }]. */
 async function controls(conn = null) {
   return db.query(
@@ -98,4 +107,4 @@ async function markRejected(id, by, reason, conn) {
   await db.query("UPDATE opening_balances SET status = 'rejected', live_fund_id = NULL, decided_by = ?, decided_at = NOW(), reason = ? WHERE id = ?", [by, reason, id], conn);
 }
 
-module.exports = { live, countWaiting, lockLive, lastRejected, countLines, lines, accountsByCode, controls, touchesMember, insert, insertLines, markLoaded, markRejected };
+module.exports = { live, countWaiting, lockLive, lastRejected, countLines, lines, accountsByCode, accountsToOffer, controls, touchesMember, insert, insertLines, markLoaded, markRejected };

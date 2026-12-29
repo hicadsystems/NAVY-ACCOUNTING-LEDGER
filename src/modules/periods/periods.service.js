@@ -6,7 +6,7 @@
  * one can be, and closing it opens the next. There is no way to open a closed month again, so a month that has not begun
  * is never closed; one that has begun and not ended can be, and the page says so.
  *
- * Working choice A4 (docs/legacy/differences.md 4.2): closing posts nothing, and every check below stops it. Payroll's
+ * Working choice A4 (docs/legacy/differences.md 4.2; the database script answers it): closing posts nothing, and every check below stops it. Payroll's
  * checks join them with the payroll package.
  */
 const audit = require('../../shared/audit');

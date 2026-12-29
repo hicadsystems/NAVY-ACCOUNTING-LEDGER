@@ -286,7 +286,7 @@ async function month() {
   await code.getByRole('button', { name: 'Match for Navy Payroll' }).click();
   code = dialog(page);
   await settle(code);
-  check((await code.locator('[name="goesTo"]').inputValue()) === 'contribution' && /Proposed because the code begins with PR/.test(await code.innerText()), 'codes: a PR code nobody has matched is proposed as a contribution, and the fund is left to choose');
+  check((await code.locator('input[name="goesTo"]').inputValue()) === 'contribution' && /Proposed because the code begins with PR/.test(await code.innerText()), 'codes: a PR code nobody has matched is proposed as a contribution, and the fund is left to choose');
   await press(code, 'Send for Approval');
   await code.locator('[data-field-error]:visible').first().waitFor();
   await choose(page, code, 'goesTo', 'A Contribution');

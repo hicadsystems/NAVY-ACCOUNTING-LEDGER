@@ -1,8 +1,9 @@
 'use strict';
 
 /*
- * The choices the statements are made by, each in one place (docs/legacy/differences.md, A6 to A9). The owner agreed to A7 to A9
- * on 29/12/2026 (docs/decisions/Answers.md). Of A6 the owner says there are more groupings than these: the old data will show them.
+ * The choices the statements are made by, each in one place (docs/legacy/differences.md, A6 to A9). The owner agreed to A8 and
+ * A9 on 29/12/2026 (docs/decisions/Answers.md). Of A6 the owner says there are more groupings than these: the old data will show
+ * them. A7 is the approved demo's, until the accounts office answers.
  */
 const money = require('../../shared/money');
 const auth = require('../auth/auth.service');

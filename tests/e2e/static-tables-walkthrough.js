@@ -727,7 +727,7 @@ async function auditRun(browser, db) {
 // The specification (PLAN 9c): each table's fields, lengths and rules, field by field
 // ---------------------------------------------------------------------------
 const SPEC = {
-  rank: { fields: { name: [150, true], code: [10, true], sort_order: [1, true] } },
+  rank: { fields: { name: [150, true], code: [10, true], sort_order: [1, true], amount_optional: [null, false] } },
   states: { fields: { name: [150, true], code: [5, true] } },
   'local-government': { fields: { name: [150, true], state_id: [null, true], code: [10, false] } },
   relationship: { fields: { name: [150, true], code: [5, false] } },

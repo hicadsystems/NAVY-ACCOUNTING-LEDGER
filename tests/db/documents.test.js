@@ -471,3 +471,17 @@ test('every voucher is headed by the Navy, the directorate and the fund, and is 
     assert.ok(!/Prepared By/.test(text));
   }
 });
+
+test('a receipt and a journal may go straight to a member’s account, and still need a second person', async () => {
+  const mine = (await ledger.transaction((tx) => ledger.openMemberAccount(tx, h.actorOf(ada.userId, 'ada'), { fundId: w.funds.a, memberId: 32, type: 'contribution' }))).accountId;
+  const found = ok(await ada.get('/api/documents/accounts')).rows;
+  assert.ok(found.some((a) => a.id === mine && !a.bank), 'the member’s account is not offered on the form');
+  const over = { date: '2027-02-01' };
+  const paid = await make(ada, '900.40', { ...over, kind: 'receipt', lines: lines('900.40', { debit: w.acc.bankA, credit: mine }) });
+  const moved = await make(ada, '100.15', { ...over, kind: 'journal', lines: lines('100.15', { debit: mine, credit: w.acc.charges }) });
+  for (const d of [paid, moved]) no(await ada.post(`/api/documents/${d.id}/approve`, at(d)), 403, 'SAME_PERSON');
+  assert.equal(await bal(mine), '0.00');
+  for (const d of [paid, moved]) assert.equal(ok(await ben.post(`/api/documents/${d.id}/approve`, at(d))).status, 'posted');
+  assert.equal(await bal(mine), '-800.25'); // 900.40 held for the member, less 100.15
+  await clean();
+});

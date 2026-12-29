@@ -181,11 +181,11 @@ do:
   - wait: text "Linked Records"
   - click: tab "Beneficiaries"
   - wait: button "Approve"
+  - scroll: button "Approve"
 crop: #app-main
 marks:
   1: button "Reject" | Send it back with a reason
   2: button "Approve" | The change is then in force
-  3: button "Earlier Lists" | Who was in force before
 sources:
   - public/js/sections/members-record.js
   - public/js/sections/members-beneficiaries.js

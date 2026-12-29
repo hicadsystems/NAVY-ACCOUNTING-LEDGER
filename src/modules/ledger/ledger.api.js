@@ -53,6 +53,9 @@
  *   trialBalance({ fundId, upTo, mode, mainId, page, pageSize })       mode 'main', 'all' or 'one'
  *   trialAgrees(fundId, upTo, conn)     balances(fundId, ids, conn)     mainBalances(fundId, conn)
  *   balancesByFund({ accountId | mainId }, conn)                       incomeAndExpenses(fundId, from, to, conn)
+ *   movementsByMain({ fundIds, ranges }, conn)                         debits less credits of several ranges of months at
+ *   movementsByAccount({ fundIds, mainIds, ranges }, conn)             once, for one fund or several: by main account; the
+ *   movementsByMember({ fundIds, mainId, ranges, page }, conn)         accounts under some; the members under one (the statements)
  *   openPeriod(fundId, conn)            standingKeys(keys, conn)   which of these source keys hold a posted entry
  *   latestEntries(fundId, limit, conn)  hasEntries(fundId, conn)       isPosted(accountId, conn)
  *   check({ fundId }, conn)             every difference between the journal and the balances (ledger.check.js)

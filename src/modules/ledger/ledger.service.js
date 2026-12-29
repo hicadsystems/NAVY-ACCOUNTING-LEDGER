@@ -495,10 +495,65 @@ async function incomeAndExpenses(fundId, from, to, conn = null) {
   };
 }
 
+// ---- the statements ----
+
+/*
+ * Movements over one or more ranges of months, for one fund or several added together: what the balance sheet and the
+ * surplus are made of. A range is { from, to } (both months; from null is from the beginning), or null for a time there
+ * is nothing to show for. Every row has nets: one per range, debits less credits as decimal text, and posted: whether
+ * anything was posted in it; a null range gives null for both. Read them inside one transaction, passed as conn.
+ */
+const BEGINNING = '100001';
+function readRanges(ranges) {
+  const asked = ranges.map((r) => (r ? { from: r.from ? periods.parse(r.from).code : BEGINNING, to: periods.parse(r.to).code } : null));
+  const shown = asked.filter(Boolean);
+  const at = asked.map((r) => (r ? shown.indexOf(r) : -1));
+  return {
+    shown,
+    nets: (row) => at.map((i) => (i < 0 ? null : row[`net${i}`])),
+    posted: (row) => at.map((i) => (i < 0 ? null : row[`posted${i}`] === 1)),
+  };
+}
+
+/** [{ mainId, nets, posted }], the main accounts anything was posted under. */
+async function movementsByMain({ fundIds, ranges }, conn) {
+  const r = readRanges(ranges);
+  if (!r.shown.length || !fundIds.length) return [];
+  return (await repo.movedByMain(fundIds, r.shown, conn)).map((row) => ({ mainId: row.main_id, nets: r.nets(row), posted: r.posted(row) }));
+}
+
+/**
+ * The accounts under these main accounts: [{ mainId, mainCode, mainName, accountId, fundId, code, name, accounts, live,
+ * nets, posted }]. The members' accounts of a main account are one row, with accountId and fundId null; accounts is how
+ * many there are and live how many are not at nil.
+ */
+async function movementsByAccount({ fundIds, mainIds, ranges }, conn) {
+  const r = readRanges(ranges);
+  if (!r.shown.length || !fundIds.length || !mainIds.length) return [];
+  return (await repo.movedByAccount(fundIds, mainIds, r.shown, conn)).map((row) => ({
+    mainId: row.main_id, mainCode: row.main_code, mainName: row.main_name, accountId: row.account_id, fundId: row.fund_id,
+    code: row.code, name: row.name, accounts: row.accounts, live: Number.parseInt(row.live, 10), nets: r.nets(row), posted: r.posted(row),
+  }));
+}
+
+/** The members behind such a row, a page at a time in the order of their numbers: { rows, nets, nil, page, ... }. */
+async function movementsByMember({ fundIds, mainId, ranges, page = 1, pageSize = 25 }, conn) {
+  const r = readRanges(ranges);
+  if (!r.shown.length || !fundIds.length) return { rows: [], nets: ranges.map(() => null), nil: 0, page: 1, pageSize, total: 0, totalPages: 1 };
+  const totals = await repo.movedMembersTotal(fundIds, mainId, r.shown, conn);
+  const total = Number.parseInt(totals.live, 10);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const at = Math.min(Math.max(1, page), totalPages);
+  const rows = (await repo.movedMembers(fundIds, mainId, r.shown, pageSize, (at - 1) * pageSize, conn))
+    .map((row) => ({ accountId: row.account_id, fundId: row.fund_id, code: row.code, name: row.name, nets: r.nets(row) }));
+  return { rows, nets: r.nets(totals), nil: totals.accounts - total, page: at, pageSize, total, totalPages };
+}
+
 module.exports = {
   transaction, post, reverse, nextNumber, holdOpenPeriod, openMemberAccount, openMemberAccounts, findMemberAccount,
   giveMemberAccounts, closeMemberAccount, standingKeys, openPeriod: repo.openPeriod, accountsOfMembers: repo.accountsOfMembers,
   balance, balances, mainBalances, balancesByFund, history, trialBalance, trialAgrees, incomeAndExpenses,
+  movementsByMain, movementsByAccount, movementsByMember,
   latestEntries: repo.latestEntries, hasEntries: repo.hasEntries, isPosted: repo.isPosted,
   TRIAL_MODES, ATTEMPTS,
 };

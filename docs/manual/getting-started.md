@@ -98,8 +98,8 @@ Every screen has the same parts, so once you know them you can find your way any
 
 ### On a desktop {#getting-started-layout-desktop-task}
 
-1. The sidebar is at the left. It lists the modules, such as **Dashboard** and **Static Tables**. Press a name to open it.
-2. The module tabs are under the top bar. Each tab is one page of the module. Press a tab to open that page.
+1. The sidebar is at the left. It lists the modules, such as **Dashboard**, **Document Processing** and **Static Table**. Press a name to open it. The line you are on is marked.
+2. The module tabs are under the top bar. Each tab is one page of the module. Press a tab to open that page. In a row too long for the screen, the open tab is moved to the middle.
 3. The search bar is at the top. It finds screens. See *Searching* below.
 4. The account button is at the bottom of the sidebar. It shows your user name and your role.
 5. Press the button at the top left, next to the search bar, to fold the sidebar to icons. Press it again to open it.
@@ -111,7 +111,7 @@ Every screen has the same parts, so once you know them you can find your way any
 
 1. The header is at the top. It shows the page title, a magnifier for search and your account.
 2. Under the header, a row of chips lists the pages of the module. Swipe the row to see more.
-3. The bar at the bottom has **Home**, **Accounts**, **Tables**, **Users** and **More**. You see only the items your role may open.
+3. The bar at the bottom has **Home**, then up to three modules you may open, such as **Documents** and **Tables**, then **More**.
 4. Press **More** to see every module you may use, as tiles. Press a tile to open that module.
 
 ![The layout on a phone](shot:getting-started-layout-phone)
@@ -134,12 +134,12 @@ If the page says **The Fund Has Changed**, you changed the fund in another tab. 
 
 ## Searching {#getting-started-search}
 
-The search finds any screen you may open, and this guide.
+The search finds any screen you may open, and this guide. It also knows the old system's names for its screens and jobs, and opens the right tab or form.
 
 ### Search for a screen {#getting-started-search-find}
 
 1. On a desktop, hold `Ctrl` and press `K`. On a phone, press the magnifier at the top.
-2. Type a few letters of the screen you want, for example `users`.
+2. Type a few letters of the screen or job you want, for example `users` or `payment capture`.
 3. Press the arrow keys to move down the list, then press `Enter`. You can also press a result.
 4. Press `Esc` to close the search without choosing.
 

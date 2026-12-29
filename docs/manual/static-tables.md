@@ -1,11 +1,11 @@
 ---
-title: Static Tables
+title: Static Table
 summary: Keep the lists that other screens pick from: ranks, states, local governments and relationships.
 order: 100
 module: tables
 ---
 
-Static Tables are the lists the other screens choose from. Each table has its own tab under **Static Tables**: **Rank**, **States**, **Local Government** and **Relationship**. Every tab works the same way. You may open only the tabs your role allows, and use only the buttons it allows.
+The **Static Table** pages hold the lists the other screens choose from. Each table has its own tab under **Static Table**: **Rank**, **States**, **Local Government** and **Relationship**. Every tab works the same way. You may open only the tabs your role allows, and use only the buttons it allows.
 
 ## How Every Table Works {#tables-engine needs="tables.states view"}
 
@@ -15,14 +15,14 @@ Each tab is a searchable list, 25 rows to a page. Press a row, or **Edit** at th
 
 ### Find a value {#tables-find-value}
 
-1. Open **Static Tables** in the sidebar and press the tab you need.
+1. Open **Static Table** in the sidebar and press the tab you need.
 2. Type words in the search box. The list narrows as you type.
 3. Press **Print List** to open the list as a PDF. It follows your search.
 
 ### Add a value {#tables-add-value needs="tables.states add"}
 
 1. Open the tab.
-2. Press the add button at the top right. It is named for the table, for example **Add State**.
+2. Press the add button at the top right. It is named for the table, for example **Add State**, or **Create Relationship**.
 3. Fill in the fields. A field that may stay empty says **(Optional)**.
 4. Choose the **Status**: **Active** or **Inactive**.
 5. Press **Save**.

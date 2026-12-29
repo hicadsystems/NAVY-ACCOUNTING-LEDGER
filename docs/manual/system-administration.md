@@ -23,7 +23,7 @@ The page lists the accounts with the user name, the name, the role and the statu
 2. Press **Add User**.
 3. Type the **Email** if you have it. It is optional. Forgot Password sends its code to this address.
 4. Type the **User Name**. It is what the person types to sign in: 3 to 50 letters, digits, dots, hyphens or underscores. It cannot be changed later.
-5. Type the **Full Name**.
+5. Type the **Full Name**. If the person is a member, choose them in **Personnel** instead: the name is then the member's.
 6. Choose the **Role**. The list has the roles you may give. Type the **Phone** if you have it.
 7. Press **Add User**.
 8. Read the one-time password. It is shown once. Give it to the person, then press **I Have Noted It**.
@@ -40,6 +40,18 @@ The person chooses their own password at the first sign-in, then sets up two-ste
 2. Press **Edit**.
 3. Change the email, the name, the **Role** or the phone.
 4. Press **Save**.
+
+### Link an account to a member {#admin-link-member needs="admin.users edit"}
+
+A member who also signs in here should have their account linked to their record. The account then takes the member's name and follows it when payroll changes it, and the system keeps the person from approving anything about their own record. Only an administrator links an account.
+
+1. Press the account, then **Edit**.
+2. Type the service number or name in **Personnel** and press the member.
+3. Press **Save**. To undo it later, press **Take Off** and then **Save**.
+
+A member has one account at most.
+
+### What you may not change {#admin-account-limits needs="admin.users edit"}
 
 You cannot change the role of your own account. The last active administrator cannot be moved to another role. Only an administrator may change an administrator's account, or give that role. An account whose role holds a privilege yours lacks cannot be changed by you either, its email address included: you see it without its buttons.
 

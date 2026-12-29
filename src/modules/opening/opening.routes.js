@@ -26,7 +26,7 @@ router.get('/', may('view'), asyncHandler(async (req, res) => { res.json({ data:
 router.get('/template', may('add'), asyncHandler(async (req, res) => sendExcel(res, await service.template(req.fund))));
 router.post('/check', may('add'), parseValidatedExcel, asyncHandler(async (req, res) => { res.json({ data: await service.check(req.fund, req.file) }); }));
 router.post('/', may('add'), parseValidatedExcel, asyncHandler(async (req, res) => { await service.send(req.fund, req.file, req.actor); res.status(201).json({ data: { sent: true } }); }));
-router.post('/approve', may('approve'), requireConfirmed(), asyncHandler(async (req, res) => { res.json({ data: await service.approve(req.fund, req.actor) }); }));
+router.post('/approve', may('approve'), requireConfirmed(), asyncHandler(async (req, res) => { res.json({ data: await service.approve(req.fund, req.user, req.actor) }); }));
 router.post('/reject', may('approve'), asyncHandler(async (req, res) => { await service.reject(req.fund, req.body, req.actor); res.json({ data: { rejected: true } }); }));
 
 module.exports = router;

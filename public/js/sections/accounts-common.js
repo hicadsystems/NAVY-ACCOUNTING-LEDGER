@@ -52,7 +52,7 @@ export const ownNote = (what) => note(`You entered ${what}, so another person mu
 // ---- a table that is not paged: on a phone each row is a card, so nothing scrolls sideways ----
 
 /**
- * columns [{ label, render(row), num }]; foot [node | text, ...] by column; phone(row) -> { title, subtitle, amounts: [[label, text]] }.
+ * columns [{ label, render(row), num }]; foot [node | text, ...] by column; phone(row) -> { title, subtitle, amounts: [[label, text]], action: node }.
  */
 export function lineTable({ columns, rows, phone, foot = null, none = 'No lines.' }) {
   const right = 'text-right tabular-nums whitespace-nowrap';
@@ -70,6 +70,7 @@ export function lineTable({ columns, rows, phone, foot = null, none = 'No lines.
         h('div', { className: 'break-words text-sm font-semibold' }, c.title),
         c.subtitle ? h('div', { className: 'break-words text-xs text-muted-foreground' }, c.subtitle) : null,
         h('dl', { className: 'mt-1.5 text-sm' }, (c.amounts || []).filter(([, v]) => v).map(([k, v]) => pair(k, v, 'text-muted-foreground'))),
+        c.action ? h('div', { className: 'mt-2 flex flex-wrap justify-end gap-2' }, c.action) : null,
       ]);
     }),
     rows.length ? null : h('div', { className: 'rounded-card border border-border/70 px-4 py-6 text-center text-sm text-muted-foreground', text: none }),

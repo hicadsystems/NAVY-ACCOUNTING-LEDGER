@@ -29,6 +29,8 @@ const LIMITED = { username: 'school', password: 'Ledger@123' };
 const TABLES = ['rank', 'states', 'local-government', 'relationship'];
 // the accounting screens and every action each has
 const ACCOUNTING = { 'accounts.funds': ['view', 'add', 'edit'], 'accounts.chart': ['view', 'add', 'edit', 'delete'], 'accounts.documents': ['view', 'add', 'edit', 'delete', 'approve'], 'accounts.history': ['view'], 'accounts.trial': ['view'], 'accounts.monthend': ['view', 'add', 'approve'], 'accounts.yearend': ['view', 'add', 'approve'], 'accounts.opening': ['view', 'add', 'approve'] };
+// the personnel and contribution screens, the same way
+const PERSONNEL = { 'members.register': ['view'], 'members.refresh': ['view', 'add', 'approve'], 'members.beneficiaries': ['view', 'add', 'edit', 'approve'], 'contributions.monthly': ['view'], 'contributions.rates': ['view', 'add', 'approve'] };
 const ADMIN_TABS = ['users', 'roles', 'password', 'audit', 'settings'];
 const NOT_ALLOWED = 'You Do Not Have Access to This Page';
 const LIMIT_SECONDS = 300;
@@ -131,7 +133,7 @@ async function adminDesktop(browser, theme) {
   await page.waitForSelector('text=Open Balance Is Not Loaded');
   check(page.url().endsWith('#dashboard'), 'lands on the dashboard');
   const railItems = await page.locator('#rail nav a').count();
-  check(railItems === 5, 'the rail shows all 5 modules', `${railItems}`);
+  check(railItems === 7, 'the rail shows all 7 modules', `${railItems}`);
   check(await page.evaluate(() => document.documentElement.getAttribute('data-theme') || 'light') === theme, `the page is drawn ${theme}`);
   await shot(page, `admin-dashboard-${theme}`);
 
@@ -140,7 +142,7 @@ async function adminDesktop(browser, theme) {
   check(await page.getByRole('button', { name: 'Add Rank' }).first().isVisible(), 'Add Rank shows on the list');
   check(await page.getByRole('button', { name: 'Print List' }).first().isVisible(), 'Print List shows on the list');
   const tabs = await page.locator('#module-tabs a').filter({ visible: true }).count();
-  check(tabs === 4, 'all four Static Table tabs show', `${tabs}`);
+  check(tabs === 5, 'all five Static Table tabs show', `${tabs}`);
 
   await page.goto(`${BASE}/app.html#admin/users`);
   await page.waitForSelector('#app-main table tbody tr');
@@ -253,18 +255,19 @@ async function adminDesktop(browser, theme) {
   const count = (privileges) => Object.values(privileges).reduce((n, a) => n + a.length, 0);
   check(count(admin.privileges) === total, 'the Administrator holds every privilege', `${count(admin.privileges)} of ${total}`);
   const flat = (privileges) => Object.entries(privileges).flatMap(([s, actions]) => actions.map((a) => `${s}:${a}`)).sort().join(' ');
-  const lookOnly = Object.fromEntries([['dashboard.home', ['view']], ...TABLES.map((t) => [`tables.${t}`, ['view']])]);
-  // of the accounting screens, the actions among `actions` that a screen has
-  const accounting = (actions) => Object.fromEntries(Object.entries(ACCOUNTING).map(([s, all]) => [s, all.filter((a) => actions.includes(a))]));
+  const everyTable = [...TABLES, 'bank'];
+  const lookOnly = Object.fromEntries([['dashboard.home', ['view']], ...everyTable.map((t) => [`tables.${t}`, ['view']])]);
+  // of the accounting, personnel and contribution screens, the actions among `actions` that a screen has
+  const accounting = (actions) => Object.fromEntries(Object.entries({ ...ACCOUNTING, ...PERSONNEL }).map(([s, all]) => [s, all.filter((a) => actions.includes(a))]));
   const approving = allRoles.find((r) => r.name === 'Approving Officer');
-  check(approving && flat(approving.privileges) === flat({ ...lookOnly, ...accounting(['view', 'approve']) }), 'the Approving Officer role also views the accounts and approves, and enters nothing', approving && flat(approving.privileges));
+  check(approving && flat(approving.privileges) === flat({ ...lookOnly, ...accounting(['view', 'approve']) }), 'the Approving Officer role also views the accounts and personnel and approves, and enters nothing', approving && flat(approving.privileges));
   for (const name of ['Loans Officer', 'School Officer']) {
     const role = allRoles.find((r) => r.name === name);
-    check(role && flat(role.privileges) === flat(lookOnly), `the ${name} role views the dashboard and the static tables only`, role && flat(role.privileges));
+    check(role && flat(role.privileges) === flat({ ...lookOnly, 'members.register': ['view'] }), `the ${name} role views the dashboard, the static tables and the members only`, role && flat(role.privileges));
   }
-  const keeper = Object.fromEntries([['dashboard.home', ['view']], ...TABLES.map((t) => [`tables.${t}`, ['view', 'add', 'edit', 'delete']])]);
+  const keeper = Object.fromEntries([['dashboard.home', ['view']], ...everyTable.map((t) => [`tables.${t}`, ['view', 'add', 'edit', 'delete']])]);
   const accountant = allRoles.find((r) => r.name === 'Accountant');
-  check(accountant && flat(accountant.privileges) === flat({ ...keeper, ...accounting(['view', 'add', 'edit', 'delete']) }), 'the Accountant role also keeps the static tables and the accounts, and approves nothing', accountant && flat(accountant.privileges));
+  check(accountant && flat(accountant.privileges) === flat({ ...keeper, ...accounting(['view', 'add', 'edit', 'delete']) }), 'the Accountant role also keeps the static tables, the accounts and personnel, and approves nothing', accountant && flat(accountant.privileges));
   const auditor = allRoles.find((r) => r.name === 'Auditor');
   check(auditor && flat(auditor.privileges) === flat(Object.fromEntries(screens.map((s) => [s.screen, ['view']]))), 'the Auditor role views every screen and changes nothing', auditor && flat(auditor.privileges));
 
@@ -331,7 +334,7 @@ async function adminPhone(browser, theme) {
   await signIn(page, BASE, ADMIN);
   await page.waitForSelector('text=Open Balance Is Not Loaded');
   const bar = (await page.locator('#bottom-bar > *').allInnerTexts()).map((t) => t.trim()).join(',');
-  check(bar === 'Home,Documents,Tables,More', 'the bottom bar shows Home, the modules it holds and More', bar);
+  check(bar === 'Home,Documents,Personnel,Tables,More', 'the bottom bar shows Home, the modules it holds and More', bar);
   await shot(page, `admin-dashboard-phone-${theme}`);
   await page.goto(`${BASE}/app.html#tables/states`);
   await page.locator('#app-main').getByText('Abia', { exact: true }).filter({ visible: true }).first().waitFor();
@@ -348,7 +351,7 @@ async function adminPhone(browser, theme) {
   await page.click('#bottom-bar button');
   await page.waitForSelector('#overlay-root [role="dialog"]');
   const tiles = await page.locator('#overlay-root [role="dialog"] a').count();
-  check(tiles === 5, 'More lists every module', `${tiles}`);
+  check(tiles === 7, 'More lists every module', `${tiles}`);
   await page.keyboard.press('Escape');
   await page.click('#phone-header button[aria-label="Account"]');
   await Promise.all([page.waitForURL(/index\.html/), page.getByRole('menuitem', { name: 'Sign Out' }).click()]);
@@ -405,20 +408,20 @@ async function limitedRole(browser, viewport, theme) {
   check(page.url().endsWith('#dashboard'), 'lands on the dashboard');
   if (phone) {
     const bottom = await page.locator('#bottom-bar > *').allInnerTexts();
-    check(bottom.map((t) => t.trim()).join(',') === 'Home,Tables,More', 'the bottom bar shows Home, Tables and More only', bottom.join(','));
+    check(bottom.map((t) => t.trim()).join(',') === 'Home,Personnel,Tables,More', 'the bottom bar shows Home, Personnel, Tables and More only', bottom.join(','));
     await page.click('#bottom-bar button');
     await page.waitForSelector('#overlay-root [role="dialog"]');
     const tiles = await page.locator('#overlay-root [role="dialog"] a').allInnerTexts();
-    check(tiles.length === 2 && !tiles.some((t) => /Admin/.test(t)), 'More lists no System Administration', tiles.join(','));
+    check(tiles.length === 3 && !tiles.some((t) => /Admin/.test(t)), 'More lists no System Administration', tiles.join(','));
     await page.keyboard.press('Escape');
   } else {
     const rail = await page.locator('#rail nav a').allInnerTexts();
-    check(rail.length === 2 && !rail.some((t) => /Admin/.test(t)), 'the rail shows no System Administration', rail.join(','));
+    check(rail.length === 3 && !rail.some((t) => /Admin/.test(t)), 'the rail shows no System Administration', rail.join(','));
   }
 
   await page.goto(`${BASE}/app.html#tables/rank`);
   await page.locator('#app-main').getByText('Sub-Lieutenant').filter({ visible: true }).first().waitFor();
-  check(await page.locator('#module-tabs a').filter({ visible: true }).count() === 4, 'the four static table tabs show');
+  check(await page.locator('#module-tabs a').filter({ visible: true }).count() === 5, 'the five static table tabs show');
   check(!(await page.getByRole('button', { name: 'Add Rank' }).count()), 'no Add Rank without the grant');
   if (!phone) {
     await page.getByRole('button', { name: 'View Sub-Lieutenant' }).click();

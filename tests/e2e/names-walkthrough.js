@@ -107,17 +107,22 @@ const texts = async (locator) => (await locator.allTextContents()).map((t) => t.
 
 // ---- the menu -----------------------------------------------------------------------------------------------
 
-const RAIL = ['Overview', 'Dashboard', 'Accounting', 'Document Processing', 'Period and Reports', 'Period Processing', 'Administration', 'Static Table', 'System Administration'];
+const RAIL = ['Overview', 'Dashboard', 'Accounting', 'Document Processing', 'Personnel', 'Contribution', 'Period and Reports', 'Period Processing', 'Administration', 'Static Table', 'System Administration'];
 const DOCUMENT_TABS = ['Document Enquiry', 'Chart of Account', 'Account History', 'Trial Balance', 'Fund Type'];
+const PERSONNEL_TABS = ['Personnel', 'Refresh From Payroll'];
+const CONTRIBUTION_TABS = ['Contribution Generated', 'Discrepancy', 'Pay Per-Rank'];
 const PERIOD_TABS = ['Open Balance', 'Month End Processing', 'Year End Processing'];
 const TAB_ROWS = [
   ['accounts/documents', DOCUMENT_TABS],
+  ['members', PERSONNEL_TABS],
+  ['contributions/monthly', CONTRIBUTION_TABS],
   ['accounts/opening', PERIOD_TABS],
-  ['tables/rank', ['Rank', 'States', 'Local Government', 'Relationship']],
+  ['tables/rank', ['Rank', 'States', 'Local Government', 'Relationship', 'Bank']],
   ['admin/users', ['Manage Users', 'Manage Roles', 'Manage Password', 'Audit Trail', 'Settings']],
 ];
 const TITLES = [
   ['accounts/documents', 'Document Enquiry'], ['accounts/chart', 'Chart of Account'], ['accounts/history', 'Account History'], ['accounts/trial-balance', 'Trial Balance'], ['accounts/funds', 'Fund Type'],
+  ['members', 'Personnel'], ['members/refresh', 'Refresh From Payroll'], ['contributions/monthly', 'Contribution Generated'], ['contributions/discrepancies', 'Discrepancy'], ['contributions/rates', 'Pay Per-Rank'],
   ['accounts/opening', 'Open Balance'], ['accounts/month-end', 'Month End Processing'], ['accounts/year-end', 'Year End Processing'],
 ];
 
@@ -142,11 +147,11 @@ async function menu() {
 
   const phone = await person('admin', { viewport: PHONE });
   await go(phone, 'accounts/month-end');
-  same(await texts(phone.page.locator('#bottom-bar > *')), ['Home', 'Documents', 'Tables', 'More'], 'menu, 390 px: the bottom bar');
+  same(await texts(phone.page.locator('#bottom-bar > *')), ['Home', 'Documents', 'Personnel', 'Tables', 'More'], 'menu, 390 px: the bottom bar');
   await phone.page.locator('#bottom-bar button').last().click();
   const sheet = phone.page.locator('#overlay-root [role="dialog"]');
   await sheet.waitFor();
-  same(await texts(sheet.locator('a')), ['Home', 'Document Processing', 'Period Processing', 'Static Table', 'System Administration'], 'menu, 390 px: More lists the modules in the menu’s order');
+  same(await texts(sheet.locator('a')), ['Home', 'Document Processing', 'Personnel', 'Contribution', 'Period Processing', 'Static Table', 'System Administration'], 'menu, 390 px: More lists the modules in the menu’s order');
   await shot(phone, 'menu-more');
   await phone.done('menu, 390 px');
 
@@ -154,8 +159,11 @@ async function menu() {
   const { data } = await admin.api('/api/access/privileges');
   const screens = (label) => data.modules.filter((m) => m.label === label).flatMap((m) => m.screens.map((s) => s.label)).sort();
   same(screens('Document Processing'), [...DOCUMENT_TABS].sort(), 'Manage Roles: the screens of Document Processing');
+  same(screens('Personnel'), ['Personnel', 'Refresh From Payroll', 'Beneficiaries'].sort(), 'Manage Roles: the screens of Personnel');
+  // whoever may see Contribution Generated may see Discrepancy: one privilege
+  same(screens('Contribution'), ['Contribution Generated', 'Pay Per-Rank'], 'Manage Roles: the screens of Contribution');
   same(screens('Period Processing'), [...PERIOD_TABS].sort(), 'Manage Roles: the screens of Period Processing');
-  check(screens('Static Table').length === 4, 'Manage Roles: the static tables are under Static Table');
+  check(screens('Static Table').length === 5, 'Manage Roles: the static tables are under Static Table');
 
   const file = async (url) => (/filename="?([^";]+)/.exec((await admin.context.request.get(`${BASE}${url}`)).headers()['content-disposition'] || '') || [])[1] || '';
   const names = [
@@ -188,6 +196,13 @@ const SEARCHES = [
   [['Create Balance Sheet'], `${D} · Create Balance Sheet`, 'accounts/chart', { tab: 'Balance Sheet', dialog: 'Create Balance Sheet' }],
   [['Fund Type', 'Fund Type List'], `${D} · Fund Type`, 'accounts/funds', {}],
   [['Create Fund Type'], `${D} · Create Fund Type`, 'accounts/funds', { dialog: 'Create Fund Type' }],
+  [['Active Personnel', 'Personnels', 'Person'], 'Personnel · Active Personnel', 'members', { tab: 'Active Personnel' }],
+  [['In-Active Personnel', 'Inactive Personels'], 'Personnel · In-Active Personnel', 'members', { tab: 'In-Active Personnel' }],
+  [['Beneficiary'], 'Personnel · Beneficiary', 'members', {}],
+  [['Contribution Generated'], 'Contribution · Contribution Generated', 'contributions/monthly', {}],
+  [['Contribution Discrepancy', 'Discrepancy Report', 'Variance'], 'Contribution · Contribution Discrepancy', 'contributions/discrepancies', {}],
+  [['Pay Per-Rank', 'Payperrank List', 'PFFundRate'], 'Contribution · Pay Per-Rank', 'contributions/rates', {}],
+  [['Create Payperrank'], 'Contribution · Create Payperrank', 'contributions/rates', {}],
   [['Open Balance'], `${P} · Open Balance`, 'accounts/opening', {}],
   [['Open Balance Upload', 'Open Balance Application Upload'], `${P} · Open Balance Upload`, 'accounts/opening', { dialog: 'Open Balance Application Upload' }],
   [['Month End Processing', 'Month End'], `${P} · Month End Processing`, 'accounts/month-end', {}],

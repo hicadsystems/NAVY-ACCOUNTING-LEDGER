@@ -279,20 +279,24 @@ async function holdOpenPeriod(tx, fundId, period) {
 
 // ---- a member's account ----
 
+/** The main account members' accounts of this type hang on in the fund, or a refusal. */
+async function memberMain(fundId, type, conn) {
+  wholeId(fundId, 'the fund');
+  if (!['contribution', 'loan'].includes(type)) throw new Error('A member account is of type "contribution" or "loan".');
+  const fund = await repo.fundMains(fundId, conn);
+  if (!fund) throw notFound('That fund does not exist.');
+  const mainId = type === 'loan' ? fund.loan_main_id : fund.contribution_main_id;
+  if (!mainId) throw conflict(`${fund.name} has no members’ ${type} account: set it on Fund Type.`, 'NO_CONTROL_ACCOUNT');
+  return mainId;
+}
+
 /**
  * The member's contribution or loan account in a fund, opened when there is none: { accountId, opened }. Found by the
  * member's id, never by a service number.
  */
 async function openMemberAccount(tx, actor, { fundId, memberId, type }) {
-  wholeId(fundId, 'the fund');
   wholeId(memberId, 'the member');
-  if (!['contribution', 'loan'].includes(type)) throw new Error('A member account is of type "contribution" or "loan".');
-  const fund = await repo.fundMains(fundId, tx.connection);
-  if (!fund) throw notFound('That fund does not exist.');
-  const mainId = type === 'loan' ? fund.loan_main_id : fund.contribution_main_id;
-  if (!mainId) {
-    throw conflict(`${fund.name} has no members’ ${type} account: set it on Fund Type.`, 'NO_CONTROL_ACCOUNT');
-  }
+  const mainId = await memberMain(fundId, type, tx.connection);
   const known = await repo.findMemberAccount(fundId, mainId, memberId, tx.connection);
   if (known) return { accountId: known, opened: false };
   const made = await repo.insertMemberAccount(fundId, mainId, memberId, actor.userId, tx.connection);
@@ -307,12 +311,75 @@ async function openMemberAccount(tx, actor, { fundId, memberId, type }) {
   return { accountId: made, opened: true };
 }
 
+const OPEN_AT_ONCE = 1000;
+
+/**
+ * The same for many members at once, for a file or a payroll month: Map(member id → account id). One audit row says
+ * how many were opened.
+ */
+async function openMemberAccounts(tx, actor, { fundId, memberIds, type }) {
+  const mainId = await memberMain(fundId, type, tx.connection);
+  const ids = [...new Set(memberIds)].sort((a, b) => a - b);
+  const out = new Map();
+  let opened = 0;
+  for (let i = 0; i < ids.length; i += OPEN_AT_ONCE) {
+    const part = ids.slice(i, i + OPEN_AT_ONCE);
+    part.forEach((id) => wholeId(id, 'the member'));
+    for (const a of await repo.memberAccounts(fundId, mainId, part, tx.connection)) out.set(a.member_id, a.id);
+    const without = part.filter((id) => !out.has(id));
+    if (!without.length) continue;
+    opened += await repo.insertMemberAccounts(fundId, mainId, without, actor.userId, tx.connection);
+    for (const a of await repo.memberAccounts(fundId, mainId, without, tx.connection, true)) out.set(a.member_id, a.id);
+  }
+  if (opened) {
+    await audit.record(tx, actor, {
+      action: 'INSERT', table: 'accounts', recordId: `Fund ${fundId}`, changes: [{ field: 'members’ accounts opened', from: null, to: opened }, { field: 'type', from: null, to: type }],
+    });
+  }
+  return out;
+}
+
 /** The member's account id, or null when none is open. */
 async function findMemberAccount({ fundId, memberId, type }, conn = null) {
   const fund = await repo.fundMains(fundId, conn);
   const mainId = fund && (type === 'loan' ? fund.loan_main_id : fund.contribution_main_id);
   return mainId ? repo.findMemberAccount(fundId, mainId, memberId, conn) : null;
 }
+
+/**
+ * The accounts of a record that turned out to be another member's go to that member. An account of a kind the other
+ * does not have is simply theirs from now on, with everything posted to it. When both have one, nothing here moves
+ * the money: `both` names the two and what the first still holds, for the caller to post, and closeMemberAccount
+ * shuts the first one after.
+ */
+async function giveMemberAccounts(tx, actor, { fromId, toId }) {
+  wholeId(fromId, 'the member');
+  wholeId(toId, 'the member');
+  const given = [];
+  const both = [];
+  for (const a of await repo.lockMemberAccounts(fromId, toId, tx.connection)) {
+    if (a.other_id) {
+      const held = (await repo.lockedMovements(a.fund_id, a.id, tx.connection)).reduce((t, r) => money.add(t, net(r)), 0n);
+      both.push({ fundId: a.fund_id, accountId: a.id, toAccountId: a.other_id, balance: money.toDecimal(held) });
+      continue;
+    }
+    await repo.giveAccount(a.id, toId, tx.connection);
+    await audit.record(tx, actor, { action: 'UPDATE', table: 'accounts', recordId: a.id, changes: [{ field: 'member_id', from: fromId, to: toId }] });
+    given.push(a.id);
+  }
+  return { given, both };
+}
+
+/** Shuts a member's account that holds nothing: nothing can be posted to it again, and its history stays. */
+async function closeMemberAccount(tx, actor, { fundId, accountId }) {
+  const held = (await repo.lockedMovements(fundId, accountId, tx.connection)).reduce((t, r) => money.add(t, net(r)), 0n);
+  if (held !== 0n) throw conflict(`The account still holds ${money.sided(held)}.`, 'ACCOUNT_NOT_EMPTY');
+  await repo.closeAccount(accountId, tx.connection);
+  await audit.record(tx, actor, { action: 'UPDATE', table: 'accounts', recordId: accountId, changes: [{ field: 'is_active', from: 1, to: 0 }] });
+}
+
+/** Of these source keys, the ones a standing entry holds: Set. A reversed entry holds its key no more. */
+const standingKeys = async (keys, conn = null) => new Set(await repo.standingKeys(keys, conn));
 
 // ---- reading ----
 
@@ -429,7 +496,8 @@ async function incomeAndExpenses(fundId, from, to, conn = null) {
 }
 
 module.exports = {
-  transaction, post, reverse, nextNumber, holdOpenPeriod, openMemberAccount, findMemberAccount,
+  transaction, post, reverse, nextNumber, holdOpenPeriod, openMemberAccount, openMemberAccounts, findMemberAccount,
+  giveMemberAccounts, closeMemberAccount, standingKeys, openPeriod: repo.openPeriod, accountsOfMembers: repo.accountsOfMembers,
   balance, balances, mainBalances, balancesByFund, history, trialBalance, trialAgrees, incomeAndExpenses,
   latestEntries: repo.latestEntries, hasEntries: repo.hasEntries, isPosted: repo.isPosted,
   TRIAL_MODES, ATTEMPTS,

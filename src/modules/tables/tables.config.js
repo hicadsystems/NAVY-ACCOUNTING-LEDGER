@@ -86,12 +86,28 @@ const TABLES = [
     table: 'ref_relationship',
     columns: [nameColumn('Relationship'), code(5, { list: true })],
   },
+  {
+    slug: 'bank',
+    tab: 'Bank',
+    title: 'Banks',
+    item: 'Bank',
+    table: 'ref_bank',
+    columns: [
+      nameColumn('Bank'),
+      code(20, { list: true, hint: 'The code payroll uses for this bank' }),
+      text('branch', 'Branch', { max: 100, list: true }),
+    ],
+  },
 ];
 
 // what a table that refers to a static table holds, for "in use (5 local governments)"; any other
 // table is named from its own name ("5 member records")
 const NOUNS = {
   ref_local_government: ['local government', 'local governments'],
+  members: ['member', 'members'],
+  member_ranks: ['member', 'members'],
+  beneficiaries: ['beneficiary', 'beneficiaries'],
+  contribution_rates: ['contribution amount', 'contribution amounts'],
 };
 const nounFor = (table) => NOUNS[table] || [`${table.replace(/_/g, ' ')} record`, `${table.replace(/_/g, ' ')} records`];
 

@@ -84,10 +84,10 @@ const accounts = {
 
 // ---- members' accounts of one fund ----
 
-const memberFilter = (q) => (q ? { sql: `AND (${CODE} LIKE ? OR ${NAME} LIKE ?)`, params: [like(q), like(q)] } : { sql: '', params: [] });
+const memberFilter = (q) => { if (!q) return { sql: '', params: [] }; const s = accountSql.search(q); return { sql: `AND ${s.sql}`, params: s.params }; };
 const members = {
   count: async (fundId, q, conn = null) => (await one(`SELECT COUNT(*) AS n FROM accounts a ${JOIN} WHERE a.fund_id = ? AND a.member_id IS NOT NULL ${memberFilter(q).sql}`, [fundId, ...memberFilter(q).params], conn)).n,
-  list: (fundId, q, limit, offset, conn = null) => db.query(`SELECT a.id, ${CODE} AS code, ${NAME} AS name FROM accounts a ${JOIN} WHERE a.fund_id = ? AND a.member_id IS NOT NULL ${memberFilter(q).sql} ORDER BY ${ORDER} LIMIT ? OFFSET ?`, [fundId, ...memberFilter(q).params, limit, offset], conn),
+  list: (fundId, q, limit, offset, conn = null) => db.query(`SELECT a.id, a.member_id, ${CODE} AS code, ${NAME} AS name FROM accounts a ${JOIN} WHERE a.fund_id = ? AND a.member_id IS NOT NULL ${memberFilter(q).sql} ORDER BY ${ORDER} LIMIT ? OFFSET ?`, [fundId, ...memberFilter(q).params, limit, offset], conn),
   /** The fund's control main accounts: [{ code, name }]. */
   controls: (fundId, conn = null) => db.query('SELECT m.code, m.name FROM funds f JOIN main_accounts m ON m.id IN (f.contribution_main_id, f.loan_main_id) WHERE f.id = ? ORDER BY m.code', [fundId], conn),
 };

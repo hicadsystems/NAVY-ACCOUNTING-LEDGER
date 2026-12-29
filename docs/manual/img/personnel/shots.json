@@ -1,0 +1,58 @@
+{
+  "members-add-beneficiary-form": {
+    "spec": "51d633959b86df48",
+    "source": "563b2358447af299",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "members-beneficiaries-tab": {
+    "spec": "8f1c96782bfc12e8",
+    "source": "a971875d3198a88f",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "members-list": {
+    "spec": "7fd50948f0f12404",
+    "source": "cf07767e8ed08353",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "members-record-details": {
+    "spec": "b3dde4fc8ac4438a",
+    "source": "a971875d3198a88f",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "members-record-statement": {
+    "spec": "83a8fbc44b62a497",
+    "source": "a971875d3198a88f",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "members-refresh-page": {
+    "spec": "9f11b399c8e519f3",
+    "source": "83d347ea5ca3deca",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "members-settle-form": {
+    "spec": "df5bbe9239c4c0db",
+    "source": "83d347ea5ca3deca",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  }
+}

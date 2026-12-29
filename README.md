@@ -60,6 +60,7 @@ recovery codes, and the places they are signed in.
 |---|---|
 | `PORT`, `HOST`, `NODE_ENV` | Where and how the server runs |
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_POOL_LIMIT` | The ledger's own database |
+| `PAYROLL_DB_*` | Payroll's database, read for the members with a login of its own (`docs/runbooks/payroll-login.md`) |
 | `JWT_SECRET`, `JWT_EXPIRES_IN` | Signing the session; a long random secret, required outside development |
 | `ENCRYPTION_KEY_FILE` (or `ENCRYPTION_KEY_<n>`) | The key for two-step sign-in secrets; production does not start without it |
 | `BACKUP_KEY`, `BACKUP_DIR`, `BACKUP_KEEP_DAYS` | The nightly encrypted backup |
@@ -74,9 +75,12 @@ recovery codes, and the places they are signed in.
 |---|---|
 | `npm start`, `npm run dev` | Run the server (dev restarts on a change) |
 | `npm test` | Unit tests |
-| `npm run test:db`, `test:speed` | The money rules against a real MySQL; the books with 200,000 lines |
+| `npm run test:db`, `test:speed`, `test:speed:members` | The money rules and the members against a real MySQL; the books with 200,000 lines; 30,000 members |
 | `npm run ledger:check` | Works out every balance again from the journal and names each difference |
 | `npm run demo:books` | Fills the demo funds with made-up documents and five closed months (development only) |
+| `npm run demo:members` | After `demo:books`: made-up members read from a made-up payroll, contributions and beneficiaries (development only; needs the `PAYROLL_DB_` lines `npm run payroll:made-up` prints in `.env`) |
+| `npm run payroll:made-up` | A payroll of invented people to refresh from (development only); `-- --later` moves it on some weeks |
+| `npm run payroll:grants` | Prints the SQL of the read-only payroll login |
 | `npm run check` | The code rules (`CONVENTIONS.md`, Checks) |
 | `npm run migrate:up`, `migrate:down`, `migrate:status`, `migrate:fresh`, `seed` | The database |
 | `npm run css:build`, `icons:build` | Rebuild the stylesheet and the icon sprite |

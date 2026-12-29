@@ -50,6 +50,9 @@ async function start() {
     // Forgot Password sends e-mail: say where it goes (a file in development, a warning in production with no server)
     (config.isProduction && !mail.configured() ? console.warn : console.log)(`[navy-ledger] ${mail.describe()}`);
   });
+  // longer than a reverse proxy keeps an idle connection (nginx: 60 s), so it never sends a request into a closed one
+  server.keepAliveTimeout = 75000;
+  server.headersTimeout = 80000;
 
   const shutdown = async (signal) => {
     console.log(`[navy-ledger] Received ${signal}, shutting down gracefully...`);

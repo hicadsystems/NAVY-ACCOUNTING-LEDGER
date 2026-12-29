@@ -11,6 +11,8 @@
  *   inline    no inline event handler and no inline script
  *   ledger    only src/modules/ledger touches the journal and the balances, and it never changes a journal row
  *             (scripts/checks/ledger.js)
+ *   payroll   only payroll-source/payroll.db.js opens payroll's database, by named columns and never a sign-in one, and
+ *             only the refresh writes the member register (scripts/checks/payroll.js)
  *   names     no name of the system this app was made from
  *
  * It then runs the secrets check (scripts/checks/secrets.js: no key, token or password in what the branch adds) and
@@ -26,6 +28,7 @@ const path = require('path');
 const secrets = require('./checks/secrets');
 const commits = require('./checks/commits');
 const ledger = require('./checks/ledger');
+const payroll = require('./checks/payroll');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -190,9 +193,10 @@ for (const file of files) {
     }
   }
 
-  if (kind && ledger.applies(file, kind)) {
+  for (const [name, rule] of [['ledger', ledger], ['payroll', payroll]]) {
+    if (!kind || !rule.applies(file, kind)) continue;
     const code = withoutComments(raw, kind);
-    for (const b of ledger.scan(file, code)) report('ledger', code.slice(0, b.index).split('\n').length - 1, b.found, b.why);
+    for (const b of rule.scan(file, code)) report(name, code.slice(0, b.index).split('\n').length - 1, b.found, b.why);
   }
 
   if (!NAMES_ALLOWED_IN.test(file)) {

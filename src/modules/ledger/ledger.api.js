@@ -41,7 +41,11 @@
  *
  * Member accounts:
  *   openMemberAccount(tx, actor, { fundId, memberId, type })  { accountId, opened }; type 'contribution' or 'loan'
+ *   openMemberAccounts(tx, actor, { fundId, memberIds, type }) many at once: Map(member id → account id)
  *   findMemberAccount({ fundId, memberId, type }, conn)       the account id or null
+ *   accountsOfMembers(memberIds, conn)                        every account of these members, in any fund
+ *   giveMemberAccounts(tx, actor, { fromId, toId })           two records of one member: { given, both } (the settling)
+ *   closeMemberAccount(tx, actor, { fundId, accountId })      an empty one, for good
  *
  * Reading (amounts are decimal text; a balance is debits less credits, so what is owed to someone is negative):
  *   balance({ fundId, accountId, upTo }, conn)                         one account; upTo is a month, now without it
@@ -49,10 +53,12 @@
  *   trialBalance({ fundId, upTo, mode, mainId, page, pageSize })       mode 'main', 'all' or 'one'
  *   trialAgrees(fundId, upTo, conn)     balances(fundId, ids, conn)     mainBalances(fundId, conn)
  *   balancesByFund({ accountId | mainId }, conn)                       incomeAndExpenses(fundId, from, to, conn)
+ *   openPeriod(fundId, conn)            standingKeys(keys, conn)   which of these source keys hold a posted entry
  *   latestEntries(fundId, limit, conn)  hasEntries(fundId, conn)       isPosted(accountId, conn)
  *   check({ fundId }, conn)             every difference between the journal and the balances (ledger.check.js)
  *   lastCheck(fundId)                   what the nightly check found last: { checked_at, differences } or null
- *   accountSql                          CODE, NAME, ORDER, JOIN: how an account is named in a query; OF_FUND: which are a fund's
+ *   accountSql                          CODE, NAME, ORDER, JOIN: how an account is named in a query; OF_FUND: which are a fund's;
+ *                                       search(q): the condition of a search box over code, name and service number
  */
 const service = require('./ledger.service');
 const accountSql = require('./ledger.accounts');

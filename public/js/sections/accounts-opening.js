@@ -24,6 +24,7 @@ import { openDocument } from './accounts-document.js';
 
 const SCREEN = 'accounts.opening';
 const OWN = 'You entered these balances, so another person must approve them.';
+const ABOUT = 'Your own member account is among these balances, so another person must approve them.';
 
 const steps = (at) => h('ol', { className: cx(CARD, 'mb-4 grid grid-cols-4 gap-2 p-3 phone:grid-cols-1'), 'aria-label': 'Steps' }, ['Get the Template', 'Upload and Check', 'Approval', 'Loaded'].map((t, i) => h('li', { className: 'flex items-center gap-2 text-sm', 'aria-current': i === at ? 'step' : undefined }, [
   h('span', { className: cx('flex h-7 w-7 flex-none items-center justify-center rounded-full text-xs font-bold', i < at ? 'bg-success text-on-fill' : i === at ? 'bg-brand text-brand-foreground' : 'bg-muted text-muted-foreground') }, i < at ? icon('check', 'icon h-3.5 w-3.5') : String(i + 1)),
@@ -70,12 +71,14 @@ export async function mountOpening(outlet, { info, intent = null }) {
 
   function drawWaiting(o, head) {
     const buttons = [];
-    if (can(SCREEN, 'approve') && !o.own) buttons.push(button({ label: 'Reject', icon: 'x', className: '!text-destructive', onClick: reject }));
-    if (can(SCREEN, 'approve') || o.own) buttons.push(button({ label: 'Approve and Load', icon: 'shield-check', variant: 'primary', disabled: o.own, attrs: { title: o.own ? OWN : undefined }, onClick: approve }));
+    const stopped = o.own ? OWN : o.aboutMe ? ABOUT : '';
+    if (can(SCREEN, 'approve') && !stopped) buttons.push(button({ label: 'Reject', icon: 'x', className: '!text-destructive', onClick: reject }));
+    if (can(SCREEN, 'approve') || stopped) buttons.push(button({ label: 'Approve and Load', icon: 'shield-check', variant: 'primary', disabled: !!stopped, attrs: { title: stopped || undefined }, onClick: approve }));
     const pages = pager({ onPage: (n) => { page = n; load(); } });
     pages.update({ page: o.page, pageSize: o.pageSize, total: o.count, totalPages: o.totalPages });
     outlet.replaceChildren(head(buttons), steps(2), h('div', { className: 'space-y-4' }, [
       o.own ? ownNote('these balances') : note(`${o.enteredBy ? o.enteredBy.name : 'Someone'} sent ${o.file} for approval on ${formatDisplayDate(o.enteredAt)}. Nothing is in the books yet.`),
+      !o.own && o.aboutMe ? note(ABOUT, 'person') : null,
       documentLines(o.lines, { debit: o.total, credit: o.total }, { opening: true }),
       o.totalPages > 1 ? h('div', { className: CARD }, pages) : null,
     ]));

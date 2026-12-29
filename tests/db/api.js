@@ -48,16 +48,17 @@ async function start(h) {
   }
 
   /** A new account whose role has exactly these privileges ('screen:action'), signed in and working in `fund`. */
-  async function person({ username, fund, may = [], confirmed = true }) {
-    const role = (await db.query('INSERT INTO roles (name, full_access) VALUES (?, 0)', [`Role ${username}`])).insertId;
+  async function person({ username, fund, may = [], confirmed = true, memberId = null, administrator = false }) {
+    const role = (await db.query('INSERT INTO roles (name, full_access) VALUES (?, ?)', [`Role ${username}`, administrator ? 1 : 0])).insertId;
+    if (administrator) await db.query('INSERT INTO role_privileges (role_id, privilege_id) SELECT ?, id FROM privileges', [role]);
     for (const p of may) {
       const [screen, action] = p.split(':');
       const res = await db.query('INSERT INTO role_privileges (role_id, privilege_id) SELECT ?, id FROM privileges WHERE screen = ? AND action = ?', [role, screen, action]);
       if (!res.affectedRows) throw new Error(`No privilege ${p}`);
     }
     const id = (await db.query(
-      "INSERT INTO users (username, full_name, password_hash, role_id, must_change_password, totp_enabled_at) VALUES (?, ?, 'x', ?, 0, NOW())",
-      [username, `${username} person`, role]
+      "INSERT INTO users (username, full_name, password_hash, role_id, member_id, must_change_password, totp_enabled_at) VALUES (?, ?, 'x', ?, ?, 0, NOW())",
+      [username, `${username} person`, role, memberId]
     )).insertId;
     return signIn(id, username, fund, { confirmed });
   }
@@ -67,7 +68,9 @@ async function start(h) {
 }
 
 const ACCOUNTS = ['documents:view,add,edit,delete,approve', 'chart:view,add,edit,delete', 'history:view', 'trial:view', 'opening:view,add,approve', 'monthend:view,add,approve', 'yearend:view,add,approve', 'funds:view,add,edit'];
-/** Every accounting privilege: whoever has them all is stopped by the rules alone. */
-const EVERY = [...ACCOUNTS.flatMap((s) => { const [screen, actions] = s.split(':'); return actions.split(',').map((a) => `accounts.${screen}:${a}`); }), 'dashboard.home:view'];
+const PERSONNEL = ['members.register:view', 'members.refresh:view,add,approve', 'members.beneficiaries:view,add,edit,approve', 'contributions.monthly:view', 'contributions.rates:view,add,approve'];
+/** Every accounting and personnel privilege: whoever has them all is stopped by the rules alone. */
+const EVERY = [...ACCOUNTS.flatMap((s) => { const [screen, actions] = s.split(':'); return actions.split(',').map((a) => `accounts.${screen}:${a}`); }),
+  ...PERSONNEL.flatMap((s) => { const [screen, actions] = s.split(':'); return actions.split(',').map((a) => `${screen}:${a}`); }), 'dashboard.home:view'];
 
 module.exports = { start, EVERY };

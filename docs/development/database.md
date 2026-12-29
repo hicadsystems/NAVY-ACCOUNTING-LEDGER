@@ -61,6 +61,8 @@ Seeds live in `src/db/seeds/`, run in file name order and **run again every time
 | `001_static_tables.sql` | Starting values of the Static Tables |
 | `002_demo_roles.sql` | Demo roles and their privileges |
 | `003_demo_users.sql` | Demo accounts, all with a public password |
+| `004_demo_ledger.sql` | Demo funds and chart |
+| `005_demo_members.sql` | Demo banks, and the demo roles' grants in Personnel and Contribution. Members are never seeded |
 
 Read [what the seeds do](../runbooks/deployment.md#read-this-first-what-the-seeds-do) before running them anywhere
 that is not a development machine. `npm run seed` also syncs the privilege catalogue first, so a seed can grant from

@@ -201,7 +201,9 @@ const DIALOG_BUTTON = /^(New |Add |Create |Upload |Open Balance Upload|Receipt)/
 // pages with no list and no add button, so no dialog is expected
 const NO_DIALOG = new Set(['admin/password', 'admin/settings', 'guide', 'guide/getting-started-signing-in',
   // the demo funds have nothing posted until npm run demo:books, so these have no row to open
-  'accounts/history', 'accounts/trial-balance', 'accounts/month-end', 'accounts/year-end']);
+  'accounts/history', 'accounts/trial-balance', 'accounts/month-end', 'accounts/year-end',
+  // and no member until payroll is read, in a fund that takes no contributions; members-walkthrough.js opens these
+  'members', 'members/refresh', 'contributions/monthly', 'contributions/discrepancies', 'contributions/rates']);
 
 async function pagesIn(browser, viewport, theme, routes) {
   const label = `${viewport.width}px ${theme}`;

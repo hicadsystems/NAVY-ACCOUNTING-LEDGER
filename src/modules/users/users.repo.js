@@ -7,11 +7,13 @@ const escapeLike = (s) => String(s).replace(/[\\%_]/g, (c) => `\\${c}`);
 // never the hash
 const COLUMNS = `u.id, u.username, u.full_name, u.email, u.phone, u.photo_file,
        u.role_id, r.name AS role_name, r.full_access,
+       u.member_id, m.service_number AS member_number, m.full_name AS member_name,
        u.is_active, u.must_change_password, u.last_login_at, u.password_changed_at,
        u.totp_enabled_at, u.locked_until > NOW() AS is_locked_out, TIMESTAMPDIFF(SECOND, NOW(), u.locked_until) AS locked_seconds,
        u.created_at, u.updated_at`;
 const FROM = `FROM users u
-       JOIN roles r ON r.id = u.role_id`;
+       JOIN roles r ON r.id = u.role_id
+       LEFT JOIN members m ON m.id = u.member_id`;
 
 function whereClause({ q, roleId, active }) {
   const where = [];
@@ -39,7 +41,7 @@ async function list(filters, { page, pageSize }, conn = null) {
 }
 
 async function findById(id, conn = null, { lock = false } = {}) {
-  const rows = await db.query(`SELECT ${COLUMNS} ${FROM} WHERE u.id = ? LIMIT 1${lock ? ' FOR UPDATE' : ''}`, [id], conn);
+  const rows = await db.query(`SELECT ${COLUMNS} ${FROM} WHERE u.id = ? LIMIT 1${lock ? ' FOR UPDATE OF u, r' : ''}`, [id], conn);
   return rows[0] || null;
 }
 
@@ -54,16 +56,21 @@ async function findRole(id, conn = null) {
   return rows[0] || null;
 }
 
+/** The member an account is to belong to, held as it is: payroll's name for them becomes the account's. */
+async function findMember(id, conn) {
+  return (await db.query("SELECT id, service_number, LEFT(full_name, 150) AS full_name FROM members WHERE id = ? AND status <> 'joined' FOR SHARE", [id], conn))[0] || null;
+}
+
 async function listRoles(conn = null) {
   return db.query('SELECT id, name, full_access FROM roles ORDER BY full_access DESC, name', [], conn);
 }
 
 async function insert(f, conn) {
   const res = await db.query(
-    `INSERT INTO users (username, password_hash, full_name, role_id, email, phone,
+    `INSERT INTO users (username, password_hash, full_name, role_id, member_id, email, phone,
                         is_active, must_change_password, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`,
-    [f.username, f.passwordHash, f.fullName, f.roleId, f.email, f.phone, f.isActive ? 1 : 0, f.createdBy],
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`,
+    [f.username, f.passwordHash, f.fullName, f.roleId, f.memberId, f.email, f.phone, f.isActive ? 1 : 0, f.createdBy],
     conn
   );
   return res.insertId;
@@ -71,8 +78,8 @@ async function insert(f, conn) {
 
 async function update(id, f, conn) {
   await db.query(
-    'UPDATE users SET full_name = ?, role_id = ?, email = ?, phone = ? WHERE id = ?',
-    [f.fullName, f.roleId, f.email, f.phone, id],
+    'UPDATE users SET full_name = ?, role_id = ?, member_id = ?, email = ?, phone = ? WHERE id = ?',
+    [f.fullName, f.roleId, f.memberId, f.email, f.phone, id],
     conn
   );
 }
@@ -130,6 +137,7 @@ module.exports = {
   findById,
   findByUsername,
   findRole,
+  findMember,
   listRoles,
   insert,
   update,

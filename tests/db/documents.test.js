@@ -202,7 +202,7 @@ test('opening balances: every mistake is listed, nothing is saved; then two peop
   assert.equal(found.ok, false);
   assert.deepEqual(found.errors.map((e) => [e.row, e.wrong]), [
     ['3', 'This account is not in the chart.'],
-    ['4', 'Members’ accounts cannot be loaded until the members are in the system.'],
+    ['4', 'No member has the service number "NN9999".'],
     ['5', '"85O,000" is not an amount.'],
     ['6', 'This account is also on row 2.'],
     ['7', "This account is another fund's, not Beta Fund's."],

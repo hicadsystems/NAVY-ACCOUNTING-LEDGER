@@ -66,7 +66,7 @@ async function main() {
 
   for (const [code, rows] of Object.entries(OPENING)) {
     await opening.send(funds[code], { originalname: `${code}-opening-balances.xlsx`, buffer: await openingFile(rows) }, who.accountant);
-    await opening.approve(funds[code], who.approver);
+    await opening.approve(funds[code], who.approver, who.approver);
   }
 
   const interest = { NVP: ['98450.75', '101200.00', '99875.50', '104310.25', '102640.00'], DPF: ['21480.00', '21912.40', '21630.15', '22015.00', '21877.90'] };

@@ -65,6 +65,8 @@ function formatUserDto(row) {
     role: row.role_name,
     roleId: row.role_id,
     fullAccess: !!row.full_access,
+    // the member this account belongs to, or null: what they may not approve about themselves
+    memberId: row.member_id || null,
     lastLoginAt: row.last_login_at || null,
     mustChangePassword: !!row.must_change_password,
     twoFactorEnabled: !!row.totp_enabled_at,

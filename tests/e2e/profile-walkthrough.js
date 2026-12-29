@@ -512,7 +512,8 @@ async function screens(browser, pics, viewport, theme) {
   check((await page.locator('#app-main h1').innerText()) === 'My Profile', 'the account menu opens My Profile');
   check(await noSideScroll(page), 'no sideways scroll');
   const panels = await page.locator('#app-main [data-panel] h2').allInnerTexts();
-  check(panels.join('|') === 'My Contact Details|Sign-In and Security|Light or Dark|Where I Am Signed In', 'its panels, and none for a member', panels.join('|'));
+  check(panels.join('|') === 'My Contact Details|My Member Record|Sign-In and Security|Light or Dark|Where I Am Signed In', 'its panels', panels.join('|'));
+  check((await page.locator('#app-main [data-panel="member"]').innerText()).includes('No member is linked to this account.'), 'an account of no member says so');
   check((await page.locator('[data-panel="photo"]').innerText()).includes('accountant') && (await page.locator('[data-panel="photo"] img').count()) === 0, 'initials while there is no photo');
   await shot(page, `02-profile-${where}`, { full: true });
 

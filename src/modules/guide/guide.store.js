@@ -34,7 +34,10 @@ function signatureOf() {
 
 /** What only the whole guide can show: slugs used twice, links to nowhere, screens and privileges that do not exist. */
 function checkAcross(chapters, problems) {
-  const known = nav.screens();
+  // a page, or a privilege with no page of its own (Beneficiaries is a tab of a member's record). The manifests are
+  // read here, not at the top: the guide is one of them
+  // eslint-disable-next-line global-require
+  const known = new Set([...nav.screens(), ...require('..').privilegeCatalogue().map((p) => p.screen)]);
   const byAnchor = new Map();
   const note = (slug, where, line, kind) => {
     if (!slug) return;
@@ -48,7 +51,7 @@ function checkAcross(chapters, problems) {
     });
   });
   const needCheck = (needs, where) => needs.forEach((n) => {
-    if (!known.has(n.screen)) problems.push(`${where}: needs names ${n.screen}, which is no screen in public/js/core/nav.js`);
+    if (!known.has(n.screen)) problems.push(`${where}: needs names ${n.screen}, which is no screen in public/js/core/nav.js and no privilege`);
   });
   chapters.forEach((chapter) => {
     chapter.sections.forEach((section) => {

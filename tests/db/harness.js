@@ -8,28 +8,41 @@
  *   const h = require('./harness').open('engine');     // before anything of src/ is required
  *   test.before(h.create); test.after(h.drop);
  *   const w = await h.world();                         // people, a small chart and two funds
+ *
+ * With { payroll: true } a second database stands beside it, a made-up payroll read by a login that has only the named
+ * columns (h.payroll.make(), h.payroll.query()), and the app is set to read it.
  */
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '..', '.env') });
 
-function open(name) {
+function open(name, { payroll = false } = {}) {
   const database = `${(process.env.DB_NAME || 'navy_ledger').slice(0, 30)}_test_${name}`;
   if (!/^[a-z0-9_]+$/i.test(database)) throw new Error('The database name has a character it may not have.');
   if (!['development', 'test'].includes(process.env.NODE_ENV)) throw new Error('These tests are for a development database: set NODE_ENV=development in .env.');
   process.env.DB_NAME = database;
   process.env.DB_POOL_LIMIT = process.env.TEST_POOL || '20';
+  const beside = payroll ? {
+    database: `${database}_payroll_made_up`, user: `${database}_pay`.slice(-32), password: require('crypto').randomBytes(12).toString('hex'), // eslint-disable-line global-require
+  } : null;
+  process.env.PAYROLL_DB_HOST = beside ? process.env.DB_HOST || '127.0.0.1' : '';
+  process.env.PAYROLL_DB_PORT = process.env.DB_PORT || '3306';
+  process.env.PAYROLL_DB_NAME = beside ? beside.database : '';
+  process.env.PAYROLL_DB_USER = beside ? beside.user : '';
+  process.env.PAYROLL_DB_PASSWORD = beside ? beside.password : '';
   // eslint-disable-next-line global-require
   const mysql = require('mysql2/promise');
   // eslint-disable-next-line global-require
   const db = require('../../src/db');
 
-  async function onServer(sql) {
-    const conn = await mysql.createConnection({
-      host: process.env.DB_HOST || '127.0.0.1', port: Number.parseInt(process.env.DB_PORT || '3306', 10),
-      user: process.env.DB_USER || 'root', password: process.env.DB_PASSWORD || '',
-    });
-    try { await conn.query(sql); } finally { await conn.end(); }
+  const server = {
+    host: process.env.DB_HOST || '127.0.0.1', port: Number.parseInt(process.env.DB_PORT || '3306', 10),
+    allowPublicKeyRetrieval: true, // the test server is on this machine
+  };
+  async function withServer(work, more = {}) {
+    const conn = await mysql.createConnection({ ...server, user: process.env.DB_USER || 'root', password: process.env.DB_PASSWORD || '', ...more });
+    try { return await work(conn); } finally { await conn.end(); }
   }
+  const onServer = (sql) => withServer((conn) => conn.query(sql));
 
   async function create() {
     await onServer(`DROP DATABASE IF EXISTS \`${database}\``);
@@ -41,15 +54,35 @@ function open(name) {
   async function drop() {
     await db.close();
     await onServer(`DROP DATABASE IF EXISTS \`${database}\``);
+    if (beside) {
+      await onServer(`DROP DATABASE IF EXISTS \`${beside.database}\``);
+      await onServer(`DROP USER IF EXISTS '${beside.user}'@'%'`);
+    }
   }
+
+  // eslint-disable-next-line global-require
+  const madeUp = payroll ? require('../../scripts/dev/made-up-payroll') : null;
+  const payrollDb = payroll ? {
+    ...beside,
+    madeUp,
+    /** The payroll made again from nothing, and its login: the columns that are not there. */
+    make: (options) => withServer(async (conn) => { await madeUp.create(conn, beside.database, options); return madeUp.login(conn, { ...beside, host: '%' }); }),
+    /** As payroll's own people: anything. */
+    query: (sql, params) => withServer(async (conn) => (await conn.query(sql, params))[0], { database: beside.database }),
+    later: (options) => withServer((conn) => madeUp.later(conn, beside.database, options)),
+    add: (i, over) => withServer((conn) => madeUp.addPerson(conn, i, over), { database: beside.database }),
+    /** As the ledger's own login. */
+    asReader: (sql) => withServer(async (conn) => (await conn.query(sql))[0], { user: beside.user, password: beside.password, database: beside.database }),
+  } : null;
 
   const actorOf = (id, username) => ({ userId: id, username, ip: '127.0.0.1', userAgent: 'test' });
 
   /**
    * Three people and two funds, Alpha and Beta, each with its own bank and trustee account, sharing the ordinary
-   * accounts. The open month of both is `period`; the months before it back to `first` are closed.
+   * accounts. The open month of both is `period`; the months before it back to `first` are closed. There are `members`
+   * members, with the ids 1 upwards; in the app they come from payroll alone.
    */
-  async function world({ first = '202611', period = '202612' } = {}) {
+  async function world({ first = '202611', period = '202612', members = 40 } = {}) {
     // eslint-disable-next-line global-require
     const periods = require('../../src/shared/period');
     const insert = async (sql, params) => (await db.query(sql, params)).insertId;
@@ -61,6 +94,9 @@ function open(name) {
         [username, fullName, role]
       );
       people[username] = actorOf(id, username);
+    }
+    if (members) {
+      await db.query('INSERT INTO members (id, service_number, number_key, full_name, surname, other_names) VALUES ?', [Array.from({ length: members }, (_, i) => [i + 1, `TT/${1000 + i}`, `TT${1000 + i}`, `MEMBER${i + 1} Test`, `MEMBER${i + 1}`, 'Test'])]);
     }
     const line = await insert("INSERT INTO balance_sheet_lines (code, name) VALUES ('T1', 'Test Line')", []);
     const main = (code, name) => insert('INSERT INTO main_accounts (code, name, kind, balance_sheet_line_id) VALUES (?, ?, ?, ?)', [code, name, 'gl', line]);
@@ -99,7 +135,7 @@ function open(name) {
     return { people, mains, acc, funds };
   }
 
-  return { db, create, drop, world, actorOf, database };
+  return { db, create, drop, world, actorOf, database, payroll: payrollDb };
 }
 
 module.exports = { open };

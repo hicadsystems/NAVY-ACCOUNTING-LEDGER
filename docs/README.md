@@ -35,6 +35,7 @@ The technical guide and the runbooks are also built into one book, as a PDF and 
 - [Migrations](runbooks/migrations.md)
 - [Database recovery](runbooks/database-recovery.md)
 - [Uploads and storage](runbooks/storage-and-uploads.md)
+- [The payroll login](runbooks/payroll-login.md)
 
 ## Project reference
 

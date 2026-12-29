@@ -10,6 +10,7 @@ For looking after a running system, and for finding where to look when something
 | [Database recovery](database-recovery.md) | The database is down, or data must be backed up or restored |
 | [Uploads and storage](storage-and-uploads.md) | Files on disk: what they are, how to back them up, a full disk |
 | [Keys, mail and backups](keys-mail-and-backups.md) | Making and keeping the keys, the first administrator, somebody locked out, mail, the nightly jobs, restoring a backup |
+| [The payroll login](payroll-login.md) | Letting the ledger read its members from payroll, or a refresh that does not work |
 
 ## Rules that always apply
 
@@ -38,6 +39,7 @@ For looking after a running system, and for finding where to look when something
 | E-mail | `src/shared/mail/` |
 | Sign-in, two-step sign-in, lockout | `src/modules/auth/`, `src/middleware/auth.js`, `src/middleware/protect.js` |
 | Daily jobs, backup | `src/shared/jobs/`, `src/shared/backup/`, `scripts/cron/` |
+| Members from payroll | `src/modules/payroll-source/` (reading), `src/modules/members/members.refresh.js` |
 | Screens and routes | `public/js/core/nav.js`, `public/js/sections/` |
 
 ## Settings
@@ -50,6 +52,7 @@ Set in `.env` (see `.env.example`) or in the environment, which wins. Defaults a
 | `HOST`, `PORT` | `0.0.0.0`, 3000 | Where the server listens |
 | `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | `127.0.0.1`, 3306, `root`, empty, `navy_ledger` | The database. Inside Compose the host is `db` |
 | `DB_POOL_LIMIT` | 10 | Database connections |
+| `PAYROLL_DB_*` | empty | Payroll's database, read once a day for the members ([The payroll login](payroll-login.md)). Empty: members are not refreshed |
 | `JWT_SECRET` | a development value | Signs sessions. 32 characters or more. Changing it signs everyone out, and unused Forgot Password codes stop working |
 | `ENCRYPTION_KEY_FILE` (or `ENCRYPTION_KEY_<n>`, `ENCRYPTION_KEY_CURRENT`) | empty | The key for two-step sign-in secrets ([Keys](keys-mail-and-backups.md#the-keys)) |
 | `BACKUP_KEY`, `BACKUP_DIR`, `BACKUP_KEEP_DAYS` | empty, `storage/backups`, 14 | The nightly backup |

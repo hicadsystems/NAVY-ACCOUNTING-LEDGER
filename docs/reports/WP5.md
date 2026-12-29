@@ -36,7 +36,7 @@ On this machine (4 cores, MySQL 8.0.46 in memory), on the code as it is on the b
 | Asked for | Proved in |
 | --- | --- |
 | The login cannot read `password` and cannot write | `members-refresh.test.js`: each sign-in column, `SELECT *`, a condition on `password`, pay, insert, update, delete, create, drop: all refused by MySQL |
-| Every refresh case | `members-refresh.test.js` (15 tests), `members-compare.test.js` (13, without a database) |
+| Every refresh case | `members-refresh.test.js` (15 tests), `members-compare.test.js` (12, without a database) |
 | Cut off in the middle | The refreshing process is killed while MySQL holds it half way through writing: the register is the same, byte for byte, and the next refresh runs |
 | Two at once; the same payroll twice | One runs and the others are told; nothing at all is changed |
 | No route changes a member | `members-guard.test.js`: every route of the app that is not a GET, called as an administrator with a whole member in the body |
@@ -67,7 +67,7 @@ was run again because accounts now carry members' names: every page is still und
 | `security` | 259 passed, 0 failed | 179 s |
 | `ledger` | 86 passed, 0 failed | 56 s |
 | `profile` | 175 passed, 0 failed | 61 s |
-| `demo` | 56 passed, 0 failed | under 2 minutes |
+| `demo` | 56 passed, 0 failed | 47 s |
 | `installable` | passed | 28 s |
 
 Up to four ran at a time. Expectations changed because this package changes what they describe: what the demo roles hold, the
@@ -87,8 +87,8 @@ None is confirmed. The contribution ones are together in `contributions.rules.js
 
 - **Rank** is taken from payroll's `Title`. A title that is not in the Rank table is listed by the refresh, and that member has no
   amount due. Eight ranks below Midshipman were added to the starting Rank table.
-- **A changed number is taken by itself** only when exactly one new number has the same name, date of birth and bank
-  account, and it has no record here yet. Anything less is asked.
+- **A changed number is taken by itself** only when exactly one new number has the same surname, other names, bank and
+  account number, no different date of birth, and no record here yet. Anything less is asked.
 - **A member gone from payroll** stays active here until the question is answered. Answered "nobody", they are marked as left.
 - **Two beneficiary sets in force** when records are joined: the one approved later stays.
 - **M1** Contributions come by the payroll link only. **M2** An amount applies from its month; a past month keeps its own.

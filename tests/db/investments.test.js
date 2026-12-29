@@ -451,10 +451,10 @@ test('the list, its figures, its filters, the printout and the Excel file are of
   const sheet = async (q) => { const r = await ada.get(`/api/investments/${q}`); const wb = new ExcelJS.Workbook(); await wb.xlsx.load(r.body); const rows = []; wb.worksheets[0].eachRow((row) => rows.push(row.values.slice(1).map((v) => v ?? ''))); return rows; };
   const rows = await sheet('excel?tab=running');
   const at = rows.findIndex((r) => r[0] === 'Investment Type');
-  assert.deepEqual(rows.slice(at + 1).map((r) => [r[8] || r[0], r[4], r[5]]), [['MM-7', '800.00', '800.00'], ['MM-8', '900.10', '900.10'], ['SH-9', '500000.00', '500000.00'], ['Total', '', '501700.10']]);
+  assert.deepEqual(rows.slice(at + 1).map((r) => [r[8] || r[0], r[4], r[5]]), [['MM-7', 800, 800], ['MM-8', 900.1, 900.1], ['SH-9', 500000, 500000], ['Total', '', 501700.1]]);
   assert.ok(rows.some((r) => /Fund: Alpha Fund/.test(r[0])) && rows.some((r) => /Shows: Outstanding Investment/.test(r[0])));
   const stocks = await sheet('stocks/excel');
-  assert.deepEqual(stocks.at(-1).filter(Boolean), ['Total', '500000.00']);
+  assert.deepEqual(stocks.at(-1).filter(Boolean), ['Total', 500000]);
   assert.equal((await ada.get('/api/investments/stocks/print')).body.subarray(0, 4).toString(), '%PDF');
   // the dashboard names what is due and what waits, to those who may see investments
   const dash = ok(await ada.get('/api/dashboard'));

@@ -199,7 +199,7 @@ async function excel(who, address) {
   const r = await who.context.request.get(`${BASE}${API}${address}`);
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(await r.body());
-  return wb.worksheets[0].getSheetValues().filter(Boolean).map((row_) => row_.slice(1).map((c) => (c === null || c === undefined ? '' : String(c))));
+  return wb.worksheets[0].getSheetValues().filter(Boolean).map((row_) => row_.slice(1).map((c) => c ?? ''));
 }
 
 async function money() {
@@ -429,7 +429,7 @@ async function lists() {
   const sheet = await excel(who, `/excel?${address.split('?')[1]}`);
   const shown = (await main(page).locator('tbody tr').allInnerTexts()).map((t) => /MM-\d+D/.exec(t)[0]).sort().join();
   same(sheet.flat().filter((c) => /^MM-\d+D$/.test(c)).sort().join(), shown, 'lists: Excel has the rows of the screen, and no other');
-  check(sheet.some((r) => r[0] === 'Total' && r.includes('1000000.00') && r.includes('49315.07')), 'lists: with what stands and what came added up', JSON.stringify(sheet[sheet.length - 1]));
+  check(sheet.some((r) => r[0] === 'Total' && r.includes(1000000) && r.includes(49315.07)), 'lists: with what stands and what came added up, as numbers', JSON.stringify(sheet[sheet.length - 1]));
   await press(main(page), 'Register');
   await pdfShown(who, 'lists: the register on paper');
   await row(who, 'MM-2604D').click();

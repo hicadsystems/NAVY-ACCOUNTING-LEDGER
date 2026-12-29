@@ -147,13 +147,12 @@ async function apply(runId, data, actor, allowed) {
 
     const lines = [];
     const familyHere = await repo.familyRows(conn);
-    // rows still under a former number belong to who had it; those of a member who is gone (null) are left alone
+    // rows still under a former number belong to who had it. A member who is gone (null) keeps the family that was here
+    const seenIds = new Set(here.members.filter((m) => !goneIds.has(m.id) && (m.in_payroll || setOf.has(m.id))).map((m) => m.id));
     const idOfKey = new Map([
       ...here.numbers.map((n) => [n.number_key, n.member_id]), ...plan.renumbered.map(({ member }) => [member.number_key, member.id]),
-      ...here.members.map((m) => [(setOf.get(m.id) || { set: {} }).set.number_key || m.number_key, goneIds.has(m.id) ? null : m.id]), ...ids,
+      ...here.members.map((m) => [(setOf.get(m.id) || { set: {} }).set.number_key || m.number_key, seenIds.has(m.id) ? m.id : null]), ...ids,
     ]);
-    // a member who is gone keeps the family that was here
-    const seenIds = new Set(here.members.filter((m) => !goneIds.has(m.id) && (m.in_payroll || setOf.has(m.id))).map((m) => m.id));
     const family = compareFamily(data, familyHere.filter((r) => seenIds.has(r.member_id)), idOfKey, lines);
     await repo.writeFamily(family, conn);
     if (data.classes) await repo.writeClasses(data.classes.map((c) => [payroll.clean(c.code).slice(0, 20), payroll.clean(c.name).slice(0, 100)]).filter(([c, n]) => c && n), conn);

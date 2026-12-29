@@ -35,6 +35,7 @@ const NOTES = [
   ['Members’ Accounts', 'The main account, a hyphen and the service number, for example 2110-NN/1234. Each member has a row of their own.'],
 ];
 const MAX_ROWS = 60000;
+const LOOK_UP = 1000; // members looked for at once
 const PAGE = 25;
 const OWN_TEXT = 'You entered these balances, so another person must approve them.';
 const ABOUT_TEXT = 'Your own member account is among these balances, so another person must approve them.';
@@ -97,14 +98,13 @@ async function read(fund, file) {
     const account = code(r);
     let a = known.get(account);
     const say = (wrong) => errors.push({ row: String(r.rowNumber), account, wrong });
-    if (!account) say('Give the account number.');
-    else if (!a) {
+    if (account && !a) {
       const m = member(fund, account);
       if (m.wrong) say(m.wrong); else a = m;
     }
-    if (!a) { /* said already */ }
-    else if (!a.of_fund) say(`This account is another fund's, not ${fund.name}'s.`);
-    else if (!a.active) say('This account is inactive.');
+    if (!account) say('Give the account number.');
+    else if (a && !a.of_fund) say(`This account is another fund's, not ${fund.name}'s.`);
+    else if (a && !a.active) say('This account is inactive.');
     // a member's number may be written in two ways, so it is the account that is looked for, not its text
     const same = a ? a.code : account;
     if (account && seen.has(same)) say(`This account is also on row ${seen.get(same)}.`);
@@ -151,7 +151,6 @@ async function memberReader(texts) {
     return { memberId: own && m.id, type: own && own.type, code: m ? `${main}-${m.service_number}` : text, name: m ? m.full_name : '', of_fund: !!own, active: own ? !!own.active : true };
   };
 }
-const LOOK_UP = 1000;
 
 /** Opens the members' accounts that are not there yet, and gives each row its account. */
 async function openAccounts(tx, actor, fund, rows) {

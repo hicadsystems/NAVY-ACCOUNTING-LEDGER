@@ -170,12 +170,12 @@ async function documents(viewport, theme, fund, tag) {
   await press(main(page), 'Receipt');
   let form = dialog(page);
   await settle(form);
-  same(await form.getByLabel('Account, Line 1').first().inputValue(), `${start.bank.code} · ${start.bank.name}`, `${label}: a receipt starts with the fund's bank account`);
+  same(await form.getByLabel('Account Code, Line 1').first().inputValue(), `${start.bank.code} · ${start.bank.name}`, `${label}: a receipt starts with the fund's bank account`);
   await form.locator('[name="reference"]').fill(`WT-${tag}`);
   await form.locator('[name="narration"]').fill(`Walkthrough receipt ${tag}`);
-  await form.getByLabel('Debit, Line 1').fill('1,250.00');
-  await pickAccount(page, form.getByLabel('Account, Line 2').first(), other.code);
-  await form.getByLabel('Credit, Line 2').fill('1200');
+  await form.getByLabel('Debit Amount, Line 1').fill('1,250.00');
+  await pickAccount(page, form.getByLabel('Account Code, Line 2').first(), other.code);
+  await form.getByLabel('Credit Amount, Line 2').fill('1200');
   await visible(form, 'Debit and credit differ by ₦50.00: credit is short.').waitFor();
   check(await form.getByRole('button', { name: 'Send for Approval' }).isDisabled(), `${label}: 1,250.00 against 1,200.00 differs by 50.00 and cannot be sent`);
   await shot(enter, 'editor-difference');
@@ -187,7 +187,7 @@ async function documents(viewport, theme, fund, tag) {
   check(await dlg.getByRole('button', { name: 'Send for Approval' }).isDisabled(), `${label}: the draft that does not balance cannot be sent`);
   await press(dlg, 'Edit');
   form = dialog(page);
-  await form.getByLabel('Credit, Line 2').fill('1250');
+  await form.getByLabel('Credit Amount, Line 2').fill('1250');
   await visible(form, 'The document balances and can be sent for approval.').waitFor();
   await press(form, 'Send for Approval');
   const number = (/[RPJ]\d{8}/.exec(await toast(page, 'sent for approval')) || [])[0];
@@ -210,9 +210,9 @@ async function documents(viewport, theme, fund, tag) {
   await go(enter, 'accounts/documents?status=posted');
   dlg = await open(enter, `Walkthrough receipt ${tag}`);
   check(!(await dlg.getByRole('button', { name: 'Edit' }).count()), `${label}: a posted document has no Edit`);
-  await press(dlg, 'Reverse');
+  await press(dlg, 'Document Reversal');
   form = dialog(page);
-  await form.getByText(`Reverse ${number}`).waitFor();
+  same(await form.getByLabel('Receipt Number').inputValue(), number, `${label}: the reversal names the receipt it reverses`);
   await form.locator('[name="reason"]').fill('Entered twice');
   await shot(enter, 'reversal');
   await press(form, 'Send Reversal for Approval');
@@ -228,7 +228,7 @@ async function documents(viewport, theme, fund, tag) {
   await go(enter, 'accounts/documents?status=reversed');
   dlg = await open(enter, `Walkthrough receipt ${tag}`);
   await visible(dlg, 'Both stay in the books.').waitFor();
-  check(!(await dlg.getByRole('button', { name: 'Reverse' }).count()), `${label}: it cannot be reversed twice`);
+  check(!(await dlg.getByRole('button', { name: 'Document Reversal' }).count()), `${label}: it cannot be reversed twice`);
   await press(dlg, 'Print Voucher');
   await pdfShown(enter, `${label}: the voucher opens as a PDF`);
 
@@ -238,9 +238,9 @@ async function documents(viewport, theme, fund, tag) {
   form = dialog(page);
   await form.locator('[name="reference"]').fill(`WP-${tag}`);
   await form.locator('[name="narration"]').fill(`Walkthrough payment ${tag}`);
-  await form.getByLabel('Credit, Line 1').fill('300.10');
-  await pickAccount(page, form.getByLabel('Account, Line 2').first(), '5010-0001');
-  await form.getByLabel('Debit, Line 2').fill('300.10');
+  await form.getByLabel('Credit Amount, Line 1').fill('300.10');
+  await pickAccount(page, form.getByLabel('Account Code, Line 2').first(), '5010-0001');
+  await form.getByLabel('Debit Amount, Line 2').fill('300.10');
   await press(form, 'Send for Approval');
   await toast(page, 'sent for approval');
   await go(approve, 'accounts/documents?status=waiting');
@@ -273,7 +273,7 @@ async function movingForm() {
     await page.addStyleTag({ content: '#overlay-root [role="dialog"] { animation-duration: 1.5s !important; }' });
     await press(main(page), 'Payment');
     const form = dialog(page);
-    const box = form.getByLabel('Account, Line 2').first();
+    const box = form.getByLabel('Account Code, Line 2').first();
     await box.fill('5010-0001');
     const option = page.getByRole('option', { name: /^5010-0001/ }).first();
     await option.waitFor();
@@ -301,11 +301,11 @@ async function opening() {
   const [enter, approve] = await Promise.all([person('accountant', { fund }), person('approver', { fund, viewport: PHONE, theme: 'dark' })]);
   const { page } = enter;
   await go(enter, 'dashboard');
-  await visible(main(page), 'Opening Balances Are Not Loaded').waitFor();
+  await visible(main(page), 'Open Balance Is Not Loaded').waitFor();
   await go(enter, 'accounts/opening');
   const [file] = await Promise.all([page.waitForEvent('download'), press(main(page), 'Download Template')]);
   check(/template\.xlsx$/.test(file.suggestedFilename()), 'opening: the template downloads');
-  await press(main(page), 'Upload File');
+  await press(main(page), 'Open Balance Upload');
   // another fund's bank account, an unknown account, a word for an amount, and the sides differ
   await page.setInputFiles('#opening-file', await openingFile([['1010-0001', '100.00', ''], ['9999-0001', '', '40.00'], ['1020-0004', 'ten', '']]));
   let dlg = dialog(page);
@@ -330,7 +330,7 @@ async function opening() {
   await toast(approve.page, 'Opening balances loaded.');
   await go(enter, 'accounts/opening');
   await visible(main(page), 'Opening balances load once').waitFor();
-  check(!(await main(page).getByRole('button', { name: 'Upload File' }).count()), 'opening: loaded once, there is no second upload');
+  check(!(await main(page).getByRole('button', { name: 'Open Balance Upload' }).count()), 'opening: loaded once, there is no second upload');
   const trial = (await enter.api('/api/books/trial-balance?mode=main')).meta;
   check(trial.debit === '1750000.50' && trial.credit === '1750000.50', 'opening: the trial balance is 1,750,000.50 each side', `${trial.debit} ${trial.credit}`);
 
@@ -355,7 +355,7 @@ async function opening() {
   await shot(approve, 'month-end-confirm');
   await confirmIdentity(approve.page);
   await toast(approve.page, 'December 2026 is closed. January 2027 is now open.');
-  await approve.page.getByText('Month-End, January 2027').first().waitFor();
+  await approve.page.getByText('Month End Processing, January 2027').first().waitFor();
   await shot(approve, 'month-closed');
   await go(enter, 'accounts/month-end');
   if (early) {
@@ -378,15 +378,15 @@ async function chart() {
   const save = async (text) => { await press(dialog(page), 'Save'); await toast(page, text); await drawn(page); };
   const tab = (name) => main(page).getByRole('tab', { name, exact: true }).click();
   await go(admin, 'accounts/chart');
-  await tab('Balance Sheet Lines');
-  await press(main(page), 'Add Line');
+  await tab('Balance Sheet');
+  await press(main(page), 'Create Balance Sheet');
   await dialog(page).locator('[name="code"]').fill('w10');
   await dialog(page).locator('[name="name"]').fill('Walkthrough Line');
   await save('Balance sheet line W10 saved.');
-  await tab('Main Accounts');
-  await press(main(page), 'Add Main Account');
+  await tab('Main Account');
+  await press(main(page), 'Create Main Account');
   await press(dialog(page), 'Save');
-  await visible(dialog(page), 'Class is required.').waitFor();
+  await visible(dialog(page), 'Type of Account is required.').waitFor();
   await choose(page, dialog(page), 'class', 'Expenses');
   await visible(dialog(page), 'Code: 50').waitFor();
   await dialog(page).locator('[name="name"]').fill('Walkthrough Expenses');
@@ -394,9 +394,9 @@ async function chart() {
   await choose(page, dialog(page), 'kind', 'Mgt Expenses');
   await save('Main account 50');
   const { data: [added] } = await admin.api('/api/chart/mains?q=Walkthrough');
-  await tab('Accounts');
+  await tab('Chart of Account');
   for (const [n, name] of [['0001', 'Walkthrough First'], ['0002', 'Walkthrough Second']]) {
-    await press(main(page), 'Add Account');
+    await press(main(page), 'Create Chart of Account');
     await choose(page, dialog(page), 'mainId', `${added.code} Walkthrough Expenses`);
     await visible(dialog(page), `Code: ${added.code}-${n}`).waitFor();
     await dialog(page).locator('[name="name"]').fill(name);
@@ -426,7 +426,7 @@ async function chart() {
   await dialog(page).getByRole('button', { name: 'Close' }).first().click();
 
   await go(admin, 'accounts/funds');
-  await press(main(page), 'Add Fund');
+  await press(main(page), 'Create Fund Type');
   await dialog(page).locator('[name="code"]').fill('wtf');
   await dialog(page).locator('[name="name"]').fill('Walkthrough Fund');
   await press(dialog(page), 'Save');
@@ -484,7 +484,7 @@ async function books() {
   await press(main(page), 'Print');
   await pdfShown(who, 'history: prints as a PDF');
   const dlg = await open(who, 'Office supplies');
-  check((await dlg.innerText()).includes('36,750.00') && !(await dlg.getByRole('button', { name: 'Reverse' }).count()), 'history: a posting opens its document; an auditor changes nothing');
+  check((await dlg.innerText()).includes('36,750.00') && !(await dlg.getByRole('button', { name: 'Document Reversal' }).count()), 'history: a posting opens its document; an auditor changes nothing');
   await who.done('books');
 }
 
@@ -506,7 +506,8 @@ async function people() {
   await drawn(page);
   check((await page.locator('#fund-box').innerText()).includes('Dependant Fund'), 'people: the fund chosen at sign-in is the one in view');
   await visible(main(page), 'Nothing for Your Role Yet').waitFor();
-  check(!(await page.locator('nav').getByText('Accounts', { exact: true }).locator('visible=true').count()), 'people: a role without accounting has no Accounts in the menu');
+  const offered = await page.locator('nav').getByText(/^(Document Processing|Period Processing|Documents|Periods)$/).locator('visible=true').count();
+  check(!offered, 'people: a role without accounting has neither Document nor Period Processing in the menu');
   await page.goto(`${BASE}/app.html#accounts/documents`);
   await visible(main(page), 'You Do Not Have Access to This Page').waitFor();
   check((await context.request.get(`${BASE}/api/documents`)).status() === 403, 'people: and the server refuses it too');
@@ -532,8 +533,8 @@ async function people() {
 }
 
 const PAGES = [
-  ['dashboard', 'Dashboard'], ['accounts/documents', 'Documents'], ['accounts/chart', 'Chart of Accounts'], ['accounts/history', 'Account History'], ['accounts/trial-balance', 'Trial Balance'],
-  ['accounts/opening', 'Opening Balances'], ['accounts/month-end', 'Month-End'], ['accounts/year-end', 'Year-End'], ['accounts/funds', 'Funds'],
+  ['dashboard', 'Dashboard'], ['accounts/documents', 'Document Enquiry'], ['accounts/chart', 'Chart of Account'], ['accounts/history', 'Account History'], ['accounts/trial-balance', 'Trial Balance'],
+  ['accounts/opening', 'Open Balance'], ['accounts/month-end', 'Month End Processing'], ['accounts/year-end', 'Year End Processing'], ['accounts/funds', 'Fund Type'],
 ];
 async function pages(viewport, theme) {
   const who = await person('admin', { viewport, theme });
@@ -546,7 +547,7 @@ async function pages(viewport, theme) {
   }
   const label = `pages, ${viewport.width} px ${theme}`;
   check(!wide.length, `${label}: all ${PAGES.length} open and fit`, wide.join('; '));
-  if (theme === 'light') check(await main(who.page).getByText('In View').locator('visible=true').count() === 1, `${label}: Funds marks the one in view`);
+  if (theme === 'light') check(await main(who.page).getByText('In View').locator('visible=true').count() === 1, `${label}: Fund Type marks the one in view`);
   await who.done(label);
 }
 

@@ -47,6 +47,8 @@ const TABLES = [
   { slug: 'local-government', item: 'Local Government', tab: 'Local Government', table: 'ref_local_government', lookup: 'localGovernments' },
   { slug: 'relationship', item: 'Relationship', tab: 'Relationship', table: 'ref_relationship', lookup: 'relationships' },
 ];
+// the old system says Create Relationship
+const addName = (t) => `${t.slug === 'relationship' ? 'Create' : 'Add'} ${t.item}`;
 const NOT_ALLOWED = 'You Do Not Have Access to This Page';
 
 let failures = 0;
@@ -232,7 +234,7 @@ async function tableCycle(ctx, t, tag, inUse, label) {
   check(await noSideScroll(page), `${label}: the page does not scroll sideways`);
   const wrap = page.locator('#app-main .overflow-x-auto').first();
   if (!phone) check(await wrap.evaluate((e) => e.scrollWidth <= e.clientWidth + 1), `${label}: the table does not scroll sideways`);
-  check(await page.getByRole('button', { name: `Add ${t.item}` }).first().isVisible(), `${label}: Add ${t.item} shows`);
+  check(await page.getByRole('button', { name: addName(t) }).first().isVisible(), `${label}: ${addName(t)} shows`);
 
   // a seeded row, not another lane's throw-away one
   const first = names.find((n) => !n.startsWith('WT '));
@@ -248,10 +250,11 @@ async function tableCycle(ctx, t, tag, inUse, label) {
   await search(page, '');
 
   // add through the dialog
-  await page.getByRole('button', { name: `Add ${t.item}` }).first().click();
+  await page.getByRole('button', { name: addName(t) }).first().click();
   let dlg = dialogOf(page);
   await dlg.waitFor();
   await settle(dlg); // the sheet rises, the dialog settles
+  check((await dlg.locator('h2').innerText()).trim() === addName(t), `${label}: the dialog is named as its button`);
   if (phone) {
     const box = await dlg.boundingBox();
     check(Math.abs(box.y + box.height - PHONE.height) < 3 && box.width >= PHONE.width - 1, `${label}: the dialog is a bottom sheet`, JSON.stringify(box));
@@ -575,11 +578,11 @@ async function withoutGrants(browser, theme, viewport) {
     await page.waitForSelector('#app-main h1');
     await page.getByText(NOT_ALLOWED).waitFor({ timeout: 5000 }).catch(() => {});
     const blocked = await page.getByText(NOT_ALLOWED).isVisible();
-    const buttons = await page.getByRole('button', { name: new RegExp(`Add ${t.item}|Edit|Delete`) }).count();
+    const buttons = await page.getByRole('button', { name: new RegExp(`${addName(t)}|Edit|Delete`) }).count();
     check(blocked && buttons === 0, `${t.slug}: the page shows not allowed, no buttons`);
   }
-  const rail = await page.locator('#rail nav a:has-text("Static Tables")').count();
-  check(rail === 0, 'the rail does not offer Static Tables');
+  const rail = await page.locator('#rail nav a:has-text("Static Table")').count();
+  check(rail === 0, 'the rail does not offer Static Table');
   for (const t of TABLES) {
     const r = await api(page, 'GET', `/api/tables/${t.slug}`);
     const m = await api(page, 'GET', `/api/tables/${t.slug}/meta`);
@@ -596,7 +599,7 @@ async function withoutGrants(browser, theme, viewport) {
   await page.keyboard.press('Control+k');
   await page.waitForSelector('[role="dialog"][aria-label="Search"]');
   await page.keyboard.type('rank');
-  check(!(await page.locator('#palette-results').innerText()).includes('Tables'), 'Ctrl K does not offer the tables');
+  check(!(await page.locator('#palette-results').innerText()).includes('Static Table'), 'Ctrl K does not offer the tables');
   await page.keyboard.press('Escape');
   check(ctx.errors.length === 0, 'no grant: no browser errors', ctx.errors.join(' | '));
   await ctx.context.close();
@@ -611,7 +614,7 @@ async function viewerRun(browser, theme, viewport) {
   check(page.url().includes('#tables/'), 'a viewer lands on Static Tables (their first page)', page.url());
   for (const t of TABLES) {
     await goTable(page, t.slug);
-    const add = await page.getByRole('button', { name: `Add ${t.item}` }).count();
+    const add = await page.getByRole('button', { name: addName(t) }).count();
     const edit = await page.getByRole('button', { name: /^Edit / }).count();
     check(add === 0 && edit === 0, `${t.slug}: no Add or Edit buttons`);
     check(await listRows(page, phone).count() > 0, `${t.slug}: the list shows`);
@@ -640,8 +643,8 @@ async function viewerRun(browser, theme, viewport) {
   for (const { tab } of TABLES) {
     await page.keyboard.press('Control+k');
     await page.waitForSelector('[role="dialog"][aria-label="Search"]');
-    await page.keyboard.type(`tables ${tab.toLowerCase()}`);
-    check(new RegExp(`Tables · ${tab}`).test(await page.locator('#palette-results').innerText()), `Ctrl K finds the ${tab} page`);
+    await page.keyboard.type(`static table ${tab.toLowerCase()}`);
+    check(new RegExp(`Static Table · ${tab}`).test(await page.locator('#palette-results').innerText()), `Ctrl K finds the ${tab} page`);
     await page.keyboard.press('Escape');
   }
   check(ctx.errors.length === 0, 'viewer: no browser errors', ctx.errors.join(' | '));
@@ -658,7 +661,7 @@ async function keeperRun(browser) {
   check(await page.getByRole('button', { name: 'Add Rank' }).first().isVisible(), 'Add shows');
   check(await page.getByRole('button', { name: /^Edit / }).count() > 0, 'Edit shows');
   const rail = await page.locator('#rail nav a').allInnerTexts();
-  check(rail.length === 1 && /Static Tables/.test(rail[0]), 'the rail offers Static Tables and nothing else', rail.join(','));
+  check(rail.length === 1 && /Static Table/.test(rail[0]), 'the rail offers Static Table and nothing else', rail.join(','));
   const made = await api(page, 'POST', '/api/tables/rank', { name: 'WT Keeper Rank', code: 'wk', sort_order: 50 });
   check(made.status === 201, 'add works');
   const gone = await api(page, 'DELETE', `/api/tables/rank/${made.body.data.id}`);

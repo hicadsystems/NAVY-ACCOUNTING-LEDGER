@@ -27,7 +27,7 @@ const notBegun = (period) => `${periods.label(period)} has not begun`;
 
 /**
  * What stands between a month and its close: count 0 is done, `says` is what a check that is not done reads as.
- * rebuild: which balances are worked out again from the journal. 'month', this month's, for the Month-End page, which
+ * rebuild: which balances are worked out again from the journal. 'month', this month's, for the Month End Processing page, which
  * must open at once however long the books are; 'all', every month's, when a close is sent and when it is approved;
  * 'none' for the dashboard, which shows what the nightly check found.
  */

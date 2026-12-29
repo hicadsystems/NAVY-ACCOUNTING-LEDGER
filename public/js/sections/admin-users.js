@@ -5,7 +5,7 @@
  * Reactivate. Only an administrator changes an administrator's account or gives the Administrator role, and nobody else
  * changes an account, or gives a role, holding a privilege their own role lacks: the server says which (mayChange,
  * givable), and neither is offered.
- * Add Account and Edit are a dialog too. A new account gets a random one-time password, shown once.
+ * Add User and Edit User are a dialog too. A new account gets a random one-time password, shown once.
  * Nothing is deleted: an account is deactivated, which ends its sessions.
  *
  *   mountAdminUsers(outlet, { info })      (the page's `view` in core/nav.js)

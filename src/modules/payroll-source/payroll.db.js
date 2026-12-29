@@ -56,6 +56,8 @@ function faultOf(err) {
   const code = err && err.code;
   if (code === 'ER_ACCESS_DENIED_ERROR' || code === 'ER_DBACCESS_DENIED_ERROR') return new PayrollFault('Payroll refused the login of this system.', err);
   if (code === 'ER_COLUMNACCESS_DENIED_ERROR' || code === 'ER_TABLEACCESS_DENIED_ERROR') return new PayrollFault('Payroll does not let this system read what it needs.', err);
+  // going live, payroll puts whole tables in the place of others: a reading that began before finds them changed under it, or not there for a moment
+  if (code === 'ER_TABLE_DEF_CHANGED' || code === 'ER_NO_SUCH_TABLE') return new PayrollFault('Payroll was publishing while it was being read. Try again in a moment.', err);
   if (code === 'ER_QUERY_TIMEOUT' || code === 'PROTOCOL_SEQUENCE_TIMEOUT') return new PayrollFault('Payroll took too long to answer.', err);
   if (code === 'ECONNREFUSED' || code === 'ENOTFOUND' || code === 'EHOSTUNREACH' || code === 'ETIMEDOUT' || code === 'PROTOCOL_CONNECTION_LOST' || code === 'ECONNRESET') return new PayrollFault('Payroll could not be reached.', err);
   return new PayrollFault('Payroll could not be read.', err);

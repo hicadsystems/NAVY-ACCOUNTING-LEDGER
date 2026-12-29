@@ -5,7 +5,7 @@
  * their code goes, and which are held out. Lines already posted are never touched. Run it with the month's row locked.
  *
  *   matched          to be posted (or posted)          no-member, no-code     nobody's number, a code nobody has matched
- *   not-ours, loan, repeated, not-above-zero, fraction                        held out (payroll.choices.js says why)
+ *   not-ours, not-paid, loan, repeated, not-above-zero, fraction              held out (payroll.choices.js says why)
  */
 const db = require('../../db');
 const loans = require('./payroll.loans');
@@ -27,7 +27,7 @@ async function match(month, conn) {
                    GROUP BY n.number_key HAVING COUNT(DISTINCT n.member_id) = 1) f ON f.number_key = l.number_key
        LEFT JOIN (${APPLIES}) c ON c.code_id = l.code_id
         SET l.member_id = COALESCE(m.id, f.member_id), l.former = (m.id IS NULL AND f.member_id IS NOT NULL), l.match_id = c.id, l.fund_id = c.fund_id, l.repeats_id = NULL,
-            l.state = CASE WHEN c.id IS NULL THEN 'no-code' WHEN c.goes_to = 'none' THEN 'not-ours'
+            l.state = CASE WHEN c.id IS NULL THEN 'no-code' WHEN c.goes_to = 'none' THEN 'not-ours' WHEN l.unpaid THEN 'not-paid'
                            WHEN COALESCE(m.id, f.member_id) IS NULL THEN 'no-member' WHEN c.goes_to = 'loan' AND NOT ? THEN 'loan'
                            WHEN l.amount <> ROUND(l.amount, 2) THEN 'fraction' ELSE 'matched' END
       WHERE l.month_id = ? AND l.posting_id IS NULL`,

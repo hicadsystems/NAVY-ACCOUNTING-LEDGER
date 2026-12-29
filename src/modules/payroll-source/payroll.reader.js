@@ -6,6 +6,9 @@
  *   read()   { people, children, kin, spouses, classes, missing }
  *            each a list of { our key: text or null }, or null when the table was not sent; a key of a column payroll
  *            does not have is left out of `sent[table]`
+ *            A status, an exit type, a command, a location and a relationship come as what payroll's own lists say their codes stand for,
+ *            or as the code when the list does not have it
+ *            titles    Map(rank code -> its description), for a rank the Rank table has by that name alone
  *            sent      { table: Set of our keys that were read }
  *            missing   [{ key, table, keys, columns }]: our keys and the labels; keys empty when it is the whole table
  *
@@ -17,7 +20,9 @@ const { withPayroll, isSetUp, PayrollFault } = require('./payroll.db');
 const { name, listOf, whatIsThere, noPackageNow } = require('./payroll.there');
 
 /** What the member register is read from. */
-const KEYS = ['people', 'children', 'kin', 'spouses', 'classes', 'runs'];
+const KEYS = ['people', 'children', 'kin', 'spouses', 'classes', 'runs', 'titles', 'statuses', 'exitTypes', 'commands', 'locations', 'relationships'];
+const STANDS_FOR = { people: { payrollStatus: 'statuses', exitType: 'exitTypes', command: 'commands', location: 'locations' }, kin: { relationship: 'relationships' } };
+const codeOf = (v) => String(v ?? '').trim().toUpperCase();
 
 function missingFrom(there) {
   const out = [];
@@ -39,6 +44,18 @@ async function read() {
       const at = there[key];
       out.sent[key] = new Set(at.table ? Object.keys(at.columns) : []);
       out[key] = at.table ? await select(`SELECT ${listOf(at)} FROM ${name(at.table)}`) : null;
+    }
+    const listed = async (key) => {
+      const rows = there[key].table ? await select(`SELECT ${listOf(there[key])} FROM ${name(there[key].table)}`) : [];
+      return new Map(rows.map((r) => [codeOf(r.code), String(r.name ?? '').trim()]).filter(([, text]) => text));
+    };
+    out.titles = await listed('titles');
+    for (const [key, fields] of Object.entries(STANDS_FOR)) {
+      for (const [field, list] of Object.entries(fields)) {
+        if (!out[key] || !out.sent[key].has(field)) continue;
+        const known = await listed(list);
+        for (const row of out[key]) row[field] = known.get(codeOf(row[field])) || row[field];
+      }
     }
     return { result: out, runs: there.runs, last: before };
   });

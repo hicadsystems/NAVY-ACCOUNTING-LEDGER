@@ -19,6 +19,10 @@
  *   two numbers      a line of a member under a second number is the same deduction again, and is held out; the line under
  *                    the number in use stands. Two spellings of ONE number add up
  *   two classes      a line another class of the same source and month holds already is held out: whichever was taken in first
+ *   not paid         payroll keeps the last deductions of people it no longer pays, and its month-end puts them in every month's
+ *                    history again. A line of somebody with no net pay in the month is held out and named: nothing was deducted
+ *   moved            when payroll moves a person to another class, all their months go with them. What was posted stands, and it is no
+ *                    change while the other class has the same amounts (payroll.changes.js)
  *   the date         today, or the nearest day of the fund's open month
  *   the narration    names the payroll month, and the month it is posted in when that is another one
  */
@@ -33,12 +37,13 @@ const WHY = Object.freeze({
   'no-member': 'No member has this number',
   'no-code': 'Pay code not matched',
   'not-ours': 'Not for the ledger',
+  'not-paid': 'Payroll paid this person nothing in this month',
   loan: 'Waiting for loans',
   repeated: 'The same deduction again',
   'not-above-zero': 'The member’s lines do not add up to more than zero',
   fraction: 'More than two decimals',
 });
-const HELD = ['loan', 'repeated', 'not-above-zero', 'fraction', 'not-ours'];
+const HELD = ['not-paid', 'loan', 'repeated', 'not-above-zero', 'fraction', 'not-ours'];
 
 const sourceKey = ({ fundCode, source, classCode, period, supplement = 0 }) => `payroll:${fundCode}:${source}:${classCode}:${period}${supplement ? `:s${supplement}` : ''}`;
 

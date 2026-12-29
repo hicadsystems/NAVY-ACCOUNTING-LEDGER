@@ -50,14 +50,14 @@ async function whatIsThere(select, keys, database = null) {
 const tableOf = (at) => `${at.database ? `${databaseName(at.database)}.` : ''}${name(at.table)}`;
 const listOf = (at) => Object.entries(at.columns).map(([key, column]) => `${name(column)} AS ${name(key)}`).join(', ');
 
-/** Refuses while a package is being applied; answers the last package's id, to see that none began meanwhile. */
+/** Refuses while a package is being applied; answers which was the last to begin and to go live, to see that nothing happened meanwhile. */
 async function noPackageNow(select, at) {
   if (!at.table) return null;
   const c = at.columns;
   const [open] = await select(`SELECT ${name(c.startedAt)} AS startedAt FROM ${name(at.table)} WHERE ${name(c.startedAt)} IS NOT NULL AND ${name(c.finishedAt)} IS NULL ORDER BY ${name(c.startedAt)} LIMIT 1`);
   if (open) throw new PayrollFault(`Payroll is applying a package (started ${String(open.startedAt).slice(0, 16)}). Try again when it has finished.`);
-  const [last] = await select(`SELECT MAX(${name(c.id)}) AS id FROM ${name(at.table)}`);
-  return last ? last.id : null;
+  const [last] = await select(`SELECT MAX(${name(c.id)}) AS id, ${c.liveAt ? `MAX(${name(c.liveAt)})` : 'NULL'} AS liveAt FROM ${name(at.table)}`);
+  return last && last.id !== null ? `${last.id} ${last.liveAt ?? ''}` : null;
 }
 
 module.exports = { name, isDatabase, tableOf, listOf, whatIsThere, noPackageNow };

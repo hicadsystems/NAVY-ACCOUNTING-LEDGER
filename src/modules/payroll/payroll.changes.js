@@ -8,7 +8,8 @@
  *
  * A month payroll changed or withdrew gets a mark and the list of the lines that differ. Nothing is reversed by itself: a
  * person asks for that and another approves it (payroll.approve.js, the owner's answer P5). A month published again with the
- * same lines, or with others only in codes that are not for the ledger, is no change. When payroll cannot be asked, the mark
+ * same lines, or with others only in codes that are not for the ledger, is no change. Neither is a line that went to another class, or
+ * came from one, with the person it belongs to: payroll moves all their months, and the money is in the books once either way. When payroll cannot be asked, the mark
  * stays as it was and the page says so.
  */
 const audit = require('../../shared/audit');
@@ -24,8 +25,17 @@ const matching = require('./payroll.match.repo');
 const { asked } = require('./payroll.take');
 const { NOT_THERE, labelOf } = require('./payroll.months');
 
+/** What payroll's other classes have now of the people whose lines are not here any more: Set of 'number key|code id|amount'. */
+async function wentTo(m, now) {
+  const ids = new Map((await repo.monthCodes(m.id)).map((c) => [c.code, c.id]));
+  const here = new Set(now.filter((l) => !l.unpaid).map((l) => `${keyOf(l.number)}|${ids.get(l.code)}`));
+  const gone = (await repo.taken(m.id)).filter((l) => !here.has(`${l.number_key}|${l.code_id}`));
+  const found = await payroll.elsewhere({ classCode: m.class_code, source: m.source, period: m.period, numbers: [...new Set(gone.map((l) => l.payroll_number))] });
+  return new Set(found.map((l) => `${keyOf(l.number)}|${ids.get(l.code)}|${l.amount}`));
+}
+
 /** The lines that differ: rows for payroll_differences. Spellings of one number are one, and so are lines of one code. */
-async function differ(m, now, conn) {
+async function differ(m, now, moved, conn) {
   await repo.saveCodes([...new Set(now.map((l) => l.code))].map((code) => ({ code, name: '' })), conn);
   const ids = await repo.codeIds([...new Set(now.map((l) => l.code))], conn);
   const none = await matching.notOurs(m, conn);
@@ -36,10 +46,12 @@ async function differ(m, now, conn) {
     return rows.get(k);
   };
   for (const l of await repo.taken(m.id, conn)) Object.assign(at(l.payroll_number, l.number_key, l.code_id), { was: [l.amount], ours: l.ours === 1 });
-  for (const l of now) at(l.number, keyOf(l.number), ids.get(l.code)).now.push(l.amount);
+  for (const l of now) if (!l.unpaid) at(l.number, keyOf(l.number), ids.get(l.code)).now.push(l.amount);
   const sum = (list) => (list.length ? total(list) : null);
-  return [...rows.values()].map((r) => ({ ...r, was: sum(r.was), now: sum(r.now) })).filter((r) => r.was !== r.now)
-    .map((r) => [r.number, r.key, r.codeId, r.was, r.now, r.ours ? 1 : 0]);
+  const differs = [...rows.values()].map((r) => ({ ...r, was: sum(r.was), now: sum(r.now) })).filter((r) => r.was !== r.now);
+  const held = new Set((await repo.inOtherClasses(m, [...new Set(differs.filter((r) => r.was === null).map((r) => r.key))], conn)).map((l) => `${l.number_key}|${l.code_id}|${total([l.amount])}`));
+  const isMove = (r) => (r.now === null ? moved.has(`${r.key}|${r.codeId}|${r.was}`) : r.was === null && held.has(`${r.key}|${r.codeId}|${r.now}`));
+  return differs.map((r) => [r.number, r.key, r.codeId, r.was, r.now, r.ours && !isMove(r) ? 1 : 0]);
 }
 
 /** Keeps what was found of one month: { state, reason }, where state 'unknown' leaves its mark alone. */
@@ -48,9 +60,11 @@ async function keep(found, actor) {
   let { state } = found;
   let { reason } = found;
   let read = null;
+  let elsewhere = null;
   if (state === 'other') {
     try {
       read = await payroll.take({ classCode: found.classCode, source: found.source, period: found.period });
+      elsewhere = await wentTo(await repo.month(id), read.lines);
     } catch (err) {
       if (!(err instanceof payroll.PayrollFault)) throw err;
       state = 'unknown';
@@ -65,7 +79,7 @@ async function keep(found, actor) {
       return { state, reason };
     }
     if (state !== 'withdrawn') {
-      const rows = read ? await differ(m, read.lines, tx.connection) : [];
+      const rows = read ? await differ(m, read.lines, elsewhere, tx.connection) : [];
       await repo.saveDifferences(id, rows, tx.connection);
       state = rows.some((r) => r[5] === 1) ? 'changed' : 'same';
     }

@@ -33,11 +33,11 @@ class Stop extends Error {
 
 // ---- ranks ----
 
-/** Payroll's word for a rank to a row of the Rank table, by its code or its name. */
-function rankFinder(ranks) {
+/** Payroll's code for a rank to a row of the Rank table, by its code or its name, or by what payroll says the code stands for. */
+function rankFinder(ranks, titles = new Map()) {
   const known = new Map();
   for (const r of ranks) { known.set(payroll.plain(r.name), r.id); known.set(payroll.plain(r.code), r.id); }
-  return (text) => (text ? known.get(payroll.plain(text)) || null : null);
+  return (text) => (text ? known.get(payroll.plain(text)) || known.get(payroll.plain(titles.get(text.toUpperCase()))) || null : null);
 }
 
 // ---- the family ----
@@ -103,7 +103,7 @@ async function apply(runId, data, actor, allowed) {
       throw new Stop(`${going} of the ${inPayroll} active members would be marked as gone or left, more than ${percent}% of them. Nothing was changed: look at payroll first, then say whether to go on.`, { ...counts, asks: going });
     }
 
-    const rankOf = rankFinder(await repo.ranks(conn));
+    const rankOf = rankFinder(await repo.ranks(conn), data.titles);
     const strange = new Map();
     const rankId = (text) => {
       const id = rankOf(text);

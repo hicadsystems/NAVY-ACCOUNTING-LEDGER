@@ -28,7 +28,7 @@ function scan(file, code) {
   if (!CONNECTS.includes(file)) out.push(...find(code, /\bcreate(?:Pool|Connection|PoolCluster)\s*\(|require\(\s*['"]mysql2?(?:\/[^'"]*)?['"]\s*\)/g, 'database connections are opened in src/db and payroll-source/payroll.db.js alone'));
   if (SOURCE.test(file)) {
     const text = file === OPENS ? code.replace(OWN_LOGIN, (m) => ' '.repeat(m.length)) : code;
-    out.push(...find(text, /\b(?:password\w*|token|reset_hash|reset_expires_at)\b/gi, 'a sign-in column of payroll is never named'));
+    out.push(...find(text, /\b(?:password\w*|token|reset_hash|reset_expires_at|force_change)\b/gi, 'a sign-in column of payroll is never named'));
     out.push(...find(text, /\bSELECT\s+(?:\w+\.)?\*/gi, 'payroll is read by named columns, never SELECT *'));
     out.push(...find(text, /\b(?:INSERT\s+(?:IGNORE\s+)?INTO|REPLACE\s+INTO|UPDATE\s+`?\w+`?\s+SET|DELETE\s+FROM|TRUNCATE|ALTER\s+TABLE|DROP\s+TABLE|CREATE\s+TABLE)\b/gi, 'payroll is only read'));
   }

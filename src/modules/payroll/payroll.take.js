@@ -87,7 +87,7 @@ async function keep(tx, ask, m, label, actor) {
   }, conn);
   await repo.insertLines(id, m.lines.map((l) => {
     const key = keyOf(l.number);
-    return [l.number, key, (m.people.get(key) || '').slice(0, 255) || null, ids.get(l.code), l.amount];
+    return [l.number, key, (m.people.get(key) || '').slice(0, 255) || null, ids.get(l.code), l.amount, l.unpaid ? 1 : 0];
   }), conn);
   await match({ id, source: ask.source, period: ask.period }, conn);
   await audit.record(tx, actor, {

@@ -39,6 +39,9 @@ export async function openDocument(id, { onChange = () => {} } = {}) {
   // a payroll document says which month it came from: it is reversed there, with every fund of the month
   let from = null;
   if (d.kind === 'payroll' && can('payroll.months')) { try { from = (await api.get(`/api/payroll/documents/${d.id}`)).data; } catch (_) { from = null; } }
+  // and an investment's says which investment: it is reversed there, so that the register and the ledger agree
+  let investment = null;
+  if (d.kind === 'investment' && can('investments.register')) { try { investment = (await api.get(`/api/investments/documents/${d.id}`)).data; } catch (_) { investment = null; } }
   const dlg = openDialog({ title: `${d.kindLabel} ${d.number}`, size: '2xl' });
   draw();
 
@@ -47,6 +50,7 @@ export async function openDocument(id, { onChange = () => {} } = {}) {
     const link = (x) => h('button', { type: 'button', className: 'font-semibold underline underline-offset-2', text: x.number, onClick: () => { dlg.close(); openDocument(x.id, { onChange }); } });
     const notes = [
       from && note(['Posted from payroll: ', h('a', { href: `#payroll/months/${from.id}`, className: 'font-semibold underline underline-offset-2', text: from.label, onClick: () => dlg.close() }), '. It is reversed from there, as one payroll month.'], 'info'),
+      investment && note(['Posted from the Investment Register: ', h('a', { href: `#investments/${investment.id}`, className: 'font-semibold underline underline-offset-2', text: investment.voucher, onClick: () => dlg.close() }), '. It is reversed from there.'], 'info'),
       d.status === 'rejected' && note(`Rejected: ${d.rejectReason}`, 'error'),
       d.reverses && note(['Reverses ', link(d.reverses), `. Reason: ${d.reverses.reason}`], 'info'),
       d.status === 'reversed' && d.reversal && note(['Reversed by ', link(d.reversal), '. Both stay in the books.'], 'info'),

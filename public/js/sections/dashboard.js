@@ -17,6 +17,7 @@ import { pageHeader } from '../ui/page-header.js';
 import { statTile } from '../ui/stat-tile.js';
 import { getUser } from '../shell/session.js';
 import { plural, tileRow } from './accounts-common.js';
+import { dueText, standingPill } from './investments-common.js';
 import { openDocument } from './accounts-document.js';
 import { stamp } from './admin-common.js';
 
@@ -31,6 +32,21 @@ function nightly(check) {
   return h('p', { className: `${cls} !text-error`, role: 'alert', text: `${when}: ${plural(check.differences, 'difference')} from the journal. Tell the administrator and do not close the month.` });
 }
 
+/** Deposits due within thirty days, and those past due, for whoever may see investments. */
+function dueSoon({ total, amount, within, rows }) {
+  return card({
+    title: `Deposits Due Within ${within} Days`, padded: false, actions: button({ label: 'All', variant: 'ghost', href: '#investments?tab=due' }),
+    body: h('div', { dataset: { dueSoon: '' } }, [
+      h('p', { className: 'px-4 pb-2 pt-3 text-xs text-muted-foreground', text: `${plural(total, 'deposit')}, ${formatMoney(amount)}` }),
+      ...rows.map((r) => h('a', { href: `#investments/${r.id}`, className: `${ROW} first:border-t` }, [
+        h('span', { className: 'min-w-0 flex-1' }, [h('b', { className: 'block truncate text-sm font-semibold', text: `${r.voucher} · ${r.name}` }), h('span', { className: 'block truncate text-xs text-muted-foreground', text: `Due ${dueText(r)}` })]),
+        h('span', { className: 'text-right' }, [h('span', { className: 'block whitespace-nowrap text-sm font-medium tabular-nums', text: formatMoney(r.principal) }), standingPill(r.standing)]),
+        icon('chevron-right', 'icon flex-none text-muted-foreground'),
+      ])),
+    ]),
+  });
+}
+
 export async function mountDashboard(outlet, { info } = {}) {
   const title = info ? info.title : 'Dashboard';
   const nothing = (icon1, heading, text) => outlet.replaceChildren(pageHeader({ title }), card({ padded: false, body: h('div', { dataset: { dashboardEmpty: '' } }, emptyState({ icon: icon1, title: heading, text })) }));
@@ -39,6 +55,8 @@ export async function mountDashboard(outlet, { info } = {}) {
   async function load() {
     const d = (await api.get('/api/dashboard')).data;
     if (!d.fund) { nothing('layout-dashboard', 'Nothing to Show Yet', 'Figures appear here once a fund is set up and the accounting modules are in use.'); return; }
+    const due = d.investments && d.investments.total ? dueSoon(d.investments) : null;
+    if (!d.figures && due) { outlet.replaceChildren(pageHeader({ title, subtitle: `${d.fund} · open month ${d.month}` }), due); return; }
     if (!d.figures) { nothing('layout-dashboard', 'Nothing for Your Role Yet', 'The figures of your own module appear here when it is built.'); return; }
     const f = d.figures;
     const allow = (screen, href) => (can(screen) ? `#${href}` : '');
@@ -85,6 +103,6 @@ export async function mountDashboard(outlet, { info } = {}) {
     const latest = panel('Latest Postings', f.latest.length
       ? f.latest.map((p) => row(words(`${p.number} · ${p.narration}`, `${formatDisplayDate(p.date)} · ${p.kindLabel}`, p.amount), { documentId: p.id }))
       : emptyState({ icon: 'file-text', title: 'Nothing Is Posted Yet' }), ['All Documents', '#accounts/documents']);
-    outlet.replaceChildren(...head, h('div', { className: 'grid grid-cols-2 items-start gap-4 phone:grid-cols-1' }, [h('div', { className: 'min-w-0 space-y-4' }, [waiting, monthEnd]), h('div', { className: 'min-w-0 space-y-4' }, latest)]));
+    outlet.replaceChildren(...head, h('div', { className: 'grid grid-cols-2 items-start gap-4 phone:grid-cols-1' }, [h('div', { className: 'min-w-0 space-y-4' }, [waiting, monthEnd]), h('div', { className: 'min-w-0 space-y-4' }, [due, latest])]));
   }
 }

@@ -320,7 +320,7 @@ async function surplus() {
 }
 
 const STATEMENT_NAMES = ['Balance Sheet Report', 'Surplus & Deficit Report', 'Trial Balance', 'Trial Balance Report', 'Main Trial Balance Report', 'Audit Trail', 'Chart of Account', 'Document Enquiry'];
-const NAMES = [...STATEMENT_NAMES, 'Personnel', 'Contribution Generated', 'Discrepancy', 'Pay Per-Rank', 'Payroll Posting Summary', 'Static Table', 'System Audit Trail'];
+const NAMES = [...STATEMENT_NAMES, 'Personnel', 'Contribution Generated', 'Discrepancy', 'Pay Per-Rank', 'Payroll Posting Summary', 'Investment Register', 'Stock List', 'Static Table', 'System Audit Trail'];
 const cards = (page) => main(page).locator('section a');
 const names = (page) => cards(page).locator('b').allInnerTexts();
 

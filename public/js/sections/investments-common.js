@@ -5,7 +5,7 @@ import { api } from '../core/api.js';
 import { formatMoney } from '../core/money.js';
 import { formatDisplayDate, parseDisplayDate, wireDateField } from '../core/dates.js';
 import { navigate } from '../core/router.js';
-import { h } from '../ui/html.js';
+import { cx, h } from '../ui/html.js';
 import { field, selectInput, textInput } from '../ui/field.js';
 import { pill } from '../ui/pill.js';
 import { changeFund, getFund } from '../shell/fund.js';
@@ -38,9 +38,9 @@ export const units = (n) => String(n ?? '').replace(/\B(?=(\d{3})+$)/g, ',');
 export const text = (name, label, value = '', { optional = false, hint = '', max = 200, ...attrs } = {}) => field({ label: optional ? label : `${label} *`, optional, hint, control: textInput({ name, value, maxlength: max, autocomplete: 'off', ...attrs }) });
 export const money = (name, label, value = '', more = {}) => text(name, `${label} (₦)`, value, { max: 26, inputmode: 'decimal', placeholder: '0.00', ...more });
 export const date = (name, label, value = '', { hint = '' } = {}) => field({ label: `${label} *`, hint, control: wireDateField(textInput({ name, value: value ? formatDisplayDate(value) : '', placeholder: 'dd/mm/yyyy', inputmode: 'numeric', autocomplete: 'off' })) });
-export const pick = (name, label, options, value = '', { optional = false, always = false, hint = '' } = {}) => field({ label: optional ? label : `${label} *`, optional, hint, className: always ? NO_CLEAR : '', control: selectInput({ name, options, value, placeholder: always ? null : '-- Select --' }) });
+export const pick = (name, label, options, value = '', { optional = false, always = false, hint = '', className = '' } = {}) => field({ label: optional ? label : `${label} *`, optional, hint, className: cx(always && NO_CLEAR, className), control: selectInput({ name, options, value, placeholder: always ? null : '-- Select --' }) });
 
-export const bankAccountBox = (start, label) => pick('bankAccountId', label, start.bankAccounts.map((a) => ({ value: String(a.id), label: `${a.code} · ${a.name}` })), start.bankAccounts[0] ? String(start.bankAccounts[0].id) : '', { always: true });
+export const bankAccountBox = (start, label) => pick('bankAccountId', label, start.bankAccounts.map((a) => ({ value: String(a.id), label: `${a.code} · ${a.name}` })), start.bankAccounts[0] ? String(start.bankAccounts[0].id) : '', { always: true, className: 'desk:col-span-2' });
 
 /** What a form holds by name; a date as the server takes it, and as it was typed when it is not one, so that the server names it. */
 export function valuesOf(form, dates) {

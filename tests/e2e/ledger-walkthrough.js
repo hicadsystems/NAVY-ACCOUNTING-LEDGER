@@ -167,9 +167,18 @@ async function documents(viewport, theme, fund, tag) {
   const plus = (text, naira) => (BigInt(text.replace('.', '')) + BigInt(naira) * 100n).toString().replace(/(\d\d)$/, '.$1');
 
   await go(enter, 'accounts/documents');
+  // a box chosen the moment the dialog is there keeps the cursor
+  await page.evaluate(() => {
+    const seen = new MutationObserver(() => {
+      const box = document.querySelector('#overlay-root [role="dialog"] [name="narration"]');
+      if (box) { seen.disconnect(); box.focus(); }
+    });
+    seen.observe(document.body, { childList: true, subtree: true });
+  });
   await press(main(page), 'Receipt');
   let form = dialog(page);
   await settle(form);
+  same(await page.evaluate(() => document.activeElement.name), 'narration', `${label}: a box chosen while the dialog opens keeps the cursor`);
   same(await form.getByLabel('Account Code, Line 1').first().inputValue(), `${start.bank.code} · ${start.bank.name}`, `${label}: a receipt starts with the fund's bank account`);
   await form.locator('[name="reference"]').fill(`WT-${tag}`);
   await form.locator('[name="narration"]').fill(`Walkthrough receipt ${tag}`);

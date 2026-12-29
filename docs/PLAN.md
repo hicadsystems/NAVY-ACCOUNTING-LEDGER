@@ -182,7 +182,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP10A | On `main`, 29/12/2026. A6 to A9 and the separate line for earlier years not yet closed wait to be confirmed. Close the Year (WP10) must keep its own entries out of the Surplus & Deficit Report of the year it closes |
 | WP4B | On `main`, 29/12/2026 |
 | WP6R | Running from 29/12/2026 |
-| WP9A | On `main`, 29/12/2026. Its working choices (parental status from the payroll class, session from September, uploaded students start as Day) wait to be confirmed |
+| WP9A | On `main`, 29/12/2026. The owner confirmed parental status from the payroll class and the session from September; uploaded students start as Day until told otherwise |
 | WP10 | Running from 29/12/2026, without Close the Year (A5) |
 | WP7, WP8, WP9 | Waiting for the database script |
 | WP11 to WP13 | Waiting |
@@ -231,3 +231,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 29/12/2026 | Every upload has a designed .xlsx template, as CIRERMS and NAVALPERS have, and every Excel export the same care | owner |
 | 29/12/2026 | Investments post to the ledger: placing, interest, maturity and dividends, once approved | owner |
 | 29/12/2026 | Payroll is tried by running NAVY-PAYROLL itself here with made-up people, from the owner's export of its structure (no records) | owner |
+| 29/12/2026 | The 22 ranks are payroll's own list: Trainee, OS, SM, AB, LS, PO, WO, MWO, Cadet, NWO, Midshipman, S/Lt, Lt, Lt/Cdr, Cdr, Capt, Cdre, R/Adm, V/Adm, Adm, Contract, Retired. There is no Acting Sub-Lieutenant (WP6R puts it right) | owner; the list read in payroll's code |
+| 29/12/2026 | A member's branch is the description of their unit in payroll (`ac_costcentre.unitdesc`), found by their location code | owner |
+| 29/12/2026 | School: a member of payroll class 1 pays the first rate and every other member the ratings' rate; the session starts in September | owner |
+| 29/12/2026 | Shares are not sold here, since the old system has no such action: they are bought and pay dividends | owner |

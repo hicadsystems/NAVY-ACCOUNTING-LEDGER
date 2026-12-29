@@ -353,11 +353,11 @@ async function list() {
   const loans = await person('loans');
   await go(loans, 'reports');
   const seen = await names(loans.page);
-  check(!seen.some((n) => STATEMENT_NAMES.slice(0, 2).includes(n)) && !seen.includes('System Audit Trail') && seen.includes('Personnel'), 'list: a loans officer sees only what the role opens', seen.join(', '));
+  check(!seen.some((n) => STATEMENT_NAMES.slice(0, 2).includes(n)) && !seen.includes('System Audit Trail') && seen.includes('Personnel'), 'list: a Loans Officer sees only what the role opens', seen.join(', '));
   await go(loans, 'reports/balance-sheet');
   check(!(await main(loans.page).locator('[data-statement]').count()), 'list: and a statement’s address opens nothing for that role');
   same((await loans.context.request.get(`${BASE}/api/reports/balance-sheet`)).status(), 403, 'list: nor does the server answer');
-  await loans.done('list, loans officer');
+  await loans.done('list, Loans Officer');
 }
 
 async function search() {

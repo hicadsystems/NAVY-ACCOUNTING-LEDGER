@@ -78,6 +78,7 @@ recovery codes, and the places they are signed in.
 | `npm run test:db`, `test:speed`, `test:speed:members` | The money rules and the members against a real MySQL; the books with 200,000 lines; 30,000 members |
 | `npm run ledger:check` | Works out every balance again from the journal and names each difference |
 | `npm run demo:books` | Fills the demo funds with made-up documents and five closed months (development only) |
+| `npm run demo:members` | After `demo:books`: made-up members read from a made-up payroll, contributions and beneficiaries (development only; needs the `PAYROLL_DB_` lines `npm run payroll:made-up` prints in `.env`) |
 | `npm run payroll:made-up` | A payroll of invented people to refresh from (development only); `-- --later` moves it on some weeks |
 | `npm run payroll:grants` | Prints the SQL of the read-only payroll login |
 | `npm run check` | The code rules (`CONVENTIONS.md`, Checks) |

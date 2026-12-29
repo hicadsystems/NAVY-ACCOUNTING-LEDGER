@@ -157,7 +157,7 @@ The open balance is what a fund's books start from. It is loaded once, from an E
 ### Load the open balance {#accounts-load-opening needs="accounts.opening add"}
 
 1. Open [Open Balance](#accounts/opening) and press **Download Template**.
-2. Give each account its row: the account number, and its balance under **Debit** or **Credit**. The two totals must be equal.
+2. Give each account its row: the account number, and its balance under **Debit** or **Credit**. The two totals must be equal. A member's account is the main account and the service number, such as `2110-NN/1234`; it is opened if the member has none.
 3. Press **Open Balance Upload** and choose the file.
 4. Read **Check Result**. If it lists mistakes, nothing was saved: correct the file and press **Upload Again**.
 5. Press **Send for Approval**.
@@ -216,7 +216,8 @@ The fund's accounts must be in the Chart of Account first.
 2. Type a **Code** of three letters. It never changes.
 3. Type the **Description** and choose the **Processing Month and Year**, the first open month. It cannot be changed afterwards.
 4. Choose the fund's accounts. Give the members' contribution account, or the members' loan account.
-5. Press **Save**.
+5. For a fund that takes contributions, choose **Who Is Due**: **Every active member**, or **Those payroll sends**, each from the first month payroll sends a contribution for them.
+6. Press **Save**.
 
 ### Record an interest rate {#accounts-add-rate needs="accounts.funds edit"}
 

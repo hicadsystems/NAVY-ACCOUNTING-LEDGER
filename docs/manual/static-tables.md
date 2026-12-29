@@ -5,7 +5,7 @@ order: 100
 module: tables
 ---
 
-The **Static Table** pages hold the lists the other screens choose from. Each table has its own tab under **Static Table**: **Rank**, **States**, **Local Government** and **Relationship**. Every tab works the same way. You may open only the tabs your role allows, and use only the buttons it allows.
+The **Static Table** pages hold the lists the other screens choose from. Each table has its own tab under **Static Table**: **Rank**, **States**, **Local Government**, **Relationship** and **Bank**. Every tab works the same way. You may open only the tabs your role allows, and use only the buttons it allows.
 
 ## How Every Table Works {#tables-engine needs="tables.states view"}
 
@@ -57,6 +57,7 @@ A value that records use cannot be deleted. The dialog says where it is in use, 
 | {needs="tables.states view"} **States** | The state and a **Code** of up to five letters |
 | {needs="tables.local-government view"} **Local Government** | The local government, its **State**, and a **Code** which may stay empty |
 | {needs="tables.relationship view"} **Relationship** | The relationship and a **Code** which may stay empty |
+| {needs="tables.bank view"} **Bank** | The bank, the **Code** payroll uses for it, and the **Branch**. Without the code, a member's record shows payroll's code in place of the bank's name |
 
 ```shot tables-states-list
 open: #tables/states

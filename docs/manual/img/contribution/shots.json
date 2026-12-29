@@ -1,0 +1,34 @@
+{
+  "contributions-discrepancy-page": {
+    "spec": "da7e7f7c65525ef0",
+    "source": "88c658c086a2c61c",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "contributions-monthly-page": {
+    "spec": "123d1b537011a3fc",
+    "source": "88c658c086a2c61c",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "contributions-rates-form": {
+    "spec": "4df4401f31483ab8",
+    "source": "3ea9d7e2fe3e2884",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "contributions-rates-page": {
+    "spec": "5d36b1e0dc123949",
+    "source": "3ea9d7e2fe3e2884",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  }
+}

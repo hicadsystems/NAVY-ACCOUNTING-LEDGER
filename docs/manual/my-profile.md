@@ -16,6 +16,8 @@ sign-in, the look of the screen and the places you are signed in. On a phone the
 
 Your name, user name and role are not changed here. Ask an administrator if one of them is wrong.
 
+If an administrator has linked your account to your record in Personnel, **My Member Record** shows what payroll says about you. A mistake there is corrected in payroll.
+
 ### Open My Profile {#my-profile-open}
 
 1. Open the account menu. It is at the bottom of the sidebar, or at the top right on a phone.

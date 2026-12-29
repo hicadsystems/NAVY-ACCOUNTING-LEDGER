@@ -175,7 +175,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP3B | On `main`, 28/12/2026; approved by the owner |
 | WP4N | On `main`, 29/12/2026 |
 | WP5 | On `main`, 29/12/2026. Contribution Upload waits on M1; no real payroll has been read yet (Q15) |
-| WP6 | Running from 29/12/2026. Not merged before the owner answers Q4, P1 and P5 |
+| WP6 | Done and checked, 29/12/2026: branch `payroll-link` at cd563e2. **Not merged:** waits for the owner's answers to Q4, P1 and P5. No real payroll has been read yet (Q15) |
 | WP10A | On `main`, 29/12/2026. A6 to A9 and the separate line for earlier years not yet closed wait to be confirmed. Close the Year (WP10) must keep its own entries out of the Surplus & Deficit Report of the year it closes |
 | WP6 to WP13 | Waiting |
 

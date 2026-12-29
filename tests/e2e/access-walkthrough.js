@@ -29,6 +29,8 @@ const LIMITED = { username: 'school', password: 'Ledger@123' };
 const TABLES = ['rank', 'states', 'local-government', 'relationship'];
 // the accounting screens and every action each has
 const ACCOUNTING = { 'accounts.funds': ['view', 'add', 'edit'], 'accounts.chart': ['view', 'add', 'edit', 'delete'], 'accounts.documents': ['view', 'add', 'edit', 'delete', 'approve'], 'accounts.history': ['view'], 'accounts.trial': ['view'], 'accounts.monthend': ['view', 'add', 'approve'], 'accounts.yearend': ['view', 'add', 'approve'], 'accounts.opening': ['view', 'add', 'approve'] };
+// the personnel and contribution screens, the same way
+const PERSONNEL = { 'members.register': ['view'], 'members.refresh': ['view', 'add', 'approve'], 'members.beneficiaries': ['view', 'add', 'edit', 'approve'], 'contributions.monthly': ['view'], 'contributions.rates': ['view', 'add', 'approve'] };
 const ADMIN_TABS = ['users', 'roles', 'password', 'audit', 'settings'];
 const NOT_ALLOWED = 'You Do Not Have Access to This Page';
 const LIMIT_SECONDS = 300;
@@ -253,18 +255,19 @@ async function adminDesktop(browser, theme) {
   const count = (privileges) => Object.values(privileges).reduce((n, a) => n + a.length, 0);
   check(count(admin.privileges) === total, 'the Administrator holds every privilege', `${count(admin.privileges)} of ${total}`);
   const flat = (privileges) => Object.entries(privileges).flatMap(([s, actions]) => actions.map((a) => `${s}:${a}`)).sort().join(' ');
-  const lookOnly = Object.fromEntries([['dashboard.home', ['view']], ...TABLES.map((t) => [`tables.${t}`, ['view']])]);
-  // of the accounting screens, the actions among `actions` that a screen has
-  const accounting = (actions) => Object.fromEntries(Object.entries(ACCOUNTING).map(([s, all]) => [s, all.filter((a) => actions.includes(a))]));
+  const everyTable = [...TABLES, 'bank'];
+  const lookOnly = Object.fromEntries([['dashboard.home', ['view']], ...everyTable.map((t) => [`tables.${t}`, ['view']])]);
+  // of the accounting, personnel and contribution screens, the actions among `actions` that a screen has
+  const accounting = (actions) => Object.fromEntries(Object.entries({ ...ACCOUNTING, ...PERSONNEL }).map(([s, all]) => [s, all.filter((a) => actions.includes(a))]));
   const approving = allRoles.find((r) => r.name === 'Approving Officer');
-  check(approving && flat(approving.privileges) === flat({ ...lookOnly, ...accounting(['view', 'approve']) }), 'the Approving Officer role also views the accounts and approves, and enters nothing', approving && flat(approving.privileges));
+  check(approving && flat(approving.privileges) === flat({ ...lookOnly, ...accounting(['view', 'approve']) }), 'the Approving Officer role also views the accounts and personnel and approves, and enters nothing', approving && flat(approving.privileges));
   for (const name of ['Loans Officer', 'School Officer']) {
     const role = allRoles.find((r) => r.name === name);
-    check(role && flat(role.privileges) === flat(lookOnly), `the ${name} role views the dashboard and the static tables only`, role && flat(role.privileges));
+    check(role && flat(role.privileges) === flat({ ...lookOnly, 'members.register': ['view'] }), `the ${name} role views the dashboard, the static tables and the members only`, role && flat(role.privileges));
   }
-  const keeper = Object.fromEntries([['dashboard.home', ['view']], ...TABLES.map((t) => [`tables.${t}`, ['view', 'add', 'edit', 'delete']])]);
+  const keeper = Object.fromEntries([['dashboard.home', ['view']], ...everyTable.map((t) => [`tables.${t}`, ['view', 'add', 'edit', 'delete']])]);
   const accountant = allRoles.find((r) => r.name === 'Accountant');
-  check(accountant && flat(accountant.privileges) === flat({ ...keeper, ...accounting(['view', 'add', 'edit', 'delete']) }), 'the Accountant role also keeps the static tables and the accounts, and approves nothing', accountant && flat(accountant.privileges));
+  check(accountant && flat(accountant.privileges) === flat({ ...keeper, ...accounting(['view', 'add', 'edit', 'delete']) }), 'the Accountant role also keeps the static tables, the accounts and personnel, and approves nothing', accountant && flat(accountant.privileges));
   const auditor = allRoles.find((r) => r.name === 'Auditor');
   check(auditor && flat(auditor.privileges) === flat(Object.fromEntries(screens.map((s) => [s.screen, ['view']]))), 'the Auditor role views every screen and changes nothing', auditor && flat(auditor.privileges));
 

@@ -584,7 +584,7 @@ async function adminSuite(browser, viewport, theme, idx) {
   const catalogue = (await api(page, 'GET', '/api/access/privileges')).body.data;
   const catalogueScreens = catalogue.modules.flatMap((m) => m.screens);
   const shownScreens = await dlg.locator('[data-screen]').count();
-  const screenIds = ['dashboard.home', 'accounts.documents', 'accounts.chart', 'accounts.history', 'accounts.trial', 'accounts.opening', 'accounts.monthend', 'accounts.yearend', 'accounts.funds', 'tables.rank', 'tables.states', 'tables.local-government', 'tables.relationship', 'admin.users', 'admin.roles', 'admin.password', 'admin.audit', 'admin.settings'];
+  const screenIds = ['dashboard.home', 'accounts.documents', 'accounts.chart', 'accounts.history', 'accounts.trial', 'accounts.opening', 'accounts.monthend', 'accounts.yearend', 'accounts.funds', 'members.register', 'members.refresh', 'members.beneficiaries', 'contributions.monthly', 'contributions.rates', 'tables.bank', 'tables.rank', 'tables.states', 'tables.local-government', 'tables.relationship', 'admin.users', 'admin.roles', 'admin.password', 'admin.audit', 'admin.settings'];
   const drawn = await dlg.locator('[data-screen]').evaluateAll((all) => all.map((n) => n.dataset.screen));
   check(shownScreens === catalogueScreens.length && [...drawn].sort().join() === [...screenIds].sort().join(), 'the grid holds every module’s screens', drawn.join(','));
   const modulesShown = await dlg.locator('[data-module]').allInnerTexts();
@@ -1149,7 +1149,7 @@ async function settingsSuite(browser, viewport, theme, full) {
   const value = (k) => main.locator(`[data-setting="${k}"] [data-value]`).innerText();
   check(await value('auth.lockout_attempts') === '5 attempts' && await value('auth.lockout_minutes') === '15 minutes' && await value('auth.confirm_minutes') === '5 minutes', 'Settings: Sign-In Security shows its three values');
   const groups = await api(page, 'GET', '/api/settings');
-  check(groups.status === 200 && groups.body.data.length === 1 && groups.body.data[0].key === 'security', 'Settings: the API lists the Sign-In Security group', JSON.stringify(groups.body));
+  check(groups.status === 200 && groups.body.data.map((g) => g.key).join() === 'security,members', 'Settings: the API lists the Sign-In Security and Personnel groups', JSON.stringify(groups.body));
   check(await noSideScroll(page), 'Settings: no sideways scroll');
   await shot(page, `settings-${phone ? 'phone' : 'desktop'}-${theme}`);
   if (full) {

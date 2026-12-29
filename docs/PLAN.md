@@ -234,3 +234,4 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 29/12/2026 | The 22 ranks are payroll's own list: Trainee, OS, SM, AB, LS, PO, WO, MWO, Cadet, NWO, Midshipman, S/Lt, Lt, Lt/Cdr, Cdr, Capt, Cdre, R/Adm, V/Adm, Adm, Contract, Retired. There is no Acting Sub-Lieutenant (WP6R puts it right) | owner; the list read in payroll's code |
 | 29/12/2026 | A member's branch is the description of their unit in payroll (`ac_costcentre.unitdesc`), found by their location code | owner |
 | 29/12/2026 | School: a member of payroll class 1 pays the first rate and every other member the ratings' rate; the session starts in September | owner |
+| 29/12/2026 | Shares are not sold here, since the old system has no such action: they are bought and pay dividends | owner |

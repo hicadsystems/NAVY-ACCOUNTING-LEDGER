@@ -172,8 +172,8 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP4 | On `main`, 28/12/2026. Year-end (A5) and the real funds and chart wait for the database script; working choices A1 to A4 wait to be confirmed |
 | WP3 | On `main`, 28/12/2026; approved by the owner. Funds, accounts and postings (Q12) wait for the database script |
 | WP3B | On `main`, 28/12/2026; approved by the owner |
-| WP4N | Running from 28/12/2026: the approved names, menu, tabs and sign-in page in the app |
-| WP5 | Running again from 28/12/2026: the server side first, the pages once WP4N is on `main` |
+| WP4N | On `main`, 29/12/2026 |
+| WP5 | Server side done and reviewed, 29/12/2026 (branch `members`); its pages are being built |
 | WP6 to WP13 | Waiting |
 
 ## 10. Decisions

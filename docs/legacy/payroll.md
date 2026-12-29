@@ -4,11 +4,9 @@ Source: the `hicadsystems/NAVY-PAYROLL` repository, read only, at its merge of p
 `P:path:line`. `P:manifest:line` means `package/shared/manifest.js` inside
 `P:vendor/navy-payslip-sync-0.1.4.tgz`.
 
-Only code and documents were read. No database, settings file or record was opened. The repository has no table
-definitions for the payroll tables and no SQL for the main payroll procedures (`py_update_payrollfiles`,
-`py_calculate_pay`, `py_py37Monthend`, `py_save_payrollfiles_optimized`, `py_recall_payrollfiles_optimized`,
-`py_generate_combined_payslip`). Anything that depends on them is marked **UNCONFIRMED**. Column types are unknown
-unless stated.
+Sections 1 to 14 were written from code and documents alone, before the owner's export of the structure
+(`payroll-structure/hicaddata.sql`, cited as `S:line`) and before the payroll app was run here with made-up people. **Section 15 has what those two
+showed and wins wherever it says something else.** What is marked **UNCONFIRMED** and is not in section 15 is still so.
 
 ## 1. Read this first
 
@@ -405,14 +403,65 @@ One read-only MySQL login on the **online** server, `SELECT` only.
 1. Is Payslip Sync in use, and has a package reached the online server? Do `sync_publications` rows exist?
 2. Which payroll runs at the office today, SQL Server or this MySQL one? Which system's data is online?
 3. Real names of the six databases; contents of `py_payrollclass`.
-4. Definitions (only) of `py_payhistory`, `py_masterpayded`, `py_mastercum`, `py_ipis_payhistory`, `py_elementtype`,
+4. **Answered by the structure (15.1).** Definitions (only) of `py_payhistory`, `py_masterpayded`, `py_mastercum`, `py_ipis_payhistory`, `py_elementtype`,
    `py_stdrate`, `hr_employees`: column types, decimal places, keys, collations.
 5. Where `py_elementtype` and `hr_employees` exist online and at the office (central only, or per class).
 6. At which point of the month the office exports; which months `payhistoryMonths` carries; whether IPPIS rows imported
    late are ever sent again.
-7. Procedures `py_update_payrollfiles`, `py_py37Monthend`, `py_calculate_pay`: what goes into history (leavers' stale
+7. **Answered for month-end (15.3); the meaning of `loan` on a real loan is still open.** Procedures `py_update_payrollfiles`, `py_py37Monthend`, `py_calculate_pay`: what goes into history (leavers' stale
    rows, negative lines), what `totamtpayable`, `loan`, `totpaidtodate` mean.
 8. Whether IPPIS is imported at the office or online (an online import is overwritten by the next package for that
    period; `P:services/sync/README.md:43`, `P:manifest:111-119`).
 9. That the ledger can be given a `SELECT`-only login across the central and five class databases. The scripts in the
-   repository create only a writing user for the sync (`P:scripts/sync-grants.js:24-38`).
+   repository create only a writing user for the sync (`P:scripts/sync-grants.js:24-38`). **It can, on MySQL 8 with the structure we hold; the server itself is still to be asked.**
+10. Whether a deduction typed as a yearly amount grows from month to month on real payslips, as it did in the rehearsal (`docs/reports/WP6R.md`).
+11. How many decimals real amounts have. The ledger holds out what has more than two.
+
+## 15. What the structure and a rehearsal showed
+
+The structure is the owner's export of the central database from MySQL 9.4: 135 tables and 24 procedures, no records. The rehearsal
+(`docs/reports/WP6R.md`) ran the app, its procedures and its exporter with made-up people through two months in all six classes.
+
+### 15.1 Types and keys
+
+| Table | What matters |
+| --- | --- |
+| `hr_employees` | `Empl_ID` varchar(12), the key. `Title` varchar(15), `payrollclass` varchar(2), `Status` one letter, `exittype` varchar(10), `Location` varchar(10), `command` varchar(15). **Every date is text of eight digits, `YYYYMMDD`.** No `branch`. Phone `gsm_number`, address `HOMEADDR`. Sign-in columns: `password`, `token`, `reset_hash`, `reset_expires_at`, `password_changed_at`, `force_change` |
+| `children`, `spouse`, `nextofkin` | Keys `child_id`, `spouse_id`, `nok_id`. Names are there: `chname`, `spname`, `FirstName` and `LastName`. `dateofbirth` and `marrieddate` are real dates |
+| `py_masterpayded` | Key `(his_Empno, his_type)`. `amtthismth` decimal(18,3) |
+| `py_mastercum` | Key `(his_Empno, his_type)`. `his_netmth` decimal(18,2) |
+| `py_payhistory` | Key `(his_empno, his_year, his_type)`. `amtthismth1` to `12` decimal(19,4) |
+| `py_ipis_payhistory` | Key `(period, numb, Type)`. `bpm` decimal(19,4). **`numb` is varchar(10), two letters shorter than a service number may be** |
+| `sync_publications`, `sync_runs` | Whole-number ids; `total_net` decimal(20,4); `sync_runs.live_at` is empty until Go live |
+
+One person has one line for a code in a month: the keys see to it.
+
+### 15.2 What the codes stand for
+
+| Column | List (central database) | Key and text |
+| --- | --- | --- |
+| `Title` | `py_title` | `Titlecode`, `Description` |
+| `Status` | `py_status` | `StatusCode`, `StatusDescrip` |
+| `exittype` | `py_exittype` | `Name`, `Description` |
+| `command` | `py_navalcommand` | `navalcmd`, `name` |
+| `Location` | `ac_costcentre` | `unitcode`, `unitdesc`: the member's branch |
+| `RShipcode` | `py_relationship` | `RShipcode`, `Relationship` |
+
+The app's own list of ranks has 22 places: Trainee, OS, SM, AB, LS, PO, WO, MWO, Cadet, NWO, Midshipman, S/Lt, Lt, Lt/Cdr, Cdr, Capt, Cdre, R/Adm, V/Adm, Adm,
+Contract, Rtd (`P:public/sections/fixed-amount-rank.html:321-352`). An amount by rank is not found by `Title` but by the first two figures of `gradelevel` (`S:6270-6300`).
+
+### 15.3 How a month behaves
+
+1. **Leavers.** The working month keeps the last lines of people who left. Month-end copies every line above nought into history whether its person was paid or
+   not (`S:6440-6470`), so they stand in **every** later month of history too. Whoever was paid has a `py_mastercum` row for the month, and in history a `PY01`
+   line. Nobody else was.
+2. **Month-end leaves out** `FP` lines and lines of nought or less (`S:6466-6467`). So the same month has fewer lines in history than it had while it was worked on.
+3. **A class change moves everything**: the working lines, all history and all IPPIS rows go to the other database. A past month then has the person in another class.
+   The package carries it: online the person is in the new database only.
+4. **Prepared is not published.** When a package is prepared, `sync_publications` of a month that is published already gets the new package, run, number of staff and net pay **at once**,
+   while the working lines stay the old ones until Go live. `sync_runs.live_at` of the row's `run_id` tells the two apart.
+5. **Go live** puts new tables in the place of the old ones. A reading that is going on then fails with "table definition has changed". The grants of a reading
+   login survive it.
+6. **What reaches the online copy of a person** is the 13 columns of section 3.7. The day somebody left arrives. `exittype`, `Status`, phone and address do **not**: online they are what the website holds.
+7. **IPPIS:** a person who is not in the class is left out, and the answer gives only how many. The import looks for people and for the names of the months in the class's **own**
+   database. A number of more than ten characters stops the whole file. A cell of nought is not stored. A third decimal is.

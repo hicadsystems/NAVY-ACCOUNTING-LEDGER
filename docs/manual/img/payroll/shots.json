@@ -17,7 +17,7 @@
   },
   "payroll-month-changed": {
     "spec": "083bc963ccb7c904",
-    "source": "12cee01485bb44fa",
+    "source": "d92aa68e5463da85",
     "devices": [
       "desktop",
       "phone"
@@ -25,7 +25,7 @@
   },
   "payroll-month-page": {
     "spec": "54fab6c5f7c4ea16",
-    "source": "12cee01485bb44fa",
+    "source": "d92aa68e5463da85",
     "devices": [
       "desktop",
       "phone"
@@ -33,7 +33,7 @@
   },
   "payroll-month-waiting": {
     "spec": "a5d38cdcbb406015",
-    "source": "12cee01485bb44fa",
+    "source": "d92aa68e5463da85",
     "devices": [
       "desktop",
       "phone"

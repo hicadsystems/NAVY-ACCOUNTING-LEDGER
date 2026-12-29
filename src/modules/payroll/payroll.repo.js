@@ -59,10 +59,10 @@ async function insertMonth(m, conn) {
   )).insertId;
 }
 
-/** rows: [[number, key, name or null, code id, amount]] */
+/** rows: [[number, key, name or null, code id, amount, unpaid]] */
 async function insertLines(monthId, rows, conn) {
   for (let i = 0; i < rows.length; i += CHUNK) {
-    await q('INSERT INTO payroll_lines (month_id, payroll_number, number_key, payroll_name, code_id, amount) VALUES ?', [rows.slice(i, i + CHUNK).map((r) => [monthId, ...r])], conn);
+    await q('INSERT INTO payroll_lines (month_id, payroll_number, number_key, payroll_name, code_id, amount, unpaid) VALUES ?', [rows.slice(i, i + CHUNK).map((r) => [monthId, ...r])], conn);
   }
   await q('INSERT INTO payroll_month_codes (month_id, code_id, line_count, amount) SELECT month_id, code_id, COUNT(*), SUM(amount) FROM payroll_lines WHERE month_id = ? GROUP BY month_id, code_id', [monthId], conn);
 }
@@ -242,9 +242,19 @@ async function saveDifferences(monthId, rows, conn) {
   for (let i = 0; i < rows.length; i += CHUNK) await q('INSERT INTO payroll_differences (month_id, payroll_number, number_key, code_id, was, is_now, ours) VALUES ?', [rows.slice(i, i + CHUNK).map((r) => [monthId, ...r])], conn);
 }
 
-/** The lines as they were taken in, by number and code: [{ number_key, payroll_number, code_id, amount, ours }]. */
+/** The lines as they were taken in, by number and code, without those of people payroll did not pay: [{ number_key, payroll_number, code_id, amount, ours }]. */
 async function taken(monthId, conn = null) {
-  return q("SELECT number_key, MIN(payroll_number) AS payroll_number, code_id, SUM(amount) AS amount, MAX(state <> 'not-ours') AS ours FROM payroll_lines WHERE month_id = ? GROUP BY number_key, code_id", [monthId], conn);
+  return q("SELECT number_key, MIN(payroll_number) AS payroll_number, code_id, SUM(amount) AS amount, MAX(state <> 'not-ours') AS ours FROM payroll_lines WHERE month_id = ? AND unpaid = 0 GROUP BY number_key, code_id", [monthId], conn);
+}
+
+/** What the other classes' months here hold of these people, same source and month: [{ number_key, code_id, amount }]. */
+async function inOtherClasses(m, keys, conn) {
+  if (!keys.length) return [];
+  return q(
+    `SELECT l.number_key, l.code_id, SUM(l.amount) AS amount FROM payroll_months o JOIN payroll_lines l ON l.month_id = o.id
+      WHERE o.live = 1 AND o.source = ? AND o.period = ? AND o.id <> ? AND l.unpaid = 0 AND l.state <> 'repeated' AND l.number_key IN (?) GROUP BY o.id, l.number_key, l.code_id`,
+    [m.source, m.period, m.id, keys], conn
+  );
 }
 
 async function differenceCounts(monthId) {
@@ -280,5 +290,5 @@ async function giveLines(fromId, toId, conn) {
 module.exports = {
   NOW, saveSeen, addClasses, saveCodes, codeIds, seen, seenPeriods, classes, className, months, month, lock, live, standingMonths, insertMonth, insertLines, update, remove,
   countLines, lines, monthCodes, toPost, credits, forContributions, fundsOf, byCode, addPosting, postings, accountsOf, monthOfDocument, markReversed, supplements, insertSupplement, decideSupplement,
-  saveDifferences, taken, differenceCounts, differences, giveLines,
+  saveDifferences, taken, inOtherClasses, differenceCounts, differences, giveLines,
 };

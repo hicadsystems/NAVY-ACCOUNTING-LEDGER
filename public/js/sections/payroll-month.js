@@ -39,7 +39,7 @@ const AGAINST = {
   short: ['Members payroll took less from than is due.', 'Short By (₦)', 'Nothing Is Short'], over: ['Members payroll took more from than is due.', 'Over By (₦)', 'Nothing Is Over'],
   missing: ['Members of this class with an amount due and nothing in either payroll.', 'Not Received (₦)', 'Nobody Is Missing'],
 };
-const WHY = [['loan', 'Waiting for Loans'], ['repeated', 'The Same Deduction Again'], ['not-above-zero', 'Not Above Zero'], ['fraction', 'More Than Two Decimals'], ['not-ours', 'Not for the Ledger']];
+const WHY = [['not-paid', 'Not Paid in This Month'], ['loan', 'Waiting for Loans'], ['repeated', 'The Same Deduction Again'], ['not-above-zero', 'Not Above Zero'], ['fraction', 'More Than Two Decimals'], ['not-ours', 'Not for the Ledger']];
 const SHORT_WHY = Object.fromEntries(WHY);
 const GOES = { contribution: 'Contribution', loan: 'Loan Repayment', none: 'Not for the Ledger' };
 const positive = (v) => String(v).replace(/^-/, '');
@@ -234,7 +234,7 @@ export async function mountPayrollMonth(outlet, { params }) {
       state === 'changed' ? note(`Payroll changed this month after it was taken in; found on ${stamp(since)}. ${stands}`, 'error') : null,
       state === 'withdrawn' ? note(`Payroll withdrew this month; found on ${stamp(since)}. ${stands}`, 'error') : null,
       state === 'changed' && differences.ours ? differencesList() : null,
-      state === 'changed' && differences.others ? h('p', { className: 'text-xs text-muted-foreground', text: `${plural(differences.others, 'more line')} changed in pay codes that are not for the ledger.` }) : null,
+      state === 'changed' && differences.others ? h('p', { className: 'text-xs text-muted-foreground', text: `${plural(differences.others, 'more line')} changed that the books do not need: in pay codes that are not for the ledger, or moved with a person to another class.` }) : null,
       asked ? (asked.own ? ownNote('this reversal') : note(`${asked.by ? asked.by.name : 'Someone'} asked for this month to be reversed. Reason: ${asked.reason}`)) : null,
       posted && !asked ? h('p', { className: 'text-sm', text: 'A month is put right by reversing it whole, every fund of it, into the open month. It can then be taken in again as payroll has it.' }) : null,
       buttons.length ? h('div', { className: 'flex flex-wrap justify-end gap-2' }, buttons) : null,

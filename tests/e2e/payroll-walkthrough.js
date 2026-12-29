@@ -358,7 +358,7 @@ async function changed() {
   await press(main(page), 'Compare With Payroll');
   await toast(page, 'Nothing changed in payroll.');
   await onServer(`UPDATE \`${dbOf('4')}\`.py_masterpayded SET amtthismth = amtthismth + 750.25 WHERE his_type = 'PR401' AND his_empno = '${line.number}'`);
-  await onServer(`UPDATE \`${PAYROLL}\`.sync_publications SET package_id = 'PKG-202612-4-2', run_id = 2, published_at = '2026-12-28 10:00:00' WHERE database_name = 'ratingsA' AND period = '202612'`);
+  await onServer(`UPDATE \`${PAYROLL}\`.sync_publications SET package_id = 20261242, run_id = 2, published_at = '2026-12-28 10:00:00' WHERE database_name = 'ratingsA' AND period = '202612'`);
   await press(main(page), 'Compare With Payroll');
   await toast(page, '1 changed and 0 withdrawn');
   const diff = main(page).locator('[data-differences]');

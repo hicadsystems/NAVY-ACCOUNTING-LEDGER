@@ -33,6 +33,7 @@ test.before(async () => {
   me = w.people.enter;
   await db.query("INSERT INTO ref_rank (name, code, sort_order) VALUES ('Seaman', 'SM', 1), ('Able Seaman', 'AB', 2), ('Warrant', 'WO', 3), ('Commander', 'CDR', 4), ('Captain', 'CAPT', 5)");
   await payroll.make({ people: 60 });
+  await payroll.query(`REVOKE SELECT (gsm_number) ON hr_employees FROM '${payroll.user}'@'%'`); // a column nobody granted
 });
 test.after(h.drop);
 
@@ -52,18 +53,41 @@ test('the login reads its columns, cannot read a password, and cannot write', as
 test('the first refresh brings everyone, says what payroll did not send, and lists what needs a look', async () => {
   const r = await run();
   assert.deepEqual([r.status, r.people, counts(r)], ['done', 60, [60, 0, 0, 0, 0, 0]]);
-  assert.deepEqual(r.missing.map((m) => [m.table, m.columns]), [['Members', ['Phone Number']], ['Spouse', []]]);
+  assert.deepEqual(r.missing.map((m) => [m.table, m.columns]), [['Members', ['Phone Number']]]);
   const said = r.notices.list.map((n) => n.text).join('\n');
   assert.match(said, /"NN\/90007" and "nn 90007"/);
-  assert.match(said, /Date of Birth "31\/02\/1980" is not a date/);
+  assert.match(said, /Date of Birth "19800231" is not a date/);
   assert.match(said, /rank "XYZ" of 1 member is not in the Rank table/);
   const left = await by('NN/90005');
   assert.deepEqual([left.status, left.date_left, left.service_number], ['left', '2026-06-30', 'NN/90005']);
-  assert.deepEqual([(await by('NN/90008')).birth_date, (await by('NN/90009')).birth_date, (await by('NN/90010')).birth_date], [null, null, '1984-08-15']);
+  assert.deepEqual([(await by('NN/90008')).birth_date, (await by('NN/90009')).birth_date, (await by('NN/90010')).birth_date], [null, null, '1980-11-11']);
   assert.equal((await db.query("SELECT COUNT(*) AS n FROM member_family WHERE kind = 'kin'"))[0].n, 60);
   assert.equal((await db.query('SELECT COUNT(*) AS n FROM payroll_classes'))[0].n, 6);
   // nothing of the sign-in columns is anywhere here
   assert.ok(!(await picture()).includes(payroll.madeUp.UNREADABLE));
+});
+
+test('codes come as what payroll’s lists say they stand for, and a rank also by its description', async () => {
+  const m = await by('NN/90005');
+  assert.deepEqual([m.payroll_status, m.exit_type, m.command, m.location, m.branch, m.address], ['ACTIVE', 'RETIRED', 'COMMAND 3', 'B06', 'BASE 6', '5 MADE UP STREET']);
+  const kin = await db.query("SELECT DISTINCT relationship FROM member_family WHERE kind = 'kin' ORDER BY 1");
+  assert.deepEqual(kin.map((k) => k.relationship), ['BROTHER', 'SON', 'WIFE']);
+  const named = await db.query("SELECT kind, COUNT(first_name) AS named, COUNT(*) AS n FROM member_family WHERE kind <> 'kin' GROUP BY kind ORDER BY kind");
+  assert.deepEqual(named.map((x) => [x.kind, x.named, x.n]), [['spouse', 20, 20], ['child', 30, 30]]);
+  // payroll writes LT; this Rank table has the rank under its name alone
+  await db.query("INSERT INTO ref_rank (name, code, sort_order) VALUES ('Lieutenant', 'LTN', 9)");
+  assert.equal((await run()).status, 'done');
+  const [{ n }] = await db.query("SELECT COUNT(*) AS n FROM members m JOIN ref_rank r ON r.id = m.rank_id WHERE m.rank_text = 'LT' AND r.code = 'LTN'");
+  assert.ok(n > 0);
+});
+
+test('a unit twice in payroll’s list doubles nobody, and a code with no unit has no branch', async () => {
+  const before = (await db.query('SELECT COUNT(*) AS n FROM members'))[0].n;
+  await payroll.query("INSERT INTO ac_costcentre (unitcode, unitdesc) VALUES (' b06 ', 'ANOTHER NAME'), ('B06', '')");
+  await payroll.query("DELETE FROM ac_costcentre WHERE unitcode = 'B05'");
+  assert.equal((await run()).status, 'done');
+  assert.equal((await db.query('SELECT COUNT(*) AS n FROM members'))[0].n, before);
+  assert.deepEqual((await db.query("SELECT DISTINCT location, branch FROM members WHERE location IN ('B05', 'B06') ORDER BY location")).map((m) => [m.location, m.branch]), [['B05', null], ['B06', 'ANOTHER NAME']]);
 });
 
 test('the same payroll again changes nothing', async () => {
@@ -116,7 +140,7 @@ test('a column or table that is not sent any more never blanks what came before'
   const before = await by('NN/90016');
   assert.ok(before.email && before.birth_date);
   await payroll.query('ALTER TABLE hr_employees DROP COLUMN email, DROP COLUMN Birthdate');
-  await payroll.query('DROP TABLE children');
+  await payroll.query('DROP TABLE children, spouse');
   await payroll.query('DELETE FROM nextofkin');
   const r = await run();
   assert.deepEqual([r.status, counts(r)], ['done', [0, 0, 0, 0, 0, 0]]);
@@ -163,7 +187,7 @@ async function stays(break_, mend, words) {
 test('nobody in the answer, no list of people, a package being applied, and no connection: the last good copy stays', async () => {
   await stays(() => payroll.query('RENAME TABLE hr_employees TO kept'), () => payroll.query('RENAME TABLE kept TO hr_employees'), /list of people is not there/);
   await stays(async () => { await payroll.query('CREATE TABLE kept AS SELECT * FROM hr_employees'); await payroll.query('DELETE FROM hr_employees'); }, () => payroll.query('INSERT INTO hr_employees SELECT * FROM kept'), /nobody in it/);
-  await stays(() => payroll.query("INSERT INTO sync_runs (status, started_at) VALUES ('running', NOW())"), () => payroll.query('UPDATE sync_runs SET finished_at = NOW()'), /applying a package/);
+  await stays(() => payroll.query("INSERT INTO sync_runs (run_uuid, package_id, status, started_at) VALUES (UUID(), 1, 'running', NOW())"), () => payroll.query('UPDATE sync_runs SET finished_at = NOW()'), /applying a package/);
   const reader = require('../../src/modules/payroll-source/payroll.reader');
   const { read } = reader;
   await stays(() => { reader.read = () => { throw new reader.PayrollFault('Payroll could not be reached.'); }; }, () => { reader.read = read; }, /could not be reached. Nothing was changed/);
@@ -233,7 +257,7 @@ test('two at once: one runs, the other is told', async () => {
 
 test('cut off in the middle: nothing is changed, the page says so, and the next one runs', async (t) => {
   const before = await picture();
-  await payroll.query("UPDATE hr_employees SET location = 'SOMEWHERE ELSE', Title = 'CDR' WHERE Empl_ID < 'NN/90040'");
+  await payroll.query("UPDATE hr_employees SET location = 'ELSEWHERE', Title = 'CDR' WHERE Empl_ID < 'NN/90040'");
   // this connection holds one member, so the other process stops half way through its writing
   const hold = await db.getPool().getConnection();
   await hold.query('START TRANSACTION');
@@ -266,7 +290,7 @@ test('the daily job: it says how it went, and a run that failed fails the job', 
   const today = async (day) => (await jobs.runDue({ today: day })).find((j) => j.name === 'members.refresh');
   const good = await today('2026-12-29');
   assert.deepEqual([good.status, /people: 0 added/.test(good.note)], ['done', true], good.note);
-  await payroll.query("INSERT INTO sync_runs (status, started_at) VALUES ('running', NOW())");
+  await payroll.query("INSERT INTO sync_runs (run_uuid, package_id, status, started_at) VALUES (UUID(), 1, 'running', NOW())");
   const bad = await today('2026-12-30');
   assert.deepEqual([bad.status, /applying a package/.test(bad.note)], ['failed', true], bad.note);
   await payroll.query('UPDATE sync_runs SET finished_at = NOW()');

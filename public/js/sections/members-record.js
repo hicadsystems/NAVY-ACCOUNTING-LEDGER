@@ -101,7 +101,7 @@ export async function mountMember(outlet, { params, intent = null }) {
       h('div', { className: 'grid grid-cols-2 items-start gap-4 phone:grid-cols-1' }, [
         card({ title: 'Personal Details', body: facts([
           ['Service Number', m.serviceNumber], ['Rank', m.rank], ['Date of Birth', said('birthDate', formatDisplayDate(m.birthDate))], ['Surname', m.surname], ['Other Names', m.otherNames], ['Sex', said('gender', m.gender)],
-          ['Address', said('address', '')], ['Phone Number', said('phone', m.phone)], ['Email', said('email', m.email)], ['Bank Name', said('bankCode', m.bank)], ['Account Number', said('bankAccount', m.accountNumber)],
+          ['Address', said('address', m.address)], ['Phone Number', said('phone', m.phone)], ['Email', said('email', m.email)], ['Bank Name', said('bankCode', m.bank)], ['Account Number', said('bankAccount', m.accountNumber)],
           ['Date Joined', said('joinedOn', formatDisplayDate(m.joinedOn))], ['Date Left', said('dateLeft', formatDisplayDate(m.dateLeft))],
         ]) }),
         card({ title: 'Other Details', body: facts([
@@ -117,17 +117,17 @@ export async function mountMember(outlet, { params, intent = null }) {
   async function family(box) {
     const f = (await api.get(`${url}/family`)).data;
     const none = (key, text) => (f.notSent.includes(key) ? `${NOT_SENT}.` : text);
-    const name = (key) => (x) => h('span', { className: 'font-medium' }, x.name || (key && f.notSent.includes(key) ? notSent() : 'N/A'));
+    const name = (x) => h('span', { className: 'font-medium' }, x.name || 'N/A');
     const day = (v) => formatDisplayDate(v) || 'N/A';
     const plain = (body_) => h('p', { className: 'text-sm text-muted-foreground', text: body_ });
     box.replaceChildren(h('div', { className: 'space-y-4' }, [
-      card({ title: 'Spouse', body: f.spouses.length ? f.spouses.map((s) => facts([['Name', name('spouseName')(s)], ['Date Married', formatDisplayDate(s.marriedOn)]])) : plain(none('spouses', 'Payroll has no spouse for this member.')) }),
+      card({ title: 'Spouse', body: f.spouses.length ? f.spouses.map((s) => facts([['Name', name(s)], ['Date Married', formatDisplayDate(s.marriedOn)]])) : plain(none('spouses', 'Payroll has no spouse for this member.')) }),
       card({ title: 'Children', body: lineTable({
-        columns: [{ label: 'Name', render: name('childNames') }, { label: 'Date of Birth', render: (c) => day(c.birthDate) }],
-        rows: f.children, none: none('children', 'Payroll has no children for this member.'), phone: (c) => ({ title: c.name || NOT_SENT, subtitle: `Born ${day(c.birthDate)}` }),
+        columns: [{ label: 'Name', render: name }, { label: 'Date of Birth', render: (c) => day(c.birthDate) }],
+        rows: f.children, none: none('children', 'Payroll has no children for this member.'), phone: (c) => ({ title: c.name || 'N/A', subtitle: `Born ${day(c.birthDate)}` }),
       }) }),
       card({ title: 'Next of Kin', body: lineTable({
-        columns: [{ label: 'Name', render: name('') }, { label: 'Relationship', render: (x) => x.relationship || 'N/A' }, { label: 'Phone', render: (x) => x.phone || 'N/A' }],
+        columns: [{ label: 'Name', render: name }, { label: 'Relationship', render: (x) => x.relationship || 'N/A' }, { label: 'Phone', render: (x) => x.phone || 'N/A' }],
         rows: f.kin, none: none('kin', 'Payroll has no next of kin for this member.'), phone: (x) => ({ title: x.name || 'N/A', subtitle: x.relationship || '', amounts: [['Phone', x.phone || 'N/A']] }),
       }) }),
       note('Family details come from payroll. A mistake is corrected in payroll, and the next refresh brings it here.', 'quiet'),

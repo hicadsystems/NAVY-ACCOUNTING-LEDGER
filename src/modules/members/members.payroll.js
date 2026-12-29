@@ -27,7 +27,6 @@ const FIELDS = Object.freeze({
   bank_account: ['bankAccount', 'text', 50, 'Account Number'],
   location: ['location', 'text', 100, 'Location'],
   command: ['command', 'text', 100, 'Command'],
-  branch: ['branch', 'text', 100, 'Branch'],
   gender: ['gender', 'text', 20, 'Sex'],
   birth_date: ['birthDate', 'date', 0, 'Date of Birth'],
   joined_on: ['joinedOn', 'date', 0, 'Date Joined'],
@@ -35,23 +34,24 @@ const FIELDS = Object.freeze({
   phone: ['phone', 'text', 50, 'Phone Number'],
   email: ['email', 'text', 150, 'Email'],
   state_of_origin: ['stateOfOrigin', 'text', 100, 'State of Origin'],
+  address: ['address', 'text', 255, 'Address'],
+  branch: ['branch', 'text', 100, 'Branch'],
   payroll_status: ['payrollStatus', 'text', 50, 'Status in Payroll'],
   exit_type: ['exitType', 'text', 50, 'Exit Type'],
   date_left: ['dateLeft', 'date', 0, 'Date Left'],
 });
 
 const FAMILY = Object.freeze({
-  child: { label: 'Children', key: ['id'], fields: { birth_date: ['birthDate', 'date', 0, 'Date of Birth'], active_text: ['activeText', 'text', 20, 'Active'] } },
+  child: { label: 'Children', key: ['id'], fields: { first_name: ['firstName', 'text', 100, 'Name'], birth_date: ['birthDate', 'date', 0, 'Date of Birth'], active_text: ['activeText', 'text', 20, 'Active'] } },
   kin: {
     label: 'Next of Kin',
-    key: ['firstName', 'lastName'],
+    key: ['id'],
     fields: {
       first_name: ['firstName', 'text', 100, 'First Name'], last_name: ['lastName', 'text', 100, 'Last Name'], relationship: ['relationship', 'text', 100, 'Relationship'],
       phone: ['phone', 'text', 50, 'Phone Number'], kin_type: ['kinType', 'text', 50, 'Type'], active_text: ['activeText', 'text', 20, 'Active'],
     },
   },
-  // payroll's spouse table has no key of its own that is known: the first is the first
-  spouse: { label: 'Spouse', key: [], fields: { married_on: ['marriedOn', 'date', 0, 'Date Married'], active_text: ['activeText', 'text', 20, 'Active'] } },
+  spouse: { label: 'Spouse', key: ['id'], fields: { first_name: ['firstName', 'text', 100, 'Name'], married_on: ['marriedOn', 'date', 0, 'Date Married'], active_text: ['activeText', 'text', 20, 'Active'] } },
 });
 
 const clean = (value) => String(value ?? '').replace(/\s+/g, ' ').trim();
@@ -134,8 +134,7 @@ function family(kind, rows, sent) {
   const out = [];
   let unread = 0;
   const say = () => { unread += 1; };
-  const sorted = parts.length ? rows : [...rows].sort((a, b) => String(a.marriedOn || '').localeCompare(String(b.marriedOn || '')));
-  for (const row of sorted) {
+  for (const row of rows) {
     const key = keyOf(row.number);
     if (!key) continue;
     const base = parts.map((p) => plain(row[p]).slice(0, 80)).join('|') || kind;

@@ -54,14 +54,15 @@ async function find(rawId) {
 }
 
 // what payroll is not asked for, because nothing of it is known to be in its database (docs/reports/WP5.md)
-const NEVER_SENT = ['photo', 'address', 'paidThrough', 'childNames', 'spouseName'];
+const NEVER_SENT = ['photo', 'paidThrough'];
 
 /** The keys of the record that say "Not sent by payroll": never brought, by the last refresh that finished or before. */
 async function notSent(m) {
   const last = await runs.lastRun('done');
   const missing = (last && last.missing) || [];
   const keys = missing.filter((t) => t.key === 'people').flatMap((t) => t.keys);
-  const values = { gender: m.gender, birthDate: m.birth_date, joinedOn: m.joined_on, promotedOn: m.promoted_on, email: m.email, phone: m.phone, stateOfOrigin: m.state_of_origin };
+  if (missing.some((t) => t.key === 'locations')) keys.push('branch'); // the branch is the name of the unit, from that list
+  const values = { gender: m.gender, birthDate: m.birth_date, joinedOn: m.joined_on, promotedOn: m.promoted_on, email: m.email, phone: m.phone, stateOfOrigin: m.state_of_origin, address: m.address, branch: m.branch };
   return [...NEVER_SENT, ...keys.filter((k) => !values[k]), ...missing.filter((t) => t.key !== 'people' && !t.keys.length).map((t) => t.key)];
 }
 
@@ -72,7 +73,7 @@ async function get(rawId, user) {
     ...row(m),
     surname: m.surname, otherNames: m.other_names, rankCode: m.rank_code, class: m.class_name || m.class_code, gradeLevel: m.grade_level, gradeType: m.grade_type,
     gender: m.gender, birthDate: m.birth_date, joinedOn: m.joined_on, promotedOn: m.promoted_on, dateLeft: m.date_left, exitType: m.exit_type, goneOn: m.gone_on,
-    phone: m.phone, email: m.email, stateOfOrigin: m.state_of_origin, bank: m.bank_name || m.bank_code, accountNumber: m.bank_account,
+    phone: m.phone, email: m.email, stateOfOrigin: m.state_of_origin, address: m.address, bank: m.bank_name || m.bank_code, accountNumber: m.bank_account,
     location: m.location, command: m.command, branch: m.branch, payrollStatus: m.payroll_status,
     formerNumbers: m.former.map((n) => ({ serviceNumber: n.service_number, until: n.until_date })),
     toSettle: !!m.to_settle, notSent: await notSent(m), refreshed: await refreshedOn(),

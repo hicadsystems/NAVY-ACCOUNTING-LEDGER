@@ -30,7 +30,8 @@ const madeUp = require('./made-up-payroll');
 
 const PEOPLE = 60;
 const MONTH = '202612';
-const NVP = ['1500.00', '1500.00', '2000.00', '2500.00', '3000.00', '3500.00', '4000.00', '4500.00', '5000.00', '5500.00', '6000.00', '7000.00', '8500.00', '10000.00', '12000.00', '15000.00'];
+// in the order of the ranks: Trainee, OS, SM, AB, LS, PO, WO, MWO, Cadet, NWO, Midshipman, S/Lt, Lt, Lt/Cdr, Cdr, Capt, and one amount above
+const NVP = ['1500.00', '1500.00', '1500.00', '2000.00', '2500.00', '3000.00', '3500.00', '4000.00', '4000.00', '4500.00', '5000.00', '6000.00', '7000.00', '8500.00', '10000.00', '12000.00', '15000.00'];
 const amountOf = (list, i) => list[Math.min(i, list.length - 1)];
 const half = (amount) => money.toDecimal(money.parse(amount) / 2n);
 const everything = () => true;
@@ -150,7 +151,7 @@ async function december(who, funds, payroll) {
 
   // payroll changes class 5 after it was posted: one member gives 1,000.00 more
   await conn.query(`UPDATE \`${months.classDatabase(database, '5')}\`.py_masterpayded SET amtthismth = amtthismth + 1000 WHERE his_type = 'PR401' ORDER BY his_empno LIMIT 1`);
-  await months.publish(conn, database, { classCode: '5', period: MONTH, packageId: `PKG-${MONTH}-5-2`, runId: 2, staff: of('5').length, net: `${of('5').length * 45000}.00`, publishedAt: '2026-12-23 09:00:00' });
+  await months.publish(conn, database, { classCode: '5', period: MONTH, packageId: 20261252, runId: 2, staff: of('5').length, net: `${of('5').length * 45000}.00`, publishedAt: '2026-12-23 09:00:00' });
   await changes.compareAll(who.accountant);
   return taken;
 }

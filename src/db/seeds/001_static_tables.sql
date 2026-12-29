@@ -1,30 +1,29 @@
 -- The Static Tables' demo rows: Rank, State, Local Government and Relationship. Placeholder lists
 -- until the old system's own are imported. Insert-only-missing and safe to rerun.
 --
--- Rank holds 22 (docs/decisions/Answers.md, M3): the Navy's 20 in order, then Contract (21) and Retired (22). The old code names 17 of
--- the 20; Midshipman, Acting Sub-Lieutenant and Admiral of the Fleet are the usual names for the other three.
+-- Rank holds 22 (docs/PLAN.md, 29/12/2026): payroll's own list and order, 1 to 20, then Contract (21) and Retired (22).
 
 INSERT IGNORE INTO ref_rank (name, code, sort_order) VALUES
-  ('Ordinary Seaman', 'OS', 1),
-  ('Seaman', 'SM', 2),
-  ('Able Seaman', 'AB', 3),
-  ('Leading Seaman', 'LS', 4),
-  ('Petty Officer', 'PO', 5),
-  ('Warrant Officer', 'WO', 6),
-  ('Master Warrant Officer', 'MWO', 7),
-  ('Navy Warrant Officer', 'NWO', 8),
-  ('Midshipman', 'MID', 9),
-  ('Acting Sub-Lieutenant', 'ASLT', 10),
-  ('Sub-Lieutenant', 'SLT', 11),
-  ('Lieutenant', 'LT', 12),
-  ('Lieutenant Commander', 'LCDR', 13),
-  ('Commander', 'CDR', 14),
-  ('Captain', 'CAPT', 15),
-  ('Commodore', 'CDRE', 16),
-  ('Rear Admiral', 'RADM', 17),
-  ('Vice Admiral', 'VADM', 18),
-  ('Admiral', 'ADM', 19),
-  ('Admiral of the Fleet', 'AF', 20);
+  ('Trainee', 'TRAINEE', 1),
+  ('Ordinary Seaman', 'OS', 2),
+  ('Seaman', 'SM', 3),
+  ('Able Seaman', 'AB', 4),
+  ('Leading Seaman', 'LS', 5),
+  ('Petty Officer', 'PO', 6),
+  ('Warrant Officer', 'WO', 7),
+  ('Master Warrant Officer', 'MWO', 8),
+  ('Cadet', 'CADET', 9),
+  ('Navy Warrant Officer', 'NWO', 10),
+  ('Midshipman', 'MID', 11),
+  ('Sub-Lieutenant', 'SLT', 12),
+  ('Lieutenant', 'LT', 13),
+  ('Lieutenant Commander', 'LTCDR', 14),
+  ('Commander', 'CDR', 15),
+  ('Captain', 'CAPT', 16),
+  ('Commodore', 'CDRE', 17),
+  ('Rear Admiral', 'RADM', 18),
+  ('Vice Admiral', 'VADM', 19),
+  ('Admiral', 'ADM', 20);
 
 INSERT IGNORE INTO ref_rank (name, code, sort_order, amount_optional) VALUES
   ('Contract', 'CONTRACT', 21, 1),

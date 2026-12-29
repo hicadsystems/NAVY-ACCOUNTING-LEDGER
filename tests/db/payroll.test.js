@@ -11,9 +11,9 @@
  *   TT/1001   PR401   600.00   "tt 1001"  PR401 400.00                     Alpha, two spellings: 1,000.00, as due
  *   TT/1002   PR401   900.25                                               Alpha, short by 99.75
  *   TT/1003   PR401 1,000.75                                               Alpha, over by 0.75
- *   TT/1004   nothing                                                      missing
+ *   TT/1004   PR401 1,000.00   and no net pay                              not paid in this month, so missing
  *   OLD/5     PR401 1,000.00   TT/1005's former number                     Alpha, as due
- *   TT/1006   PR401 1,000.00   PR401 -250.50                               Alpha, 749.50: short by 250.50
+ *   TT/1006   PR401 1,000.00   "tt1006"  PR401 -250.50                     Alpha, 749.50: short by 250.50
  *   TT/1007   PR401  -100.00                                               not above zero
  *   TT/1008   PR401   10.005                                               more than two decimals
  *   TT/1009   PR401 1,000.00   OLD/9 PR401 1,000.00 (their former number)  Alpha 1,000.00; the other one is the same again
@@ -25,7 +25,7 @@
  *
  * Alpha: 1,000.00 + 1,000.00 + 900.25 + 1,000.75 + 1,000.00 + 749.50 + 1,000.00 = 6,650.50, seven members
  * Beta:    500.00 +   499.99                                                    =   999.99, two members
- * All: 6,650.50 + 999.99 - 100.00 + 10.005 + 1,000.00 + 700.00 + 50.00 + 12,000.00 + 5,000.00 = 26,310.495
+ * All: 6,650.50 + 999.99 - 100.00 + 10.005 + 1,000.00 + 700.00 + 50.00 + 12,000.00 + 5,000.00 + 1,000.00 = 27,310.495
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -44,9 +44,12 @@ const M = '202612';
 const line = (number, code, amount) => ({ number, code, amount });
 const CLASS3 = [
   line('TT/1000', 'PR401', '1000.00'), line('TT/1001', 'PR401', '600.00'), line('tt 1001', 'PR401', '400.00'), line('TT/1002', 'PR401', '900.25'), line('TT/1003', 'PR401', '1000.75'),
-  line('OLD/5', 'PR401', '1000.00'), line('TT/1006', 'PR401', '1000.00'), line('TT/1006', 'PR401', '-250.50'), line('TT/1007', 'PR401', '-100.00'), line('TT/1008', 'PR401', '10.005'),
+  line('OLD/5', 'PR401', '1000.00'), line('TT/1006', 'PR401', '1000.00'), line('tt1006', 'PR401', '-250.50'), line('TT/1007', 'PR401', '-100.00'), line('TT/1008', 'PR401', '10.005'),
   line('OLD/9', 'PR401', '1000.00'), line('TT/1009', 'PR401', '1000.00'), line('TT/1000', 'PR402', '500.00'), line('TT/1001', 'PR402', '499.99'), line('XX/7777', 'PR401', '700.00'),
-  line('TT/1000', 'PR409', '50.00'), line('TT/1000', 'PR301', '12000.00'), line('TT/1001', 'PL501', '5000.00'), line('TT/1000', 'PY01', '80000.00'), line('TT/1001', 'PY01', '90000.00'),
+  line('TT/1000', 'PR409', '50.00'), line('TT/1000', 'PR301', '12000.00'), line('TT/1001', 'PL501', '5000.00'), 
+  // everybody above was paid; TT/1004 left long ago, and payroll still has an old line of theirs
+  line('TT/1004', 'PR401', '1000.00'),
+  ...['TT/1000', 'TT/1001', 'tt 1001', 'TT/1002', 'TT/1003', 'OLD/5', 'TT/1006', 'tt1006', 'TT/1007', 'TT/1008', 'OLD/9', 'TT/1009', 'XX/7777'].map((n) => line(n, 'PY01', '10000.00')),
 ];
 let w;
 let app;
@@ -93,7 +96,7 @@ test.before(async () => {
   }
   for (const c of ['3', '4']) {
     await p.months('bt05', c, { year: 2026, month: 12, previous: 12 });
-    await p.months('publish', { classCode: c, period: M, staff: 2, net: '170000.00' });
+    await p.months('publish', { classCode: c, period: M, staff: 13, net: '130000.00' });
   }
   await p.months('history', '3', M, CLASS3);
   await p.months('history', '4', M, [line('TT/1010', 'PR401', '1000.00'), line('TT/1000', 'PR401', '1000.00')]);
@@ -142,16 +145,17 @@ test('taking in: every line and what becomes of it, the sums to the last kobo', 
   ({ id } = taken);
   assert.equal(taken.repeated, false);
   const m = await page(id);
-  assert.deepEqual([m.status, m.lines, m.total, m.from, m.packageId], ['checking', 18, '26310.495', 'history', 'PKG-202612-3']);
+  assert.deepEqual([m.status, m.lines, m.total, m.from, m.packageId], ['checking', 19, '27310.495', 'history', '2026123']);
   assert.deepEqual([m.sums.toPost, m.sums.unmatched, m.sums.unknown, m.sums.loans, m.sums.notOurs], [
     { lines: 11, amount: '7650.49' }, { lines: 1, amount: '700.00' }, { lines: 1, amount: '50.00' }, { lines: 1, amount: '5000.00' }, { lines: 1, amount: '12000.00' },
   ]);
-  assert.deepEqual([m.net, m.staff], [{ ours: '170000.00', published: '170000.00', same: true }, { ours: 2, published: 2, same: true }]);
+  assert.deepEqual([m.net, m.staff], [{ ours: '130000.00', published: '130000.00', same: true }, { ours: 13, published: 13, same: true }]);
   assert.deepEqual(m.posting.map((f) => [f.fund, f.members, f.amount, f.open, f.otherMonth]), [['Alpha Fund', 7, '6650.50', M, false], ['Beta Fund', 2, '999.99', '202701', true]]);
   assert.match(m.posting[1].narration, /^Deductions of December 2026, Navy Payroll, Rate A, posted in January 2027$/);
   assert.deepEqual(await lines(id, 'list=left-out'), [
-    ['TT/1000', 'PR301', '12000.00', 'Not for the ledger'], ['TT/1001', 'PL501', '5000.00', 'Waiting for loans'], ['OLD/9', 'PR401', '1000.00', 'The same deduction again'],
+    ['TT/1000', 'PR301', '12000.00', 'Not for the ledger'],  ['TT/1001', 'PL501', '5000.00', 'Waiting for loans'], ['OLD/9', 'PR401', '1000.00', 'The same deduction again'],
     ['TT/1007', 'PR401', '-100.00', 'The member’s lines do not add up to more than zero'], ['TT/1008', 'PR401', '10.005', 'More than two decimals'],
+    ['TT/1004', 'PR401', '1000.00', 'Payroll paid this person nothing in this month'],
   ]);
   assert.deepEqual(await lines(id, 'list=unmatched'), [['XX/7777', 'PR401', '700.00', 'No member has this number']]);
   assert.deepEqual(ok(await ada.get(`/api/payroll/months/${id}/codes?unmatched=1`)).map((c) => [c.code, c.description, c.lines, c.amount]), [['PR409', 'NAVIP ARREARS', 1, '50.00']]);
@@ -306,8 +310,8 @@ test('payroll changed a posted month: marked, line by line, and nothing is rever
   assert.deepEqual([r.changed, (await page(id)).payrollNow.differences], [0, { ours: 0, others: 1 }]); // not for the ledger: no change
   await p.query(`UPDATE ${db3} SET amtthismth12 = 1000 WHERE his_empno = 'TT/1002' AND his_type = 'PR401'`);
   await p.query(`DELETE FROM ${db3} WHERE his_empno = 'TT/1003'`);
-  await p.months('history', '3', M, [line('TT/1004', 'PR401', '1000.00')]);
-  await p.months('publish', { classCode: '3', period: M, packageId: 'PKG-NEW', staff: 2, net: '170000.00' });
+  await p.months('history', '3', M, [line('TT/1004', 'PY01', '10000.00')]); // paid after all
+  await p.months('publish', { classCode: '3', period: M, packageId: 999, staff: 13, net: '130000.00' });
   r = ok(await ada.post('/api/payroll/compare'));
   assert.deepEqual([r.months, r.changed, r.withdrawn, r.unknown], [3, 1, 0, 0]);
   assert.deepEqual((await ada.get(`/api/payroll/months/${id}/differences`)).body.data.map((d) => [d.number, d.code, d.was, d.now, d.posted]), [
@@ -316,11 +320,35 @@ test('payroll changed a posted month: marked, line by line, and nothing is rever
   const m = await page(id);
   assert.deepEqual([m.payrollNow.state, m.status, await bank('a')], ['changed', 'posted', before]);
   // payroll cannot be asked: the mark stays, and it is said
-  await p.query("INSERT INTO sync_runs (status, started_at) VALUES ('applying', NOW())");
+  await p.query("INSERT INTO sync_runs (run_uuid, package_id, status, started_at) VALUES (UUID(), 1, 'applying', NOW())");
   no(await ada.post(`/api/payroll/months/${id}/compare`), 503, 'PAYROLL_NOT_READ');
   no(await ada.post('/api/payroll/months', { classCode: '2', source: 'navy', period: M }), 503, 'PAYROLL_NOT_READ');
   await p.query('UPDATE sync_runs SET finished_at = NOW() WHERE finished_at IS NULL');
   assert.equal((await page(id)).payrollNow.state, 'changed');
+});
+
+test('payroll moved a person to another class, with every month they ever had: no change while the amounts are the same', async () => {
+  const [was, now] = [`\`${p.database}_4\`.py_payhistory`, `\`${p.database}_2\`.py_payhistory`];
+  await p.months('bt05', '2', { year: 2026, month: 12, previous: 12 });
+  await p.months('publish', { classCode: '2', period: M });
+  await p.months('history', '2', M, [line('TT/1011', 'PR402', '5.00')]);
+  ok(await ada.post('/api/payroll/look', { period: M }));
+  const two = (await take('2')).id;
+  const four = (await db.query("SELECT id FROM payroll_months WHERE class_code = '4'"))[0].id;
+  await p.query(`INSERT INTO ${now} SELECT * FROM ${was} WHERE his_empno = 'TT/1010'`);
+  await p.query(`DELETE FROM ${was} WHERE his_empno = 'TT/1010'`);
+  const state = async (x) => { ok(await ada.post(`/api/payroll/months/${x}/compare`)); return (await page(x)).payrollNow; };
+  assert.deepEqual([(await state(four)).state, (await state(two)).state], ['same', 'same']);
+  assert.deepEqual([(await state(four)).differences, (await state(two)).differences], [{ ours: 0, others: 1 }, { ours: 0, others: 1 }]);
+  // moved, and another amount than was posted: that is a change, and is said in both
+  await p.query(`UPDATE ${now} SET amtthismth12 = 1000.01 WHERE his_empno = 'TT/1010' AND his_type = 'PR401'`);
+  assert.deepEqual([(await state(four)).state, (await state(two)).state], ['changed', 'changed']);
+  await p.query(`INSERT INTO ${was} SELECT * FROM ${now} WHERE his_empno = 'TT/1010'`);
+  await p.query(`UPDATE ${was} SET amtthismth12 = 1000 WHERE his_type = 'PR401' AND his_empno = 'TT/1010'`);
+  await p.query(`DELETE FROM ${now} WHERE his_empno = 'TT/1010'`);
+  assert.deepEqual([(await state(four)).state, (await state(two)).state], ['same', 'same']);
+  ok(await act(ada, two, 'discard'));
+  await p.months('publish', { classCode: '2', period: M, status: 'withdrawn' });
 });
 
 test('reversed whole, every fund and supplement or none, by a second person; then taken again', async () => {
@@ -407,7 +435,7 @@ test('the daily job looks and compares, and fails when payroll cannot be read', 
   const done = await run('2026-12-28');
   assert.equal(done.status, 'done', done.note);
   assert.match(done.note, /ready in payroll; \d+ months compared: 0 changed, 0 withdrawn, 0 not compared/);
-  await p.query("INSERT INTO sync_runs (status, started_at) VALUES ('applying', NOW())");
+  await p.query("INSERT INTO sync_runs (run_uuid, package_id, status, started_at) VALUES (UUID(), 1, 'applying', NOW())");
   const failed = await run('2026-12-29');
   assert.equal(failed.status, 'failed');
   await p.query('UPDATE sync_runs SET finished_at = NOW() WHERE finished_at IS NULL');

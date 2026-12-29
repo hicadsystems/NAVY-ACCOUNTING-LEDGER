@@ -5,9 +5,9 @@
  * else, the login is granted these and nothing else (npm run payroll:grants), and npm run check refuses the sign-in
  * columns the same table holds.
  *
- * No table definition of payroll has been seen (docs/legacy/payroll.md, question Q15). So the reader asks the database
- * which of these exist, takes those, and names the rest as not sent. To take a new column, add it here (and its place
- * in src/modules/members/members.payroll.js), then grant it.
+ * The names are those of payroll's own structure (docs/legacy/payroll-structure/), and a rehearsal has read them from payroll as it
+ * works (docs/reports/WP6R.md). An installation may still differ: the reader asks the database which of these exist, takes those, and
+ * names the rest as not sent. To take a new column, add it here (and its place in src/modules/members/members.payroll.js), then grant it.
  *
  *   { our key: ['their column', 'its label on the screens'] }
  *   of       'class' for a table every class database has for itself; the others are in the central database alone.
@@ -32,7 +32,6 @@ const TABLES = Object.freeze({
       bankAccount: ['BankACNumber', 'Account Number'],
       location: ['location', 'Location'],
       command: ['command', 'Command'],
-      branch: ['branch', 'Branch'],
       payrollStatus: ['Status', 'Status in Payroll'],
       dateLeft: ['DateLeft', 'Date Left'],
       exitType: ['exittype', 'Exit Type'],
@@ -43,6 +42,7 @@ const TABLES = Object.freeze({
       email: ['email', 'Email'],
       phone: ['gsm_number', 'Phone Number'],
       stateOfOrigin: ['StateofOrigin', 'State of Origin'],
+      address: ['HOMEADDR', 'Address'],
     },
   },
   children: {
@@ -52,6 +52,7 @@ const TABLES = Object.freeze({
     columns: {
       number: ['Empl_ID', 'Service Number'],
       id: ['child_id', 'Child'],
+      firstName: ['chname', 'Name'],
       birthDate: ['dateofbirth', 'Date of Birth'],
       activeText: ['chactive', 'Active'],
     },
@@ -59,9 +60,10 @@ const TABLES = Object.freeze({
   kin: {
     table: 'nextofkin',
     label: 'Next of Kin',
-    needs: ['number', 'firstName', 'lastName'],
+    needs: ['number', 'id'],
     columns: {
       number: ['Empl_ID', 'Service Number'],
+      id: ['nok_id', 'Next of Kin'],
       firstName: ['FirstName', 'First Name'],
       lastName: ['LastName', 'Last Name'],
       relationship: ['RShipcode', 'Relationship'],
@@ -73,9 +75,11 @@ const TABLES = Object.freeze({
   spouses: {
     table: 'spouse',
     label: 'Spouse',
-    needs: ['number'],
+    needs: ['number', 'id'],
     columns: {
       number: ['Empl_ID', 'Service Number'],
+      id: ['spouse_id', 'Spouse'],
+      firstName: ['spname', 'Name'],
       marriedOn: ['marrieddate', 'Date Married'],
       activeText: ['spactive', 'Active'],
     },
@@ -86,12 +90,20 @@ const TABLES = Object.freeze({
     needs: ['code', 'name'],
     columns: { code: ['classcode', 'Class Code'], name: ['classname', 'Class Name'], database: ['db_name', 'Database'] },
   },
-  // the packages payroll applies to the online copy: while one is being applied nothing is read
+  // what payroll's short codes stand for: a person's row holds the code alone
+  titles: { table: 'py_title', label: 'Ranks', needs: ['code', 'name'], columns: { code: ['Titlecode', 'Rank'], name: ['Description', 'Description'] } },
+  statuses: { table: 'py_status', label: 'Statuses', needs: ['code', 'name'], columns: { code: ['StatusCode', 'Status'], name: ['StatusDescrip', 'Description'] } },
+  exitTypes: { table: 'py_exittype', label: 'Exit Types', needs: ['code', 'name'], columns: { code: ['Name', 'Exit Type'], name: ['Description', 'Description'] } },
+  commands: { table: 'py_navalcommand', label: 'Commands', needs: ['code', 'name'], columns: { code: ['navalcmd', 'Command'], name: ['name', 'Description'] } },
+  locations: { table: 'ac_costcentre', label: 'Units', needs: ['code', 'name'], columns: { code: ['unitcode', 'Unit'], name: ['unitdesc', 'Description'] } },
+  relationships: { table: 'py_relationship', label: 'Relationships', needs: ['code', 'name'], columns: { code: ['RShipcode', 'Relationship'], name: ['Relationship', 'Description'] } },
+  // the packages payroll applies to the online copy: while one is being applied nothing is read. One that is prepared is finished, and
+  // is not live yet: its month's publication names it already, and the month's lines are still the ones before it
   runs: {
     table: 'sync_runs',
     label: 'Payroll Packages',
     needs: ['id', 'startedAt', 'finishedAt'],
-    columns: { id: ['id', 'Package'], startedAt: ['started_at', 'Started'], finishedAt: ['finished_at', 'Finished'] },
+    columns: { id: ['id', 'Package'], startedAt: ['started_at', 'Started'], finishedAt: ['finished_at', 'Finished'], status: ['status', 'Status'], liveAt: ['live_at', 'Live'] },
   },
 
   // ---- the payroll months (payroll.months.js) ----

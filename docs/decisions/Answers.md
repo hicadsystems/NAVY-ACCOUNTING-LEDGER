@@ -12,7 +12,7 @@ C16, C17, S9, S10, S16, S17, WP3 (both), A9/LN14/S12, A8, Q6/Y5, Y4, Y6, Y7, Q11
 
 | No. | Answer | What it changes |
 | --- | --- | --- |
-| M3, LN13, M9 | Ranks 1 to 20 are the Navy's, 21 is Contract, 22 is Retired or whoever has an exit type. Our own rank table may be kept: the same 22 | The rank table holds the 22. Contract and Retired may have an amount; a blank one means none is due |
+| M3, LN13, M9 | Ranks 1 to 20 are the Navy's, 21 is Contract, 22 is Retired or whoever has an exit type. Our own rank table may be kept: the same 22 | The rank table holds the 22, payroll's own list in its order (Trainee first, Cadet ninth; `docs/PLAN.md`, 29/12/2026). Contract and Retired may have an amount; a blank one means none is due |
 | Q2 | `PR` codes are contributions and deductions, `PL` codes are loans | Proposed on Pay Codes from the first two letters; a person still chooses the fund and a second one approves, since not every `PR` code is a fund's |
 | P2, P3, P4, Q9 | Which codes come through IPPIS is told by `py_elementtype` (its `ipis` column). Totals, IPPIS's too, are worked out from the payroll data after the sync | Our own total for each code is the comparison. The total on the IPPIS schedule becomes optional: a month may be sent without it. It stays because payroll does not keep the people an IPPIS import skipped, and only an outside figure shows them |
 | Q3, F10 | The sync exporter does it (Payslip Sync) | Built that way. That a month has really arrived is still to be seen on the server |

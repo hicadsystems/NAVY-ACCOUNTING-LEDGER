@@ -320,7 +320,6 @@ async function refresh() {
   };
   await go(ask, 'members/refresh');
   await visible(main(page), 'NN/90013 is no longer in payroll').waitFor();
-  await visible(main(page), 'Not sent by payroll').waitFor();
   const [was, now] = [await memberId(ask, 'NN/90013'), (await ask.api('/api/members/settle')).data[0].other.id];
 
   // the number settled: the accountant answers, the approver approves on a phone
@@ -360,10 +359,13 @@ async function refresh() {
   same((await ask.api('/api/members')).meta.total, 61 - 1, 'refresh: nobody was marked as gone');
   await go(approve, 'members/refresh');
   await shot(approve, 'refresh-asks');
+  // and by now payroll no longer lets one column be read: the page names what was not sent
+  await onServer(`REVOKE SELECT (gsm_number) ON \`${PAYROLL}\`.hr_employees FROM '${READER}'@'%'`);
   await press(main(approve.page).locator('[data-asks]'), 'Go On With It');
   await confirmIdentity(approve.page);
   await toast(approve.page, 'Members refreshed.');
   same([(await state()).last.status, (await state()).last.gone].join(), 'done,11', 'refresh: gone on by a second person, 11 are not found');
+  await visible(main(approve.page), 'Not sent by payroll').waitFor();
   await tab(approve, 'Not Found');
   await row(approve, 'NN/90050').waitFor().catch(() => visible(main(approve.page), 'NN/90050').waitFor());
   await tab(approve, 'Earlier Runs');

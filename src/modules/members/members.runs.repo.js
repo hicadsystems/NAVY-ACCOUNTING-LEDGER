@@ -11,6 +11,10 @@ async function lastRun(status = null, conn = null) {
   return (await db.query(`SELECT ${RUN} ${FROM} ${status ? 'WHERE r.status = ?' : ''} ORDER BY r.id DESC LIMIT 1`, status ? [status] : [], conn))[0] || null;
 }
 
+async function findRun(id) {
+  return (await db.query(`SELECT ${RUN} ${FROM} WHERE r.id = ?`, [id]))[0];
+}
+
 async function countRuns() {
   return (await db.query('SELECT COUNT(*) AS n FROM member_refreshes'))[0].n;
 }
@@ -82,4 +86,4 @@ async function closeAfterJoin(olderId, newerId, conn) {
   await db.query("UPDATE member_settlements SET suggested_id = ? WHERE suggested_id = ? AND open_member_id IS NOT NULL", [olderId, newerId], conn);
 }
 
-module.exports = { lastRun, countRuns, runs, countChanges, changes, countToSettle, toSettle, settlement, lockSettlement, propose, refuse, settle, closeAfterJoin };
+module.exports = { lastRun, findRun, countRuns, runs, countChanges, changes, countToSettle, toSettle, settlement, lockSettlement, propose, refuse, settle, closeAfterJoin };

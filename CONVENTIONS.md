@@ -137,7 +137,8 @@ await ledger.transaction(async (tx) => {
   member refuses that member's own account with 403 `OWN_RECORD`, on the server.
 - **A member's account** is written main account and service number (`2110-NN/1234`), worked out from the member, never stored.
 - **Contributions from payroll** are credited by `contributions.credits.js`, inside the posting's own transaction, with its source
-  key. What was due is worked out from the amounts by rank; the unconfirmed rules are together in `contributions.rules.js`.
+  key. What was due is worked out from the amounts by rank; who is due is the fund's own rule (`funds.contributions_due`), and it and the
+  unconfirmed rules are together in `contributions.rules.js`.
 
 ## Backend layering
 

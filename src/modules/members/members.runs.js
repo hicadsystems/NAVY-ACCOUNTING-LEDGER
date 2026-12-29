@@ -11,17 +11,21 @@ const { run } = require('./members.service');
 const KINDS = { added: ['added'], changed: ['changed'], left: ['left'], returned: ['returned'], renumbered: ['renumbered'], gone: ['gone'] };
 const CUT_OFF = 'It was cut off before it finished. Nothing was changed.';
 
-/** A run whose process is gone still says 'running' until the next one starts: it is shown as what it is. */
+/**
+ * A run whose process is gone still says 'running' until the next one starts: it is given as what it is. One that ended
+ * between the reading of its row and the look at the lock is no such run, so its row is read again.
+ */
 async function honest(r) {
-  if (!r || r.status !== 'running' || await register.isBusy()) return run(r);
-  return { ...run(r), status: 'failed', problem: CUT_OFF };
+  if (!r || r.status !== 'running' || await register.isBusy()) return r;
+  const now = await repo.findRun(r.id);
+  return now.status === 'running' ? { ...now, status: 'failed', problem: CUT_OFF } : now;
 }
 
 async function state() {
-  const last = await repo.lastRun();
+  const last = await honest(await repo.lastRun());
   const good = last && last.status === 'done' ? last : await repo.lastRun('done');
   return {
-    setUp: refresh.isSetUp(), last: await honest(last), good: run(good), toSettle: await repo.countToSettle(),
+    setUp: refresh.isSetUp(), last: run(last), good: run(good), toSettle: await repo.countToSettle(),
     missing: good ? good.missing || [] : [], notices: good && good.notices ? good.notices : { total: 0, list: [] },
     // a run that stopped to ask, and has not been answered by a later one
     asks: last && last.status === 'stopped' ? { id: last.id, going: last.gone + last.has_left } : null,
@@ -31,7 +35,7 @@ async function state() {
 async function runs(query) {
   const p = paging(await repo.countRuns(), query.page);
   const rows = await repo.runs({ limit: p.pageSize, offset: p.offset });
-  return { ...p, rows: await Promise.all(rows.map(honest)) };
+  return { ...p, rows: (await Promise.all(rows.map(honest))).map(run) };
 }
 
 async function changes(rawId, query) {

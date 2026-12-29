@@ -211,6 +211,20 @@ test('a refresh begun the moment another has ended is not told that it is still 
   for (let i = 0; i < 25; i += 1) assert.equal((await run()).status, 'done');
 });
 
+test('a refresh that ends while the page asks about it is not taken for one that was cut off', async (t) => {
+  // eslint-disable-next-line global-require
+  const register = require('../../src/modules/members/members.refresh.repo');
+  const { insertId } = await db.query("INSERT INTO member_refreshes (status) VALUES ('running')");
+  // the row has been read as running; the refresh ends, and only then is the lock looked at
+  t.mock.method(register, 'isBusy', async () => {
+    await db.query("UPDATE member_refreshes SET status = 'done', finished_at = NOW() WHERE id = ?", [insertId]);
+    return false;
+  });
+  const { last, good } = await runs.state();
+  assert.deepEqual([last.id, last.status, good.id], [insertId, 'done', insertId]);
+  await db.query('DELETE FROM member_refreshes WHERE id = ?', [insertId]);
+});
+
 test('two at once: one runs, the other is told', async () => {
   const all = await Promise.allSettled([run(), run(), run()]);
   assert.equal(all.filter((x) => x.status === 'fulfilled' && x.value.status === 'done').length, 1);

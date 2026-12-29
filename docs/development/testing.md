@@ -39,7 +39,7 @@ database user must be allowed to create databases. The figures are worked out by
   PATH; `TEST_MYSQL_BIN` and `TEST_MARIADB_BIN` name other folders. A client that is not found is skipped by name.
 - `members-refresh.test.js`: every case of the refresh, against a second database (a made-up payroll) read with the granted
   login: `open('name', { payroll: true })` of the harness gives any test one.
-- `settle.test.js`, `beneficiaries.test.js`, `contributions.test.js`, `member-links.test.js`: settling a number, beneficiaries,
+- `settle.test.js`, `beneficiaries.test.js`, `contributions.test.js`, `contributions-due.test.js`, `member-links.test.js`: settling a number, beneficiaries,
   what was due against what came, and what hangs on a member elsewhere (users, opening balances, own-record refusals).
 - `members-guard.test.js`: every route of the app that is not a GET is called, and none changes a member.
 - `guards.test.js`: every route refuses without the privilege, for the wrong fund and for a locked session.
@@ -87,6 +87,7 @@ NODE_PATH=$(npm root -g) node tests/e2e/<name>-walkthrough.js
 | `static-tables-walkthrough.js` | The Static Tables |
 | `ledger-walkthrough.js` | The accounting pages: documents, opening balances, month-end, the books, funds and chart, who may do what. It makes its own database and server |
 | `installable-walkthrough.js` | Installing the app, the offline page, the update message |
+| `members-walkthrough.js` | Personnel, the refresh and settling, beneficiaries, contributions, the account's member, Bank. It makes its own database, made-up payroll and server |
 | `demo-walkthrough.js` | A quick pass through the whole app on the demo data |
 | `security-walkthrough.js` | Two-step sign-in, lockout, Reset 2FA, the request header, start-up refusals, the daily run, backup and restore. It starts its own servers |
 

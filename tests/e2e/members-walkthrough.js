@@ -98,7 +98,9 @@ async function person(username, { viewport = DESKTOP, theme = 'light', fund = 'N
   });
   const answer = await twoStep.apiSignIn(context.request, BASE, { username, password: PASSWORD });
   if (answer.status !== 200) throw new Error(`${username} could not sign in: ${JSON.stringify(answer.body)}`);
-  const api = async (url) => (await context.request.get(`${BASE}${url}`)).json();
+  // read once more when the connection is reset: a server held up past its 5 s of idling closes it under the request.
+  // A browser does the same; no other failure is asked again
+  const api = async (url) => (await context.request.get(`${BASE}${url}`, { maxRetries: 1 })).json();
   if (fund) {
     const { data } = await api('/api/auth/funds');
     await context.request.put(`${BASE}/api/auth/fund`, { data: { fundId: data.find((f) => f.name === fund).id }, headers: HEADERS });
@@ -199,6 +201,7 @@ async function register() {
   await page.waitForURL(/#members\/\d+/);
   await visible(main(page), 'Personal Details').waitFor();
   const id = (/#members\/(\d+)/.exec(page.url()) || [])[1];
+  await visible(main(page), 'Not sent by payroll').waitFor(); // the tabs are drawn before what is under them
   check(await main(page).getByText('Not sent by payroll').count() >= 2, 'record: what payroll does not send says so');
   await tab(who, 'Family');
   await visible(main(page), 'Next of Kin').waitFor();

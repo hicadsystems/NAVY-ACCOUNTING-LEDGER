@@ -106,7 +106,8 @@ export async function mountRefresh(outlet, { info }) {
     if (!(await confirmDialog({ title: 'Refresh From Payroll', message: 'Read the members from payroll now? Payroll is only read; nothing is written to it.', confirmLabel: 'Refresh Now', icon: 'refresh-cw' }))) return;
     const { error } = await attempt(start, () => api.post('/api/members/refresh'));
     if (error && error.code !== 'REFRESH_RUNNING') return;
-    told = false;
+    // refused because another is at it: that one is followed if it is still running, and an old one is not told again
+    if (!error) told = false;
     await look();
   }
   /** Looks again until it is not running any more, then says how it went. */
@@ -116,7 +117,11 @@ export async function mountRefresh(outlet, { info }) {
     timer = setTimeout(look, LOOK_AGAIN_MS);
   }
   async function look() {
-    try { state = (await api.get('/api/members/refresh')).data; } catch (_) { /* the server is away: the next look may find it */ }
+    try { state = (await api.get('/api/members/refresh')).data; } catch (_) {
+      // the server is away: what is on the page is old, so nothing is said of it and the next look may find it
+      if (!left && !told) timer = setTimeout(look, LOOK_AGAIN_MS);
+      return;
+    }
     if (left) return;
     draw();
     // a short reading may have ended before the first look at it

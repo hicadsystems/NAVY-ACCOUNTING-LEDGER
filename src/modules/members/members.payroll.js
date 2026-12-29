@@ -12,8 +12,7 @@
 const { parseIsoDate } = require('../../shared/dates');
 const { keyOf } = require('../../shared/service-number');
 
-// Working choice, question Q17 of docs/OPEN-QUESTIONS.md: payroll's Title is read as the rank. Whether it is Title or gradelevel is not
-// known until payroll's data has been seen; it is changed here and nowhere else.
+// A member's rank is payroll's Title (the owner, 29/12/2026: docs/PLAN.md section 10). Said here and nowhere else.
 const RANK_FROM = 'title';
 
 // our column: [the reader's key, its kind, the longest text it holds, its label]

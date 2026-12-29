@@ -41,9 +41,17 @@ export const REPORTS = [
   // Claim Processing and Navip: Claim Report By Date, Claim Report By Personnel (claims/reports), Claim Amounts by Rank
   //   (claims/types), Navip Report (navip/schedule), Navip Pay Per-Rank (navip/amounts)
   // Investment Register: Investment Register (investments), Stock List (investments/shares)
-  // School: Nominal Roll, Students Fin Record, School Summary Reports (school/reports), Print Payment Schedule, Print
-  //   Discrepancy Report, Defaulter for the Year (school/payments), Claim Payment Proposal, Claim Status (school/claims),
-  //   School Fee (school/admin)
+  {
+    title: 'School',
+    reports: [
+      report('Nominal Roll', 'Every student, by school, class, status and parent', 'school/reports', { tab: 'roll' }),
+      // Students Fin Record (school/reports)
+      report('School Summary Reports', 'Strength and students in the scheme', 'school/reports', { tab: 'summary' }),
+      // Print Payment Schedule, Print Discrepancy Report, Defaulter for the Year (school/payments), Claim Payment Proposal,
+      //   Claim Status (school/claims)
+      report('School Fee', 'By session, term, category and type', 'school/admin', { tab: 'fees' }),
+    ],
+  },
   {
     title: 'Administration',
     reports: [

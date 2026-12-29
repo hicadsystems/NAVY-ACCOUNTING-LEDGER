@@ -35,6 +35,7 @@ The record has a tab for each thing the system holds about the member:
 | **Documents** | The documents with a line on the member's accounts |
 | **Statement** | One account between two months, with the balance after each posting |
 | **Beneficiaries** | Who receives what is due to the member |
+| {needs="school.students view"} **School** | The member's children in the school, and those payroll has who are not in it |
 
 ![A member's record](shot:members-record-details)
 

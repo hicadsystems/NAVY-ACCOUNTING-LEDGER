@@ -43,6 +43,17 @@ export const OLD_JOBS = [
   // Payroll: the old Update pages posted what an upload brought; now it is read from payroll
   ['payroll', 'Contribution Update', 'payroll/months', { also: ['Update'] }],
   ['payroll', 'Loan Update', 'payroll/months', {}],
+  // School
+  ['school', 'New Student', 'school/students', { may: add('school.students'), intent: { open: 'new' }, also: ['Add Student'] }],
+  ['school', 'New Student Upload', 'school/students', { may: add('school.students'), intent: { open: 'upload' }, also: ['Student Batch Upload'] }],
+  ['school', 'Existing Students', 'school/students', { intent: { tab: 'current' } }],
+  ['school', 'Former Students', 'school/students', { intent: { tab: 'former' }, also: ['Old Student List'] }],
+  ['school', 'Parent', 'school/students', { may: ['school.parents', 'view'], intent: { tab: 'parents' }, also: ['Parents Static Table'] }],
+  ['school', 'Guardian', 'school/students', { may: ['school.parents', 'view'], intent: { tab: 'guardians' }, also: ['Guardians Static Table'] }],
+  ['school', 'School', 'school/admin', { intent: { tab: 'schools' }, also: ['School Record Static Table', 'Add New School'] }],
+  ['school', 'School Fee', 'school/admin', { intent: { tab: 'fees' }, also: ['School Fees Static Table'] }],
+  ['school', 'Nominal Roll', 'school/reports', { intent: { tab: 'roll' }, also: ['Nominal Role'] }],
+  ['school', 'School Summary Reports', 'school/reports', { intent: { tab: 'summary' }, also: ['School Report'] }],
   // Period Processing
   ['period', 'Open Balance', 'accounts/opening', {}],
   ['period', 'Open Balance Upload', 'accounts/opening', { may: add('accounts.opening'), intent: { open: true }, also: ['Open Balance Application Upload'] }],

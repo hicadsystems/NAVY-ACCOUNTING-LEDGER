@@ -183,7 +183,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP4B | On `main`, 29/12/2026 |
 | WP6R | Running from 29/12/2026 |
 | WP9A | On `main`, 29/12/2026. The owner confirmed parental status from the payroll class and the session from September; uploaded students start as Day until told otherwise |
-| WP10 | Running from 29/12/2026, without Close the Year (A5) |
+| WP10 | On `main`, 29/12/2026, without Close the Year (A5). Nothing can be placed until a fund's four investment accounts are chosen and approved; old deposits and shares come in with WP11 (`bringIn`) |
 | WP7, WP8, WP9 | Waiting for the database script |
 | WP11 to WP13 | Waiting |
 

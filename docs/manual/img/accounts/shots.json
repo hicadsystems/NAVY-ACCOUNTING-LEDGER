@@ -1,7 +1,7 @@
 {
   "accounts-approve-document": {
     "spec": "5a7afdaad10e92ed",
-    "source": "65419f63359825fa",
+    "source": "c86d2453a017f27b",
     "devices": [
       "desktop",
       "phone"
@@ -9,7 +9,7 @@
   },
   "accounts-chart-list": {
     "spec": "52edc06619a17efb",
-    "source": "1e3b0d9f02e5a844",
+    "source": "94c1ebf044f31fd8",
     "devices": [
       "desktop",
       "phone"
@@ -17,7 +17,7 @@
   },
   "accounts-documents-list": {
     "spec": "25aae8f18c496499",
-    "source": "65419f63359825fa",
+    "source": "c86d2453a017f27b",
     "devices": [
       "desktop",
       "phone"
@@ -25,7 +25,7 @@
   },
   "accounts-fund-record": {
     "spec": "6d3e3e173a98d6a3",
-    "source": "572aa4b9fac240af",
+    "source": "fd72bd649ca21552",
     "devices": [
       "desktop",
       "phone"
@@ -33,7 +33,7 @@
   },
   "accounts-history-page": {
     "spec": "6274326fb4a74eda",
-    "source": "7441b1b494885273",
+    "source": "e3218d21ae2b8537",
     "devices": [
       "desktop",
       "phone"
@@ -41,7 +41,7 @@
   },
   "accounts-month-end-page": {
     "spec": "c402637d66436534",
-    "source": "7786d113f9397c8b",
+    "source": "fa9065661d98cede",
     "devices": [
       "desktop",
       "phone"
@@ -49,7 +49,7 @@
   },
   "accounts-opening-page": {
     "spec": "17abc6dd2783c7ec",
-    "source": "913a948987b3753b",
+    "source": "6e2a7873d508e4d2",
     "devices": [
       "desktop",
       "phone"
@@ -57,7 +57,7 @@
   },
   "accounts-payment-form": {
     "spec": "4c8fd3ee9f026c08",
-    "source": "65419f63359825fa",
+    "source": "c86d2453a017f27b",
     "devices": [
       "desktop",
       "phone"
@@ -65,7 +65,7 @@
   },
   "accounts-reverse-document": {
     "spec": "8852d5b10f56b775",
-    "source": "65419f63359825fa",
+    "source": "c86d2453a017f27b",
     "devices": [
       "desktop",
       "phone"
@@ -73,7 +73,7 @@
   },
   "accounts-trial-page": {
     "spec": "7c893e5a0679a90a",
-    "source": "64d95446d174021b",
+    "source": "e8009e75dfd22174",
     "devices": [
       "desktop",
       "phone"
@@ -81,7 +81,7 @@
   },
   "accounts-year-end-page": {
     "spec": "c1eec86e4ac6cfa2",
-    "source": "85858cc8e8346dfb",
+    "source": "38f1cc005e723aa8",
     "devices": [
       "desktop",
       "phone"

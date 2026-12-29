@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * Every accounting route: refused without its privilege, in a locked session, signed out, and for a fund that is not
+ * Every accounting, personnel and contribution route: refused without its privilege, in a locked session, signed out, and for a fund that is not
  * the session's. The list of routes is read from the app itself, so a new route cannot be left out of this test.
  */
 const test = require('node:test');
@@ -10,8 +10,11 @@ const h = require('./harness').open('guards');
 const { start, EVERY } = require('./api');
 
 const { db } = h;
-const FOLDERS = ['documents', 'chart', 'books', 'opening', 'periods', 'funds', 'dashboard'];
-const CONFIRMED = ['POST /api/documents/:id/approve', 'POST /api/documents/:id/reverse', 'POST /api/opening/approve', 'POST /api/periods/month-end/approve'];
+const FOLDERS = ['documents', 'chart', 'books', 'opening', 'periods', 'funds', 'dashboard', 'members', 'contributions'];
+const CONFIRMED = ['POST /api/documents/:id/approve', 'POST /api/documents/:id/reverse', 'POST /api/opening/approve', 'POST /api/periods/month-end/approve',
+  'POST /api/members/refresh/runs/:run/go-on', 'POST /api/members/settle/:question/approve', 'POST /api/members/:id/beneficiaries/approve', 'POST /api/contributions/rates/:id/approve'];
+// these belong to no fund: a person sees the same members whatever fund they work in
+const OF_NO_FUND = ['/api/funds', '/api/dashboard', '/api/members'];
 let w;
 let app;
 let routes;
@@ -24,23 +27,26 @@ test.before(async () => {
   routes = loadManifests().filter((m) => FOLDERS.includes(m.key)).flatMap((m) => {
     const router = require(`../../src/modules/${m.key}/${m.key}.routes`);
     return router.stack.filter((l) => l.route).flatMap((l) => Object.keys(l.route.methods).map((method) => ({
-      method: method.toUpperCase(), path: `${m.basePath}${l.route.path === '/' ? '' : l.route.path}`, privileges: l.route.stack.find((s) => s.handle.privileges).handle.privileges,
+      method: method.toUpperCase(), path: `${m.basePath}${l.route.path === '/' ? '' : l.route.path}`, // each check of the route: a route with two needs both
+      checks: l.route.stack.filter((s) => s.handle.privileges).map((s) => s.handle.privileges),
     })));
   });
 });
 test.after(async () => { await app.stop(); await h.drop(); });
 
-const url = (r, id = 1) => r.path.replace(':id', String(id)).replace(':tab', 'accounts');
+const url = (r, id = 1) => r.path.replace(/:(id|run|question)/g, String(id)).replace(':tab', 'accounts');
 const refused = (r, res, status, code) => assert.deepEqual([res.status, res.body.error && res.body.error.code], [status, code], `${r.method} ${r.path}: ${JSON.stringify(res.body).slice(0, 200)}`);
 
 test('without its privilege every route answers 403, whatever else the person may do', async () => {
-  assert.ok(routes.length >= 45, `${routes.length} routes`);
+  assert.ok(routes.length >= 72, `${routes.length} routes`);
   let n = 0;
   for (const r of routes) {
-    n += 1;
-    const needed = r.privileges.map(([screen, action]) => `${screen}:${action}`);
-    const who = await app.person({ username: `without${n}`, fund: w.funds.a, may: EVERY.filter((p) => !needed.includes(p)) });
-    refused(r, await who.call(r.method, url(r), r.method === 'GET' ? null : {}), 403, 'FORBIDDEN');
+    for (const check of r.checks) {
+      n += 1;
+      const needed = check.map(([screen, action]) => `${screen}:${action}`);
+      const who = await app.person({ username: `without${n}`, fund: w.funds.a, may: EVERY.filter((p) => !needed.includes(p)) });
+      refused(r, await who.call(r.method, url(r), r.method === 'GET' ? null : {}), 403, 'FORBIDDEN');
+    }
   }
 });
 
@@ -65,7 +71,7 @@ test('approving, reversing, loading and closing ask who it is first', async () =
 
 test('a page drawn for one fund is refused once the session is in another', async () => {
   const who = await app.person({ username: 'twotabs', fund: w.funds.b, may: EVERY });
-  for (const r of routes.filter((x) => !x.path.startsWith('/api/funds') && x.path !== '/api/dashboard')) {
+  for (const r of routes.filter((x) => !OF_NO_FUND.some((p) => x.path.startsWith(p)))) {
     refused(r, await who.call(r.method, url(r), r.method === 'GET' ? null : {}, { 'x-fund': String(w.funds.a) }), 409, 'FUND_CHANGED');
   }
 });

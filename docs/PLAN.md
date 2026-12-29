@@ -142,7 +142,8 @@ by the owner), Static Tables, Reports, System Administration (users, roles, audi
 | WP7 | `loans` | Application, eligibility, approval, repayment, reversal | WP6 |
 | WP8 | `claims-navip` | Claims, NAVIP | WP7 |
 | WP9 | `school` | School | WP3, WP4 |
-| WP10 | `investments-reports` | Investments, balance sheet, surplus and deficit, year-end | WP4 |
+| WP10A | `statements` | Balance sheet, surplus and deficit, the Reports page. Reads only | WP5 |
+| WP10 | `investments` | Investments, Close the Year | WP10A; answers C14 and A5 |
 | WP11 | `data-import` | The old records, matched to the old trial balance to the kobo | WP5 to WP10; the database |
 | WP12 | `parallel-run` | Both systems side by side for one full month at least | WP11 |
 | WP13 | `guide` | User guide and technical handbook | WP10 |
@@ -174,6 +175,8 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP3B | On `main`, 28/12/2026; approved by the owner |
 | WP4N | On `main`, 29/12/2026 |
 | WP5 | On `main`, 29/12/2026. Contribution Upload waits on M1; no real payroll has been read yet (Q15) |
+| WP6 | Running from 29/12/2026. Not merged before the owner answers Q4, P1 and P5 |
+| WP10A | Running from 29/12/2026 |
 | WP6 to WP13 | Waiting |
 
 ## 10. Decisions

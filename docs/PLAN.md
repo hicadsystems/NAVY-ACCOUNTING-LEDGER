@@ -177,8 +177,8 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP3 | On `main`, 28/12/2026; approved by the owner. Funds, accounts and postings (Q12) wait for the database script |
 | WP3B | On `main`, 28/12/2026; approved by the owner |
 | WP4N | On `main`, 29/12/2026 |
-| WP5 | On `main`, 29/12/2026. No contribution upload (M1); no real payroll has been read yet (Q15) |
-| WP6 | On `main`, 29/12/2026; Q4, P1 and P5 agreed by the owner. No real payroll has been read yet (Q15), and real money waits for Q18 |
+| WP5 | On `main`, 29/12/2026. No contribution upload (M1); no real payroll has been read yet |
+| WP6 | On `main`, 29/12/2026; Q4, P1 and P5 agreed by the owner. No real payroll has been read yet, and real money waits for Q18 and Q19 |
 | WP10A | On `main`, 29/12/2026. A6 to A9 and the separate line for earlier years not yet closed wait to be confirmed. Close the Year (WP10) must keep its own entries out of the Surplus & Deficit Report of the year it closes |
 | WP4B | On `main`, 29/12/2026 |
 | WP6R | On `main`, 29/12/2026: two months of six classes of the real payroll app, every posting and balance equal to payroll's (docs/reports/WP6R.md). No real payroll month is posted until Q19 is answered |

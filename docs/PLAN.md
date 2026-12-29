@@ -173,7 +173,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP3 | On `main`, 28/12/2026; approved by the owner. Funds, accounts and postings (Q12) wait for the database script |
 | WP3B | On `main`, 28/12/2026; approved by the owner |
 | WP4N | On `main`, 29/12/2026 |
-| WP5 | Server side done and reviewed, 29/12/2026 (branch `members`); its pages are being built |
+| WP5 | On `main`, 29/12/2026. Contribution Upload waits on M1; no real payroll has been read yet (Q15) |
 | WP6 to WP13 | Waiting |
 
 ## 10. Decisions

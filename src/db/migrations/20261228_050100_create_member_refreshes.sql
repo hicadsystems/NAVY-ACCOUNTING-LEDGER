@@ -61,6 +61,7 @@ CREATE TABLE member_settlements (
   decided_at     DATETIME     NULL,
   refused_by     INT UNSIGNED NULL,
   refused_reason VARCHAR(255) NULL,
+  version        INT UNSIGNED NOT NULL DEFAULT 1 COMMENT 'so that what is approved is what was seen',
   open_member_id INT UNSIGNED NULL,
   created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

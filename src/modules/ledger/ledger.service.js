@@ -314,6 +314,41 @@ async function findMemberAccount({ fundId, memberId, type }, conn = null) {
   return mainId ? repo.findMemberAccount(fundId, mainId, memberId, conn) : null;
 }
 
+/**
+ * The accounts of a record that turned out to be another member's go to that member. An account of a kind the other
+ * does not have is simply theirs from now on, with everything posted to it. When both have one, nothing here moves
+ * the money: `both` names the two and what the first still holds, for the caller to post, and closeMemberAccount
+ * shuts the first one after.
+ */
+async function giveMemberAccounts(tx, actor, { fromId, toId }) {
+  wholeId(fromId, 'the member');
+  wholeId(toId, 'the member');
+  const given = [];
+  const both = [];
+  for (const a of await repo.lockMemberAccounts(fromId, toId, tx.connection)) {
+    if (a.other_id) {
+      const held = (await repo.lockedMovements(a.fund_id, a.id, tx.connection)).reduce((t, r) => money.add(t, net(r)), 0n);
+      both.push({ fundId: a.fund_id, accountId: a.id, toAccountId: a.other_id, balance: money.toDecimal(held) });
+      continue;
+    }
+    await repo.giveAccount(a.id, toId, tx.connection);
+    await audit.record(tx, actor, { action: 'UPDATE', table: 'accounts', recordId: a.id, changes: [{ field: 'member_id', from: fromId, to: toId }] });
+    given.push(a.id);
+  }
+  return { given, both };
+}
+
+/** Shuts a member's account that holds nothing: nothing can be posted to it again, and its history stays. */
+async function closeMemberAccount(tx, actor, { fundId, accountId }) {
+  const held = (await repo.lockedMovements(fundId, accountId, tx.connection)).reduce((t, r) => money.add(t, net(r)), 0n);
+  if (held !== 0n) throw conflict(`The account still holds ${money.sided(held)}.`, 'ACCOUNT_NOT_EMPTY');
+  await repo.closeAccount(accountId, tx.connection);
+  await audit.record(tx, actor, { action: 'UPDATE', table: 'accounts', recordId: accountId, changes: [{ field: 'is_active', from: 1, to: 0 }] });
+}
+
+/** Of these source keys, the ones a standing entry holds: Set. A reversed entry holds its key no more. */
+const standingKeys = async (keys, conn = null) => new Set(await repo.standingKeys(keys, conn));
+
 // ---- reading ----
 
 /** Reads that must agree with one another, taken at one moment. */
@@ -430,6 +465,7 @@ async function incomeAndExpenses(fundId, from, to, conn = null) {
 
 module.exports = {
   transaction, post, reverse, nextNumber, holdOpenPeriod, openMemberAccount, findMemberAccount,
+  giveMemberAccounts, closeMemberAccount, standingKeys, openPeriod: repo.openPeriod, accountsOfMembers: repo.accountsOfMembers,
   balance, balances, mainBalances, balancesByFund, history, trialBalance, trialAgrees, incomeAndExpenses,
   latestEntries: repo.latestEntries, hasEntries: repo.hasEntries, isPosted: repo.isPosted,
   TRIAL_MODES, ATTEMPTS,

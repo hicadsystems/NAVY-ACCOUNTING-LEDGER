@@ -85,4 +85,7 @@ async function withPayroll(work) {
   }
 }
 
-module.exports = { withPayroll, PayrollFault };
+/** Whether .env names a payroll database at all. */
+const isSetUp = () => config.payroll.configured;
+
+module.exports = { isSetUp, withPayroll, PayrollFault };

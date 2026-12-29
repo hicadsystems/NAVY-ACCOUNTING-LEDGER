@@ -16,7 +16,7 @@
  * there and not granted counts as not sent.
  */
 const { TABLES } = require('./payroll.columns');
-const { withPayroll, PayrollFault } = require('./payroll.db');
+const { withPayroll, isSetUp, PayrollFault } = require('./payroll.db');
 
 const name = (n) => {
   if (!/^[A-Za-z0-9_]+$/.test(n)) throw new Error(`"${n}" is not a name for a payroll table or column.`);
@@ -84,4 +84,4 @@ async function read() {
   return result;
 }
 
-module.exports = { read, PayrollFault };
+module.exports = { read, isSetUp, PayrollFault };

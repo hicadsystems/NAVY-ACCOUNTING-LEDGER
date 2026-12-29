@@ -1,20 +1,20 @@
 'use strict';
 
 /*
- * How an account is named, in one place, for every query that shows one (a = accounts, m = main_accounts):
+ * How an account is named, in one place, for every query that shows one (a = accounts, m = main_accounts, mb = members):
  *
- *   CODE    an ordinary account's own code (1010-0001). A member's account is its control main account and the member
+ *   CODE    an ordinary account's own code (1010-0001); a member's account is its control main account and the
+ *           member's service number, as payroll writes it (2110-NN/1234)
  *   NAME    an ordinary account's name; for a member's account, the member's
- *   ORDER   the order of the chart: by main account, then serial, then member
+ *   ORDER   the order of the chart: by main account, then serial, then the member's number
+ *   JOIN    what the three need beside accounts a
  *
- * A member's account is found by accounts.member_id only. Until the members table exists it shows as "2110-M12",
- * "Member 12"; the Members package changes CODE and NAME here to the service number and the member's name (and adds
- * its join to JOIN), and every screen, printout and export follows.
+ * A member's account is found by accounts.member_id only: the number in its code is the one payroll gives today.
  */
-const CODE = "COALESCE(a.code, CONCAT(m.code, '-M', a.member_id))";
-const NAME = "COALESCE(a.name, CONCAT('Member ', a.member_id))";
-const ORDER = 'm.code, a.serial, a.member_id';
-const JOIN = 'JOIN main_accounts m ON m.id = a.main_id';
+const CODE = "COALESCE(a.code, CONCAT(m.code, '-', mb.service_number))";
+const NAME = 'COALESCE(a.name, mb.full_name)';
+const ORDER = 'm.code, a.serial, mb.number_key, a.id';
+const JOIN = 'JOIN main_accounts m ON m.id = a.main_id LEFT JOIN members mb ON mb.id = a.member_id';
 
 /** The class of an account: the first digit of its main account. */
 const CLASSES = Object.freeze({ 1: 'Assets', 2: 'Liabilities', 3: 'Capital and Reserves', 4: 'Income', 5: 'Expenses' });

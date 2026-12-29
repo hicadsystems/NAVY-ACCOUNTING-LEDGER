@@ -36,7 +36,10 @@ async function openPeriod(fundId, conn = null) {
   return rows[0] ? rows[0].period : null;
 }
 
-/** The accounts of a posting, held as they are until it commits, always taken in the order of their ids. */
+/**
+ * The accounts of a posting, held as they are until it commits, always taken in the order of their ids. The members
+ * who own them are only read, for their names: a posting and a refresh of the members never wait for each other.
+ */
 async function accountsForPosting(ids, conn) {
   const rows = [];
   for (const part of chunks([...ids].sort((a, b) => a - b))) {
@@ -46,7 +49,7 @@ async function accountsForPosting(ids, conn) {
          ${JOIN}
         WHERE a.id IN (?)
         ORDER BY a.id
-          FOR SHARE`,
+          FOR SHARE OF a, m`,
       [part],
       conn
     ));
@@ -365,7 +368,52 @@ async function insertMemberAccount(fundId, mainId, memberId, createdBy, conn) {
   }
 }
 
+// ---- two records of one member joined ----
+
+/** Every account of a member, held until the end of the transaction, with the other member's of the same kind. */
+async function lockMemberAccounts(memberId, otherId, conn) {
+  await db.query('SELECT id FROM accounts WHERE member_id IN (?) ORDER BY id FOR UPDATE', [[memberId, otherId]], conn);
+  return db.query(
+    `SELECT a.id, a.fund_id, a.main_id, o.id AS other_id
+       FROM accounts a LEFT JOIN accounts o ON o.fund_id = a.fund_id AND o.main_id = a.main_id AND o.member_id = ?
+      WHERE a.member_id = ? ORDER BY a.id FOR UPDATE`,
+    [otherId, memberId],
+    conn
+  );
+}
+
+async function giveAccount(accountId, memberId, conn) {
+  await db.query('UPDATE accounts SET member_id = ? WHERE id = ?', [memberId, accountId], conn);
+}
+
+async function closeAccount(accountId, conn) {
+  await db.query('UPDATE accounts SET is_active = 0 WHERE id = ?', [accountId], conn);
+}
+
+/** An account's movements, read as they are now and held. */
+async function lockedMovements(fundId, accountId, conn) {
+  return db.query('SELECT debit, credit FROM account_balances WHERE fund_id = ? AND account_id = ? FOR UPDATE', [fundId, accountId], conn);
+}
+
+/** Which of these source keys a standing entry holds. */
+async function standingKeys(keys, conn = null) {
+  if (!keys.length) return [];
+  return (await db.query('SELECT source_key FROM ledger_source_keys WHERE source_key IN (?) AND entry_id IS NOT NULL', [keys], conn)).map((r) => r.source_key);
+}
+
+/** The accounts of members: [{ id, fund_id, main_id, member_id, code, name, active, kind, fund_name }]. */
+async function accountsOfMembers(memberIds, conn = null) {
+  return db.query(
+    `SELECT a.id, a.fund_id, a.member_id, a.is_active, ${CODE} AS code, m.name AS main_name, f.name AS fund_name, f.code AS fund_code,
+            CASE WHEN f.contribution_main_id = a.main_id THEN 'contribution' WHEN f.loan_main_id = a.main_id THEN 'loan' ELSE 'other' END AS type
+       FROM accounts a ${JOIN} JOIN funds f ON f.id = a.fund_id WHERE a.member_id IN (?) ORDER BY f.name, m.code, a.is_active DESC, a.id`,
+    [memberIds],
+    conn
+  );
+}
+
 module.exports = {
+  lockMemberAccounts, giveAccount, closeAccount, lockedMovements, standingKeys, accountsOfMembers,
   lockPeriod, holdPeriod, openPeriod, accountsForPosting, bankOwners,
   takeSourceKey, sourceKeyHolder, giveSourceKey, freeSourceKey,
   insertEntry, insertLines, addMovements, nextNumber,

@@ -1,6 +1,6 @@
 # WP6R: the real payroll app, run here with made-up people
 
-Branch `payroll-rehearsal`, with `main` of 29/12/2026 (WP9A) merged in. No pull request. Migration block `20261228_17` (three files). `docs/design/` was not
+Branch `payroll-rehearsal`, with `main` of 29/12/2026 (WP9A and WP10) merged in. No pull request. Migration block `20261228_17` (three files). `docs/design/` was not
 changed. Nothing was written to NAVY-PAYROLL or to its exporter, and no real payroll server was ever connected.
 
 **The ledger carries payroll's figures exactly.** Two months of six classes were worked, published and posted; every line, posting and balance is what
@@ -77,9 +77,9 @@ All 54 balances agree with payroll's deductions after each month. `ledger:check`
 
 | Payroll is | The ledger had | Now |
 | --- | --- | --- |
-| There is no `hr_employees.branch` | asked for it; one grant was refused | not asked for. A member's branch is the name of their unit, found by the location code (owner, 29/12/2026) |
+| There is no `hr_employees.branch` | asked for it; one grant was refused | not asked for. A member's branch is the name of their unit, found by the location code (owner, 29/12/2026). N/A when no unit has the code; a unit listed twice doubles nobody |
 | `Title`, `Status`, `exittype`, `command`, `Location`, `RShipcode` hold codes | showed the codes | the lists are read too, and what the code stands for is shown. A rank is found by code, name or payroll's description |
-| Payroll's own list has 22 ranks | 20 of them, with an Acting Sub-Lieutenant and an Admiral of the Fleet that payroll does not have, and no Trainee or Cadet | the owner's list. A rank that a member already has is never deleted by the migration |
+| Payroll's own list has 22 ranks | 20 of them, with an Acting Sub-Lieutenant and an Admiral of the Fleet that payroll does not have, and no Trainee or Cadet | the owner's list. Each is found however payroll writes it (`S/LT`, `Lt / Cdr`, `R ADM`); a title that is no rank is shown as it is and named in the refresh. A rank that a member already has is never deleted by the migration |
 | Address, and names of children, spouse and next of kin are there | "Not sent by payroll" | shown |
 | Month-end copies the last lines of people who left into every later month | would have posted them from a closed month: 1,500.00 in each class in the rehearsal | read, held out and listed, by whether payroll paid the person that month. Migration `170100` |
 | A class move takes all past months to the other database | two past months called changed | the same amounts in another class are no change |
@@ -120,31 +120,37 @@ than two decimals; the real pay codes, ranks and units; whether the server has t
 
 ## Tests
 
-    npm test                       101 tests: 101 pass, 0 fail
-    npm run test:db                208 tests: 208 pass, 0 fail, 0 skipped   (with MariaDB's clients for the backup test)
+    npm test                       109 tests: 109 pass, 0 fail
+    npm run test:db                225 tests: 225 pass, 0 fail, 0 skipped   (with MariaDB's clients for the backup test)
     npm run check                  no problems
-    npm run guide:check            11 chapters, 73 pictures, none to take again (six taken again)
+    npm run guide:check            12 chapters, 80 pictures, none to take again (those of members and payroll were taken again)
     npm run payroll:rehearsal      82 checks, every one held
 
 | Walkthrough | Passed | Failed |
 | --- | --- | --- |
 | access | 222 | 0 |
 | static-tables | 863 | 0 |
-| names | 215 | 0 |
+| names | 231 | 0 |
 | ledger | 92 | 0 |
-| statements | 87 | 0 |
+| statements | 89 | 0 |
 | profile | 179 | 0 |
 | school | 59 | 0 |
 | payroll | 59 | 0 |
 | members | 85 | 0 |
 | installable | all | 0 |
-| security, system-admin, demo | still running on the final code | |
+| security | 259 | 0 |
+| system-admin | 326 | 0 |
+| demo | 56 | 0 |
+| investments | 65 | 0 |
 
-The speed tests of payroll and members: still running.
+Speed, 30,000 members and 200,000 lines (`npm run test:speed:payroll`): looking at payroll 1.0 s, taking in 18.6 s, approving and posting 13.3 s, reversing 2.5 s, the slowest page 800 ms; the books agree afterwards.
+Comparing takes longer than in WP6: 0.9 s for 0.3 when nothing changed, 6.3 s for 2.9 when 30,000 lines did, since it now asks who was paid and looks for people in the other classes.
+Members (`npm run test:speed:members`): a refresh of 30,000 in 2.6 s, every page in under a second.
 
 **Failures, each traced.** Members: it waited for "Not sent by payroll" where payroll now sends everything (the walkthrough changed), and it found 2,000.00 for 1,500.00 because the demo
 gave out amounts by the place of a rank, which moved with the new list (the demo changed). It was also started once beside the profile walkthrough, which uses the same port. Statements demo: payroll keeps the
-name of a class database in 45 characters and the test's was longer; the script now says so.
+name of a class database in 45 characters and the test's was longer; the script now says so. Speed of payroll: the test gave most people one pay code twice in a month, which payroll's key does not allow, so
+19,980 lines fell together; the extra line has its own code now.
 
 ## Commits
 
@@ -159,3 +165,7 @@ name of a class database in 45 characters and the test's was longer; the script 
 | `1166699` | The 22 ranks are payroll's own list; a member's branch is the name of their unit |
 | `ca5f264` | Payroll as its structure and the rehearsal show it: the legacy notes, the runbook of the login, how to run the rehearsal |
 | `f0401f8` | Demo amounts beside the ranks they belong to; the guide's pictures of a member and of a payroll month taken again |
+| `3a13684` | WP6R report: the rehearsal, the comparison, what was found; the last walkthroughs and speed tests still to be filled in |
+| `afc15b2` | Every one of payroll's 22 ranks is found however it is written; a unit listed twice doubles nobody |
+| `d999c50` | The guide's pictures of members and payroll taken again |
+| `42f83b9` | Payroll speed test: one line of a code for a person in a month, as payroll's own key has it |

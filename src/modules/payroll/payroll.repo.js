@@ -25,10 +25,10 @@ async function addClasses(classes, conn) {
   if (classes.length) await q('INSERT IGNORE INTO payroll_classes (code, name) VALUES ?', [classes.map((c) => [c.code.slice(0, 20), (c.name || c.code).slice(0, 100)])], conn);
 }
 
-/** Codes with payroll's description; one met only in lines has none, and never empties one that is known. */
+/** Codes with payroll's description and whether they come through IPPIS; one met only in lines has neither, and never empties what is known. */
 async function saveCodes(codes, conn) {
   if (!codes.length) return;
-  await q("INSERT INTO payroll_codes (code, description) VALUES ? AS n ON DUPLICATE KEY UPDATE description = IF(n.description = '', payroll_codes.description, n.description)", [codes.map((c) => [c.code.slice(0, 40), (c.name || '').slice(0, 150)])], conn);
+  await q("INSERT INTO payroll_codes (code, description, by_ippis) VALUES ? AS n ON DUPLICATE KEY UPDATE description = IF(n.description = '', payroll_codes.description, n.description), by_ippis = COALESCE(n.by_ippis, payroll_codes.by_ippis)", [codes.map((c) => [c.code.slice(0, 40), (c.name || '').slice(0, 150), c.byIppis ?? null])], conn);
 }
 
 const codeIds = async (codes, conn) => new Map((await q('SELECT id, code FROM payroll_codes WHERE code IN (?)', [codes], conn)).map((c) => [c.code, c.id]));

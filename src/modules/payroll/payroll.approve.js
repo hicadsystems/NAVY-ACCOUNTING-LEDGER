@@ -61,13 +61,14 @@ async function rematch(m, conn) {
 
 /** The total on the IPPIS schedule, typed in; the gap to payroll's own is shown and stops nothing. */
 async function outside(rawId, body, actor) {
+  const none = String((body && body.total) ?? '').trim() === ''; // it is optional, and one entered by mistake can be taken out
   let kobo = null;
-  try { kobo = money.parse(body && body.total); } catch (_) { kobo = null; }
-  if (kobo === null || kobo < 0n || kobo > 99999999999999999n) throw validationError('Give the total on the IPPIS schedule, with at most two decimals.', { total: 'Give an amount.' });
+  try { kobo = none ? null : money.parse(body.total); } catch (_) { kobo = null; }
+  if (!none && (kobo === null || kobo < 0n || kobo > 99999999999999999n)) throw validationError('Give the total on the IPPIS schedule, with at most two decimals.', { total: 'Give an amount.' });
   return ledger.transaction(async (tx) => {
     const m = await hold(tx, rawId, body, ['checking']);
     if (m.source !== 'ippis') throw conflict('Only an IPPIS month has a total of its own to compare with.', 'NOT_IPPIS');
-    const to = money.toDecimal(kobo);
+    const to = none ? null : money.toDecimal(kobo);
     await repo.update(m.id, { outside_total: to, outside_by: actor.userId }, tx.connection);
     await change(tx, actor, m, [{ field: 'IPPIS total', from: m.outside_total, to }]);
     return { id: m.id };
@@ -103,7 +104,6 @@ async function send(rawId, body, actor) {
   return ledger.transaction(async (tx) => {
     const m = await hold(tx, rawId, body, ['checking']);
     refuseStale(m);
-    if (m.source === 'ippis' && m.outside_total === null) throw validationError('Give the total on the IPPIS schedule first.', { total: 'Give an amount.' });
     if (await rematch(m, tx.connection)) throw conflict(MATCH_AGAIN, 'MATCH_AGAIN');
     const bad = (await plan(m, 0, tx.connection)).find((p) => p.problem);
     if (bad) throw conflict(`${bad.problem} Nothing can be posted in it.`, 'FUND_NOT_READY');

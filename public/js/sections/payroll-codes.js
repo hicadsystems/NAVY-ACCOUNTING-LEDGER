@@ -1,6 +1,7 @@
 /*
  * Pay Codes (#payroll/codes): what each of payroll's codes is to the ledger, for the navy's payroll and for IPPIS each, from
- * a month on. One person enters it and another approves; what was approved is never changed, another takes its place.
+ * a month on. Payroll says which come through IPPIS. What a code nobody has matched may be is proposed from its first two
+ * letters, and people decide. One person enters it and another approves; what was approved is never changed, another takes its place.
  */
 import { api } from '../core/api.js';
 import { can } from '../core/access.js';
@@ -35,21 +36,23 @@ export async function mountPayrollCodes(outlet, { info }) {
   let meta = null;
   const said = h('div');
   const says = (m) => (m ? `${meta.goes[m.goesTo]}${m.fund ? `, ${m.fund}` : ''}` : 'Not Matched');
+  const throughIppis = (c) => (c.byIppis === null ? 'N/A' : c.byIppis ? 'Yes' : 'No');
   const goes = (c, source) => {
     const { now, waiting } = c[source];
-    return h('span', { className: 'block min-w-0' }, [now ? h('span', { text: says(now) }) : h('span', { className: 'font-semibold text-error', text: 'Not Matched' }), waiting ? h('span', { className: 'mt-1 block' }, pill('Waiting for Approval', 'warning')) : null]);
+    return h('span', { className: 'block min-w-0' }, [now ? h('span', { text: says(now) }) : h('span', { className: 'font-semibold text-error', text: 'Not Matched' }), !now && !waiting && c.proposed ? h('span', { className: 'block text-xs text-muted-foreground', text: `Proposed: ${meta.goes[c.proposed]}` }) : null, waiting ? h('span', { className: 'mt-1 block' }, pill('Waiting for Approval', 'warning')) : null]);
   };
   const tabs = inPageTabs({ tabs: TABS.map(([key, label]) => ({ key, label })), active: 'all', onChange: (key) => { state = key === 'all' ? '' : key; lv.reload({ resetPage: true }); } });
   const tb = toolbar({ search: { placeholder: 'Search code or description', name: 'q' }, noun: ['pay code', 'pay codes'], onChange: () => lv.reload({ resetPage: true }) });
   const lv = listView({
     columns: [
       { key: 'code', label: 'Code', render: (c) => mono(c.code) }, { key: 'description', label: 'Description in Payroll', render: (c) => c.description || 'N/A' },
+      { key: 'byIppis', label: 'Through IPPIS', render: throughIppis },
       { key: 'navy', label: 'Navy Payroll', render: (c) => goes(c, 'navy') }, { key: 'ippis', label: 'IPPIS', render: (c) => goes(c, 'ippis') },
       num('lines', 'Lines Not Matched', (c) => (c.unmatched.lines ? String(c.unmatched.lines) : '-')), num('amount', 'Their Amount (₦)', (c) => (c.unmatched.lines ? bare(c.unmatched.amount) : '-')),
     ],
     load: async ({ page }) => { const r = await api.get(`/api/payroll/codes?${encode({ state, q: tb.values().q, page })}`); meta = r.meta; return r; },
     onPick: (c) => open(c),
-    card: { title: (c) => `${c.code} · ${c.description || 'N/A'}`, subtitle: (c) => `Navy Payroll: ${says(c.navy.now)}. IPPIS: ${says(c.ippis.now)}`, aside: (c) => (c.navy.waiting || c.ippis.waiting ? pill('Waiting', 'warning') : c.unmatched.lines ? pill('Not Matched', 'error') : null), body: (c) => (c.unmatched.lines ? `${plural(c.unmatched.lines, 'line')} not posted, ${sum(c.unmatched.amount)}` : null) },
+    card: { title: (c) => `${c.code} · ${c.description || 'N/A'}`, subtitle: (c) => `Navy Payroll: ${says(c.navy.now)}. IPPIS: ${says(c.ippis.now)}${c.byIppis ? '. Comes through IPPIS' : ''}`, aside: (c) => (c.navy.waiting || c.ippis.waiting ? pill('Waiting', 'warning') : c.unmatched.lines ? pill('Not Matched', 'error') : null), body: (c) => (c.unmatched.lines ? `${plural(c.unmatched.lines, 'line')} not posted, ${sum(c.unmatched.amount)}` : null) },
     empty: { icon: 'list', title: 'No Pay Codes', text: 'Codes appear here once payroll has been looked at.' },
     onLoaded: ({ meta: m, error }) => {
       tb.setCount(m.total);
@@ -65,7 +68,7 @@ export async function mountPayrollCodes(outlet, { info }) {
     const again = (message, tone) => { dlg.close(); if (message) toast(message, tone); lv.reload(); };
     const past = c.history.filter((m) => m.status !== 'waiting');
     dlg.setBody(h('div', { className: 'space-y-4' }, [
-      facts([['Description in Payroll', c.description], ...(c.unmatched.lines ? [['Lines Not Matched', `${plural(c.unmatched.lines, 'line')}, ${sum(c.unmatched.amount)}, from ${monthLabel(c.unmatched.from)}`]] : [])]),
+      facts([['Description in Payroll', c.description], ['Comes Through IPPIS', throughIppis(c)], ...(c.unmatched.lines ? [['Lines Not Matched', `${plural(c.unmatched.lines, 'line')}, ${sum(c.unmatched.amount)}, from ${monthLabel(c.unmatched.from)}`]] : [])]),
       ...Object.entries(meta.sources).map(([source, label]) => part(source, label)),
       past.length ? h('div', { dataset: { history: '' } }, [h('h3', { className: 'mb-1 text-sm font-semibold text-brand', text: 'All It Has Been' }), ...past.map((m) => h('div', { className: 'flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2 text-sm' }, [
         h('span', { className: 'min-w-0 flex-1' }, [h('b', { className: 'block font-semibold', text: `${meta.sources[m.source]}: ${says(m)}` }), h('span', { className: 'block text-xs text-muted-foreground', text: `From ${m.fromLabel}. Entered by ${m.enteredBy ? m.enteredBy.name : 'someone'}${m.decidedBy ? `, ${m.status === 'rejected' ? 'rejected' : 'approved'} by ${m.decidedBy.name}` : ''}.${m.reason ? ` ${m.reason}` : ''}` })]), pill(...STATUS[m.status]),
@@ -107,7 +110,7 @@ export async function mountPayrollCodes(outlet, { info }) {
     const fundBox = h('div', {}, field({ label: 'Fund *', control: selectInput({ name: 'fundId', options: meta.funds.map((f) => ({ value: String(f.id), label: f.name })), value: now && now.fundId ? String(now.fundId) : '' }) }));
     const el = h('form', { className: 'grid gap-4', novalidate: true, autocomplete: 'off' }, [
       h('p', { className: 'text-sm', text: `${c.description || c.code}, in ${label}. It takes effect once a second person approves it. Months already posted do not change.` }),
-      field({ label: 'What Is It? *', control: selectInput({ name: 'goesTo', options: Object.entries(meta.goes).map(([value, text]) => ({ value, label: text })), value: now ? now.goesTo : '' }) }),
+      field({ label: 'What Is It? *', control: selectInput({ name: 'goesTo', options: Object.entries(meta.goes).map(([value, text]) => ({ value, label: text })), value: now ? now.goesTo : c.proposed || '' }), hint: !now && c.proposed ? `Proposed because the code begins with ${c.code.slice(0, 2)}. Choose another when it is something else.` : undefined }),
       fundBox,
       field({ label: 'From the Payroll Month *', className: NO_CLEAR, control: selectInput({ name: 'from', options: months, value: c.unmatched.from || month, placeholder: null }), hint: 'Lines of this payroll month and later ones.' }),
     ]);

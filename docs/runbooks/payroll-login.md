@@ -1,7 +1,7 @@
 # The payroll login
 
 The ledger reads its members and the months payroll has published from payroll's own databases, with a login that may read
-named columns and do nothing else: 82 of the central database and 32 of each class database. It is set up once, by the two people who look after the two servers. No real payroll has been connected yet:
+named columns and do nothing else: 83 of the central database and 33 of each class database. It is set up once, by the two people who look after the two servers. No real payroll has been connected yet:
 everything here was tried against a made-up payroll only.
 
 ## What the login may do

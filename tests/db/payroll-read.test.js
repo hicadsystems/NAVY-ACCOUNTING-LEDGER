@@ -78,6 +78,15 @@ test('looking: each class and source with its state, and payroll’s own words f
   assert.deepEqual(seen.published, ['202611', '202612']);
   assert.equal(seen.codes.find((c) => c.code === 'PR401').name, 'NAVIP CONTRIBUTION');
   assert.equal(seen.rows.length, 12);
+  assert.deepEqual(['PR401', 'PR409', 'PL510'].map((code) => seen.codes.find((c) => c.code === code).byIppis), [true, false, null]);
+});
+
+test('whether a code comes through IPPIS is unknown when payroll has no such column, and the codes are read all the same', async () => {
+  await central('ALTER TABLE py_elementtype RENAME COLUMN ipis TO away');
+  try {
+    const { codes } = await payroll.look(M);
+    assert.deepEqual([codes.length, codes.find((c) => c.code === 'PR401')], [9, { code: 'PR401', name: 'NAVIP CONTRIBUTION', byIppis: null }]);
+  } finally { await central('ALTER TABLE py_elementtype RENAME COLUMN away TO ipis'); }
 });
 
 test('while a package is applied nothing is read, and one that was applied meanwhile throws the reading away', async () => {

@@ -128,6 +128,9 @@ test('pay codes: entered by one, approved by another, checked against the fund, 
   await matchCode('PR301', 'navy', 'none');
   await matchCode('PL501', 'navy', 'loan', w.funds.a);
   const all = (await ada.get('/api/payroll/codes')).body;
+  // what payroll says of IPPIS, and what is proposed from the first two letters: proposed only, for nothing is matched by it
+  assert.deepEqual(all.data.map((c) => [c.code, c.byIppis, c.proposed]).sort(), [['BP101', true, 'none'], ['PL501', false, 'loan'], ['PL502', false, 'loan'], ['PL510', null, 'loan'], ['PL601', true, 'loan'], ['PR301', true, 'contribution'], ['PR401', true, 'contribution'], ['PR402', true, 'contribution'], ['PR409', false, 'contribution']]);
+  assert.deepEqual([all.data.find((c) => c.code === 'PR409').navy, all.data.find((c) => c.code === 'PL510').ippis], [{ now: null, waiting: null }, { now: null, waiting: null }]);
   const row = all.data.find((c) => c.code === 'PR401');
   assert.deepEqual([row.navy.now.fund, row.ippis.now.fund, row.history.map((x) => x.status)], ['Alpha Fund', 'Alpha Fund', ['approved', 'approved', 'replaced', 'rejected']]);
   assert.deepEqual([all.meta.counts.unmatched, all.meta.counts.none, all.meta.counts.loan], [5, 1, 1]);
@@ -277,10 +280,17 @@ test('IPPIS: the schedule’s total is typed in and its gap shown; until it is t
   assert.deepEqual((await ada.get(`/api/payroll/months/${ip}/against?state=missing`)).body.data.map((x) => x.serviceNumber), ['TT/1013']);
   const states = async () => Object.fromEntries((await ada.get(`/api/contributions?month=${M}`)).body.data.map((x) => [x.serviceNumber, x.status]));
   assert.equal((await states())['TT/1013'], 'not-taken');
-  no(await act(ada, ip, 'send'), 422, 'VALIDATION_ERROR');
-  for (const total of ['', 'x', '-1', '1.001']) no(await act(ada, ip, 'outside', { total }), 422, 'VALIDATION_ERROR');
+  // the total is optional: without it the page says so and the month may go
+  assert.deepEqual([(await page(ip)).outside, (await page(ip)).can.send], [{ total: null, gap: null }, true]);
+  ok(await act(ada, ip, 'send'));
+  assert.equal((await page(ip)).status, 'waiting');
+  ok(await act(ben, ip, 'reject', { reason: 'The schedule has come' }));
+  for (const total of ['x', '-1', '1.001']) no(await act(ada, ip, 'outside', { total }), 422, 'VALIDATION_ERROR');
   ok(await act(ada, ip, 'outside', { total: '1,250.10' }));
   assert.deepEqual((await page(ip)).outside, { total: '1250.10', gap: '250.10' });
+  ok(await act(ada, ip, 'outside', { total: '' })); // entered by mistake: taken out again
+  assert.deepEqual((await page(ip)).outside, { total: null, gap: null });
+  ok(await act(ada, ip, 'outside', { total: '1250.10' }));
   no(await act(ada, id, 'outside', { total: '1' }), 409, 'STATUS_CHANGED');
   ok(await act(ada, ip, 'send'));
   ok(await act(ben, ip, 'approve'));

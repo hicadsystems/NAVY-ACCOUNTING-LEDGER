@@ -23,6 +23,13 @@ const GROUPS = [
       { key: 'auth.confirm_minutes', label: 'Confirm It Is You lasts', unit: 'minutes', min: 1, max: 60, help: 'A sensitive action asks for the password or a code again after this.' },
     ],
   },
+  {
+    key: 'members',
+    label: 'Personnel',
+    items: [
+      { key: 'members.gone_percent', label: 'Refresh stops and asks above', unit: 'per cent', min: 1, max: 100, help: 'A refresh from payroll that would mark more than this share of the active members as gone or left changes nothing until a person says to go on.' },
+    ],
+  },
 ];
 
 /**

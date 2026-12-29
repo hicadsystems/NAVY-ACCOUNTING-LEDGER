@@ -30,6 +30,7 @@ const authRepo = require('../auth/auth.repo');
 const authService = require('../auth/auth.service');
 const twoFactor = require('../auth/auth.twofactor');
 const { EMAIL, PHONE } = require('../users/users.service');
+const members = require('../members/members.service');
 const repo = require('./profile.repo');
 const photo = require('./profile.photo');
 const { deviceName } = require('./profile.device');
@@ -39,6 +40,16 @@ const PAGE_SIZE = 25;
 // how long a new authenticator key waits for its first code
 const NEXT_KEY_MINUTES = 15;
 const BAD_CODE = 'That code is not right. Wait for the next one and try again.';
+
+/** The person's own member record, when an administrator has linked the account to one: what payroll says, to read. */
+async function linkedMember(row, user) {
+  if (!row.member_id) return null;
+  const m = await members.get(row.member_id, user);
+  return {
+    id: m.id, serviceNumber: m.serviceNumber, name: m.name, rank: m.rank, class: m.class, status: m.status, joinedOn: m.joinedOn, location: m.location, command: m.command, branch: m.branch,
+    bank: m.bank, accountNumber: m.accountNumber, notSent: m.notSent, refreshed: m.refreshed,
+  };
+}
 
 async function get(user) {
   const row = await repo.findAccount(user.id);
@@ -53,6 +64,7 @@ async function get(user) {
     twoStepSince: row.totp_enabled_at || null,
     recoveryCodesLeft: Number(row.codes_left),
     recoveryCodes: twoFactor.RECOVERY_COUNT,
+    member: await linkedMember(row, user),
   };
 }
 

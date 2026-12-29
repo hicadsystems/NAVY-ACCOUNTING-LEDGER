@@ -4,6 +4,9 @@
  * Opening balances: once per fund, from a file in the template's layout. Every mistake in the file is listed before
  * anything is saved; a second person approves; it loads completely or not at all, through the posting engine as an
  * entry like any other, dated the first day of the open month.
+ *
+ * A member's balance is given by the main account and the service number, 2110-NN/1234, however the number is
+ * written. The member has to be in the register; an account that is not open yet is opened when the file is sent.
  */
 const path = require('path');
 const audit = require('../../shared/audit');
@@ -11,10 +14,12 @@ const excel = require('../../shared/excel');
 const money = require('../../shared/money');
 const periods = require('../../shared/period');
 const { person } = require('../../shared/person');
-const { AppError, conflict, validationError } = require('../../shared/errors');
+const { AppError, conflict, forbidden, validationError } = require('../../shared/errors');
 const { paging, readReason } = require('../../shared/request');
+const { keyOf } = require('../../shared/service-number');
 const ledger = require('../ledger/ledger.api');
 const documents = require('../documents/documents.service');
+const members = require('../members/members.repo');
 const repo = require('./opening.repo');
 
 const COLUMNS = [
@@ -27,11 +32,12 @@ const NOTES = [
   ['Debit', 'The balance when it is a debit (money the fund has or is owed): digits with at most two decimals, for example 1250000.50. Leave it empty when the balance is a credit.'],
   ['Credit', 'The balance when it is a credit (money the fund owes, its reserves and income). Leave it empty when the balance is a debit.'],
   ['Totals', 'The debits and the credits of the whole file must be equal. Do not add a total row.'],
-  ['Members’ Accounts', 'They cannot be given here until the members are in the system.'],
+  ['Members’ Accounts', 'The main account, a hyphen and the service number, for example 2110-NN/1234. Each member has a row of their own.'],
 ];
-const MAX_ROWS = 20000;
+const MAX_ROWS = 60000;
 const PAGE = 25;
 const OWN_TEXT = 'You entered these balances, so another person must approve them.';
+const ABOUT_TEXT = 'Your own member account is among these balances, so another person must approve them.';
 
 const blank = (v) => (v === '0.00' ? '' : v);
 
@@ -43,7 +49,7 @@ async function state(fund, user, query = {}) {
     return { status: 'none', rejected: r ? { file: r.file_name, reason: r.reason, by: person(r, 'decided'), at: r.decided_at } : null };
   }
   const p = paging(await repo.countLines(o.id), query.page, PAGE);
-  const out = { status: o.status, file: o.file_name, total: o.total, enteredBy: person(o, 'entered'), enteredAt: o.entered_at, own: o.entered_by === user.id, count: p.total, page: p.page, totalPages: p.totalPages, pageSize: PAGE };
+  const out = { status: o.status, file: o.file_name, total: o.total, enteredBy: person(o, 'entered'), enteredAt: o.entered_at, own: o.entered_by === user.id, aboutMe: user.memberId ? await repo.touchesMember(o.id, user.memberId) : false, count: p.total, page: p.page, totalPages: p.totalPages, pageSize: PAGE };
   out.lines = (await repo.lines(o.id, { limit: PAGE, offset: p.offset })).map((l) => ({ code: l.code, name: l.name, debit: blank(l.debit), credit: blank(l.credit) }));
   if (o.status === 'loaded') {
     const asAt = periods.previous(o.document_date.slice(0, 7).replace('-', ''));
@@ -81,7 +87,7 @@ async function read(fund, file) {
 
   const code = (r) => String(r.data.account || '').trim().toUpperCase();
   const known = new Map((await repo.accountsByCode(fund.id, [...new Set(sheet.rows.map(code).filter(Boolean))])).map((a) => [a.code, a]));
-  const controls = new Set(await repo.controlCodes());
+  const member = await memberReader(sheet.rows.map(code).filter((c) => c && !known.has(c)));
   const errors = [];
   const rows = [];
   const seen = new Map();
@@ -89,15 +95,20 @@ async function read(fund, file) {
   let credits = 0n;
   for (const r of sheet.rows) {
     const account = code(r);
-    const a = known.get(account);
+    let a = known.get(account);
     const say = (wrong) => errors.push({ row: String(r.rowNumber), account, wrong });
     if (!account) say('Give the account number.');
-    else if (!a && controls.has(account.slice(0, 4)) && account.length > 4) say('Members’ accounts cannot be loaded until the members are in the system.');
-    else if (!a) say('This account is not in the chart.');
+    else if (!a) {
+      const m = member(fund, account);
+      if (m.wrong) say(m.wrong); else a = m;
+    }
+    if (!a) { /* said already */ }
     else if (!a.of_fund) say(`This account is another fund's, not ${fund.name}'s.`);
     else if (!a.active) say('This account is inactive.');
-    if (account && seen.has(account)) say(`This account is also on row ${seen.get(account)}.`);
-    else if (account) seen.set(account, r.rowNumber);
+    // a member's number may be written in two ways, so it is the account that is looked for, not its text
+    const same = a ? a.code : account;
+    if (account && seen.has(same)) say(`This account is also on row ${seen.get(same)}.`);
+    else if (account) seen.set(same, r.rowNumber);
     const debit = readAmount(r.data.debit);
     const credit = readAmount(r.data.credit);
     if (debit.wrong) say(debit.wrong);
@@ -107,12 +118,49 @@ async function read(fund, file) {
       else if (debit.kobo === 0n && credit.kobo === 0n) say('Give a debit or a credit.');
       debits += debit.kobo;
       credits += credit.kobo;
-      if (a) rows.push({ rowNumber: r.rowNumber, accountId: a.id, code: a.code, name: a.name, debit: money.toDecimal(debit.kobo), credit: money.toDecimal(credit.kobo) });
+      if (a) rows.push({ rowNumber: r.rowNumber, accountId: a.id || null, memberId: a.memberId || null, type: a.type || null, code: a.code, name: a.name, debit: money.toDecimal(debit.kobo), credit: money.toDecimal(credit.kobo) });
     }
   }
   if (debits !== credits) errors.push({ row: 'Total', account: '', wrong: `Debits and credits differ by ${money.format(debits > credits ? debits - credits : credits - debits)}.` });
   if (!errors.length && rows.length < 2) errors.push({ row: '', account: '', wrong: 'Give at least two accounts.' });
   return { rows, errors, total: money.toDecimal(debits) };
+}
+
+/**
+ * Reads the accounts of the file that are not in the chart by their code: a control main account and a service number.
+ * Answers reader(fund, text): an account { memberId, type, code, name, of_fund, active } or { wrong }.
+ */
+async function memberReader(texts) {
+  const controls = await repo.controls();
+  const split = (text) => ({ main: text.slice(0, 4), key: keyOf(text.slice(4)) });
+  const keys = [...new Set(texts.map(split).filter((s) => s.key && controls.some((c) => c.code === s.main)).map((s) => s.key))];
+  const found = new Map();
+  for (let i = 0; i < keys.length; i += LOOK_UP) {
+    for (const m of await members.byKeys(keys.slice(i, i + LOOK_UP))) found.set(m.key, [...(found.get(m.key) || []), m]);
+  }
+  return (fund, text) => {
+    const { main, key } = split(text);
+    const of = controls.filter((c) => c.code === main);
+    if (!of.length) return { wrong: 'This account is not in the chart.' };
+    if (!key) return { wrong: 'Give the member’s service number after the main account, for example 2110-NN/1234.' };
+    const own = of.find((c) => c.fund_id === fund.id);
+    const who = found.get(key) || [];
+    if (own && !who.length) return { wrong: `No member has the service number "${text.slice(4).replace(/^[\s-]+/, '')}".` };
+    if (own && who.length > 1) return { wrong: 'More than one member had this service number. Give the number each has now.' };
+    const [m] = who;
+    return { memberId: own && m.id, type: own && own.type, code: m ? `${main}-${m.service_number}` : text, name: m ? m.full_name : '', of_fund: !!own, active: own ? !!own.active : true };
+  };
+}
+const LOOK_UP = 1000;
+
+/** Opens the members' accounts that are not there yet, and gives each row its account. */
+async function openAccounts(tx, actor, fund, rows) {
+  for (const type of ['contribution', 'loan']) {
+    const of = rows.filter((r) => r.memberId && r.type === type);
+    if (!of.length) continue;
+    const ids = await ledger.openMemberAccounts(tx, actor, { fundId: fund.id, memberIds: of.map((r) => r.memberId), type });
+    for (const r of of) r.accountId = ids.get(r.memberId);
+  }
 }
 
 const MAX_SHOWN = 200;
@@ -133,6 +181,7 @@ async function send(fund, file, actor) {
     await ledger.transaction(async (tx) => {
       // no close of the month passes between this and its end, so a close always sees the file waiting
       await ledger.holdOpenPeriod(tx, fund.id, fund.period);
+      await openAccounts(tx, actor, fund, rows);
       const id = await repo.insert({ fundId: fund.id, fileName, total, enteredBy: actor.userId }, tx.connection);
       await repo.insertLines(id, rows, tx.connection);
       await audit.record(tx, actor, {
@@ -152,10 +201,11 @@ async function takeWaiting(tx, fund) {
   return o;
 }
 
-async function approve(fund, actor) {
+async function approve(fund, user, actor) {
   return ledger.transaction(async (tx) => {
     const o = await takeWaiting(tx, fund);
     if (o.entered_by === actor.userId) throw new AppError(403, 'SAME_PERSON', OWN_TEXT);
+    if (user.memberId && await repo.touchesMember(o.id, user.memberId, tx.connection)) throw forbidden(ABOUT_TEXT, 'OWN_RECORD');
     const lines = await repo.lines(o.id, {}, tx.connection);
     const made = await documents.createPosted(tx, actor, {
       fundId: fund.id, kind: 'opening', date: periods.firstDay(fund.period), reference: 'Opening balances', narration: 'Balances brought in',

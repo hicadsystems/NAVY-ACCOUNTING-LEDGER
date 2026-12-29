@@ -11,6 +11,7 @@ const LISTS = Object.freeze({
   ranks: 'ref_rank',
   states: 'ref_state',
   relationships: 'ref_relationship',
+  banks: 'ref_bank',
 });
 
 async function fetchList(table) {

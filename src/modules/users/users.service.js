@@ -4,6 +4,9 @@
  * Staff accounts. An account is a person on the staff: user name, full name, e-mail, phone, role and
  * whether it is active. The user name is chosen when the account is added and does not change.
  *
+ * An account may belong to a member (optional, and a member has one at most): an administrator says so. The name then
+ * is the member's as payroll writes it, here and after every refresh, and the person approves nothing about themselves.
+ *
  * Only a full-access role (an administrator) makes an administrator or changes an administrator's account: edit,
  * deactivate, reactivate, Reset Password, Reset 2FA and Unlock all answer 403 ADMINISTRATORS_ONLY to anyone else.
  *
@@ -41,6 +44,7 @@ function toDto(r, beyond) {
     roleId: r.role_id,
     role: r.role_name,
     fullAccess: !!r.full_access,
+    member: r.member_id ? { id: r.member_id, serviceNumber: r.member_number, name: r.member_name } : null,
     // may the person asking change this account?
     mayChange: !beyond.has(r.role_id),
     email: r.email || null,
@@ -62,6 +66,7 @@ function auditRow(r) {
     username: r.username,
     name: r.full_name,
     role: r.role_name,
+    member: r.member_number,
     email: r.email,
     phone: r.phone,
     status: r.is_active ? 'Active' : 'Inactive',
@@ -123,11 +128,18 @@ async function parseFields(body, { current = null } = {}, conn = null) {
     roleId: Number.parseInt(body.roleId, 10) || null,
     email: text(body.email, 150),
     phone: text(body.phone, 30),
+    // left out of the request, the link stays as it is
+    memberId: body.memberId === undefined ? (current ? current.member_id : null) : Number.parseInt(body.memberId, 10) || null,
   };
 
   if (!current) {
     if (!f.username) errors.username = 'Enter a user name.';
     else if (!USERNAME.test(f.username)) errors.username = 'Use 3 to 50 letters, digits, dots, hyphens or underscores.';
+  }
+  if (f.memberId) {
+    const member = await usersRepo.findMember(f.memberId, conn);
+    if (!member) errors.memberId = 'Choose the member from the list.';
+    else f.fullName = member.full_name;
   }
   if (!f.fullName) errors.fullName = 'Enter the full name.';
   else if (f.fullName.length > 150) errors.fullName = 'The full name is at most 150 characters.';
@@ -144,9 +156,10 @@ async function parseFields(body, { current = null } = {}, conn = null) {
  * Refuses a change that is not the signed-in person's to make: `account` is the account being changed, `giving` the
  * role it is about to get. Called inside the change's transaction.
  */
-async function assertMayReach(actor, { account = null, giving = null }, conn) {
+async function assertMayReach(actor, { account = null, giving = null, linking = false }, conn) {
   const holder = await accessRules.holderOf(actor.userId, conn);
   if (holder.fullAccess) return;
+  if (linking) throw forbidden('Only an administrator may link an account to a member.', 'ADMINISTRATORS_ONLY');
   if ((account && account.full_access) || (giving && giving.full_access)) {
     throw forbidden('Only an administrator may add an administrator or change an administrator\'s account.', 'ADMINISTRATORS_ONLY');
   }
@@ -160,6 +173,10 @@ async function assertMayReach(actor, { account = null, giving = null }, conn) {
   }
 }
 
+/** What a unique key refused: the user name, or a member who already has an account. */
+const duplicate = (err) => (/uq_users_member/.test(err.message)
+  ? conflict('That member already has a user account.', 'MEMBER_HAS_ACCOUNT', { memberId: 'This member already has a user account.' })
+  : duplicateUsername());
 const duplicateUsername = () => conflict('That user name is already in use.', 'DUPLICATE_USERNAME', { username: 'That user name is already in use.' });
 
 /** Adds an account with a random one-time password, returned once and kept nowhere in clear. */
@@ -169,14 +186,14 @@ async function create(body, actor) {
   const isActive = !['false', '0'].includes(String(body.isActive));
   const id = await db.transaction(async (tx) => {
     const f = await parseFields(body, {}, tx.connection);
-    await assertMayReach(actor, { giving: await usersRepo.findRole(f.roleId, tx.connection) }, tx.connection);
+    await assertMayReach(actor, { giving: await usersRepo.findRole(f.roleId, tx.connection), linking: !!f.memberId }, tx.connection);
     if (await usersRepo.findByUsername(f.username, tx.connection)) throw duplicateUsername();
     let newId;
     try {
       newId = await usersRepo.insert({ ...f, isActive, passwordHash, createdBy: actor.userId }, tx.connection);
     } catch (err) {
       // two adds of one user name at the same moment: the unique key decides
-      if (err.code === 'ER_DUP_ENTRY') throw duplicateUsername();
+      if (err.code === 'ER_DUP_ENTRY') throw duplicate(err);
       throw err;
     }
     const after = await usersRepo.findById(newId, tx.connection);
@@ -195,7 +212,7 @@ async function update(idRaw, body, actor) {
     if (!before) throw notFound('Account not found.');
     const f = await parseFields(body, { current: before }, tx.connection);
     const giving = f.roleId === before.role_id ? null : await usersRepo.findRole(f.roleId, tx.connection);
-    await assertMayReach(actor, { account: before, giving }, tx.connection);
+    await assertMayReach(actor, { account: before, giving, linking: f.memberId !== before.member_id }, tx.connection);
     if (f.roleId !== before.role_id) {
       if (id === actor.userId) {
         throw conflict('You cannot change the role of your own account.', 'SELF_ROLE_CHANGE', { roleId: 'You cannot change your own role.' });
@@ -206,7 +223,12 @@ async function update(idRaw, body, actor) {
         throw conflict('This is the last active administrator. Make another account an administrator first.', 'LAST_ADMIN', { roleId: 'The last active administrator cannot be moved to another role.' });
       }
     }
-    await usersRepo.update(id, f, tx.connection);
+    try {
+      await usersRepo.update(id, f, tx.connection);
+    } catch (err) {
+      if (err.code === 'ER_DUP_ENTRY') throw duplicate(err);
+      throw err;
+    }
     const after = await usersRepo.findById(id, tx.connection);
     await audit.record(tx, actor, { action: 'UPDATE', table: 'users', recordId: before.username, before: auditRow(before), after: auditRow(after) });
   });

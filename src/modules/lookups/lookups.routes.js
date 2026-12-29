@@ -10,8 +10,8 @@ const { asyncHandler } = require('../../shared/errors');
 const router = express.Router();
 
 router.use(requireAuth);
-// the lists are read by the screens that pick from them: today the Static Tables
-router.use(requireAnyPrivilege(TABLES.map((t) => [`tables.${t.slug}`, 'view'])));
+// the lists are read by the screens that pick from them: the Static Tables, and a member's beneficiaries
+router.use(requireAnyPrivilege([...TABLES.map((t) => [`tables.${t.slug}`, 'view']), ['members.beneficiaries', 'view']]));
 
 router.get(
   '/',

@@ -63,9 +63,19 @@ async function accountsByCode(fundId, codes, conn = null) {
   );
 }
 
-/** The main accounts members' accounts hang on, in any fund. */
-async function controlCodes(conn = null) {
-  return (await db.query('SELECT DISTINCT m.code FROM funds f JOIN main_accounts m ON m.id IN (f.contribution_main_id, f.loan_main_id)', [], conn)).map((r) => r.code);
+/** The main accounts members' accounts hang on, in any fund: [{ fund_id, code, name, type }]. */
+async function controls(conn = null) {
+  return db.query(
+    `SELECT f.id AS fund_id, m.code, m.name, m.is_active AS active, IF(m.id = f.loan_main_id, 'loan', 'contribution') AS type
+       FROM funds f JOIN main_accounts m ON m.id IN (f.contribution_main_id, f.loan_main_id)`,
+    [],
+    conn
+  );
+}
+
+/** Whether a line is on this member's own account. */
+async function touchesMember(openingId, memberId, conn = null) {
+  return (await db.query('SELECT 1 FROM opening_balance_lines l JOIN accounts a ON a.id = l.account_id WHERE l.opening_id = ? AND a.member_id = ? LIMIT 1', [openingId, memberId], conn)).length > 0;
 }
 
 async function insert(o, conn) {
@@ -88,4 +98,4 @@ async function markRejected(id, by, reason, conn) {
   await db.query("UPDATE opening_balances SET status = 'rejected', live_fund_id = NULL, decided_by = ?, decided_at = NOW(), reason = ? WHERE id = ?", [by, reason, id], conn);
 }
 
-module.exports = { live, countWaiting, lockLive, lastRejected, countLines, lines, accountsByCode, controlCodes, insert, insertLines, markLoaded, markRejected };
+module.exports = { live, countWaiting, lockLive, lastRejected, countLines, lines, accountsByCode, controls, touchesMember, insert, insertLines, markLoaded, markRejected };

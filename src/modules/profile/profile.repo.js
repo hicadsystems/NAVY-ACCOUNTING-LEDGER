@@ -7,7 +7,7 @@ const db = require('../../db');
 /** The account's own details. A change takes the account's row lock first (auth.repo.lockUser). */
 async function findAccount(userId, conn = null) {
   const rows = await db.query(
-    `SELECT u.id, u.username, u.full_name, u.phone, u.email, u.photo_file, u.totp_enabled_at, r.name AS role_name,
+    `SELECT u.id, u.username, u.full_name, u.phone, u.email, u.photo_file, u.totp_enabled_at, u.member_id, r.name AS role_name,
             (SELECT COUNT(*) FROM user_recovery_codes c WHERE c.user_id = u.id AND c.used_at IS NULL) AS codes_left
        FROM users u
        JOIN roles r ON r.id = u.role_id

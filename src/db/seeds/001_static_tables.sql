@@ -2,16 +2,24 @@
 -- until the old system's own are imported. Insert-only-missing and safe to rerun.
 
 INSERT IGNORE INTO ref_rank (name, code, sort_order) VALUES
-  ('Midshipman', 'MID', 1),
-  ('Sub-Lieutenant', 'SLT', 2),
-  ('Lieutenant', 'LT', 3),
-  ('Lieutenant Commander', 'LCDR', 4),
-  ('Commander', 'CDR', 5),
-  ('Captain', 'CAPT', 6),
-  ('Commodore', 'CDRE', 7),
-  ('Rear Admiral', 'RADM', 8),
-  ('Vice Admiral', 'VADM', 9),
-  ('Admiral', 'ADM', 10);
+  ('Ordinary Seaman', 'OS', 1),
+  ('Seaman', 'SM', 2),
+  ('Able Seaman', 'AB', 3),
+  ('Leading Seaman', 'LS', 4),
+  ('Petty Officer', 'PO', 5),
+  ('Warrant Officer', 'WO', 6),
+  ('Master Warrant Officer', 'MWO', 7),
+  ('Navy Warrant Officer', 'NWO', 8),
+  ('Midshipman', 'MID', 9),
+  ('Sub-Lieutenant', 'SLT', 10),
+  ('Lieutenant', 'LT', 11),
+  ('Lieutenant Commander', 'LCDR', 12),
+  ('Commander', 'CDR', 13),
+  ('Captain', 'CAPT', 14),
+  ('Commodore', 'CDRE', 15),
+  ('Rear Admiral', 'RADM', 16),
+  ('Vice Admiral', 'VADM', 17),
+  ('Admiral', 'ADM', 18);
 
 INSERT IGNORE INTO ref_state (name, code, sort_order) VALUES
   ('Abia', 'AB', 1),

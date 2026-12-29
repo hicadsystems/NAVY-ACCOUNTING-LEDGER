@@ -30,12 +30,15 @@ const SCREEN = 'members.refresh';
 const LOOK_AGAIN_MS = 1500; // while one is running
 const KINDS = [['changed', 'Changed'], ['added', 'Added'], ['left', 'Left'], ['returned', 'Returned'], ['renumbered', 'Renumbered'], ['gone', 'Not Found']];
 const RUN = { running: ['Reading', 'info'], done: ['Done', 'success'], failed: ['Failed', 'error'], stopped: ['Stopped to Ask', 'warning'] };
+// how a reading ended, as it is told
+const ENDED = { done: ['Members refreshed.', 'success'], stopped: ['The reading stopped to ask.', 'error'], failed: ['Payroll could not be read.', 'error'] };
 const RADIO = 'flex cursor-pointer items-start gap-3 rounded-card border border-border p-3 hover:bg-subtle';
 
 export async function mountRefresh(outlet, { info }) {
   let left = false; // the person went to another page: stop looking
   let timer = null;
   let tab = 'settle';
+  let told = true; // whether the person has been told how the reading they see, or asked for, ended
   let state = (await api.get('/api/members/refresh')).data;
   const count = (n) => String(n);
 
@@ -78,7 +81,7 @@ export async function mountRefresh(outlet, { info }) {
     const { id, going } = state.asks;
     const go = button({ label: 'Go On With It', icon: 'check', variant: 'primary', onClick: async () => {
       const ok = await confirmAnd({ reason: `Read payroll again and take it, although ${plural(going, 'person is', 'people are')} no longer in it.`, confirmLabel: 'Go On With It', buttons: [go, start], work: () => api.post(`/api/members/refresh/runs/${id}/go-on`) });
-      if (ok) toast('Reading payroll.', 'info');
+      if (ok) told = false;
       await look();
     } });
     return h('div', { className: 'space-y-2 rounded-card border border-warning/40 bg-warning-soft p-4', role: 'alert', dataset: { asks: '' } }, [
@@ -103,21 +106,21 @@ export async function mountRefresh(outlet, { info }) {
     if (!(await confirmDialog({ title: 'Refresh From Payroll', message: 'Read the members from payroll now? Payroll is only read; nothing is written to it.', confirmLabel: 'Refresh Now', icon: 'refresh-cw' }))) return;
     const { error } = await attempt(start, () => api.post('/api/members/refresh'));
     if (error && error.code !== 'REFRESH_RUNNING') return;
+    told = false;
     await look();
   }
   /** Looks again until it is not running any more, then says how it went. */
   function watch() {
     if (left || !state.last || state.last.status !== 'running') return;
-    timer = setTimeout(async () => {
-      await look();
-      const { last } = state;
-      if (!left && last && last.status !== 'running') toast(last.status === 'done' ? 'Members refreshed.' : last.status === 'stopped' ? 'The reading stopped to ask.' : 'Payroll could not be read.', last.status === 'done' ? 'success' : 'error');
-    }, LOOK_AGAIN_MS);
+    told = false;
+    timer = setTimeout(look, LOOK_AGAIN_MS);
   }
   async function look() {
     try { state = (await api.get('/api/members/refresh')).data; } catch (_) { /* the server is away: the next look may find it */ }
     if (left) return;
     draw();
+    // a short reading may have ended before the first look at it
+    if (!told && state.last && ENDED[state.last.status]) { told = true; toast(...ENDED[state.last.status]); }
     watch();
   }
 
@@ -170,7 +173,8 @@ export async function mountRefresh(outlet, { info }) {
     if (!r.data.length) box.replaceChildren(h('div', { className: CARD }, emptyState({ icon: 'circle-check', title: 'Nothing to Settle', text: 'Every number in payroll is known.' })));
     else box.replaceChildren(...r.data.map(question), ...(r.meta.totalPages > 1 ? [h('div', { className: CARD }, pages)] : []));
   }
-  const settled = () => look();
+  // functions, not constants: these lines come after the return above, which a constant would never be set by
+  function settled() { look(); }
 
   function question(s) {
     const gone = s.kind === 'gone';
@@ -192,7 +196,7 @@ export async function mountRefresh(outlet, { info }) {
     });
   }
 
-  const answerText = (s) => (s.answer === 'same' ? 'the same person' : s.kind === 'gone' ? 'nobody else: they left' : 'not the same person');
+  function answerText(s) { return s.answer === 'same' ? 'the same person' : s.kind === 'gone' ? 'nobody else: they left' : 'not the same person'; }
 
   function proposed(s) {
     const url = `/api/members/settle/${s.id}`;

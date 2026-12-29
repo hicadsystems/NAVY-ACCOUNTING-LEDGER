@@ -141,9 +141,11 @@ by the owner), Static Tables, Reports, System Administration (users, roles, audi
 | WP6 | `payroll-link` | Section 5 | WP5 |
 | WP7 | `loans` | Application, eligibility, approval, repayment, reversal | WP6 |
 | WP8 | `claims-navip` | Claims, NAVIP | WP7 |
-| WP9 | `school` | School | WP3, WP4 |
+| WP4B | `answers` | The owner's answers of 29/12/2026 put into what is built. Migration block `16` | WP6 |
+| WP9A | `school-records` | Schools, classes, fees, parents, guardians, students, nominal roll: nothing that posts | WP3, WP5 |
+| WP9 | `school` | Terms, charges, payments, claims and their postings | WP9A; the database script |
 | WP10A | `statements` | Balance sheet, surplus and deficit, the Reports page. Reads only | WP5 |
-| WP10 | `investments` | Investments, Close the Year | WP10A; answers C14 and A5 |
+| WP10 | `investments` | Investments. Close the Year follows when A5 is answered | WP10A |
 | WP11 | `data-import` | The old records, matched to the old trial balance to the kobo | WP5 to WP10; the database |
 | WP12 | `parallel-run` | Both systems side by side for one full month at least | WP11 |
 | WP13 | `guide` | User guide and technical handbook | WP10 |
@@ -174,10 +176,14 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP3 | On `main`, 28/12/2026; approved by the owner. Funds, accounts and postings (Q12) wait for the database script |
 | WP3B | On `main`, 28/12/2026; approved by the owner |
 | WP4N | On `main`, 29/12/2026 |
-| WP5 | On `main`, 29/12/2026. Contribution Upload waits on M1; no real payroll has been read yet (Q15) |
-| WP6 | Done and checked, 29/12/2026: branch `payroll-link` at cd563e2. **Not merged:** waits for the owner's answers to Q4, P1 and P5. No real payroll has been read yet (Q15) |
+| WP5 | On `main`, 29/12/2026. No contribution upload (M1); no real payroll has been read yet (Q15) |
+| WP6 | On `main`, 29/12/2026; Q4, P1 and P5 agreed by the owner. No real payroll has been read yet (Q15), and real money waits for Q18 |
 | WP10A | On `main`, 29/12/2026. A6 to A9 and the separate line for earlier years not yet closed wait to be confirmed. Close the Year (WP10) must keep its own entries out of the Surplus & Deficit Report of the year it closes |
-| WP6 to WP13 | Waiting |
+| WP4B | Running from 29/12/2026 |
+| WP9A | Running from 29/12/2026 |
+| WP10 | Running from 29/12/2026, without Close the Year (A5) |
+| WP7, WP8, WP9 | Waiting for the database script |
+| WP11 to WP13 | Waiting |
 
 ## 10. Decisions
 
@@ -219,3 +225,6 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 28/12/2026 | The joined demo is approved | owner |
 | 29/12/2026 | Who is in the Dependant Fund depends on what comes from payroll (Q16). Built as: each fund says who is due in it, every active member or only those payroll has sent a contribution for; the Dependant Fund is the second kind, and a member is due in it from the first month payroll sends one | owner; how it is built, administrator |
 | 29/12/2026 | A member's rank is payroll's `Title` (Q17) | owner |
+| 29/12/2026 | The owner answered the questions document; every answer and what it changes is in `docs/decisions/Answers.md`, which counts over older documents. Among them: a payroll month is approved once, whole, by a second person (Q4), taken when published (P1), and reversed whole and taken again when payroll changes it (P5) | owner |
+| 29/12/2026 | Every upload has a designed .xlsx template, as CIRERMS and NAVALPERS have, and every Excel export the same care | owner |
+| 29/12/2026 | Investments post to the ledger: placing, interest, maturity and dividends, once approved | owner |

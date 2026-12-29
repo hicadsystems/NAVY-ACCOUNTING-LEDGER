@@ -1,6 +1,7 @@
 'use strict';
 
 /* What is known of payroll's months: where one is read from, December's traps, the column of a month, and amounts. */
+process.env.NODE_ENV = 'test';
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { whereIs, historyColumn, decimal, total } = require('../../src/modules/payroll-source/payroll.rules');

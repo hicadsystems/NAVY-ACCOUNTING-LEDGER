@@ -27,14 +27,15 @@ const WHO = Object.freeze({ everyone: 'Every active member', sent: 'Those payrol
 /**
  * Who is due for a month, as SQL over m (members): { sql, params }.
  *   first, last   the month's days     who   the fund's rule     sent   the ids of the fund's standing batches up to and with the month
+ *   pending       a payroll month being checked is counted too: whoever has something in it (c, what came this month) is sent
  */
-function due({ first, last, who, sent }) {
+function due({ first, last, who, sent, pending = null }) {
   const active = `m.status <> 'joined' AND (m.joined_on IS NULL OR m.joined_on <= ?)
       AND (m.date_left IS NULL OR m.date_left >= ?) AND (m.gone_on IS NULL OR m.gone_on >= ?)`;
   if (who !== 'sent') return { sql: `(${active})`, params: [last, first, first] };
   return {
     // asked member by member, which stops at the first one found; joined, MySQL reads every month of everybody
-    sql: `(${active} AND EXISTS (SELECT /*+ NO_SEMIJOIN() */ 1 FROM contribution_receipts e WHERE e.member_id = m.id AND e.batch_id IN (?)))`,
+    sql: `(${active} AND (EXISTS (SELECT /*+ NO_SEMIJOIN() */ 1 FROM contribution_receipts e WHERE e.member_id = m.id AND e.batch_id IN (?))${pending ? ' OR c.member_id IS NOT NULL' : ''}))`,
     params: [last, first, first, sent.length ? sent : [0]],
   };
 }

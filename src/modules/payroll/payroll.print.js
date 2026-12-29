@@ -1,0 +1,142 @@
+'use strict';
+
+/* The Payroll Posting Summary, the lines not posted and the discrepancies of a payroll month, on paper and in Excel. */
+const money = require('../../shared/money');
+const { renderPdf, today } = require('../../shared/printouts');
+const { buildListWorkbook } = require('../../shared/excel');
+const { conflict } = require('../../shared/errors');
+const { SOURCES, total } = require('../payroll-source/payroll.rules');
+const periods = require('../../shared/period');
+const months = require('./payroll.months');
+const repo = require('./payroll.repo');
+
+// one printout at most: about 200 pages. Excel takes them all
+const MOST = 8000;
+const ALL = 1000000;
+
+const STATUS = { checking: 'Being Checked', waiting: 'Waiting for Approval', posted: 'Posted', reversed: 'Reversed' };
+const naira = (v) => { const text = months.plain(v); return /\.\d{2}$/.test(text) ? money.format(money.parse(text)) : `₦${text}`; };
+const fileOf = (what, m, type) => `NAVY-LEDGER_payroll-${what}_${m.source}-${m.class_code}_${m.period}.${type}`;
+const factsOf = (m) => [
+  { label: 'Source', value: SOURCES[m.source] }, { label: 'Class', value: m.class_name }, { label: 'Month', value: periods.label(m.period) },
+  { label: 'Published', value: String(m.published_at).slice(0, 10), kind: 'date' }, { label: 'Package', value: m.package_id }, { label: 'Status', value: STATUS[m.status] },
+];
+const subtitle = (m) => `${SOURCES[m.source]}  |  ${m.class_name}  |  ${periods.label(m.period)}`;
+
+const FUND_COLUMNS = [
+  { label: 'Account Code', key: 'code', kind: 'code', w: '17%' }, { label: 'Account Name', key: 'name', kind: 'name' },
+  { label: 'Debit Amount', key: 'dr', kind: 'money', nowrap: true, w: '15%' }, { label: 'Credit Amount', key: 'cr', kind: 'money', nowrap: true, w: '15%' },
+];
+
+async function summary(rawId, user) {
+  const d = await months.get(rawId, user);
+  const m = await repo.month(d.id);
+  const parts = [...d.postings.map((p) => ({ ...p, postingId: p.id, heading: `${p.fund}, ${p.number}${p.supplement ? `, supplement ${p.supplement}` : ''}${p.reversal ? `, reversed by ${p.reversal.number}` : ''}` })), ...d.posting.map((p) => ({ ...p, heading: `${p.fund}, not posted yet` }))];
+  const listed = parts.reduce((n, p) => n + p.members, 0) <= MOST;
+  const banks = await repo.accountsOf(parts.map((p) => p.fundId));
+  const funds = [];
+  for (const p of parts) {
+    const at = banks.get(p.fundId);
+    const rows = listed ? await repo.credits(d.id, p.fundId, { postingId: p.postingId || null }) : [];
+    funds.push({
+      heading: p.heading, columns: FUND_COLUMNS,
+      rows: [
+        { code: at.bank_code, name: at.bank_name, dr: p.amount, cr: '' },
+        ...(listed ? rows.map((r) => ({ code: `${r.goes_to === 'loan' ? at.loan_main : at.contribution_main}-${r.service_number}`, name: r.full_name, dr: '', cr: r.amount })) : [{ code: at.contribution_main, name: `${p.members} members, each in the Excel file`, dr: '', cr: p.amount }]),
+      ],
+      totals: { name: 'Total', dr: p.amount, cr: p.amount },
+    });
+  }
+  const named = d.sums.leftOut.lines - d.sums.notOurs.lines;
+  const left = named <= MOST ? (await months.lines(d.id, { list: 'all' }, ALL)).rows.filter((l) => l.state !== 'matched' && l.state !== 'not-ours') : null;
+  const rest = d.sums.notOurs;
+  const leftRows = [
+    ...(left ? left.map((l) => ({ svc: l.number, name: l.name || 'N/A', code: l.code, why: l.why, amount: l.amount })) : [{ svc: '', name: `${named} lines, each in the Excel file`, code: '', why: '', amount: total([d.sums.leftOut.amount, negative(rest.amount)]) }]),
+    ...(rest.lines ? [{ svc: '', name: `${rest.lines} lines`, code: '', why: 'Not for the ledger', amount: rest.amount }] : []),
+  ];
+  const buffer = await renderPdf('payroll-posting-summary', {
+    title: 'PAYROLL POSTING SUMMARY', generatedBy: user.fullName, subtitle: subtitle(m), facts: factsOf(m),
+    summary: [{ label: 'Lines', value: String(d.lines) }, { label: 'Total in Payroll', value: naira(d.total) }, { label: 'Posted', value: naira(d.sums.posted.amount) }, { label: 'Not Posted', value: naira(total([d.total, negative(d.sums.posted.amount)])) }],
+    funds,
+    left: {
+      heading: 'Lines Not Posted', empty: 'Every line is posted.',
+      columns: [{ label: 'Service Number', key: 'svc', kind: 'code', w: '14%' }, { label: 'Name in Payroll', key: 'name' }, { label: 'Pay Code', key: 'code', kind: 'code', w: '10%' }, { label: 'Why', key: 'why', w: '26%' }, { label: 'Amount', key: 'amount', kind: kindOf([...leftRows, d.sums.leftOut]), nowrap: true, w: '15%' }],
+      rows: leftRows, ...(leftRows.length ? { totals: { why: 'Total', amount: d.sums.leftOut.amount } } : {}),
+    },
+    signatures: [['Taken In By', d.takenBy, d.takenAt], ['Sent By', d.sentBy, d.sentAt], ['Approved By', d.approvedBy, d.approvedAt]].map(([role, by, at]) => ({ role, name: by ? by.name : '', date: at || null })),
+  });
+  return { buffer, fileName: fileOf('summary', m, 'pdf') };
+}
+
+// kind money refuses more than two decimals, which a line of payroll may have
+const kindOf = (rows) => (rows.every((r) => /\.\d{2}$/.test(r.amount)) ? 'money' : 'num');
+const negative = (v) => (v.startsWith('-') ? v.slice(1) : `-${v}`);
+
+/** Every line of the month and where it stands, for Excel. */
+async function summaryExcel(rawId) {
+  const { rows, month } = await months.lines(rawId, { list: 'all' }, ALL);
+  const text = (key, header, width) => ({ key, header, width, text: true });
+  const buffer = await buildListWorkbook('Lines', [
+    text('number', 'Service Number', 18), text('name', 'Name', 32), text('code', 'Pay Code', 12), text('description', 'Description', 30), text('amount', 'Amount', 16), text('fund', 'Fund', 22), text('stands', 'State', 44),
+  ], rows.map((l) => ({ ...l, stands: l.state === 'matched' ? (l.posted ? 'Posted' : 'To be posted') : l.why })));
+  return { buffer, fileName: fileOf('lines', month, 'xlsx') };
+}
+
+// ---- the lines nobody can post yet ----
+
+const LEFT_COLUMNS = [
+  ['number', 'Service Number', 'code', '15%'], ['name', 'Name in Payroll', 'name', null], ['code', 'Pay Code', 'code', '11%'], ['description', 'Description', null, '22%'], ['why', 'Why', null, '22%'], ['amount', 'Amount', 'money', '13%'],
+];
+
+async function unmatchedRows(rawId, most) {
+  const { rows, month } = await months.lines(rawId, { list: 'all' }, ALL);
+  const left = rows.filter((l) => ['no-member', 'no-code'].includes(l.state)).map((l) => ({ ...l, name: l.name || 'N/A' }));
+  if (left.length > most) throw conflict(`This list has ${left.length} lines, too many for one printout. Take the Excel file.`, 'TOO_MANY');
+  return { rows: left, month };
+}
+
+async function unmatched(rawId, user) {
+  const { rows, month } = await unmatchedRows(rawId, MOST);
+  const buffer = await renderPdf('static-table-list', {
+    title: 'PAYROLL LINES NOT MATCHED', generatedBy: user.fullName, orientation: 'landscape', subtitle: `${subtitle(month)}  |  ${rows.length} ${rows.length === 1 ? 'line' : 'lines'}  |  Printed ${today()}`, facts: factsOf(month),
+    table: {
+      columns: [{ label: 'No', kind: 'index', w: '5%' }, ...LEFT_COLUMNS.map(([key, label, kind, w]) => ({ key, label, ...(kind ? { kind: kind === 'money' ? kindOf(rows) : kind } : {}), ...(w ? { w } : {}), ...(kind === 'money' ? { nowrap: true } : {}) }))],
+      rows, empty: 'Every line is matched.', ...(rows.length ? { totals: { why: 'Total', amount: total(rows.map((r) => r.amount)) } } : {}),
+    },
+  });
+  return { buffer, fileName: fileOf('unmatched', month, 'pdf') };
+}
+
+async function unmatchedExcel(rawId) {
+  const { rows, month } = await unmatchedRows(rawId, ALL);
+  return { buffer: await buildListWorkbook('Not matched', LEFT_COLUMNS.map(([key, header]) => ({ key, header, width: 24, text: true })), rows), fileName: fileOf('unmatched', month, 'xlsx') };
+}
+
+// ---- short, over and missing ----
+
+const GIVEN = [
+  ['serviceNumber', 'Service Number', 'code', '13%'], ['name', 'Name', 'name', null], ['rankCode', 'Rank', null, '7%'], ['expected', 'Amount', 'money', '12%'], ['received', 'Amount Received', 'money', '12%'], ['difference', 'Difference', 'money', '12%'], ['note', 'What Is Different', null, '24%'],
+];
+
+async function givenRows(rawId, query, most) {
+  const r = await months.against(rawId, { fund: query.fund }, most);
+  if (r.total > most) throw conflict(`This list has ${r.total} members, too many for one printout. Take the Excel file.`, 'TOO_MANY');
+  return r;
+}
+
+async function discrepancies(rawId, query, user) {
+  const r = await givenRows(rawId, query, MOST);
+  const buffer = await renderPdf('discrepancy-list', {
+    title: 'PAYROLL DISCREPANCY REPORT', generatedBy: user.fullName, orientation: 'landscape', subtitle: `${r.fund ? r.fund.name : 'No fund'}  |  ${subtitle(r.month)}`,
+    facts: [...factsOf(r.month).slice(0, 3), { label: 'Members Listed', value: String(r.total) }],
+    table: { columns: [{ label: 'No', kind: 'index', w: '4%' }, ...GIVEN.map(([key, label, kind, w]) => ({ key, label, ...(kind ? { kind } : {}), ...(w ? { w } : {}), ...(kind === 'money' ? { nowrap: true } : {}) }))], rows: r.rows, empty: 'Nothing is different this month.' },
+  });
+  return { buffer, fileName: fileOf('discrepancy', r.month, 'pdf') };
+}
+
+async function discrepanciesExcel(rawId, query) {
+  const r = await givenRows(rawId, query, ALL);
+  return { buffer: await buildListWorkbook('Discrepancies', GIVEN.map(([key, header]) => ({ key, header, width: 22, text: true })), r.rows), fileName: fileOf('discrepancy', r.month, 'xlsx') };
+}
+
+module.exports = { summary, summaryExcel, unmatched, unmatchedExcel, discrepancies, discrepanciesExcel };

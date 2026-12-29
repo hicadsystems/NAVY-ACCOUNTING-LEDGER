@@ -4,8 +4,8 @@
  * The only file that writes the member register (npm run check refuses it anywhere else): the refresh from payroll,
  * and the joining of two records once a number is settled. The runs and what they changed are written here too.
  */
-const crypto = require('crypto');
 const db = require('../../db');
+const lock = require('../../shared/alone');
 const { FIELDS } = require('./members.payroll');
 
 const CHUNK = 1000;
@@ -19,37 +19,10 @@ function* chunks(rows, size = CHUNK) {
 
 // ---- one at a time ----
 
-/** The lock's name holds the database's: two of them on one server do not wait for each other. */
-async function lockName(conn = null) {
-  const [{ name }] = await db.query('SELECT DATABASE() AS name', [], conn);
-  return `members:${crypto.createHash('sha1').update(name).digest('hex')}`;
-}
-
-/**
- * Runs `work` as the only one changing the register; when another is at it, `busy()` answers instead. MySQL drops the
- * lock by itself when this process dies, so a run that was cut off never holds up the next.
- */
-async function alone(work, { busy }) {
-  const conn = await db.getPool().getConnection();
-  let lock = null;
-  try {
-    const name = await lockName(conn);
-    const [{ ok }] = await db.query('SELECT GET_LOCK(?, 0) AS ok', [name], conn);
-    if (ok !== 1) return await busy();
-    lock = name;
-    return await work();
-  } finally {
-    // a connection that will not let go of the lock is thrown away, which frees it
-    if (lock) await db.query('SELECT RELEASE_LOCK(?)', [lock], conn).catch(() => conn.destroy());
-    conn.release();
-  }
-}
-
+/** Runs `work` as the only one changing the register; when another is at it, `busy()` answers instead. */
+const alone = (work, options) => lock.alone('members', work, options);
 /** Whether something is changing the register at this moment. */
-async function isBusy() {
-  const [{ free }] = await db.query('SELECT IS_FREE_LOCK(?) AS free', [await lockName()]);
-  return free === 0;
-}
+const isBusy = () => lock.isBusy('members');
 
 // ---- the runs ----
 

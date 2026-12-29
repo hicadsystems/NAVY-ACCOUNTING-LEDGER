@@ -12,12 +12,15 @@
  *   --later           the same database some weeks on: a number changed (the same name and bank account), one changed
  *                     without a sign of whose it is, a leaver, a return, a new person, a changed account, a next of kin
  *
- * It only ever touches a database whose name ends in _payroll_made_up, on this machine, in development. The tests use
+ * Class 1 is in that database itself; every other class has one of its own beside it (…_payroll_made_up_2 to _6).
+ *
+ * It only ever touches databases of that name, on this machine, in development. The tests use
  * create(), later() and login() below with databases of their own.
  */
 const crypto = require('crypto');
 const mysql = require('mysql2/promise');
 const { grants } = require('../../src/modules/payroll-source/payroll.grants');
+const months = require('./made-up-payroll-months');
 
 const SURNAMES = ['ABARIGO', 'BELLOMI', 'CHUKWUDO', 'DANTARO', 'EZEKWA', 'FALADUN', 'GARBANA', 'HASSIBU', 'IGBOKA', 'JATTORI', 'KOLADEN', 'LAWALIN', 'MUSABE', 'NWOKELU', 'OKORIDE', 'PETERSI', 'SALIHAR', 'TANKORI', 'UMEHIN', 'YARIMAN'];
 const FIRST = ['Adaora', 'Bashir', 'Chidi', 'Dorcas', 'Emeka', 'Fatima', 'Gbenga', 'Halima', 'Ifeanyi', 'Jumoke', 'Kabiru', 'Ladi', 'Musa', 'Ngozi', 'Obinna', 'Rahila', 'Segun', 'Tamara', 'Uche', 'Yemisi', 'Zainab'];
@@ -76,7 +79,6 @@ const TABLES = [
   'CREATE TABLE nextofkin (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, Empl_ID VARCHAR(30), FirstName VARCHAR(60), LastName VARCHAR(60), RShipcode VARCHAR(20), MobileNumber VARCHAR(30), NextofkinType VARCHAR(20), IsActive TINYINT) ENGINE=InnoDB DEFAULT CHARSET=latin1',
   'CREATE TABLE py_payrollclass (classcode VARCHAR(5) NOT NULL PRIMARY KEY, classname VARCHAR(50), status VARCHAR(10), db_name VARCHAR(50)) ENGINE=InnoDB DEFAULT CHARSET=latin1',
   'CREATE TABLE sync_runs (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, status VARCHAR(20), started_at DATETIME NULL, finished_at DATETIME NULL, live_at DATETIME NULL) ENGINE=InnoDB DEFAULT CHARSET=latin1',
-  'CREATE TABLE py_payhistory (his_empno VARCHAR(30), his_year INT, his_type VARCHAR(6), amtthismth1 DECIMAL(19,4)) ENGINE=InnoDB DEFAULT CHARSET=latin1',
 ];
 
 async function insert(conn, table, rows) {
@@ -87,8 +89,11 @@ async function insert(conn, table, rows) {
   }
 }
 
-/** Makes `database` from nothing with `people` persons in it. awkward: false leaves the odd cases out. */
-async function create(conn, database, { people = 60, awkward = true } = {}) {
+/**
+ * Makes `database` from nothing with `people` persons in it. awkward: false leaves the odd cases out; classes: true makes the
+ * database of each class too, all empty (made-up-payroll-months.js fills them).
+ */
+async function create(conn, database, { people = 60, awkward = true, classes = false } = {}) {
   if (!/_payroll_made_up$/.test(database)) throw new Error('A made-up payroll database has a name ending in _payroll_made_up.');
   await conn.query(`DROP DATABASE IF EXISTS \`${database}\``);
   await conn.query(`CREATE DATABASE \`${database}\` CHARACTER SET latin1`);
@@ -106,7 +111,8 @@ async function create(conn, database, { people = 60, awkward = true } = {}) {
   await insert(conn, 'hr_employees', list);
   await insert(conn, 'children', list.filter((_, i) => i % 2 === 0 && i < people).map((p, i) => ({ child_id: i + 1, Empl_ID: p.Empl_ID, dateofbirth: `${2008 + (i % 14)}-03-${two((i % 28) + 1)}`, chactive: 1 })));
   await insert(conn, 'nextofkin', list.slice(0, people).map((p, i) => ({ Empl_ID: p.Empl_ID, FirstName: FIRST[(i * 11) % FIRST.length], LastName: p.Surname, RShipcode: ['WIFE', 'SON', 'BROTHER'][i % 3], MobileNumber: `0800${String(1000000 + i)}`, NextofkinType: 'PRIMARY', IsActive: 1 })));
-  await insert(conn, 'py_payrollclass', [['1', 'Officers'], ['2', 'Warrant Officers'], ['3', 'RATE A'], ['4', 'RATE B'], ['5', 'RATE C'], ['6', 'TRAINEES']].map(([classcode, classname]) => ({ classcode, classname, status: 'ACTIVE', db_name: `made_up_${classcode}` })));
+  await insert(conn, 'py_payrollclass', [['1', 'Officers'], ['2', 'Warrant Officers'], ['3', 'RATE A'], ['4', 'RATE B'], ['5', 'RATE C'], ['6', 'TRAINEES']].map(([classcode, classname]) => ({ classcode, classname, status: 'ACTIVE', db_name: months.classDatabase(database, classcode) })));
+  await months.makeClasses(conn, database, { apart: classes });
   await insert(conn, 'sync_runs', [{ status: 'done', started_at: '2026-12-01 05:00:00', finished_at: '2026-12-01 05:04:00', live_at: '2026-12-01 05:05:00' }]);
 }
 
@@ -125,16 +131,17 @@ async function later(conn, database, { people = 60 } = {}) {
 }
 
 /** Makes (again) the read-only login, by the statements people are given to run; answers those that failed. */
-async function login(conn, { database, user, host = 'localhost', password }) {
+async function login(conn, { database, user, host = 'localhost', password, classes = false }) {
   await conn.query(`DROP USER IF EXISTS '${user}'@'${host}'`);
   await conn.query(`CREATE USER '${user}'@'${host}' IDENTIFIED BY ${conn.escape(password)}`);
   const failed = [];
-  for (const g of grants({ database, user, host })) {
+  const apart = classes ? ['2', '3', '4', '5', '6'].map((c) => months.classDatabase(database, c)) : [];
+  for (const g of grants({ database, classes: apart, user, host })) {
     try {
       await conn.query(g.sql);
     } catch (err) {
       if (!['ER_BAD_FIELD_ERROR', 'ER_NO_SUCH_TABLE'].includes(err.code)) throw err;
-      failed.push(`${g.table}.${g.column}`);
+      if (g.database === database) failed.push(`${g.table}.${g.column}`);
     }
   }
   return failed;
@@ -147,9 +154,9 @@ async function fromEnv({ people }) {
     throw new Error('This is for a development database on this machine, with a made-up payroll (npm run payroll:made-up) named in .env.');
   }
   const conn = await mysql.createConnection({ host, port: Number.parseInt(process.env.PAYROLL_DB_PORT || '3306', 10), user: process.env.DB_USER, password: process.env.DB_PASSWORD });
-  await create(conn, database, { people });
-  await login(conn, { database, user, host: '%', password });
-  return { later: () => later(conn, database, { people }), close: () => conn.end() };
+  await create(conn, database, { people, classes: true });
+  await login(conn, { database, user, host: '%', password, classes: true });
+  return { conn, database, months, later: () => later(conn, database, { people }), close: () => conn.end() };
 }
 
 async function main() {
@@ -167,10 +174,10 @@ async function main() {
       console.log(`payroll:made-up: ${database} has moved on. Refresh the members to see what changed.`);
       return;
     }
-    await create(conn, database, { people });
+    await create(conn, database, { people, classes: true });
     const password = crypto.randomBytes(18).toString('base64url');
     const user = 'made_up_payroll_reader';
-    const missing = await login(conn, { database, user, host: '%', password });
+    const missing = await login(conn, { database, user, host: '%', password, classes: true });
     console.log(`payroll:made-up: ${database} made with ${people} invented people. Not there, on purpose: ${missing.join(', ')}.\nPut these in .env:\n`);
     console.log(`PAYROLL_DB_HOST=${host}\nPAYROLL_DB_PORT=${env.DB_PORT || 3306}\nPAYROLL_DB_NAME=${database}\nPAYROLL_DB_USER=${user}\nPAYROLL_DB_PASSWORD=${password}`);
   } finally {
@@ -182,4 +189,4 @@ if (require.main === module) {
   main().catch((err) => { console.error(`payroll:made-up: ${err.message}`); process.exitCode = 1; });
 }
 
-module.exports = { UNREADABLE, fromEnv, create, later, login, person, addPerson, insert };
+module.exports = { UNREADABLE, months, fromEnv, create, later, login, person, addPerson, insert };

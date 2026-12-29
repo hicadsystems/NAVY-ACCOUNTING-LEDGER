@@ -43,7 +43,7 @@ test('the login reads its columns, cannot read a password, and cannot write', as
   }
   await assert.rejects(payroll.asReader('SELECT * FROM hr_employees'), { code: /DENIED/ });
   await assert.rejects(payroll.asReader("SELECT 1 FROM hr_employees WHERE password LIKE 'n%'"), { code: 'ER_COLUMNACCESS_DENIED_ERROR' });
-  await assert.rejects(payroll.asReader('SELECT amtthismth1 FROM py_payhistory'), { code: /DENIED/ });
+  await assert.rejects(payroll.asReader('SELECT totpaidtodate FROM py_masterpayded'), { code: /DENIED/ });
   for (const sql of ["UPDATE hr_employees SET Surname = 'X'", "INSERT INTO children (child_id) VALUES (999)", 'DELETE FROM nextofkin', 'CREATE TABLE x (id INT)', 'DROP TABLE children', `SELECT 1 FROM \`${h.database}\`.members`]) {
     await assert.rejects(payroll.asReader(sql), { code: /DENIED/ }, sql);
   }

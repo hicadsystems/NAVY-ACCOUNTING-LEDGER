@@ -12,6 +12,7 @@
  * Order of the locks: the document (the one being reversed before its reversal), then the ledger's own.
  */
 const audit = require('../../shared/audit');
+const clock = require('../../shared/clock');
 const money = require('../../shared/money');
 const periods = require('../../shared/period');
 const { parseIsoDate } = require('../../shared/dates');
@@ -370,6 +371,38 @@ async function createPosted(tx, actor, d) {
   return { id, number, entryId: done.entryId };
 }
 
+/** The day something is posted elsewhere (a payroll month, a balance moved): today, or the nearest day of the fund's open month. */
+async function dayInOpenMonth(fundId, conn = null) {
+  const open = await ledger.openPeriod(fundId, conn);
+  if (!open) throw conflict('A fund this belongs to has no open month, so nothing can be posted in it.', 'PERIOD_NOT_OPEN');
+  const today = clock.today();
+  const [first, last] = [periods.firstDay(open), periods.lastDay(open)];
+  return today < first ? first : today > last ? last : today;
+}
+
+/**
+ * Reverses a document createPosted made, in the caller's transaction, for a reversal a second person has just approved
+ * elsewhere: a journal of exactly the opposite lines, posted at once: { id, number }. `actor` approves.
+ *   { fundId, documentId, date, reason, enteredBy, enteredAt }   enteredBy: who asked for it
+ */
+async function createReversal(tx, actor, { fundId, documentId, date, reason, enteredBy, enteredAt }) {
+  const d = await repo.lock(fundId, documentId, tx.connection);
+  if (!d || d.status !== 'posted') throw conflict('A document to reverse is not posted any more. Load the page again.', 'STATUS_CHANGED');
+  const number = await ledger.nextNumber(tx, { fundId, kind: 'journal', date });
+  const head = { fundId, date, number, reference: `Reversal of ${d.number}`, narration: `Reversal of ${d.narration}`.slice(0, 200), enteredBy };
+  const done = await ledger.reverse(tx, actor, { ...head, entryId: d.entry_id, reason });
+  if (!done.posted) throw conflict(`This is already reversed as ${done.number}.`, 'ALREADY_POSTED');
+  const id = await repo.insert({
+    ...head, kind: 'journal', period: date.slice(0, 7).replace('-', ''), status: 'waiting', debit: d.total_credit, credit: d.total_debit, enteredAt, sentBy: enteredBy, reversesId: d.id, reversalReason: reason,
+  }, tx.connection);
+  await repo.insertOpposite(id, d.id, tx.connection);
+  await repo.markPosted(id, actor.userId, done.entryId, tx.connection);
+  await repo.markReversed(d.id, tx.connection);
+  await audit.record(tx, actor, { action: 'INSERT', table: 'documents', recordId: number, changes: [{ field: 'reverses', from: null, to: d.number }, { field: 'reason', from: null, to: reason }, { field: 'status', from: null, to: 'posted' }] });
+  await audit.record(tx, actor, { action: 'UPDATE', table: 'documents', recordId: d.number, changes: [{ field: 'status', from: 'posted', to: 'reversed' }, { field: 'reversed_by', from: null, to: number }] });
+  return { id, number };
+}
+
 // ---- the account box ----
 
 const OPTIONS_PAGE = 10;
@@ -388,5 +421,5 @@ async function start(fund) {
 }
 
 module.exports = {
-  KINDS, OWN_TEXT, ABOUT_TEXT, list, get, moreLines, create, update, send, discard, reject, approve, reverse, createPosted, accountOptions, start, row,
+  KINDS, OWN_TEXT, ABOUT_TEXT, list, get, moreLines, create, update, send, discard, reject, approve, reverse, createPosted, createReversal, dayInOpenMonth, accountOptions, start, row,
 };

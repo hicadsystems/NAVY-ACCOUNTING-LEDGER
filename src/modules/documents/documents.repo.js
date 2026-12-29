@@ -180,6 +180,11 @@ async function insertLines(documentId, rows, conn) {
   }
 }
 
+/** The lines of another document, debit for credit. */
+async function insertOpposite(documentId, ofId, conn) {
+  await db.query('INSERT INTO document_lines (document_id, line_no, account_id, debit, credit, memo) SELECT ?, line_no, account_id, credit, debit, memo FROM document_lines WHERE document_id = ?', [documentId, ofId], conn);
+}
+
 async function deleteLines(documentId, conn) {
   await db.query('DELETE FROM document_lines WHERE document_id = ?', [documentId], conn);
 }
@@ -249,5 +254,5 @@ async function fundBank(fundId, conn = null) {
 
 module.exports = {
   count, list, byEntries, statusCounts, waiting, latestPosted, find, lock, raw, reversesId, byRequestKey, countLines, lines, touchesMember, countOfMembers, ofMembers,
-  insert, insertLines, deleteLines, update, markSent, markRejected, markPosted, markReversed, remove, postable, accountOptions, accountOption, fundBank,
+  insert, insertLines, insertOpposite, deleteLines, update, markSent, markRejected, markPosted, markReversed, remove, postable, accountOptions, accountOption, fundBank,
 };

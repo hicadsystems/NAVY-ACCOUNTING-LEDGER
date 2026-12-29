@@ -40,8 +40,14 @@ test('the register is written by the refresh alone', () => {
 
 test('the login is given the listed columns by name, and nothing that is a sign-in column', () => {
   const list = grants({ database: 'pay_central', user: 'reader', host: 'localhost' });
-  assert.equal(list.length, Object.values(TABLES).reduce((n, t) => n + Object.keys(t.columns).length, 0));
+  const columns = (of) => Object.values(TABLES).filter(of).reduce((n, t) => n + Object.keys(t.columns).length, 0);
+  assert.equal(list.length, columns(() => true));
   assert.ok(list.every((g) => /^GRANT SELECT \(`\w+`\) ON `pay_central`\.`\w+` TO 'reader'@'localhost';$/.test(g.sql)));
   assert.ok(!list.some((g) => /password|token|reset/i.test(g.sql)));
-  for (const wrong of [{ database: 'a`b' }, { user: "x'y" }, { host: "h' " }, { database: '' }]) assert.throws(() => grants({ database: 'pay', user: 'reader', host: 'localhost', ...wrong }));
+  // each class database gets the tables of a class and none of the central ones; the same name twice is one database
+  const all = grants({ database: 'pay_central', classes: ['pay_3', 'pay_4', 'pay_central'], user: 'reader', host: 'localhost' });
+  assert.equal(all.length, list.length + 2 * columns((t) => t.of));
+  assert.ok(!all.some((g) => g.database !== 'pay_central' && ['hr_employees', 'sync_publications', 'py_payrollclass'].includes(g.table)));
+  assert.ok(all.some((g) => g.sql === "GRANT SELECT (`bpm`) ON `pay_3`.`py_ipis_payhistory` TO 'reader'@'localhost';"));
+  for (const wrong of [{ classes: ['a`b'] }, { database: 'a`b' }, { user: "x'y" }, { host: "h' " }, { database: '' }]) assert.throws(() => grants({ database: 'pay', user: 'reader', host: 'localhost', ...wrong }));
 });

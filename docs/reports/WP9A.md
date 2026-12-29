@@ -1,8 +1,8 @@
 # WP9A: the school's records
 
 Branch `school-records`, from `main` of 29/12/2026. No pull request. Migrations `20261228_090000` and `20261228_090100`, seeds `007_school.sql`
-(the 17 schools) and `008_demo_school.sql` (demo grants). **Nothing here posts, charges or shows a balance.** The first commit of `origin/answers`
-(the Excel form, `fbda3f6`) is merged in; nothing else of that branch is.
+(the 17 schools) and `008_demo_school.sql` (demo grants). **Nothing here posts, charges or shows a balance.** `main` with the owner's answers
+(`a2d43ff`) is merged in.
 
 ## What was done against the brief
 
@@ -35,33 +35,38 @@ the lists of modules, roles and reports that earlier walk-throughs expect, and p
 | Joining two member records | Refused when the same child is on both: one of the students is put right first |
 | School Summary | Strength, Students in the Scheme, Day and Boarding, and Left in Excel. The strengths are added up only when every school of the level has one |
 | Own children | The School's people may enter their own child. The approver's own-child rule belongs to charges and claims |
+| Heading of the printouts | The scheme's name stands where a fund's would, until WP9 says whose fund the school is |
 | Size | 8,000 students in one printout, 60,000 in one workbook |
 
 **Unknown and left empty:** the addresses and strengths of the 17 schools. Correcting one of those schools asks for its address.
 
 ## Checks run
 
-On this machine (4 cores, MySQL 8.0.46), on the final code:
+On this machine (4 cores, MySQL 8.0.46), on the final code, after the merge of `main` (`a2d43ff`, with WP4B):
 
-    npm test                 tests 96, pass 96, fail 0
-    npm run test:db          tests 197, pass 194, fail 0, skipped 3   (the backup tests: no MariaDB client here)
+    npm test                 tests 101, pass 101, fail 0
+    npm run test:db          tests 204, pass 201, fail 0, skipped 3   (the backup tests: no MariaDB client here)
     npm run check            no problems
     npm run guide:check      11 chapters, 47 sections, 115 tasks, 73 pictures, none to take again
 
-    school         59 passed, 0 failed    five times, with the database tests, the speed test and access running beside it:
-                                          38.1, 31.9, 27.4, 25.3 and 24.6 s
-    access        222 passed, 0 failed    92.7 s
-    demo           56 passed, 0 failed    32 s
-    installable    PASSED                 29 s
-    ledger         90 passed, 0 failed    28.8 s
-    members        83 passed, 0 failed    33.3 s
-    names         215 passed, 0 failed   137.7 s
-    payroll        58 passed, 0 failed    25.4 s
-    profile       179 passed, 0 failed    46.1 s
-    security      259 passed, 0 failed   131.2 s
-    statements     87 passed, 0 failed    16.3 s
-    static-tables 862 passed, 0 failed    67.8 s
-    system-admin  326 passed, 0 failed    62.5 s
+The walk-throughs, four side by side, each on its own database and port:
+
+    school         59 passed, 0 failed    28.7 s
+    access        222 passed, 0 failed    92.5 s
+    demo           56 passed, 0 failed    53 s
+    installable    PASSED                 36 s
+    ledger         92 passed, 0 failed    42.5 s
+    members        85 passed, 0 failed    46.1 s
+    names         215 passed, 0 failed   163.2 s
+    payroll        59 passed, 0 failed    38.7 s
+    profile       179 passed, 0 failed    46.5 s
+    security      259 passed, 0 failed   183.1 s
+    statements     87 passed, 0 failed    22.1 s
+    static-tables 863 passed, 0 failed    70.2 s
+    system-admin  326 passed, 0 failed    82.9 s
+
+Before the merge of `main`, `school` also ran five times with the database tests, the speed test and `access` beside it: 59 passed each time,
+in 38.1, 31.9, 27.4, 25.3 and 24.6 s.
 
 After these runs only documents changed.
 
@@ -70,7 +75,7 @@ After these runs only documents changed.
 | Rules by hand | `tests/unit/school-rules.test.js`, `tests/db/school.test.js` |
 | Two people at once on one registration number; a member's child linked twice; every kind of fault in a file | `tests/db/school.test.js` |
 | Every route refused without its privilege; approval confirmed | `tests/db/guards.test.js` |
-| 5,000 students, pages under a second | `npm run test:speed:school`: beside 30,000 members, with the walk-throughs running, the slowest page took 89 ms; 5,000 rows checked in 0.4 s and saved in 0.6 s; the whole roll 7.5 s on paper, 0.6 s in Excel |
+| 5,000 students, pages under a second | `npm run test:speed:school`: beside 30,000 members, with the walk-throughs running, the slowest page took 55 ms; 5,000 rows checked in 0.3 s and saved in 0.5 s; the whole roll 6.7 s on paper, 0.5 s in Excel |
 
 **Failures met and traced.** On the first run of the earlier walk-throughs `access`, `names`, `statements`, `system-admin` and `demo` failed only where they
 list the modules, tabs, roles or reports: the School is new there, and each list now names it exactly. `profile` failed because it was run beside

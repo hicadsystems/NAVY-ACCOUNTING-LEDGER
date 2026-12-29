@@ -140,6 +140,20 @@ await ledger.transaction(async (tx) => {
   key. What was due is worked out from the amounts by rank; who is due is the fund's own rule (`funds.contributions_due`), and it and the
   unconfirmed rules are together in `contributions.rules.js`.
 
+## Payroll months
+
+- **A month is one class, one source (Navy or IPPIS) and one payroll month**, taken in once payroll has published it. Its lines are kept
+  here as they were read (`payroll_lines`) and never edited: a wrong line is put right in payroll and the month taken in again.
+- **The unconfirmed rules are together in `payroll.choices.js`.** An answer from the Navy changes that file and nothing beside it.
+- **Every line has a state and is counted.** One that cannot be posted is held out with its reason in words. None is guessed at,
+  rounded or dropped.
+- **A pay code means nothing until two people have said so**, from a month on, for each source. A change never touches a posted month.
+- **Posting is one document for each fund**, bank debited and members credited, with the source key
+  `payroll:<fund>:<source>:<class>:<month>`. Every fund of a month is posted in one transaction, or none.
+- **A posted month is put right only by reversing it whole**, never from the Documents page. Lines matched late go as a supplement.
+- **Loans join in `payroll.loans.js`** and nowhere else. Until then their lines are listed as waiting.
+- **Reading payroll is never inside a ledger transaction**, and what payroll does not have or does not allow is said, never read as nothing.
+
 ## Backend layering
 
 | File | Does | Never does |
@@ -314,7 +328,7 @@ seed. A table holding money or a rate is a module's own screen, not a Static Tab
 ## Checks
 
 - `npm test`: unit tests (Node's runner, `tests/unit/`). `npm run test:db`: the engine and its routes against a real
-  MySQL, in databases of their own. `npm run test:speed`: the books with 200,000 lines; `test:speed:members`: 30,000 members; `test:speed:statements`: the statements over both. Every money rule has a test.
+  MySQL, in databases of their own. `npm run test:speed`: the books with 200,000 lines; `test:speed:members`: 30,000 members; `test:speed:statements`: the statements over both; `test:speed:payroll`: a payroll month of 30,000 members and 200,000 lines. Every money rule has a test.
 - `npm run ledger:check`: every balance worked out again from the journal; also every night.
 - `npm run check` (`scripts/check.js`) fails on a stored procedure, function, trigger or view; a generated column; `parseFloat`,
   `Number(` or `toFixed` in money code, or `decimalNumbers: true`; a hex or literal white colour in `public/`; an inline

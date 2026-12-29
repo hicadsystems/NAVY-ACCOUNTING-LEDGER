@@ -1,7 +1,7 @@
 {
   "school-admin-amount-list": {
     "spec": "fa239c35123ee77c",
-    "source": "029320d6965be4cb",
+    "source": "c81b806b15dba635",
     "devices": [
       "desktop",
       "phone"
@@ -9,7 +9,7 @@
   },
   "school-admin-fee-list": {
     "spec": "89a0be9ca9611f74",
-    "source": "029320d6965be4cb",
+    "source": "c81b806b15dba635",
     "devices": [
       "desktop",
       "phone"
@@ -17,7 +17,7 @@
   },
   "school-admin-schools": {
     "spec": "80129f911f3d300f",
-    "source": "029320d6965be4cb",
+    "source": "c81b806b15dba635",
     "devices": [
       "desktop",
       "phone"
@@ -25,7 +25,7 @@
   },
   "school-link-window": {
     "spec": "c987ddfef3f7e54c",
-    "source": "24e015c8f4d43286",
+    "source": "358e89032750cb3f",
     "devices": [
       "desktop",
       "phone"
@@ -33,7 +33,7 @@
   },
   "school-overview-page": {
     "spec": "e83b5e5c6a5e2194",
-    "source": "5cf6e0877841e977",
+    "source": "36701839fa06d8fa",
     "devices": [
       "desktop",
       "phone"
@@ -41,7 +41,7 @@
   },
   "school-reports-roll": {
     "spec": "08ba7d8c21d558e2",
-    "source": "086f0794ef2190ba",
+    "source": "6542666c78cd4698",
     "devices": [
       "desktop",
       "phone"
@@ -49,7 +49,7 @@
   },
   "school-student-form": {
     "spec": "2bce0dad94358162",
-    "source": "24e015c8f4d43286",
+    "source": "358e89032750cb3f",
     "devices": [
       "desktop",
       "phone"
@@ -57,7 +57,7 @@
   },
   "school-student-page": {
     "spec": "d751dc1a470edf1c",
-    "source": "24e015c8f4d43286",
+    "source": "358e89032750cb3f",
     "devices": [
       "desktop",
       "phone"
@@ -65,7 +65,7 @@
   },
   "school-students-list": {
     "spec": "d2d846c2fd36040b",
-    "source": "24e015c8f4d43286",
+    "source": "358e89032750cb3f",
     "devices": [
       "desktop",
       "phone"
@@ -73,7 +73,7 @@
   },
   "school-upload-window": {
     "spec": "d31bd8b8afc99808",
-    "source": "24e015c8f4d43286",
+    "source": "358e89032750cb3f",
     "devices": [
       "desktop",
       "phone"

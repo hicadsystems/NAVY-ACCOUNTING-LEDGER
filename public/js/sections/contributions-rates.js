@@ -45,7 +45,8 @@ export async function mountRates(outlet, { info, intent = null }) {
   if (r && intent && intent.open && can(SCREEN, 'add') && !r.waiting) form();
 
   async function load() {
-    try { r = (await api.get('/api/contributions/rates')).data; } catch (err) { if (err.code === 'NO_CONTRIBUTIONS') { noContributions(outlet, info.title); return; } throw err; }
+    r = (await api.get('/api/contributions/rates')).data;
+    if (!r) { noContributions(outlet, info.title); return; }
     const now = r.inForce;
     const print = (s, variant = 'blue') => button({ label: 'Print', icon: 'printer', variant, onClick: () => openPdfPreview({ url: `/api/contributions/rates/${s.id}/print`, title: `Pay Per-Rank from ${s.fromLabel}`, filename: `NAVY-LEDGER_${fund.code}_pay-per-rank_${s.from}.pdf` }) });
     outlet.replaceChildren(

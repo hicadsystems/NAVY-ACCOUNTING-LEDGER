@@ -14,7 +14,7 @@
  * every table grant, one table's grants); it removes them again when it ends.
  * Exits non-zero when a check fails or the run takes over 5 minutes. Browser errors fail the run.
  *
- * For every one of the four tables, as the Administrator, at 1440 and 390 px in light and dark:
+ * For every one of the five tables, as the Administrator, at 1440 and 390 px in light and dark:
  * list, search, add, edit, make inactive, delete a row in use (refused, with where it is used)
  * and delete an unused one, all through the dialogs; each dialog marks its optional fields
  * "(Optional)". Then the Local Government rules, a record that holds an inactive value, the
@@ -39,13 +39,14 @@ const PARTIAL = { username: 'wt.part', password: 'Partial@123' };
 const DESKTOP = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };
 
-// the four tables: slug, the Add button's item, the table, the /api/lookups key, and a row another
+// the five tables: slug, the Add button's item, the table, the /api/lookups key, and a row another
 // record refers to (column on `holder`), to try the in-use refusal
 const TABLES = [
   { slug: 'rank', item: 'Rank', tab: 'Rank', table: 'ref_rank', lookup: 'ranks' },
   { slug: 'states', item: 'State', tab: 'States', table: 'ref_state', lookup: 'states', holder: ['ref_local_government', 'state_id'] },
   { slug: 'local-government', item: 'Local Government', tab: 'Local Government', table: 'ref_local_government', lookup: 'localGovernments' },
   { slug: 'relationship', item: 'Relationship', tab: 'Relationship', table: 'ref_relationship', lookup: 'relationships' },
+  { slug: 'bank', item: 'Bank', tab: 'Bank', table: 'ref_bank', lookup: 'banks' },
 ];
 // the old system says Create Relationship
 const addName = (t) => `${t.slug === 'relationship' ? 'Create' : 'Add'} ${t.item}`;
@@ -493,7 +494,7 @@ async function cycleLane(browser, db, viewport, theme, tag) {
   await signIn(ctx.page, ADMIN);
   await goTable(ctx.page, 'rank');
   const tabs = await ctx.page.locator('#module-tabs a').filter({ visible: true }).count();
-  check(tabs === 4, `${label0}: the Static Tables module shows its 4 tabs`, `${tabs}`);
+  check(tabs === 5, `${label0}: the Static Tables module shows its 5 tabs`, `${tabs}`);
   check(await ctx.page.evaluate(() => document.documentElement.getAttribute('data-theme') || 'light') === theme, `${label0}: the page is drawn ${theme}`);
   for (const t of TABLES) await tableCycle(ctx, t, tag, await inUseRow(db, t), `${t.slug} (${label0})`);
   check(ctx.errors.length === 0, `${label0}: no browser errors`, ctx.errors.join(' | '));
@@ -657,7 +658,7 @@ async function keeperRun(browser) {
   const { page } = ctx;
   await signIn(page, KEEPER);
   await goTable(page, 'rank');
-  check(await page.locator('#module-tabs a').filter({ visible: true }).count() === 4, 'all 4 tabs show');
+  check(await page.locator('#module-tabs a').filter({ visible: true }).count() === 5, 'all 5 tabs show');
   check(await page.getByRole('button', { name: 'Add Rank' }).first().isVisible(), 'Add shows');
   check(await page.getByRole('button', { name: /^Edit / }).count() > 0, 'Edit shows');
   const rail = await page.locator('#rail nav a').allInnerTexts();
@@ -730,6 +731,7 @@ const SPEC = {
   states: { fields: { name: [150, true], code: [5, true] } },
   'local-government': { fields: { name: [150, true], state_id: [null, true], code: [10, false] } },
   relationship: { fields: { name: [150, true], code: [5, false] } },
+  bank: { fields: { name: [150, true], code: [20, false], branch: [100, false] } },
 };
 
 async function specification(browser) {
@@ -783,9 +785,9 @@ async function specification(browser) {
   check(lookups.localGovernments.length >= 80 && lookups.localGovernments.every((x) => lookups.states.some((z) => z.id === x.stateId)), 'seed: every local government sits under a state', `${lookups.localGovernments.length}`);
   check(seeded(lookups.relationships).length > 5, 'seed: the relationships', `${lookups.relationships.length}`);
   const catalogue = JSON.stringify((await api(page, 'GET', '/api/access/privileges')).body || {});
-  check(TABLES.every((t) => catalogue.includes(`"tables.${t.slug}"`)), 'privileges: the four tables are in Manage Roles');
+  check(TABLES.every((t) => catalogue.includes(`"tables.${t.slug}"`)), 'privileges: the five tables are in Manage Roles');
   const accountant = ((await api(page, 'GET', '/api/access/roles?q=Accountant')).body.data || []).find((r) => r.name === 'Accountant');
-  check(accountant && TABLES.every((t) => (accountant.privileges[`tables.${t.slug}`] || []).length === 4), 'privileges: the Accountant role holds every action on the four tables', JSON.stringify(accountant && accountant.privileges));
+  check(accountant && TABLES.every((t) => (accountant.privileges[`tables.${t.slug}`] || []).length === 4), 'privileges: the Accountant role holds every action on the five tables', JSON.stringify(accountant && accountant.privileges));
 
   for (const [slug, id] of made.reverse()) await api(page, 'DELETE', `/api/tables/${slug}/${id}`);
   check(ctx.errors.length === 0, 'specification: no browser errors', ctx.errors.join(' | '));

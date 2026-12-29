@@ -31,17 +31,12 @@ export function noContributions(outlet, title) {
   outlet.replaceChildren(pageHeader({ title }), h('div', { className: CARD }, emptyState({ icon: 'database', title: `${getFund().name} Takes No Contributions`, text: 'Choose a fund that takes contributions in the top bar.' })));
 }
 
-/** The page's first answer, or null when the fund takes none. */
-async function readFirst(url) {
-  try { return await api.get(url); } catch (err) { if (err.code === 'NO_CONTRIBUTIONS') return null; throw err; }
-}
-
 const mount = (kind) => async (outlet, { info, query = {} }) => {
   const all = kind === 'monthly';
   const base = all ? '/api/contributions' : '/api/contributions/discrepancies';
   const fund = getFund();
-  let first = await readFirst(`${base}?${encode({ month: query.month })}`);
-  if (!first) { noContributions(outlet, info.title); return; }
+  let first = await api.get(`${base}?${encode({ month: query.month })}`);
+  if (first.meta.takesNone) { noContributions(outlet, info.title); return; }
   let { month } = first.meta;
   let status = '';
 

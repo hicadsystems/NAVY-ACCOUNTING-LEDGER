@@ -133,7 +133,7 @@ async function adminDesktop(browser, theme) {
   await page.waitForSelector('text=Open Balance Is Not Loaded');
   check(page.url().endsWith('#dashboard'), 'lands on the dashboard');
   const railItems = await page.locator('#rail nav a').count();
-  check(railItems === 5, 'the rail shows all 5 modules', `${railItems}`);
+  check(railItems === 7, 'the rail shows all 7 modules', `${railItems}`);
   check(await page.evaluate(() => document.documentElement.getAttribute('data-theme') || 'light') === theme, `the page is drawn ${theme}`);
   await shot(page, `admin-dashboard-${theme}`);
 
@@ -142,7 +142,7 @@ async function adminDesktop(browser, theme) {
   check(await page.getByRole('button', { name: 'Add Rank' }).first().isVisible(), 'Add Rank shows on the list');
   check(await page.getByRole('button', { name: 'Print List' }).first().isVisible(), 'Print List shows on the list');
   const tabs = await page.locator('#module-tabs a').filter({ visible: true }).count();
-  check(tabs === 4, 'all four Static Table tabs show', `${tabs}`);
+  check(tabs === 5, 'all five Static Table tabs show', `${tabs}`);
 
   await page.goto(`${BASE}/app.html#admin/users`);
   await page.waitForSelector('#app-main table tbody tr');
@@ -334,7 +334,7 @@ async function adminPhone(browser, theme) {
   await signIn(page, BASE, ADMIN);
   await page.waitForSelector('text=Open Balance Is Not Loaded');
   const bar = (await page.locator('#bottom-bar > *').allInnerTexts()).map((t) => t.trim()).join(',');
-  check(bar === 'Home,Documents,Tables,More', 'the bottom bar shows Home, the modules it holds and More', bar);
+  check(bar === 'Home,Documents,Personnel,Tables,More', 'the bottom bar shows Home, the modules it holds and More', bar);
   await shot(page, `admin-dashboard-phone-${theme}`);
   await page.goto(`${BASE}/app.html#tables/states`);
   await page.locator('#app-main').getByText('Abia', { exact: true }).filter({ visible: true }).first().waitFor();
@@ -351,7 +351,7 @@ async function adminPhone(browser, theme) {
   await page.click('#bottom-bar button');
   await page.waitForSelector('#overlay-root [role="dialog"]');
   const tiles = await page.locator('#overlay-root [role="dialog"] a').count();
-  check(tiles === 5, 'More lists every module', `${tiles}`);
+  check(tiles === 7, 'More lists every module', `${tiles}`);
   await page.keyboard.press('Escape');
   await page.click('#phone-header button[aria-label="Account"]');
   await Promise.all([page.waitForURL(/index\.html/), page.getByRole('menuitem', { name: 'Sign Out' }).click()]);
@@ -408,20 +408,20 @@ async function limitedRole(browser, viewport, theme) {
   check(page.url().endsWith('#dashboard'), 'lands on the dashboard');
   if (phone) {
     const bottom = await page.locator('#bottom-bar > *').allInnerTexts();
-    check(bottom.map((t) => t.trim()).join(',') === 'Home,Tables,More', 'the bottom bar shows Home, Tables and More only', bottom.join(','));
+    check(bottom.map((t) => t.trim()).join(',') === 'Home,Personnel,Tables,More', 'the bottom bar shows Home, Personnel, Tables and More only', bottom.join(','));
     await page.click('#bottom-bar button');
     await page.waitForSelector('#overlay-root [role="dialog"]');
     const tiles = await page.locator('#overlay-root [role="dialog"] a').allInnerTexts();
-    check(tiles.length === 2 && !tiles.some((t) => /Admin/.test(t)), 'More lists no System Administration', tiles.join(','));
+    check(tiles.length === 3 && !tiles.some((t) => /Admin/.test(t)), 'More lists no System Administration', tiles.join(','));
     await page.keyboard.press('Escape');
   } else {
     const rail = await page.locator('#rail nav a').allInnerTexts();
-    check(rail.length === 2 && !rail.some((t) => /Admin/.test(t)), 'the rail shows no System Administration', rail.join(','));
+    check(rail.length === 3 && !rail.some((t) => /Admin/.test(t)), 'the rail shows no System Administration', rail.join(','));
   }
 
   await page.goto(`${BASE}/app.html#tables/rank`);
   await page.locator('#app-main').getByText('Sub-Lieutenant').filter({ visible: true }).first().waitFor();
-  check(await page.locator('#module-tabs a').filter({ visible: true }).count() === 4, 'the four static table tabs show');
+  check(await page.locator('#module-tabs a').filter({ visible: true }).count() === 5, 'the five static table tabs show');
   check(!(await page.getByRole('button', { name: 'Add Rank' }).count()), 'no Add Rank without the grant');
   if (!phone) {
     await page.getByRole('button', { name: 'View Sub-Lieutenant' }).click();

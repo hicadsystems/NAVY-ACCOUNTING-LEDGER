@@ -174,3 +174,15 @@ test('the printouts: only for whoever may see the page, only of the fund in view
   const none = await app.person({ username: 'noprint', fund: w.funds.a, may: ['dashboard.home:view'] });
   for (const url of urls) assert.equal((await none.get(url)).status, 403, url);
 });
+
+test('a fund that takes no contributions: its pages say so without an error, and nothing is entered or printed', async () => {
+  const id = (await db.query("INSERT INTO funds (code, name, started_on, bank_account_id, trustee_account_id, income_account_id, interest_account_id, surplus_account_id) SELECT 'NON', 'None Fund', started_on, bank_account_id, trustee_account_id, income_account_id, interest_account_id, surplus_account_id FROM funds WHERE id = ?", [w.funds.a])).insertId;
+  await db.query("INSERT INTO fund_periods (fund_id, open_fund_id, period, status) VALUES (?, ?, '202612', 'open')", [id, id]);
+  const there = await ada.as(id);
+  for (const url of ['/api/contributions', '/api/contributions/discrepancies', '/api/contributions/rates']) {
+    const r = await there.get(url);
+    assert.deepEqual([r.status, r.body], [200, { data: null, meta: { takesNone: true } }], url);
+  }
+  no(await there.get('/api/contributions/print'), 409, 'NO_CONTRIBUTIONS');
+  no(await there.post('/api/contributions/rates', { from: '202612', amounts: both('1', '1') }), 409, 'NO_CONTRIBUTIONS');
+});

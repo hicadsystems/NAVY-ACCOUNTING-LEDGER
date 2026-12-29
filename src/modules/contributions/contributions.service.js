@@ -20,8 +20,9 @@ const STATES = ['matched', 'short', 'over', 'missing', 'not-taken'];
 const OWN_TEXT = 'You entered these amounts, so another person must approve them.';
 
 /** The session's fund, when it takes contributions. */
+const takesAny = async (fund) => (await repo.funds()).some((f) => f.id === fund.id);
 async function contributing(fund) {
-  if (!(await repo.funds()).some((f) => f.id === fund.id)) throw conflict(`${fund.name} takes no contributions. Choose another fund in the top bar.`, 'NO_CONTRIBUTIONS');
+  if (!(await takesAny(fund))) throw conflict(`${fund.name} takes no contributions. Choose another fund in the top bar.`, 'NO_CONTRIBUTIONS');
 }
 
 // ---- the amounts by rank ----
@@ -62,11 +63,11 @@ async function enterRates(fund, body, actor) {
   const rows = ranks.map((r) => {
     let kobo = 0n;
     try { kobo = money.parse(sent.get(r.id)); } catch (_) { kobo = 0n; }
-    if (kobo <= 0n) errors[`amounts.${r.id}`] = 'An amount above zero.';
+    if (kobo <= 0n) errors[`amounts.${r.id}`] = 'Give an amount above zero, like 1,500.00.';
     return { rankId: r.id, amount: money.toDecimal(kobo), code: r.code };
   });
   if (!ranks.length) throw validationError('The Rank table is empty.');
-  if (Object.keys(errors).length) throw validationError('Every rank needs an amount above zero.', errors);
+  if (Object.keys(errors).length) throw validationError('Every rank needs an amount above zero, with two decimals at most.', errors);
   try {
     return await ledger.transaction(async (tx) => {
       const sets = await repo.sets(fund.id, tx.connection);
@@ -194,4 +195,4 @@ async function ofMember(m) {
   return out;
 }
 
-module.exports = { rates, enterRates, approveRates, rejectRates, monthly, discrepancies, ofMember, STATES };
+module.exports = { takesAny, rates, enterRates, approveRates, rejectRates, monthly, discrepancies, ofMember, STATES };

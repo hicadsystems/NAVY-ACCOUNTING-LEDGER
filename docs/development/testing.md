@@ -45,7 +45,7 @@ database user must be allowed to create databases. The figures are worked out by
 - `payroll-read.test.js`: a month read from made-up class databases with the granted login: published, withdrawn, being applied,
   republished during the read, a table or column missing, payroll slow or away.
 - `payroll.test.js`: pay codes, matching, posting, supplements, changes and reversals, with figures by hand; two approvals at
-  once; the approving process killed half way.
+  once; the connection cut half way through an approval.
 - `members-guard.test.js`: every route of the app that is not a GET is called, and none changes a member.
 - `guards.test.js`: every route refuses without the privilege, for the wrong fund and for a locked session.
 

@@ -90,15 +90,15 @@ const samePublication = (a, b) => isPublished(a) && isPublished(b) && a.packageI
 const beginsWith = (code, letters) => `UPPER(TRIM(COALESCE(${code}, ''))) LIKE '${letters}%'`;
 
 /**
- * Where the lines are: { from, sql, params } with sql a SELECT of number, code, amount (with four decimals, wherever it is
- * read) and unpaid (1 or 0), the net pay lines among them. Throws NotReady.
+ * Where the lines are: { from, sql, params } with sql a SELECT of number, code, amount (as payroll writes it) and
+ * unpaid (1 or 0), the net pay lines among them. Throws NotReady.
  */
 async function linesOf(select, c, source, period) {
   const { there } = c;
   const { year } = periods.parse(period);
   // `paid`: a SELECT of the numbers that have net pay in the month, or null when the source does not say
   const of = (at, amount, [where, params], paid = null) => ({
-    sql: `SELECT l.number, l.code, CAST(l.amount AS DECIMAL(19,4)) AS amount, ${paid ? 'p.number IS NULL' : '0'} AS unpaid
+    sql: `SELECT l.number, l.code, l.amount, ${paid ? 'p.number IS NULL' : '0'} AS unpaid
             FROM (SELECT ${col(at, 'number')} AS number, ${col(at, 'code')} AS code, ${amount} AS amount FROM ${tableOf(at)}
                    WHERE ${where} AND ${amount} <> 0 AND NOT ${beginsWith(col(at, 'code'), 'FP')}) l ${paid ? `LEFT JOIN (${paid[0]}) p ON p.number = l.number` : ''}`,
     params: [...params, ...(paid ? paid[1] : [])],
@@ -126,7 +126,7 @@ async function linesOf(select, c, source, period) {
 }
 
 async function markOf(select, { sql, params }) {
-  const [r] = await select(`SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS total, COALESCE(SUM(CRC32(CONCAT_WS('|', number, code, amount, unpaid))), 0) AS mark FROM (${sql}) x WHERE NOT ${beginsWith('code', 'PY')}`, params);
+  const [r] = await select(`SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS total, COALESCE(SUM(CRC32(CONCAT_WS('|', number, code, CAST(amount AS DECIMAL(19,4)), unpaid))), 0) AS mark FROM (${sql}) x WHERE NOT ${beginsWith('code', 'PY')}`, params);
   const total = decimal(r.total);
   return { lines: Number.parseInt(r.n, 10), total, mark: `${r.n}/${total ?? r.total}/${r.mark}` };
 }
@@ -178,7 +178,7 @@ async function take({ classCode, source, period }) {
     const amount = decimal(r.amount);
     const number = String(r.number ?? '').trim();
     if (amount === null || code.length > 40 || number.length > 50) throw new NotReady('A line of this month has an amount, a pay code or a number that cannot be read.');
-    lines.push({ number, code, amount, unpaid: Number(r.unpaid) === 1 });
+    lines.push({ number, code, amount, unpaid: String(r.unpaid) === '1' });
   }
   if (!lines.length) throw new NotReady('Payroll has published this month, and it has no line for this class.');
   return { from: read.from, publication: read.publication, mark: read.mark, lines, net: read.own.net, staff: read.own.staff, people: read.people };

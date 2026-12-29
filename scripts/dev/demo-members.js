@@ -150,7 +150,7 @@ async function december(who, funds, payroll) {
 
   // payroll changes class 5 after it was posted: one member gives 1,000.00 more
   await conn.query(`UPDATE \`${months.classDatabase(database, '5')}\`.py_masterpayded SET amtthismth = amtthismth + 1000 WHERE his_type = 'PR401' ORDER BY his_empno LIMIT 1`);
-  await months.publish(conn, database, { classCode: '5', period: MONTH, packageId: `PKG-${MONTH}-5-2`, runId: 2, staff: of('5').length, net: `${of('5').length * 45000}.00`, publishedAt: '2026-12-23 09:00:00' });
+  await months.publish(conn, database, { classCode: '5', period: MONTH, packageId: 20261252, runId: 2, staff: of('5').length, net: `${of('5').length * 45000}.00`, publishedAt: '2026-12-23 09:00:00' });
   await changes.compareAll(who.accountant);
   return taken;
 }

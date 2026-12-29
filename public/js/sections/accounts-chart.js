@@ -109,13 +109,15 @@ export async function mountChart(outlet, { info, intent = null }) {
 
   outlet.replaceChildren(pageHeader({ title: info.title, subtitle: `One chart for every fund; balances are ${fund.name}'s`, actions: [print, actions] }), tabs.el, body);
   draw();
+
+  const read = async (url) => {
+    try { return (await api.get(url)).data; } catch (err) { toast(err.message || 'Could not open it.', 'error'); return null; }
+  };
+
   // Search Screens: Create Chart of Account, Create Main Account and Create Balance Sheet open their form
   if (intent && intent.open && ADD[tab] && may('add')) ADD[tab][1]();
 
   const eachFund = (rows) => rows.map((r) => [r.fund, sided(r.balance)]);
-  const read = async (url) => {
-    try { return (await api.get(url)).data; } catch (err) { toast(err.message || 'Could not open it.', 'error'); return null; }
-  };
 
   async function openAccount(id) {
     const a = await read(`${base}/accounts/${id}`);

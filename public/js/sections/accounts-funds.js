@@ -53,12 +53,12 @@ export async function mountFunds(outlet, { info, intent = null }) {
       can(SCREEN, 'add') ? button({ label: 'Create Fund Type', icon: 'plus', variant: 'primary', onClick: () => fundForm() }) : null,
     ].filter(Boolean),
   }), tb.el, lv.el);
-  // Search Screens: Create Fund Type opens the form
-  if (intent && intent.open && can(SCREEN, 'add')) fundForm();
-
   const read = async (url) => {
     try { return (await api.get(url)).data; } catch (err) { toast(err.message || 'Could not open it.', 'error'); return null; }
   };
+
+  // Search Screens: Create Fund Type opens the form
+  if (intent && intent.open && can(SCREEN, 'add')) fundForm();
 
   async function openFund(id) {
     const f = await read(`${base}/${id}`);

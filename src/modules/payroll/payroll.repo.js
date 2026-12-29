@@ -1,0 +1,284 @@
+'use strict';
+
+/* The SQL of the payroll months: what payroll has, what was taken in, its lines, what it posted and what changed since. */
+const db = require('../../db');
+const { escapeLike } = require('../../shared/request');
+const { keyOf, words } = require('../../shared/service-number');
+const { personColumns, personJoin } = require('../../shared/person');
+
+const CHUNK = 5000;
+const q = (sql, params, conn) => db.query(sql, params, conn);
+
+// ---- what payroll has ----
+
+async function saveSeen(period, rows, conn) {
+  if (!rows.length) return;
+  await q(
+    `INSERT INTO payroll_seen (source, class_code, period, state, reason, published_at, line_count, line_total, seen_at) VALUES ? AS n
+     ON DUPLICATE KEY UPDATE state = n.state, reason = n.reason, published_at = n.published_at, line_count = n.line_count, line_total = n.line_total, seen_at = n.seen_at`,
+    [rows.map((r) => [r.source, r.classCode, period, r.state, r.reason.slice(0, 255), r.publication ? r.publication.publishedAt : null, r.lines, r.total, new Date()])], conn
+  );
+}
+
+/** Classes payroll has that the ledger has not met. The refresh of the members keeps their names. */
+async function addClasses(classes, conn) {
+  if (classes.length) await q('INSERT IGNORE INTO payroll_classes (code, name) VALUES ?', [classes.map((c) => [c.code.slice(0, 20), (c.name || c.code).slice(0, 100)])], conn);
+}
+
+/** Codes with payroll's description; one met only in lines has none, and never empties one that is known. */
+async function saveCodes(codes, conn) {
+  if (!codes.length) return;
+  await q("INSERT INTO payroll_codes (code, description) VALUES ? AS n ON DUPLICATE KEY UPDATE description = IF(n.description = '', payroll_codes.description, n.description)", [codes.map((c) => [c.code.slice(0, 40), (c.name || '').slice(0, 150)])], conn);
+}
+
+const codeIds = async (codes, conn) => new Map((await q('SELECT id, code FROM payroll_codes WHERE code IN (?)', [codes], conn)).map((c) => [c.code, c.id]));
+const seen = (period) => q('SELECT * FROM payroll_seen WHERE period = ?', [period]);
+const seenPeriods = async () => (await q("SELECT DISTINCT period FROM payroll_seen WHERE state <> 'not-published' UNION SELECT DISTINCT period FROM payroll_months")).map((r) => r.period);
+const classes = (conn = null) => q('SELECT code, name FROM payroll_classes ORDER BY LENGTH(code), code', [], conn);
+const className = async (code, conn = null) => ((await q('SELECT name FROM payroll_classes WHERE code = ?', [code], conn))[0] || {}).name || code;
+
+// ---- months ----
+
+const PEOPLE = [['t', 'taken'], ['s', 'sent'], ['a', 'approved'], ['r', 'rejected'], ['v', 'reversal'], ['f', 'refused'], ['w', 'reversed']];
+const COLUMN = { taken: 'taken_by', sent: 'sent_by', approved: 'approved_by', rejected: 'rejected_by', reversal: 'reversal_by', refused: 'reversal_refused_by', reversed: 'reversed_by' };
+const MONTH = `SELECT m.*, m.outside_total - m.line_total AS gap, k.name AS class_name, ${PEOPLE.map(([al, as]) => personColumns(al, `${as}_user`)).join(', ')}
+  FROM payroll_months m JOIN payroll_classes k ON k.code = m.class_code ${PEOPLE.map(([al, as]) => personJoin(al, `m.${COLUMN[as]}`)).join(' ')}`;
+
+const months = (period) => q('SELECT * FROM payroll_months WHERE period = ? AND live = 1', [period]);
+const month = async (id, conn = null) => (await q(`${MONTH} WHERE m.id = ?`, [id], conn))[0] || null;
+const lock = async (id, conn) => (await q('SELECT m.*, k.name AS class_name FROM payroll_months m JOIN payroll_classes k ON k.code = m.class_code WHERE m.id = ? FOR UPDATE OF m', [id], conn))[0] || null;
+const live = async ({ source, classCode, period }, conn = null) => (await q('SELECT id, status FROM payroll_months WHERE period = ? AND class_code = ? AND source = ? AND live = 1', [period, classCode, source], conn))[0] || null;
+/** Every month that stands (or one), for comparing with payroll; the newest first. */
+const standingMonths = (id = null) => q(`SELECT * FROM payroll_months WHERE live = 1 ${id ? 'AND id = ?' : ''} ORDER BY period DESC, id`, id ? [id] : []);
+
+async function insertMonth(m, conn) {
+  return (await q(
+    `INSERT INTO payroll_months (source, class_code, period, read_from, package_id, run_id, published_at, mark, line_count, line_total, net_total, staff_count, published_net, published_staff, taken_by, created_by)
+     VALUES (?)`,
+    [[m.source, m.classCode, m.period, m.from, m.publication.packageId, m.publication.runId, m.publication.publishedAt, m.mark, m.lineCount, m.lineTotal, m.net, m.staff, m.publication.net, m.publication.staff, m.by, m.by]], conn
+  )).insertId;
+}
+
+/** rows: [[number, key, name or null, code id, amount]] */
+async function insertLines(monthId, rows, conn) {
+  for (let i = 0; i < rows.length; i += CHUNK) {
+    await q('INSERT INTO payroll_lines (month_id, payroll_number, number_key, payroll_name, code_id, amount) VALUES ?', [rows.slice(i, i + CHUNK).map((r) => [monthId, ...r])], conn);
+  }
+  await q('INSERT INTO payroll_month_codes (month_id, code_id, line_count, amount) SELECT month_id, code_id, COUNT(*), SUM(amount) FROM payroll_lines WHERE month_id = ? GROUP BY month_id, code_id', [monthId], conn);
+}
+
+/** Changes a month's own row; its version goes up. */
+async function update(id, set, conn) {
+  const keys = Object.keys(set);
+  await q(`UPDATE payroll_months SET ${keys.map((k) => `${k} = ${set[k] === NOW ? 'NOW()' : '?'}`).join(', ')}${keys.length ? ', ' : ''}version = version + 1 WHERE id = ?`, [...keys.map((k) => set[k]).filter((v) => v !== NOW), id], conn);
+}
+const NOW = Symbol('now');
+
+async function remove(id, conn) {
+  for (const t of ['payroll_differences', 'payroll_month_codes', 'payroll_lines']) await q(`DELETE FROM ${t} WHERE month_id = ?`, [id], conn);
+  await q('DELETE FROM payroll_months WHERE id = ?', [id], conn);
+}
+
+// ---- lines ----
+
+const LINES = `FROM payroll_lines l JOIN payroll_codes c ON c.id = l.code_id LEFT JOIN members m ON m.id = l.member_id`;
+
+function lineFilter(monthId, { states, fundId = null, unposted = false, q: text = '' }) {
+  const where = ['l.month_id = ?', 'l.state IN (?)'];
+  const params = [monthId, states];
+  if (fundId) { where.push('l.fund_id = ?'); params.push(fundId); }
+  if (unposted) where.push('l.posting_id IS NULL');
+  if (text) {
+    const names = words(text);
+    const parts = ['c.code LIKE ?', `(${names.map(() => 'm.full_name LIKE ?').join(' AND ') || 'FALSE'})`, `(${names.map(() => 'l.payroll_name LIKE ?').join(' AND ') || 'FALSE'})`];
+    const like = names.map((w) => `%${escapeLike(w)}%`);
+    params.push(`${escapeLike(text)}%`, ...like, ...like);
+    if (keyOf(text)) { parts.push('l.number_key LIKE ?', 'm.number_key LIKE ?'); params.push(`%${escapeLike(keyOf(text))}%`, `%${escapeLike(keyOf(text))}%`); }
+    where.push(`(${parts.join(' OR ')})`);
+  }
+  return { sql: `WHERE ${where.join(' AND ')}`, params };
+}
+
+async function countLines(monthId, f) {
+  const w = lineFilter(monthId, f);
+  return (await q(`SELECT COUNT(*) AS n ${f.q ? LINES : 'FROM payroll_lines l'} ${w.sql}`, w.params))[0].n;
+}
+
+async function lines(monthId, f, { limit, offset }) {
+  const w = lineFilter(monthId, f);
+  return q(
+    `SELECT x.*, c.code, c.description, m.service_number, m.full_name, f.name AS fund_name, k.goes_to, o.payroll_number AS other_number, oc.name AS other_class, om.id AS other_month
+       FROM (SELECT l.* ${f.q ? LINES : 'FROM payroll_lines l'} ${w.sql} ORDER BY l.state, l.number_key, l.id LIMIT ? OFFSET ?) x
+       JOIN payroll_codes c ON c.id = x.code_id LEFT JOIN members m ON m.id = x.member_id LEFT JOIN funds f ON f.id = x.fund_id LEFT JOIN payroll_code_matches k ON k.id = x.match_id
+       LEFT JOIN payroll_lines o ON o.id = x.repeats_id LEFT JOIN payroll_months om ON om.id = o.month_id LEFT JOIN payroll_classes oc ON oc.code = om.class_code
+      ORDER BY x.state, x.number_key, x.id`,
+    [...w.params, limit, offset]
+  );
+}
+
+/** The sum of each code of a month and where it goes now. `unmatched` alone, or all. */
+async function monthCodes(monthId, { unmatched = false } = {}) {
+  return q(
+    `SELECT c.id, c.code, c.description, t.line_count, t.amount, x.goes_to, f.name AS fund_name
+       FROM payroll_month_codes t JOIN payroll_codes c ON c.id = t.code_id
+       LEFT JOIN (SELECT code_id, MIN(match_id) AS match_id FROM payroll_lines WHERE month_id = ? GROUP BY code_id) l ON l.code_id = t.code_id
+       LEFT JOIN payroll_code_matches x ON x.id = l.match_id LEFT JOIN funds f ON f.id = x.fund_id
+      WHERE t.month_id = ? ${unmatched ? 'AND l.match_id IS NULL' : ''} ORDER BY c.code`,
+    [monthId, monthId]
+  );
+}
+
+// ---- what is to be posted, and what was ----
+
+/** What each fund would be credited: [{ fund_id, members, line_count, amount, ... }], in the order of the funds. */
+async function toPost(monthId, conn = null) {
+  return q(
+    `SELECT x.*, f.code AS fund_code, f.name AS fund_name, f.bank_account_id, p.period AS open FROM (
+        SELECT fund_id, COUNT(DISTINCT member_id) AS members, COUNT(*) AS line_count, CAST(SUM(amount) AS DECIMAL(19,2)) AS amount
+          FROM payroll_lines WHERE month_id = ? AND state = 'matched' AND posting_id IS NULL GROUP BY fund_id) x
+       JOIN funds f ON f.id = x.fund_id LEFT JOIN fund_periods p ON p.open_fund_id = f.id ORDER BY f.id`,
+    [monthId], conn
+  );
+}
+
+/** The credits of a fund, a row for each member and kind: [{ member_id, goes_to, service_number, full_name, amount }]. */
+async function credits(monthId, fundId, { limit = 1000000, offset = 0, postingId = null } = {}, conn = null) {
+  return q(
+    `SELECT x.*, m.service_number, m.full_name FROM (
+        SELECT l.member_id, k.goes_to, CAST(SUM(l.amount) AS DECIMAL(19,2)) AS amount, MIN(l.number_key) AS first_key FROM payroll_lines l JOIN payroll_code_matches k ON k.id = l.match_id
+         WHERE l.month_id = ? AND l.state = 'matched' AND l.fund_id = ? AND ${postingId ? 'l.posting_id = ?' : 'l.posting_id IS NULL'}
+         GROUP BY l.member_id, k.goes_to ORDER BY first_key, l.member_id LIMIT ? OFFSET ?) x JOIN members m ON m.id = x.member_id ORDER BY x.first_key, x.member_id`,
+    [monthId, fundId, ...(postingId ? [postingId] : []), limit, offset], conn
+  );
+}
+
+/** What a fund's lines of a month bring, as contributions' queries take it, and whose they are: { pending, members }. */
+const forContributions = (monthId, fundId) => ({
+  pending: { sql: "SELECT l.member_id, CAST(l.amount AS DECIMAL(19,2)) AS amount FROM payroll_lines l JOIN payroll_code_matches k ON k.id = l.match_id WHERE l.month_id = ? AND l.fund_id = ? AND l.state = 'matched' AND l.posting_id IS NULL AND k.goes_to = 'contribution'", params: [monthId, fundId] },
+  members: { sql: "SELECT l.member_id FROM payroll_lines l WHERE l.month_id = ? AND l.fund_id = ? AND l.state = 'matched'", params: [monthId, fundId] },
+});
+
+/** The funds a month's contributions belong to: [{ id, code, name }]. */
+async function fundsOf(monthId) {
+  return q(
+    `SELECT f.id, f.code, f.name FROM funds f WHERE f.id IN (SELECT l.fund_id FROM payroll_lines l JOIN payroll_code_matches k ON k.id = l.match_id
+       WHERE l.month_id = ? AND l.state = 'matched' AND k.goes_to = 'contribution') ORDER BY f.id`,
+    [monthId]
+  );
+}
+
+/** What each loan code gave, for the loans: [{ member_id, code, amount }]. */
+async function byCode(monthId, fundId, goesTo, conn) {
+  return q(
+    `SELECT l.member_id, c.code, CAST(SUM(l.amount) AS DECIMAL(19,2)) AS amount FROM payroll_lines l JOIN payroll_code_matches k ON k.id = l.match_id JOIN payroll_codes c ON c.id = l.code_id
+      WHERE l.month_id = ? AND l.state = 'matched' AND l.fund_id = ? AND l.posting_id IS NULL AND k.goes_to = ? GROUP BY l.member_id, c.code`,
+    [monthId, fundId, goesTo], conn
+  );
+}
+
+/** Keeps what a fund's document posted: its lines are its own from now on, and stand once for each member and code. */
+async function addPosting({ monthId, supplementId = null, fundId, sourceKey, documentId, members, amount, by }, { source, period }, conn) {
+  const { insertId } = await q('INSERT INTO payroll_postings (month_id, supplement_id, fund_id, source_key, document_id, member_count, amount, created_by) VALUES (?)', [[monthId, supplementId, fundId, sourceKey, documentId, members, amount, by]], conn);
+  await q(
+    `INSERT INTO payroll_posted (source, period, member_id, code_id, posting_id, amount)
+     SELECT ?, ?, member_id, code_id, ?, SUM(amount) FROM payroll_lines WHERE month_id = ? AND fund_id = ? AND state = 'matched' AND posting_id IS NULL GROUP BY member_id, code_id`,
+    [source, period, insertId, monthId, fundId], conn
+  );
+  await q("UPDATE payroll_lines SET posting_id = ? WHERE month_id = ? AND fund_id = ? AND state = 'matched' AND posting_id IS NULL", [insertId, monthId, fundId], conn);
+  return insertId;
+}
+
+async function postings(monthId, conn = null) {
+  return q(
+    `SELECT p.*, f.name AS fund_name, f.code AS fund_code, d.number, d.period, d.document_date, d.narration, r.number AS reversal_number, s.number AS supplement
+       FROM payroll_postings p JOIN funds f ON f.id = p.fund_id JOIN documents d ON d.id = p.document_id LEFT JOIN documents r ON r.id = p.reversal_document_id
+       LEFT JOIN payroll_supplements s ON s.id = p.supplement_id WHERE p.month_id = ? ORDER BY COALESCE(s.number, 0), p.fund_id`,
+    [monthId], conn
+  );
+}
+
+/** A reversed posting stands no more: the same deductions may be posted again. */
+async function markReversed(postingId, reversalId, conn) {
+  await q('UPDATE payroll_postings SET reversal_document_id = ? WHERE id = ?', [reversalId, postingId], conn);
+  await q('DELETE FROM payroll_posted WHERE posting_id = ?', [postingId], conn);
+}
+
+/** How a fund's accounts are written on paper: Map(fund id -> { bank_code, bank_name, contribution_main, loan_main }). */
+async function accountsOf(fundIds) {
+  if (!fundIds.length) return new Map();
+  const rows = await q(
+    `SELECT f.id, a.code AS bank_code, a.name AS bank_name, c.code AS contribution_main, n.code AS loan_main FROM funds f LEFT JOIN accounts a ON a.id = f.bank_account_id
+       LEFT JOIN main_accounts c ON c.id = f.contribution_main_id LEFT JOIN main_accounts n ON n.id = f.loan_main_id WHERE f.id IN (?)`,
+    [fundIds]
+  );
+  return new Map(rows.map((r) => [r.id, r]));
+}
+
+async function monthOfDocument(documentId) {
+  return (await q(
+    `SELECT m.id, m.source, m.period, c.name AS class_name FROM payroll_postings p JOIN payroll_months m ON m.id = p.month_id JOIN payroll_classes c ON c.code = m.class_code WHERE ? IN (p.document_id, p.reversal_document_id)`,
+    [documentId]
+  ))[0] || null;
+}
+
+// ---- supplements ----
+
+async function supplements(monthId, conn = null) {
+  return q(`SELECT s.*, ${personColumns('e', 'sent_user')}, ${personColumns('d', 'decided_user')} FROM payroll_supplements s ${personJoin('e', 's.sent_by')} ${personJoin('d', 's.decided_by')} WHERE s.month_id = ? ORDER BY s.number`, [monthId], conn);
+}
+async function insertSupplement(monthId, by, conn) {
+  const [{ n }] = await q('SELECT COALESCE(MAX(number), 0) + 1 AS n FROM payroll_supplements WHERE month_id = ?', [monthId], conn);
+  await q("INSERT INTO payroll_supplements (month_id, number, status, waiting_month_id, sent_by, created_by) VALUES (?, ?, 'waiting', ?, ?, ?)", [monthId, n, monthId, by, by], conn);
+  return n;
+}
+async function decideSupplement(id, { status, by, reason = null }, conn) {
+  await q('UPDATE payroll_supplements SET status = ?, waiting_month_id = NULL, decided_by = ?, decided_at = NOW(), reason = ? WHERE id = ?', [status, by, reason, id], conn);
+}
+
+// ---- payroll again ----
+
+async function saveDifferences(monthId, rows, conn) {
+  await q('DELETE FROM payroll_differences WHERE month_id = ?', [monthId], conn);
+  for (let i = 0; i < rows.length; i += CHUNK) await q('INSERT INTO payroll_differences (month_id, payroll_number, number_key, code_id, was, is_now, ours) VALUES ?', [rows.slice(i, i + CHUNK).map((r) => [monthId, ...r])], conn);
+}
+
+/** The lines as they were taken in, by number and code: [{ number_key, payroll_number, code_id, amount, ours }]. */
+async function taken(monthId, conn = null) {
+  return q("SELECT number_key, MIN(payroll_number) AS payroll_number, code_id, SUM(amount) AS amount, MAX(state <> 'not-ours') AS ours FROM payroll_lines WHERE month_id = ? GROUP BY number_key, code_id", [monthId], conn);
+}
+
+async function differenceCounts(monthId) {
+  const [r] = await q('SELECT COALESCE(SUM(ours), 0) AS ours, COUNT(*) AS n FROM payroll_differences WHERE month_id = ?', [monthId]);
+  return { ours: Number.parseInt(r.ours, 10), others: r.n - Number.parseInt(r.ours, 10) };
+}
+
+async function differences(monthId, { ours }, { limit, offset }) {
+  return q(
+    `SELECT d.*, c.code, c.description, COALESCE(m.full_name, o.full_name) AS full_name,
+            EXISTS (SELECT 1 FROM payroll_lines l WHERE l.month_id = d.month_id AND l.number_key = d.number_key AND l.code_id = d.code_id AND l.posting_id IS NOT NULL) AS posted
+       FROM (SELECT * FROM payroll_differences WHERE month_id = ? AND ours = ? ORDER BY number_key, id LIMIT ? OFFSET ?) d
+       JOIN payroll_codes c ON c.id = d.code_id LEFT JOIN members m ON m.number_key = d.number_key
+       LEFT JOIN members o ON m.id IS NULL AND o.id = (SELECT MIN(n.member_id) FROM member_numbers n WHERE n.number_key = d.number_key)
+      ORDER BY d.number_key, d.id`,
+    [monthId, ours ? 1 : 0, limit, offset]
+  );
+}
+
+// ---- two records of one member ----
+
+/** What was the newer record's is the older's (members.settle.js). Two rows of one deduction become one. */
+async function giveLines(fromId, toId, conn) {
+  await q('UPDATE payroll_lines SET member_id = ? WHERE member_id = ?', [toId, fromId], conn);
+  await q(
+    `INSERT INTO payroll_posted (source, period, member_id, code_id, posting_id, amount) SELECT p.source, p.period, ?, p.code_id, p.posting_id, p.amount FROM payroll_posted p WHERE p.member_id = ?
+     ON DUPLICATE KEY UPDATE amount = payroll_posted.amount + p.amount`,
+    [toId, fromId], conn
+  );
+  await q('DELETE FROM payroll_posted WHERE member_id = ?', [fromId], conn);
+}
+
+module.exports = {
+  NOW, saveSeen, addClasses, saveCodes, codeIds, seen, seenPeriods, classes, className, months, month, lock, live, standingMonths, insertMonth, insertLines, update, remove,
+  countLines, lines, monthCodes, toPost, credits, forContributions, fundsOf, byCode, addPosting, postings, accountsOf, monthOfDocument, markReversed, supplements, insertSupplement, decideSupplement,
+  saveDifferences, taken, differenceCounts, differences, giveLines,
+};

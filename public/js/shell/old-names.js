@@ -40,6 +40,9 @@ export const OLD_JOBS = [
   ['contributions', 'Contribution Discrepancy', 'contributions/discrepancies', { also: ['Discrepancy Report', 'Variance'] }],
   ['contributions', 'Pay Per-Rank', 'contributions/rates', { also: ['Payperrank List', 'PFFundRate', 'Contribution Rates'] }],
   ['contributions', 'Create Payperrank', 'contributions/rates', { may: add('contributions.rates'), intent: { open: true }, also: ['Create Pay Per-Rank'] }],
+  // Payroll: the old Update pages posted what an upload brought; now it is read from payroll
+  ['payroll', 'Contribution Update', 'payroll/months', { also: ['Update'] }],
+  ['payroll', 'Loan Update', 'payroll/months', {}],
   // Period Processing
   ['period', 'Open Balance', 'accounts/opening', {}],
   ['period', 'Open Balance Upload', 'accounts/opening', { may: add('accounts.opening'), intent: { open: true }, also: ['Open Balance Application Upload'] }],

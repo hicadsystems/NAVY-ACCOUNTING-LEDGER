@@ -213,7 +213,7 @@ async function register() {
   await tab(who, 'Contributions');
   await visible(main(page), 'Matched').waitFor();
   await tab(who, 'Documents');
-  await visible(main(page), 'Contributions of December 2026').waitFor();
+  await visible(main(page), 'Deductions of December 2026').waitFor();
   await tab(who, 'Statement');
   await visible(main(page), '1,500.00 Cr').waitFor();
   await shot(who, 'statement');
@@ -598,7 +598,7 @@ async function walk() {
     if (browser) await browser.close();
     if (twoStep) await twoStep.close();
     if (server) { server.removeAllListeners('exit'); server.kill(); }
-    for (const sql of [`DROP DATABASE IF EXISTS \`${DATABASE}\``, `DROP DATABASE IF EXISTS \`${PAYROLL}\``, `DROP USER IF EXISTS '${READER}'@'%'`]) await onServer(sql);
+    for (const sql of [DATABASE, PAYROLL, ...['2', '3', '4', '5', '6'].map((c) => `${PAYROLL}_${c}`)].map((name) => `DROP DATABASE IF EXISTS \`${name}\``).concat(`DROP USER IF EXISTS '${READER}'@'%'`)) await onServer(sql);
   }
   const seconds = (Date.now() - STARTED) / 1000;
   check(seconds <= 300, 'the walk-through runs within 5 minutes', `${seconds.toFixed(1)} s`);

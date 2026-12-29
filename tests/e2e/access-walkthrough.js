@@ -30,7 +30,8 @@ const TABLES = ['rank', 'states', 'local-government', 'relationship'];
 // the accounting screens and every action each has
 const ACCOUNTING = { 'accounts.funds': ['view', 'add', 'edit'], 'accounts.chart': ['view', 'add', 'edit', 'delete'], 'accounts.documents': ['view', 'add', 'edit', 'delete', 'approve'], 'accounts.history': ['view'], 'accounts.trial': ['view'], 'accounts.monthend': ['view', 'add', 'approve'], 'accounts.yearend': ['view', 'add', 'approve'], 'accounts.opening': ['view', 'add', 'approve'] };
 // the personnel and contribution screens, the same way
-const PERSONNEL = { 'members.register': ['view'], 'members.refresh': ['view', 'add', 'approve'], 'members.beneficiaries': ['view', 'add', 'edit', 'approve'], 'contributions.monthly': ['view'], 'contributions.rates': ['view', 'add', 'approve'] };
+const PERSONNEL = { 'members.register': ['view'], 'members.refresh': ['view', 'add', 'approve'], 'members.beneficiaries': ['view', 'add', 'edit', 'approve'], 'contributions.monthly': ['view'], 'contributions.rates': ['view', 'add', 'approve'],
+  'payroll.months': ['view', 'add', 'edit', 'approve'], 'payroll.codes': ['view', 'edit', 'approve'] };
 const ADMIN_TABS = ['users', 'roles', 'password', 'audit', 'settings'];
 const NOT_ALLOWED = 'You Do Not Have Access to This Page';
 const LIMIT_SECONDS = 300;
@@ -133,7 +134,7 @@ async function adminDesktop(browser, theme) {
   await page.waitForSelector('text=Open Balance Is Not Loaded');
   check(page.url().endsWith('#dashboard'), 'lands on the dashboard');
   const railItems = await page.locator('#rail nav a').count();
-  check(railItems === 8, 'the rail shows all 8 modules', `${railItems}`);
+  check(railItems === 9, 'the rail shows all 9 modules', `${railItems}`);
   check(await page.evaluate(() => document.documentElement.getAttribute('data-theme') || 'light') === theme, `the page is drawn ${theme}`);
   await shot(page, `admin-dashboard-${theme}`);
 
@@ -257,7 +258,7 @@ async function adminDesktop(browser, theme) {
   const flat = (privileges) => Object.entries(privileges).flatMap(([s, actions]) => actions.map((a) => `${s}:${a}`)).sort().join(' ');
   const everyTable = [...TABLES, 'bank'];
   const lookOnly = Object.fromEntries([['dashboard.home', ['view']], ...everyTable.map((t) => [`tables.${t}`, ['view']])]);
-  // of the accounting, personnel and contribution screens, the actions among `actions` that a screen has
+  // of the accounting, personnel, contribution and payroll screens, the actions among `actions` that a screen has
   const accounting = (actions) => Object.fromEntries(Object.entries({ ...ACCOUNTING, ...PERSONNEL }).map(([s, all]) => [s, all.filter((a) => actions.includes(a))]));
   const statements = { 'reports.statements': ['view'] };
   const approving = allRoles.find((r) => r.name === 'Approving Officer');
@@ -335,7 +336,7 @@ async function adminPhone(browser, theme) {
   await signIn(page, BASE, ADMIN);
   await page.waitForSelector('text=Open Balance Is Not Loaded');
   const bar = (await page.locator('#bottom-bar > *').allInnerTexts()).map((t) => t.trim()).join(',');
-  check(bar === 'Home,Documents,Personnel,Tables,More', 'the bottom bar shows Home, the modules it holds and More', bar);
+  check(bar === 'Home,Documents,Personnel,Payroll,More', 'the bottom bar shows Home, the modules it holds and More', bar);
   await shot(page, `admin-dashboard-phone-${theme}`);
   await page.goto(`${BASE}/app.html#tables/states`);
   await page.locator('#app-main').getByText('Abia', { exact: true }).filter({ visible: true }).first().waitFor();
@@ -352,7 +353,7 @@ async function adminPhone(browser, theme) {
   await page.click('#bottom-bar button');
   await page.waitForSelector('#overlay-root [role="dialog"]');
   const tiles = await page.locator('#overlay-root [role="dialog"] a').count();
-  check(tiles === 8, 'More lists every module', `${tiles}`);
+  check(tiles === 9, 'More lists every module', `${tiles}`);
   await page.keyboard.press('Escape');
   await page.click('#phone-header button[aria-label="Account"]');
   await Promise.all([page.waitForURL(/index\.html/), page.getByRole('menuitem', { name: 'Sign Out' }).click()]);

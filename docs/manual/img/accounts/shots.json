@@ -1,7 +1,7 @@
 {
   "accounts-approve-document": {
     "spec": "5a7afdaad10e92ed",
-    "source": "c1c47f9b980e4a9c",
+    "source": "e088af8216436eac",
     "devices": [
       "desktop",
       "phone"
@@ -17,7 +17,7 @@
   },
   "accounts-documents-list": {
     "spec": "25aae8f18c496499",
-    "source": "c1c47f9b980e4a9c",
+    "source": "e088af8216436eac",
     "devices": [
       "desktop",
       "phone"
@@ -33,7 +33,7 @@
   },
   "accounts-history-page": {
     "spec": "6274326fb4a74eda",
-    "source": "17c490dec631186b",
+    "source": "6b57ec010fe17325",
     "devices": [
       "desktop",
       "phone"
@@ -49,7 +49,7 @@
   },
   "accounts-opening-page": {
     "spec": "17abc6dd2783c7ec",
-    "source": "ea3ab314955e296d",
+    "source": "af1d4ac3300f4d08",
     "devices": [
       "desktop",
       "phone"
@@ -57,7 +57,7 @@
   },
   "accounts-payment-form": {
     "spec": "4c8fd3ee9f026c08",
-    "source": "c1c47f9b980e4a9c",
+    "source": "e088af8216436eac",
     "devices": [
       "desktop",
       "phone"
@@ -65,7 +65,7 @@
   },
   "accounts-reverse-document": {
     "spec": "8852d5b10f56b775",
-    "source": "c1c47f9b980e4a9c",
+    "source": "e088af8216436eac",
     "devices": [
       "desktop",
       "phone"

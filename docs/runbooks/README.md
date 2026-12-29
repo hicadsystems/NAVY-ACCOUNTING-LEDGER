@@ -40,6 +40,7 @@ For looking after a running system, and for finding where to look when something
 | Sign-in, two-step sign-in, lockout | `src/modules/auth/`, `src/middleware/auth.js`, `src/middleware/protect.js` |
 | Daily jobs, backup | `src/shared/jobs/`, `src/shared/backup/`, `scripts/cron/` |
 | Members from payroll | `src/modules/payroll-source/` (reading), `src/modules/members/members.refresh.js` |
+| Payroll months | `src/modules/payroll-source/payroll.months.js` (reading), `src/modules/payroll/` (matching, posting, reversing) |
 | Screens and routes | `public/js/core/nav.js`, `public/js/sections/` |
 
 ## Settings

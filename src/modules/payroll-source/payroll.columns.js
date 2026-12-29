@@ -10,6 +10,8 @@
  * in src/modules/members/members.payroll.js), then grant it.
  *
  *   { our key: ['their column', 'its label on the screens'] }
+ *   of       'class' for a table every class database has for itself; the others are in the central database alone.
+ *            'both' where payroll's own papers do not agree (docs/legacy/payroll.md 2.2): looked for in both
  *   needs    the keys without which the table says nothing: when one is missing the whole table is not taken
  *   label    the table's name on the screens
  */
@@ -82,7 +84,7 @@ const TABLES = Object.freeze({
     table: 'py_payrollclass',
     label: 'Payroll Classes',
     needs: ['code', 'name'],
-    columns: { code: ['classcode', 'Class Code'], name: ['classname', 'Class Name'] },
+    columns: { code: ['classcode', 'Class Code'], name: ['classname', 'Class Name'], database: ['db_name', 'Database'] },
   },
   // the packages payroll applies to the online copy: while one is being applied nothing is read
   runs: {
@@ -90,6 +92,72 @@ const TABLES = Object.freeze({
     label: 'Payroll Packages',
     needs: ['id', 'startedAt', 'finishedAt'],
     columns: { id: ['id', 'Package'], startedAt: ['started_at', 'Started'], finishedAt: ['finished_at', 'Finished'] },
+  },
+
+  // ---- the payroll months (payroll.months.js) ----
+
+  publications: {
+    table: 'sync_publications',
+    label: 'Published Months',
+    needs: ['key', 'period', 'status', 'packageId', 'publishedAt'],
+    columns: {
+      key: ['database_name', 'Class'],
+      period: ['period', 'Month'],
+      status: ['status', 'Status'],
+      staff: ['staff_count', 'Staff'],
+      net: ['total_net', 'Net Pay'],
+      packageId: ['package_id', 'Package'],
+      runId: ['run_id', 'Run'],
+      publishedAt: ['published_at', 'Published'],
+    },
+  },
+  codes: {
+    table: 'py_elementtype',
+    label: 'Pay Codes',
+    of: 'both',
+    needs: ['code', 'name'],
+    columns: { code: ['PaymentType', 'Pay Code'], name: ['elmDesc', 'Description'] },
+  },
+  // the row BT05: the month a class is working on, and how far it has come
+  period: {
+    table: 'py_stdrate',
+    label: 'Payroll Period',
+    of: 'class',
+    needs: ['type', 'year', 'month', 'previous', 'stage'],
+    columns: { type: ['type', 'Row'], year: ['ord', 'Year'], month: ['mth', 'Month'], previous: ['pmth', 'Previous Month'], stage: ['sun', 'Stage'] },
+  },
+  history: {
+    table: 'py_payhistory',
+    label: 'Pay History',
+    of: 'class',
+    needs: ['number', 'year', 'code'],
+    columns: {
+      number: ['his_empno', 'Service Number'],
+      year: ['his_year', 'Year'],
+      code: ['his_type', 'Pay Code'],
+      ...Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`month${i + 1}`, [`amtthismth${i + 1}`, `Amount of Month ${i + 1}`]])),
+    },
+  },
+  working: {
+    table: 'py_masterpayded',
+    label: 'The Working Month',
+    of: 'class',
+    needs: ['number', 'code', 'amount'],
+    columns: { number: ['his_empno', 'Service Number'], code: ['his_type', 'Pay Code'], amount: ['amtthismth', 'Amount'] },
+  },
+  paid: {
+    table: 'py_mastercum',
+    label: 'Who Is Paid in a Month',
+    of: 'class',
+    needs: ['number', 'month', 'net'],
+    columns: { number: ['his_empno', 'Service Number'], month: ['his_type', 'Month'], net: ['his_netmth', 'Net Pay'] },
+  },
+  ippis: {
+    table: 'py_ipis_payhistory',
+    label: 'IPPIS Lines',
+    of: 'class',
+    needs: ['number', 'period', 'code', 'amount'],
+    columns: { number: ['numb', 'Service Number'], period: ['period', 'Month'], code: ['Type', 'Pay Code'], amount: ['bpm', 'Amount'] },
   },
 });
 

@@ -205,7 +205,9 @@ const NO_DIALOG = new Set(['admin/password', 'admin/settings', 'guide', 'guide/g
   // and no member until payroll is read, in a fund that takes no contributions; members-walkthrough.js opens these
   // the statements' lines open the accounts behind them: statements-walkthrough.js opens those dialogs
   'reports', 'reports/balance-sheet', 'reports/surplus',
-  'members', 'members/refresh', 'contributions/monthly', 'contributions/discrepancies', 'contributions/rates']);
+  'members', 'members/refresh', 'contributions/monthly', 'contributions/discrepancies', 'contributions/rates',
+  // nothing is taken in and no pay code is known until payroll is read; payroll-walkthrough.js opens these
+  'payroll/months', 'payroll/codes']);
 
 async function pagesIn(browser, viewport, theme, routes) {
   const label = `${viewport.width}px ${theme}`;

@@ -107,15 +107,17 @@ const texts = async (locator) => (await locator.allTextContents()).map((t) => t.
 
 // ---- the menu -----------------------------------------------------------------------------------------------
 
-const RAIL = ['Overview', 'Dashboard', 'Accounting', 'Document Processing', 'Personnel', 'Contribution', 'Period and Reports', 'Period Processing', 'Reports', 'Administration', 'Static Table', 'System Administration'];
+const RAIL = ['Overview', 'Dashboard', 'Accounting', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Period and Reports', 'Period Processing', 'Reports', 'Administration', 'Static Table', 'System Administration'];
 const DOCUMENT_TABS = ['Document Enquiry', 'Chart of Account', 'Account History', 'Trial Balance', 'Fund Type'];
 const PERSONNEL_TABS = ['Personnel', 'Refresh From Payroll'];
 const CONTRIBUTION_TABS = ['Contribution Generated', 'Discrepancy', 'Pay Per-Rank'];
+const PAYROLL_TABS = ['Months', 'Pay Codes'];
 const PERIOD_TABS = ['Open Balance', 'Month End Processing', 'Year End Processing'];
 const TAB_ROWS = [
   ['accounts/documents', DOCUMENT_TABS],
   ['members', PERSONNEL_TABS],
   ['contributions/monthly', CONTRIBUTION_TABS],
+  ['payroll/months', PAYROLL_TABS],
   ['accounts/opening', PERIOD_TABS],
   ['tables/rank', ['Rank', 'States', 'Local Government', 'Relationship', 'Bank']],
   ['admin/users', ['Manage Users', 'Manage Roles', 'Manage Password', 'Audit Trail', 'Settings']],
@@ -123,6 +125,7 @@ const TAB_ROWS = [
 const TITLES = [
   ['accounts/documents', 'Document Enquiry'], ['accounts/chart', 'Chart of Account'], ['accounts/history', 'Account History'], ['accounts/trial-balance', 'Trial Balance'], ['accounts/funds', 'Fund Type'],
   ['members', 'Personnel'], ['members/refresh', 'Refresh From Payroll'], ['contributions/monthly', 'Contribution Generated'], ['contributions/discrepancies', 'Discrepancy'], ['contributions/rates', 'Pay Per-Rank'],
+  ['payroll/months', 'Payroll Months'], ['payroll/codes', 'Pay Codes'],
   ['accounts/opening', 'Open Balance'], ['accounts/month-end', 'Month End Processing'], ['accounts/year-end', 'Year End Processing'],
   ['reports', 'Reports'], ['reports/balance-sheet', 'Balance Sheet Report'], ['reports/surplus', 'Surplus & Deficit Report'],
 ];
@@ -148,11 +151,11 @@ async function menu() {
 
   const phone = await person('admin', { viewport: PHONE });
   await go(phone, 'accounts/month-end');
-  same(await texts(phone.page.locator('#bottom-bar > *')), ['Home', 'Documents', 'Personnel', 'Tables', 'More'], 'menu, 390 px: the bottom bar');
+  same(await texts(phone.page.locator('#bottom-bar > *')), ['Home', 'Documents', 'Personnel', 'Payroll', 'More'], 'menu, 390 px: the bottom bar');
   await phone.page.locator('#bottom-bar button').last().click();
   const sheet = phone.page.locator('#overlay-root [role="dialog"]');
   await sheet.waitFor();
-  same(await texts(sheet.locator('a')), ['Home', 'Document Processing', 'Personnel', 'Contribution', 'Period Processing', 'Reports', 'Static Table', 'System Administration'], 'menu, 390 px: More lists the modules in the menu’s order');
+  same(await texts(sheet.locator('a')), ['Home', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Period Processing', 'Reports', 'Static Table', 'System Administration'], 'menu, 390 px: More lists the modules in the menu’s order');
   await shot(phone, 'menu-more');
   await phone.done('menu, 390 px');
 
@@ -163,6 +166,7 @@ async function menu() {
   same(screens('Personnel'), ['Personnel', 'Refresh From Payroll', 'Beneficiaries'].sort(), 'Manage Roles: the screens of Personnel');
   // whoever may see Contribution Generated may see Discrepancy: one privilege
   same(screens('Contribution'), ['Contribution Generated', 'Pay Per-Rank'], 'Manage Roles: the screens of Contribution');
+  same(screens('Payroll'), [...PAYROLL_TABS].sort(), 'Manage Roles: the screens of Payroll');
   same(screens('Period Processing'), [...PERIOD_TABS].sort(), 'Manage Roles: the screens of Period Processing');
   same(screens('Reports'), ['Balance Sheet, Surplus and Deficit'], 'Manage Roles: the statements are under Reports');
   check(screens('Static Table').length === 5, 'Manage Roles: the static tables are under Static Table');
@@ -205,6 +209,8 @@ const SEARCHES = [
   [['Contribution Discrepancy', 'Discrepancy Report', 'Variance'], 'Contribution · Contribution Discrepancy', 'contributions/discrepancies', {}],
   [['Pay Per-Rank', 'Payperrank List', 'PFFundRate'], 'Contribution · Pay Per-Rank', 'contributions/rates', {}],
   [['Create Payperrank'], 'Contribution · Create Payperrank', 'contributions/rates', {}],
+  [['Contribution Update'], 'Payroll · Contribution Update', 'payroll/months', {}],
+  [['Loan Update'], 'Payroll · Loan Update', 'payroll/months', {}],
   [['Open Balance'], `${P} · Open Balance`, 'accounts/opening', {}],
   [['Open Balance Upload', 'Open Balance Application Upload'], `${P} · Open Balance Upload`, 'accounts/opening', { dialog: 'Open Balance Application Upload' }],
   [['Month End Processing', 'Month End'], `${P} · Month End Processing`, 'accounts/month-end', {}],

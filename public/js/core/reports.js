@@ -33,7 +33,7 @@ export const REPORTS = [
       report('Contribution Generated', 'What each member gave against what was expected', 'contributions/monthly'),
       report('Discrepancy', 'Short, over and missing contributions', 'contributions/discrepancies'),
       report('Pay Per-Rank', 'The amount of each rank', 'contributions/rates'),
-      // Payroll Posting Summary: what each payroll month posted (payroll/months)
+      report('Payroll Posting Summary', 'What each payroll month posted', 'payroll/months'),
     ],
   },
   // Loan Processing: Loan Register, Receivable List, Loan Summary, Loans Behind, Loan Position, Batch List (loans/reports,

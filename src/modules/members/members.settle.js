@@ -19,13 +19,13 @@
 const audit = require('../../shared/audit');
 const clock = require('../../shared/clock');
 const money = require('../../shared/money');
-const periods = require('../../shared/period');
 const { person } = require('../../shared/person');
 const { AppError, conflict, forbidden, notFound, validationError } = require('../../shared/errors');
 const { toId, paging, readReason } = require('../../shared/request');
 const ledger = require('../ledger/ledger.api');
 const documents = require('../documents/documents.service');
 const receipts = require('../contributions/contributions.receipts.repo');
+const payroll = require('../payroll/payroll.repo');
 const beneficiaries = require('./beneficiaries.repo');
 const repo = require('./members.runs.repo');
 const register = require('./members.refresh.repo');
@@ -141,15 +141,6 @@ async function approve(rawId, body, user, actor) {
 
 // ---- joining ----
 
-/** The day the journal of a moved balance is dated: today, or the nearest day of the fund's open month. */
-async function dayInOpenMonth(fundId, conn) {
-  const open = await ledger.openPeriod(fundId, conn);
-  if (!open) throw conflict('A fund these two have money in has no open month.', 'PERIOD_NOT_OPEN');
-  const today = clock.today();
-  const [first, last] = [periods.firstDay(open), periods.lastDay(open)];
-  return today < first ? first : today > last ? last : today;
-}
-
 async function join(tx, actor, s, asked, other) {
   const conn = tx.connection;
   const [older, newer] = asked.id < other.id ? [asked, other] : [other, asked];
@@ -170,7 +161,7 @@ async function join(tx, actor, s, asked, other) {
       const amount = money.toDecimal(held < 0n ? -held : held);
       const line = (accountId, debit) => ({ accountId, debit: debit ? amount : '0.00', credit: debit ? '0.00' : amount, memo: '' });
       const made = await documents.createPosted(tx, actor, {
-        fundId: a.fundId, kind: 'journal', date: await dayInOpenMonth(a.fundId, conn), reference: 'Service number settled',
+        fundId: a.fundId, kind: 'journal', date: await documents.dayInOpenMonth(a.fundId, conn), reference: 'Service number settled',
         narration: `Balance of ${newer.service_number} moved to ${older.service_number}, the same person`.slice(0, 200),
         sourceKey: `settle:${s.id}:${a.accountId}`, enteredBy: s.proposed_by, enteredAt: s.proposed_at,
         lines: [line(a.accountId, held < 0n), line(a.toAccountId, held > 0n)],
@@ -180,6 +171,7 @@ async function join(tx, actor, s, asked, other) {
     await ledger.closeMemberAccount(tx, actor, a);
   }
   await receipts.giveReceipts(newer.id, older.id, conn);
+  await payroll.giveLines(newer.id, older.id, conn);
   await beneficiaries.giveSets(newer.id, older.id, conn);
   await register.joinMembers(older, newer, current, clock.today(), conn);
   await links.moveUser(newer.id, older.id, conn);

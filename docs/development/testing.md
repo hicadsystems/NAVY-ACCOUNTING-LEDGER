@@ -42,11 +42,17 @@ database user must be allowed to create databases. The figures are worked out by
   login: `open('name', { payroll: true })` of the harness gives any test one.
 - `settle.test.js`, `beneficiaries.test.js`, `contributions.test.js`, `contributions-due.test.js`, `member-links.test.js`: settling a number, beneficiaries,
   what was due against what came, and what hangs on a member elsewhere (users, opening balances, own-record refusals).
+- `payroll-read.test.js`: a month read from made-up class databases with the granted login: published, withdrawn, being applied,
+  republished during the read, a table or column missing, payroll slow or away.
+- `payroll.test.js`: pay codes, matching, posting, supplements, changes and reversals, with figures by hand; two approvals at
+  once; the connection cut half way through an approval.
 - `members-guard.test.js`: every route of the app that is not a GET is called, and none changes a member.
 - `guards.test.js`: every route refuses without the privilege, for the wrong fund and for a locked session.
 
 `npm run test:speed` fills a database of its own with 100,000 entries, times every accounting page and fails when one
 takes over a second. `npm run test:speed:members` does the same with 30,000 members (a refresh over a minute fails it).
+`npm run test:speed:payroll` takes in and approves one month of 30,000 members and 200,000 lines (about two minutes in all) and fails
+when either takes over a minute or a page over a second.
 `npm run test:speed -- --plans` also prints how MySQL answers each query.
 
 ## `npm run check`
@@ -90,6 +96,7 @@ NODE_PATH=$(npm root -g) node tests/e2e/<name>-walkthrough.js
 | `installable-walkthrough.js` | Installing the app, the offline page, the update message |
 | `members-walkthrough.js` | Personnel, the refresh and settling, beneficiaries, contributions, the account's member, Bank. It makes its own database, made-up payroll and server |
 | `statements-walkthrough.js` | Reports, the balance sheet, the surplus and deficit, the accounts behind a figure. It makes its own database and server |
+| `payroll-walkthrough.js` | Payroll months from taking in to reversing, IPPIS, months changed or withdrawn, pay codes, who may do what. It makes its own database, made-up payroll and server |
 | `demo-walkthrough.js` | A quick pass through the whole app on the demo data |
 | `security-walkthrough.js` | Two-step sign-in, lockout, Reset 2FA, the request header, start-up refusals, the daily run, backup and restore. It starts its own servers |
 

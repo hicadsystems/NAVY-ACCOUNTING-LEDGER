@@ -10,14 +10,17 @@ const { TABLES } = require('./payroll.columns');
 const SAFE = /^[A-Za-z0-9_$-]+$/;
 const HOST = /^[A-Za-z0-9.%:_-]+$/;
 
-/** [{ table, column, sql }] for the login user@host on `database`. */
-function grants({ database, user, host }) {
-  if (!SAFE.test(database || '')) throw new Error('Give the name of payroll’s database: letters, digits, _ and - only.');
+/**
+ * [{ database, table, column, sql }] for the login user@host. `database` is payroll's central one, which is class 1's
+ * database as well; `classes` the other class databases (py_payrollclass.db_name says which, on payroll's server).
+ */
+function grants({ database, classes = [], user, host }) {
+  for (const d of [database, ...classes]) if (!SAFE.test(d || '')) throw new Error('Give the names of payroll’s databases: letters, digits, _ and - only.');
   if (!SAFE.test(user || '')) throw new Error('Give a user name of letters, digits, _ and - only.');
   if (!HOST.test(host || '')) throw new Error('Give the address the ledger connects from, for example localhost.');
-  return Object.values(TABLES).flatMap((t) => Object.values(t.columns).map(([column]) => ({
-    table: t.table, column, sql: `GRANT SELECT (\`${column}\`) ON \`${database}\`.\`${t.table}\` TO '${user}'@'${host}';`,
-  })));
+  return [...new Set([database, ...classes])].flatMap((d, i) => Object.values(TABLES).filter((t) => i === 0 || t.of).flatMap((t) => Object.values(t.columns).map(([column]) => ({
+    database: d, table: t.table, column, sql: `GRANT SELECT (\`${column}\`) ON \`${d}\`.\`${t.table}\` TO '${user}'@'${host}';`,
+  }))));
 }
 
 module.exports = { grants };

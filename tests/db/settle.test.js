@@ -186,12 +186,31 @@ test('nobody settles their own record, on either side of it', async () => {
   no(await own.post(`/api/members/settle/${p.id}`, { answer: 'different', reason: 'Me', version: p.version }), 403, 'OWN_RECORD');
 });
 
+test('payroll’s lines and what stands posted follow the member; one deduction both had becomes one row, and is still held once', async () => {
+  // both numbers, 30 and 31, had 10.00 posted by one code in December; 31 had 5.00 by another
+  await db.query("INSERT INTO payroll_codes (id, code) VALUES (901, 'T1'), (902, 'T2')");
+  const month = async (classCode) => (await db.query("INSERT INTO payroll_months (source, class_code, period, read_from, package_id, published_at, mark, line_count, line_total, taken_by) VALUES ('navy', ?, '202612', 'history', 'P', '2026-12-21', 'm', 1, 1, ?)", [classCode, ada.userId])).insertId;
+  await db.query("INSERT IGNORE INTO payroll_classes (code, name) VALUES ('7', 'Seven'), ('8', 'Eight')");
+  const doc = await post([[33, 'contribution', null, '1.00']]);
+  const m = await month('7');
+  const posting = (await db.query("INSERT INTO payroll_postings (month_id, fund_id, source_key, document_id, member_count, amount) VALUES (?, ?, 'x:y', ?, 2, 25)", [m, w.funds.a, doc.id])).insertId;
+  for (const [memberId, codeId, amount] of [[30, 901, '10.00'], [31, 901, '10.00'], [31, 902, '5.00']]) {
+    await db.query("INSERT INTO payroll_lines (month_id, payroll_number, number_key, code_id, amount, state, member_id, posting_id) VALUES (?, 'x', 'X', ?, ?, 'matched', ?, ?)", [m, codeId, amount, memberId, posting]);
+    await db.query("INSERT INTO payroll_posted (source, period, member_id, code_id, posting_id, amount) VALUES ('navy', '202612', ?, ?, ?, ?)", [memberId, codeId, posting, amount]);
+  }
+  const q = await ask(30);
+  ok(await ada.post(`/api/members/settle/${q.id}`, { answer: 'same', otherId: 31, reason: 'Same person', version: q.version }));
+  ok(await ben.post(`/api/members/settle/${q.id}/approve`, { version: (await question(30)).version }));
+  assert.deepEqual((await db.query('SELECT member_id, code_id, amount FROM payroll_posted ORDER BY code_id')).map((r) => [r.member_id, r.code_id, r.amount]), [[30, 901, '20.00'], [30, 902, '5.00']]);
+  assert.deepEqual((await db.query('SELECT DISTINCT member_id FROM payroll_lines')).map((r) => r.member_id), [30]);
+});
+
 test('every table that points at a member is one the joining knows', async () => {
   const keys = await db.query("SELECT CONCAT(TABLE_NAME, '.', COLUMN_NAME) AS k FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = 'members' ORDER BY k");
   assert.deepEqual(keys.map((k) => k.k), [
     'accounts.member_id', 'beneficiary_sets.member_id', 'contribution_receipts.member_id', 'member_family.member_id', 'member_numbers.member_id',
     'member_ranks.member_id', // the older record's own, with today's rank added
     'member_refresh_changes.member_id', // history: what a refresh said of each number then
-    'member_settlements.member_id', 'member_settlements.other_id', 'member_settlements.suggested_id', 'members.joined_into_id', 'users.member_id',
+    'member_settlements.member_id', 'member_settlements.other_id', 'member_settlements.suggested_id', 'members.joined_into_id', 'payroll_lines.member_id', 'payroll_posted.member_id', 'users.member_id',
   ], 'a new table points at members: handle it in members.settle.js join(), then add it here');
 });

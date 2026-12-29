@@ -55,7 +55,7 @@ function open(name, { payroll = false } = {}) {
     await db.close();
     await onServer(`DROP DATABASE IF EXISTS \`${database}\``);
     if (beside) {
-      await onServer(`DROP DATABASE IF EXISTS \`${beside.database}\``);
+      await withServer((conn) => madeUp.months.dropAll(conn, beside.database));
       await onServer(`DROP USER IF EXISTS '${beside.user}'@'%'`);
     }
   }
@@ -66,9 +66,11 @@ function open(name, { payroll = false } = {}) {
     ...beside,
     madeUp,
     /** The payroll made again from nothing, and its login: the columns that are not there. */
-    make: (options) => withServer(async (conn) => { await madeUp.create(conn, beside.database, options); return madeUp.login(conn, { ...beside, host: '%' }); }),
+    make: (options) => withServer(async (conn) => { await madeUp.create(conn, beside.database, options); return madeUp.login(conn, { ...beside, host: '%', classes: !!(options && options.classes) }); }),
     /** As payroll's own people: anything. */
     query: (sql, params) => withServer(async (conn) => (await conn.query(sql, params))[0], { database: beside.database }),
+    /** Something of made-up-payroll-months.js: months('publish', { ... }), months('history', '3', '202612', [...]). */
+    months: (what, ...args) => withServer((conn) => madeUp.months[what](conn, beside.database, ...args)),
     later: (options) => withServer((conn) => madeUp.later(conn, beside.database, options)),
     add: (i, over) => withServer((conn) => madeUp.addPerson(conn, i, over), { database: beside.database }),
     /** As the ledger's own login. */

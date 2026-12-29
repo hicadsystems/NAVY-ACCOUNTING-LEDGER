@@ -70,9 +70,11 @@ async function rejectSet(id, by, reason, conn) {
  * short or missing. NO_MERGE: each member is worked out once, not again wherever `expected` is used.
  *
  *   month   { setId, first, last, who, sent: [batch ids], batches: [ids], taken: [class codes], before: [batch ids], takenBefore: [class codes] }
+ *           pending   { sql, params }: a query of member_id and amount, what a payroll month not posted yet would add
+ *           only      { classCode, sql, params }: the members of the class, and those whose member_id the query gives
  */
-function monthSql({ setId, first, last, who, sent, batches, taken, before, takenBefore }, memberIds = null) {
-  const due = rules.due({ first, last, who, sent });
+function monthSql({ setId, first, last, who, sent, batches, taken, before, takenBefore, pending = null, only = null }, memberIds = null) {
+  const due = rules.due({ first, last, who, sent, pending });
   const none = [0];
   const some = (list) => (list.length ? list : ['']);
   const of = memberIds ? 'AND member_id IN (?)' : '';
@@ -81,7 +83,7 @@ function monthSql({ setId, first, last, who, sent, batches, taken, before, taken
     sql: `WITH ranked AS (
         SELECT member_id, rank_id, ROW_NUMBER() OVER (PARTITION BY member_id ORDER BY from_date DESC) AS n FROM member_ranks WHERE from_date <= ? ${of}
       ), came AS (
-        SELECT member_id, SUM(amount) AS amount FROM contribution_receipts WHERE batch_id IN (?) ${of} GROUP BY member_id
+        SELECT member_id, SUM(amount) AS amount FROM ${pending ? `(SELECT member_id, amount FROM contribution_receipts WHERE batch_id IN (?) UNION ALL ${pending.sql}) x WHERE 1 = 1` : 'contribution_receipts WHERE batch_id IN (?)'} ${of} GROUP BY member_id
       ), prior AS (
         SELECT member_id, SUM(amount) AS amount FROM contribution_receipts WHERE batch_id IN (?) ${of} GROUP BY member_id
       ), whole AS (
@@ -95,7 +97,7 @@ function monthSql({ setId, first, last, who, sent, batches, taken, before, taken
           LEFT JOIN contribution_rates t ON t.set_id = ? AND t.rank_id = r.rank_id
           LEFT JOIN came c ON c.member_id = m.id
           LEFT JOIN prior b ON b.member_id = m.id
-         WHERE m.status <> 'joined' ${memberIds ? 'AND m.id IN (?)' : ''}
+         WHERE m.status <> 'joined' ${memberIds ? 'AND m.id IN (?)' : ''} ${only ? `AND (m.class_code = ? OR m.id IN (${only.sql}))` : ''}
       ), rows_ AS (
         SELECT /*+ NO_MERGE(w) */ w.*, IF(w.taken, w.received - w.expected, NULL) AS difference,
                CASE WHEN NOT w.taken THEN 'not-taken' WHEN w.received = 0 THEN 'missing' WHEN w.received < w.expected THEN 'short' WHEN w.received > w.expected THEN 'over' ELSE 'matched' END AS state,
@@ -103,8 +105,8 @@ function monthSql({ setId, first, last, who, sent, batches, taken, before, taken
           FROM whole w WHERE w.expected > 0 OR w.received > 0
       )`,
     params: [
-      last, ...ofParams, batches.length ? batches : none, ...ofParams, before.length ? before : none, ...ofParams,
-      ...due.params, some(taken), some(takenBefore), setId || 0, ...ofParams,
+      last, ...ofParams, batches.length ? batches : none, ...(pending ? pending.params : []), ...ofParams, before.length ? before : none, ...ofParams,
+      ...due.params, some(taken), some(takenBefore), setId || 0, ...ofParams, ...(only ? [only.classCode, ...only.params] : []),
     ],
   };
 }

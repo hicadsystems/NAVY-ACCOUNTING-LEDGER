@@ -207,13 +207,17 @@ test('more than the set share gone or left stops and asks; a person goes on, for
   assert.equal((await run()).returned, 5);
 });
 
+test('a refresh begun the moment another has ended is not told that it is still running', async () => {
+  for (let i = 0; i < 25; i += 1) assert.equal((await run()).status, 'done');
+});
+
 test('two at once: one runs, the other is told', async () => {
   const all = await Promise.allSettled([run(), run(), run()]);
   assert.equal(all.filter((x) => x.status === 'fulfilled' && x.value.status === 'done').length, 1);
   assert.deepEqual(all.filter((x) => x.status === 'rejected').map((x) => x.reason.code), ['REFRESH_RUNNING', 'REFRESH_RUNNING']);
 });
 
-test('cut off in the middle: nothing is changed, the page says so, and the next one runs', async () => {
+test('cut off in the middle: nothing is changed, the page says so, and the next one runs', async (t) => {
   const before = await picture();
   await payroll.query("UPDATE hr_employees SET location = 'SOMEWHERE ELSE', Title = 'CDR' WHERE Empl_ID < 'NN/90040'");
   // this connection holds one member, so the other process stops half way through its writing
@@ -222,6 +226,7 @@ test('cut off in the middle: nothing is changed, the page says so, and the next 
   await hold.query("SELECT id FROM members WHERE number_key = 'NN90030' FOR UPDATE");
   const script = `const r = require('${path.join(__dirname, '../../src/modules/members/members.refresh')}'); r.run({ userId: null, username: 'SYSTEM' });`;
   const child = spawn(process.execPath, ['-e', script], { env: process.env, stdio: 'ignore' });
+  t.after(() => { child.kill('SIGKILL'); hold.destroy(); });
   for (let i = 0; ; i += 1) {
     assert.ok(i < 200, 'the other process never came to the member that is held');
     const [{ n }] = await db.query("SELECT COUNT(*) AS n FROM information_schema.PROCESSLIST WHERE DB = DATABASE() AND INFO LIKE 'INSERT INTO members%'");
@@ -232,7 +237,6 @@ test('cut off in the middle: nothing is changed, the page says so, and the next 
   child.kill('SIGKILL');
   await new Promise((resolve) => { child.on('exit', resolve); });
   await hold.query('ROLLBACK');
-  hold.release();
   // MySQL sees that it is dead, undoes what it wrote and lets go of its lock
   for (let i = 0; (await runs.state()).last.status === 'running'; i += 1) { assert.ok(i < 100); await new Promise((resolve) => { setTimeout(resolve, 50); }); }
   assert.match((await runs.state()).last.problem, /cut off/);

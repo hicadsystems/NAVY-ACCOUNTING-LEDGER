@@ -210,16 +210,19 @@ async function allowedBy(allow) {
   return last.gone + last.has_left;
 }
 
+/** Answers once the run has begun: { runId, done }. `done` gives the result once the next refresh can begin. */
 function start(actor, { allow = null } = {}) {
   return new Promise((resolve, reject) => {
-    repo.alone(async () => {
+    const whole = repo.alone(async () => {
       const allowed = await allowedBy(allow);
       await repo.closeDeadRuns(CUT_OFF);
       const runId = await repo.startRun(actor.userId, allowed);
-      const done = readAndApply(runId, actor, allowed);
-      resolve({ runId, done });
-      await done;
-    }, { busy: () => { throw conflict('Members are being refreshed now. Wait for it to finish.', 'REFRESH_RUNNING'); } }).catch(reject);
+      // `whole` ends after the lock is let go, so whoever waits for it is never told that this run is still going
+      const work = readAndApply(runId, actor, allowed);
+      resolve({ runId, done: work.then(() => whole) });
+      return work;
+    }, { busy: () => { throw conflict('Members are being refreshed now. Wait for it to finish.', 'REFRESH_RUNNING'); } });
+    whole.catch(reject);
   });
 }
 

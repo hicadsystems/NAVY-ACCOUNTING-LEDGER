@@ -29,14 +29,16 @@ async function readScope(fund, query, conn) {
   const every = await repo.funds(conn);
   const all = query.funds === 'all';
   if (query.funds && !all) throw validationError('Choose the fund from the list.', { funds: 'Choose the fund from the list.' });
-  const funds = every.filter((f) => (all ? f.is_active : f.id === fund.id));
-  if (all && !(await rules.mayWorkInEvery(funds.map((f) => f.id)))) throw forbidden('All funds together is for a person who may work in every fund.', 'NOT_EVERY_FUND');
+  const inUse = every.filter((f) => f.is_active);
+  const mayAll = await rules.mayWorkInEvery(inUse.map((f) => f.id));
+  const funds = all ? inUse : every.filter((f) => f.id === fund.id);
+  if (all && !mayAll) throw forbidden('All funds together is for a person who may work in every fund.', 'NOT_EVERY_FUND');
   const begun = funds.filter((f) => f.first);
   const first = begun.reduce((least, f) => (!least || f.first < least ? f.first : least), null);
   const last = begun.reduce((most, f) => (!most || f.last > most ? f.last : most), null);
   const months = [];
   if (first) for (let p = last; periods.compare(p, first) >= 0; p = periods.previous(p)) months.push({ code: p, label: periods.label(p) });
-  return { all, name: all ? rules.ALL_FUNDS : fund.name, code: all ? 'ALL' : fund.code, funds, months, left: all ? every.filter((f) => !f.is_active && f.first) : [] };
+  return { all, mayAll, name: all ? rules.ALL_FUNDS : fund.name, code: all ? 'ALL' : fund.code, funds, months, left: all ? every.filter((f) => !f.is_active && f.first) : [] };
 }
 
 function readUpTo(scope, query) {
@@ -108,7 +110,7 @@ const classIn = (classes) => (m) => classes.includes(m.code[0]);
 const RESULT_CLASSES = rules.RESULTS.flatMap((r) => r.classes);
 const plainLabel = (p) => periods.label(p);
 const head = (scope, upTo, columns) => ({
-  fund: scope.name, fundCode: scope.code, all: scope.all, months: scope.months, upTo,
+  fund: scope.name, fundCode: scope.code, all: scope.all, mayAll: scope.mayAll, months: scope.months, upTo,
   columns: columns.map(({ period, label, started }) => ({ period, label, started })),
 });
 const empty = (scope) => ({ ...head(scope, null, []), empty: true, sections: [], notes: [{ kind: 'info', text: scope.all ? 'No fund has books yet.' : `${scope.name} has no books yet.` }] });

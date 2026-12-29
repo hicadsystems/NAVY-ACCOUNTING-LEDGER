@@ -31,14 +31,13 @@ function screens() {
   return out;
 }
 
-// the old system's jobs the person may do (shell/old-names.js). A module's name is the menu's; Reports is not a
-// module yet, and its old jobs keep that name
+// the old system's jobs the person may do (shell/old-names.js). A module's name is the menu's
 function jobs() {
   const out = [];
   OLD_JOBS.forEach(([key, name, route, how]) => {
     if (!pageAllowed(PAGES.find((p) => matchPattern(p.pattern, route))) || (how.may && !can(...how.may))) return;
     const m = findModule(key);
-    out.push({ label: `${m ? m.label : 'Reports'} · ${name}`, also: how.also, href: route, intent: how.intent, icon: m ? m.icon : 'list' });
+    out.push({ label: `${m.label} · ${name}`, also: how.also, href: route, intent: how.intent, icon: m.icon });
   });
   return out;
 }

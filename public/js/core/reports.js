@@ -1,0 +1,62 @@
+/*
+ * The Reports page's list (#reports): every report of the system whose page is built, by the groups of the approved demo.
+ * This is the one place a report is listed: a package that builds one adds its line here, where the comment keeps it.
+ *
+ *   REPORTS          [{ title, reports: [{ name, what, route, intent }] }]
+ *     route          the page it opens, one of nav.js's PAGES; its privilege decides who sees the line
+ *     intent         the tab, dialog or indicator it opens on (core/router.js)
+ *   openReports()    the same, with only what the person may open, and no empty group
+ */
+import { PAGES, TABLES, matchPattern } from './nav.js';
+import { pageAllowed } from './access.js';
+
+const report = (name, what, route, intent = null) => ({ name, what, route, intent });
+
+export const REPORTS = [
+  {
+    title: 'Trial Balance and Statements',
+    reports: [
+      report('Balance Sheet Report', 'Assets, liabilities and funds, against the year before', 'reports/balance-sheet'),
+      report('Surplus & Deficit Report', 'Income and expenses by month or year', 'reports/surplus'),
+      report('Trial Balance', 'Main ledger, subsidiary ledger or one main account', 'accounts/trial-balance'),
+      report('Trial Balance Report', 'Every account of the subsidiary ledger', 'accounts/trial-balance', { mode: 'all' }),
+      report('Main Trial Balance Report', 'The main ledger', 'accounts/trial-balance', { mode: 'main' }),
+      report('Audit Trail', 'Account History: one account between two months', 'accounts/history'),
+      report('Chart of Account', 'The accounts and balance sheet lines', 'accounts/chart', { tab: 'accounts' }),
+      report('Document Enquiry', 'Receipts, payments and journals, with vouchers', 'accounts/documents'),
+    ],
+  },
+  {
+    title: 'Personnel and Contribution',
+    reports: [
+      report('Personnel', 'The register and each member’s statement', 'members', { tab: 'active' }),
+      report('Contribution Generated', 'What each member gave against what was expected', 'contributions/monthly'),
+      report('Discrepancy', 'Short, over and missing contributions', 'contributions/discrepancies'),
+      report('Pay Per-Rank', 'The amount of each rank', 'contributions/rates'),
+      // Payroll Posting Summary: what each payroll month posted (payroll/months)
+    ],
+  },
+  // Loan Processing: Loan Register, Receivable List, Loan Summary, Loans Behind, Loan Position, Batch List (loans/reports,
+  //   each on its tab), Loan Repayment (loans/repayments), Loan Type and Loan Per Rank (loans/types)
+  // Claim Processing and Navip: Claim Report By Date, Claim Report By Personnel (claims/reports), Claim Amounts by Rank
+  //   (claims/types), Navip Report (navip/schedule), Navip Pay Per-Rank (navip/amounts)
+  // Investment Register: Investment Register (investments), Stock List (investments/shares)
+  // School: Nominal Roll, Students Fin Record, School Summary Reports (school/reports), Print Payment Schedule, Print
+  //   Discrepancy Report, Defaulter for the Year (school/payments), Claim Payment Proposal, Claim Status (school/claims),
+  //   School Fee (school/admin)
+  {
+    title: 'Administration',
+    reports: [
+      // one line for them all: it opens the first table the person may see
+      { name: 'Static Table', what: 'Ranks, states, local governments, banks, relationships', routes: TABLES.map((t) => `tables/${t.slug}`), intent: null },
+      report('System Audit Trail', 'Every action and change', 'admin/audit'),
+    ],
+  },
+];
+
+const allowed = (route) => pageAllowed(PAGES.find((p) => matchPattern(p.pattern, route)));
+
+export const openReports = () => REPORTS.map(({ title, reports }) => ({
+  title,
+  reports: reports.map((r) => (r.routes ? { ...r, route: r.routes.find(allowed) } : r)).filter((r) => r.route && allowed(r.route)),
+})).filter((g) => g.reports.length);

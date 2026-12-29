@@ -15,6 +15,7 @@ const { AppError, conflict, notFound, validationError } = require('../../shared/
 const { PAGE_SIZE, toId, searchText, paging, readFields, throwIf, readReason, readMonth } = require('../../shared/request');
 const rules = require('./school.rules');
 const repo = require('./setup.repo');
+const people = require('./people.repo');
 
 const KINDS = { charge: 'Termly Charge', claim: 'Claim Sum' };
 const OWN_TEXT = 'You entered these amounts, so another person must approve them.';
@@ -35,7 +36,7 @@ async function schools(query, pageSize = PAGE_SIZE) {
 
 /** What the school's forms choose from. */
 async function options() {
-  const [schoolRows, classRows, states, feeSessions] = await Promise.all([repo.allSchools(), repo.classes(), repo.states(), repo.feeSessions()]);
+  const [schoolRows, classRows, states, feeSessions, relationships] = await Promise.all([repo.allSchools(), repo.classes(), repo.states(), repo.feeSessions(), people.relationships()]);
   const session = rules.sessionOf(clock.today());
   const sessions = [...new Set([...feeSessions, session, ...Array.from({ length: SESSIONS_AHEAD }, (_, i) => rules.nextSession(session, i + 1))])].sort();
   const listOf = (map) => Object.entries(map).map(([value, label]) => ({ value, label }));
@@ -43,6 +44,7 @@ async function options() {
     schools: schoolRows.map((s) => ({ id: s.id, code: s.code, name: s.name, level: s.level, active: !!s.is_active })),
     classes: classRows.map((c) => ({ id: c.id, name: c.name, level: c.level, active: !!c.is_active })),
     states: states.map((s) => ({ id: s.id, name: s.name, active: !!s.is_active })),
+    relationships: relationships.map((r) => ({ id: r.id, name: r.name, active: !!r.is_active })),
     session, sessions, today: clock.today(),
     levels: listOf(rules.LEVELS), terms: listOf(rules.TERMS), parentStatuses: listOf(rules.PARENT_STATUSES), boarding: listOf(rules.BOARDING), genders: listOf(rules.GENDERS), exitReasons: listOf(rules.EXIT_REASONS),
   };

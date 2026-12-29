@@ -111,8 +111,20 @@ export const AREAS = [
     key: 'school',
     label: 'School',
     modules: [
-      // 'Overview' (short School), 'Student Records' (Students), 'Payment Processing' (Payments),
-      // 'Student Claims' (Claims), 'School Administration' (School Admin), 'School Reports' (Reports)
+      {
+        key: 'school',
+        label: 'School',
+        short: 'School',
+        icon: 'graduation-cap',
+        href: 'school',
+        tabs: [
+          { route: 'school', label: 'Overview', icon: 'graduation-cap', screen: 'school.home' },
+          { route: 'school/students', label: 'Student Records', icon: 'users', screen: 'school.students' },
+          // 'Payment Processing' (short Payments) and 'Student Claims' (Claims) come here
+          { route: 'school/admin', label: 'School Administration', icon: 'sliders-horizontal', screen: 'school.setup' },
+          { route: 'school/reports', label: 'School Reports', icon: 'chart-column', screen: 'school.reports' },
+        ],
+      },
     ],
   },
   {
@@ -225,6 +237,12 @@ export const PAGES = [
   { pattern: 'payroll/months', module: 'payroll', tab: 'payroll/months', title: 'Payroll Months', short: 'Payroll', screen: 'payroll.months', view: { file: 'payroll-months.js', mount: 'mountPayrollMonths' } },
   { pattern: 'payroll/months/:id', module: 'payroll', tab: 'payroll/months', title: 'Payroll Month', short: 'Payroll Month', back: 'payroll/months', screen: 'payroll.months', view: { file: 'payroll-month.js', mount: 'mountPayrollMonth' } },
   { pattern: 'payroll/codes', module: 'payroll', tab: 'payroll/codes', title: 'Pay Codes', short: 'Pay Codes', screen: 'payroll.codes', view: { file: 'payroll-codes.js', mount: 'mountPayrollCodes' } },
+  // School: the records belong to no fund. A student keeps the list's tab
+  { pattern: 'school', module: 'school', tab: 'school', title: 'School Overview', short: 'School', screen: 'school.home', view: { file: 'school.js', mount: 'mountSchool' } },
+  { pattern: 'school/students', module: 'school', tab: 'school/students', title: 'Student Records', short: 'Students', screen: 'school.students', view: { file: 'school-students.js', mount: 'mountStudents' } },
+  { pattern: 'school/students/:id', module: 'school', tab: 'school/students', title: 'Student Records', short: 'Students', back: 'school/students', screen: 'school.students', view: { file: 'school-student.js', mount: 'mountStudent' } },
+  { pattern: 'school/admin', module: 'school', tab: 'school/admin', title: 'School Administration', short: 'School Admin', screen: 'school.setup', view: { file: 'school-admin.js', mount: 'mountSchoolAdmin' } },
+  { pattern: 'school/reports', module: 'school', tab: 'school/reports', title: 'School Reports', short: 'Reports', screen: 'school.reports', view: { file: 'school-reports.js', mount: 'mountSchoolReports' } },
   // Reports: the list is open to everyone and shows each person only what they may open (core/reports.js)
   { pattern: 'reports', module: 'reports', title: 'Reports', subtitle: 'Every report of the system in one place', short: 'Reports', screen: 'reports.list', open: true, view: { file: 'reports.js', mount: 'mountReports' } },
   { pattern: 'reports/balance-sheet', module: 'reports', title: 'Balance Sheet Report', short: 'Balance Sheet', back: 'reports', screen: 'reports.statements', fund: true, view: { file: 'reports-statements.js', mount: 'mountBalanceSheet' } },

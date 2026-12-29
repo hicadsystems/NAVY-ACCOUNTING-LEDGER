@@ -67,7 +67,7 @@ export async function mountFunds(outlet, { info, intent = null }) {
     const dlg = openDialog({
       title: f.name, size: 'lg',
       body: h('div', { className: 'space-y-4' }, [
-        facts([['Code', f.code], ['Description', f.name], ['Start Date', formatDisplayDate(f.started)], ['Processing Month', monthOf(f)], ['Processing Year', yearOf(f)], ...f.accounts.map((a) => [a.label, a.text])]),
+        facts([['Code', f.code], ['Description', f.name], ['Start Date', formatDisplayDate(f.started)], ['Processing Month', monthOf(f)], ['Processing Year', yearOf(f)], ...f.accounts.map((a) => [a.label, a.text]), ...(f.whoText ? [['Who Is Due', f.whoText]] : [])]),
         h('div', { className: 'flex flex-wrap items-center gap-2' }, [h('h3', { className: 'flex-1 text-sm font-semibold text-brand', text: 'Interest Rates' }), edits ? button({ label: 'Add Rate', icon: 'plus', variant: 'ghost', onClick: () => { dlg.close(); rateForm(f); } }) : null]),
         f.rates.length
           ? lineTable({ columns: [{ label: 'From', render: (r) => r.from }, { label: 'Interest', render: (r) => r.interest }, { label: 'Rate % a Year', num: true, render: (r) => r.rate }], rows: f.rates, phone: (r) => ({ title: r.interest, subtitle: `From ${r.from}`, amounts: [['Rate % a Year', r.rate]] }) })
@@ -92,6 +92,7 @@ export async function mountFunds(outlet, { info, intent = null }) {
       field({ label: 'Description *', control: textInput({ name: 'name', value: f ? f.name : '', maxlength: 100 }) }),
       f ? null : field({ label: 'Processing Month and Year *', control: selectInput({ name: 'start', options: monthOptions(c.months), value: c.thisMonth, placeholder: null }), className: NO_CLEAR, hint: 'It cannot be changed afterwards.' }),
       ...FIELDS.map(([key, label, kind]) => field({ label, control: selectInput({ name: key, options: options(kind, key), value: chosen[key] || '' }), hint: key === 'contribution' ? 'The members’ contribution account: give this one, or the loan account.' : '' })),
+      field({ label: 'Who Is Due', control: selectInput({ name: 'who', options: c.who.map((w) => ({ value: w.id, label: w.text })), value: f ? f.who : 'everyone', placeholder: null }), className: NO_CLEAR, hint: 'For a fund that takes contributions. Those payroll sends are due from the first month it sends one for them.' }),
     ]);
     formDialog({
       title: f ? 'Edit Fund Type' : 'Create Fund Type', size: 'lg', form,
@@ -117,7 +118,7 @@ export async function mountFunds(outlet, { info, intent = null }) {
     form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
     async function submit() {
       clearFieldErrors(form);
-      const names = ['code', 'name', 'start', 'from', 'interest', 'rate', ...FIELDS.map(([key]) => key)];
+      const names = ['code', 'name', 'start', 'from', 'interest', 'rate', 'who', ...FIELDS.map(([key]) => key)];
       const values = Object.fromEntries(names.map((n) => [n, form.querySelector(`[name="${n}"]`)]).filter(([, el]) => el).map(([n, el]) => [n, el.value]));
       const { done, error } = await attempt(go, () => save(values));
       if (error) { if (error.fields) setFieldErrors(form, error.fields); return; }

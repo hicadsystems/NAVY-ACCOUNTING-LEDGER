@@ -406,6 +406,13 @@ async function rates() {
   const fund = 'Dependant Fund';
   const [enter, approve] = await Promise.all([person('accountant', { fund, expected: ['400', '422'] }), person('approver', { fund, viewport: PHONE, theme: 'dark' })]);
   const { page } = enter;
+  // the demo's Dependant Fund is of those payroll sends, and it has sent nothing: nobody is due, and the pages say why
+  for (const [who, address] of [[enter, 'contributions/monthly'], [approve, 'contributions/monthly'], [approve, 'contributions/discrepancies']]) {
+    await go(who, address);
+    await visible(main(who.page), 'Nobody Is Due Yet').waitFor();
+    check(await visible(main(who.page), 'Due in this fund: those payroll sends').isVisible(), `rates: ${address} says who is due in the fund`);
+  }
+  await shot(approve, 'contributions-nobody');
   await go(enter, 'contributions/rates');
   await visible(main(page), 'In Force from December 2026').waitFor();
   await press(main(page), 'Create Pay Per-Rank');
@@ -496,6 +503,20 @@ async function people() {
 
   const admin = await person('admin');
   const { page } = admin;
+  // Fund Type says who is due in a fund. The Welfare Loan Fund takes no contributions, so changing it changes nobody's month
+  await go(admin, 'accounts/funds');
+  await row(admin, 'Dependant Fund').click();
+  await visible(dialog(page), 'Those payroll sends').waitFor();
+  await press(dialog(page), 'Close');
+  await row(admin, 'Welfare Loan Fund').click();
+  await press(dialog(page), 'Edit');
+  await settle(dialog(page));
+  await choose(page, dialog(page), 'who', 'Those payroll sends');
+  await shot(admin, 'fund-who');
+  await press(dialog(page), 'Save');
+  await toast(page, 'Welfare Loan Fund saved.');
+  const { data: funds } = await admin.api('/api/funds');
+  same((await admin.api(`/api/funds/${funds.find((f) => f.code === 'WLF').id}`)).data.who, 'sent', 'people: who is due is chosen on Fund Type');
   const put = await Promise.all(['POST', 'PUT', 'PATCH', 'DELETE'].map((method) => admin.context.request.fetch(`${BASE}/api/members/1`, { method, data: { surname: 'X' }, headers: HEADERS })));
   check(put.every((r) => r.status() === 404 || r.status() === 405), 'people: no address changes a member, not even for the Administrator', put.map((r) => r.status()).join());
   await go(admin, 'tables/bank');

@@ -5,6 +5,7 @@
  * npm run test:speed:members: 30,000 members brought from a made-up payroll and then asked for. A refresh over a minute
  * or a page over a second fails the run. Two databases of its own, dropped at the end.
  */
+const periods = require('../../src/shared/period');
 const h = require('../db/harness').open('mspeed', { payroll: true });
 const { start, EVERY } = require('../db/api');
 
@@ -88,6 +89,27 @@ async function main() {
       }
       say(label, worst, PAGE_MS);
     }
+    // the same fund when only those payroll sends are due, with five years of months it sent for everybody
+    let past = '202611';
+    for (let n = 1; n <= 60; n += 1, past = periods.previous(past)) {
+      const period = past;
+      const sourceKey = `speed:before:${n}`;
+      await ledger.transaction(async (tx) => {
+        const { lines, total } = await credits(tx, w.people.approve, { fundId: w.funds.a, period, classCode: '5', sourceKey, items: [{ memberId: id, amount: '1.00' }] });
+        await documents.createPosted(tx, w.people.approve, { fundId: w.funds.a, kind: 'journal', date: '2026-12-28', reference: 'S', narration: 'Speed', sourceKey, enteredBy: w.people.enter.userId, enteredAt: null, lines: [{ accountId: w.acc.bankA, debit: total, credit: '0.00', memo: '' }, ...lines] });
+      });
+    }
+    await db.query("INSERT INTO contribution_receipts (batch_id, member_id, amount) SELECT b.id, m.id, 1 FROM contribution_batches b JOIN members m ON m.id <> ? WHERE b.source_key LIKE 'speed:before:%'", [id]);
+    await db.query('ANALYZE TABLE contribution_receipts, contribution_batches');
+    await db.query("UPDATE funds SET contributions_due = 'sent' WHERE id = ?", [w.funds.a]);
+    for (const [label, url] of [['Of those payroll sends, a month', '/api/contributions?month=202612'], ['Of those payroll sends, discrepancies', '/api/contributions/discrepancies?month=202612'], ['Of those payroll sends, one member', `/api/members/${id}/contributions`]]) {
+      for (let i = 0; i < 2; i += 1) {
+        const r = await timed(label, PAGE_MS, () => who.get(url));
+        if (r.status !== 200) throw new Error(`${label}: ${r.status}`);
+      }
+    }
+    await db.query("UPDATE funds SET contributions_due = 'everyone' WHERE id = ?", [w.funds.a]);
+    await db.query("DELETE r FROM contribution_receipts r JOIN contribution_batches b ON b.id = r.batch_id WHERE b.source_key LIKE 'speed:before:%'");
     // paper: a whole service in one printout is refused at once; the longest printout there can be is made in a minute
     const print = '/api/contributions/print?month=202612';
     const all30 = await timed('Contributions on paper, everyone: refused', PAGE_MS, () => who.get(print));

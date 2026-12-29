@@ -8,7 +8,7 @@ const FROM = `funds f
   LEFT JOIN fund_periods fp ON fp.open_fund_id = f.id
   LEFT JOIN main_accounts cm ON cm.id = f.contribution_main_id
   LEFT JOIN main_accounts lm ON lm.id = f.loan_main_id`;
-const COLUMNS = `f.id, f.code, f.name, f.started_on, f.is_active, fp.period, f.contribution_main_id, f.loan_main_id,
+const COLUMNS = `f.id, f.code, f.name, f.started_on, f.is_active, fp.period, f.contribution_main_id, f.contributions_due, f.loan_main_id,
   f.bank_account_id, f.trustee_account_id, f.income_account_id, f.interest_account_id, f.surplus_account_id,
   cm.code AS contribution_code, cm.name AS contribution_name, lm.code AS loan_code, lm.name AS loan_name`;
 
@@ -82,7 +82,7 @@ async function hasMemberAccounts(fundId, mainId, conn) {
   return (await db.query('SELECT 1 FROM accounts WHERE fund_id = ? AND main_id = ? AND member_id IS NOT NULL LIMIT 1', [fundId, mainId], conn)).length > 0;
 }
 
-const FIELDS = ['name', 'contribution_main_id', 'loan_main_id', 'bank_account_id', 'trustee_account_id', 'income_account_id', 'interest_account_id', 'surplus_account_id'];
+const FIELDS = ['name', 'contribution_main_id', 'contributions_due', 'loan_main_id', 'bank_account_id', 'trustee_account_id', 'income_account_id', 'interest_account_id', 'surplus_account_id'];
 
 async function insert(code, startedOn, values, createdBy, conn) {
   const res = await db.query(

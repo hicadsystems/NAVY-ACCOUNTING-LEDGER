@@ -20,9 +20,13 @@ const STATES = ['matched', 'short', 'over', 'missing', 'not-taken'];
 const OWN_TEXT = 'You entered these amounts, so another person must approve them.';
 
 /** The session's fund, when it takes contributions. */
-const takesAny = async (fund) => (await repo.funds()).some((f) => f.id === fund.id);
+const taking = async (fund) => (await repo.funds()).find((f) => f.id === fund.id) || null;
+const takesAny = async (fund) => !!(await taking(fund));
+/** The same with who is due in it; refused when it takes none. */
 async function contributing(fund) {
-  if (!(await takesAny(fund))) throw conflict(`${fund.name} takes no contributions. Choose another fund in the top bar.`, 'NO_CONTRIBUTIONS');
+  const f = await taking(fund);
+  if (f) return f;
+  throw conflict(`${fund.name} takes no contributions. Choose another fund in the top bar.`, 'NO_CONTRIBUTIONS');
 }
 
 // ---- the amounts by rank ----
@@ -35,7 +39,7 @@ function standing(s, current, open) {
 }
 
 async function rates(fund, user) {
-  await contributing(fund);
+  const { who } = await contributing(fund);
   const sets = await repo.sets(fund.id);
   const current = await repo.setFor(fund.id, fund.period);
   const amounts = await repo.amounts(sets.map((s) => s.id));
@@ -46,7 +50,7 @@ async function rates(fund, user) {
   });
   const list = sets.map(shape);
   return {
-    period: fund.period, inForce: list.find((s) => s.state === 'in-force') || null, waiting: list.find((s) => s.state === 'waiting') || null, sets: list,
+    who, period: fund.period, inForce: list.find((s) => s.state === 'in-force') || null, waiting: list.find((s) => s.state === 'waiting') || null, sets: list,
     ranks: (await repo.ranks()).map((r) => ({ id: r.id, name: r.name, code: r.code })),
   };
 }
@@ -124,16 +128,22 @@ async function rejectRates(fund, rawId, body, actor) {
 
 // ---- a month ----
 
-/** What a month is worked out from: its amounts, and the batches of it and of the month before that still stand. */
-async function monthOf(fundId, period, conn = null) {
+/** The batches of a fund whose posting still stands, of every month up to and with this one. */
+async function standingBatches(fundId, upTo) {
+  const all = await receipts.batches({ fundId, upTo });
+  const keys = await ledger.standingKeys(all.map((b) => b.source_key));
+  return all.filter((b) => keys.has(b.source_key));
+}
+
+/** What a month of a fund (`f` is repo.funds()'s) is worked out from: its amounts, who is due, and the batches that still stand. */
+async function monthOf(f, period, batches = null) {
   const prior = periods.previous(period);
-  const set = await repo.setFor(fundId, period, conn);
-  const all = await receipts.batches({ fundId, periods: [period, prior] }, conn);
-  const standing_ = await ledger.standingKeys(all.map((b) => b.source_key), conn);
-  const of = (p) => all.filter((b) => b.period === p && standing_.has(b.source_key));
+  const set = await repo.setFor(f.id, period);
+  const all = (batches || await standingBatches(f.id, period)).filter((b) => b.period <= period);
+  const of = (p) => all.filter((b) => b.period === p);
   const codes = (list) => [...new Set(list.map((b) => b.class_code))];
   return {
-    setId: set ? set.id : null, first: periods.firstDay(period), last: periods.lastDay(period),
+    setId: set ? set.id : null, who: f.who, sent: all.map((b) => b.id), first: periods.firstDay(period), last: periods.lastDay(period),
     batches: of(period).map((b) => b.id), taken: codes(of(period)), before: of(prior).map((b) => b.id), takenBefore: codes(of(prior)),
   };
 }
@@ -149,19 +159,24 @@ const rowShape = (r) => ({
 });
 
 async function monthList(fund, query, state, pageSize = PAGE_SIZE) {
-  await contributing(fund);
+  const taker = await contributing(fund);
   const period = readMonth(query.month, fund.period);
-  const month = await monthOf(fund.id, period);
+  const month = await monthOf(taker, period);
   const f = { state, q: searchText(query.q) };
-  const p = paging(await repo.countMonth(month, f), query.page, pageSize);
-  const totals = await repo.monthTotals(month);
-  const without = await repo.withoutAmount(month);
+  // each of these works the month out for every member, so they are asked side by side: the rows of the page asked for,
+  // before it is known that there is such a page, and a count only when some members are left out
+  const some = f.state || f.q;
+  const asked = paging(Number.MAX_SAFE_INTEGER, query.page, pageSize);
+  const read = (at) => repo.monthRows(month, f, { limit: pageSize, offset: at });
+  const [totals, without, counted, first] = await Promise.all([repo.monthTotals(month), repo.withoutAmount(month), some ? repo.countMonth(month, f) : null, read(asked.offset)]);
+  const p = paging(some ? counted : totals.members, query.page, pageSize);
+  const rows = p.offset === asked.offset ? first : await read(p.offset);
   return {
     ...p,
-    rows: (await repo.monthRows(month, f, { limit: p.pageSize, offset: p.offset })).map(rowShape),
+    rows: rows.map(rowShape),
     meta: {
       month: period, monthLabel: periods.label(period), months: (await periodsRepo.months(fund.id)).map((m) => ({ code: m.period, label: periods.label(m.period), open: m.status === 'open' })),
-      hasAmounts: !!month.setId, members: totals.members, taken: Number.parseInt(totals.taken, 10),
+      hasAmounts: !!month.setId, who: taker.who, anySent: month.sent.length > 0, members: totals.members, taken: Number.parseInt(totals.taken, 10),
       counts: Object.fromEntries([['matched', totals.matched], ['short', totals.short], ['over', totals.over_], ['missing', totals.missing], ['different', totals.different]].map(([k, n]) => [k, Number.parseInt(n, 10)])),
       expected: totals.expected, expectedAll: totals.expected_all, received: totals.received, difference: totals.difference,
       withoutAmount: without.map((w) => ({ rank: w.rank_name, members: w.n })),
@@ -180,16 +195,20 @@ async function ofMember(m) {
     const own = accounts.filter((a) => a.fund_id === f.id && a.type === 'contribution');
     const held = await ledger.balances(f.id, own.map((a) => a.id));
     const rows = [];
-    for (const p of await periodsRepo.months(f.id)) {
-      const r = await repo.memberMonth(await monthOf(f.id, p.period), m.id);
+    const months = await periodsRepo.months(f.id);
+    const batches = await standingBatches(f.id, months.reduce((last, p) => (p.period > last ? p.period : last), f.open || ''));
+    for (const p of months) {
+      const r = await repo.memberMonth(await monthOf(f, p.period, batches), m.id);
       if (r) rows.push({ month: p.period, monthLabel: periods.label(p.period), ...rowShape(r) });
     }
-    const set = f.open ? await repo.setFor(f.id, f.open) : null;
+    const now = f.open ? await monthOf(f, f.open, batches) : null;
+    // in a fund of those payroll sends, whoever was never sent is due nothing
+    const isDue = !!now && (f.who !== 'sent' || await receipts.sentIn(now.sent, m.id));
     out.push({
       fundId: f.id, fund: f.name, month: f.open, monthLabel: f.open ? periods.label(f.open) : '',
       // an account the fund owes has a credit balance
       toDate: money.toDecimal(own.reduce((t, a) => money.subtract(t, money.parse(held.get(a.id) || '0.00')), 0n)),
-      amount: await repo.amountFor(set && set.id, m.rank_id), months: rows,
+      who: f.who, isDue, amount: isDue ? await repo.amountFor(now.setId, m.rank_id) : null, months: rows,
     });
   }
   return out;

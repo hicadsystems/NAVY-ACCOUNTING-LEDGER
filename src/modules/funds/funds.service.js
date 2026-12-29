@@ -12,6 +12,7 @@ const { conflict, notFound, validationError } = require('../../shared/errors');
 const { toId, searchText, paging, readFields, throwIf } = require('../../shared/request');
 const ledger = require('../ledger/ledger.api');
 const authRepo = require('../auth/auth.repo');
+const { WHO } = require('../contributions/contributions.rules');
 const repo = require('./funds.repo');
 
 // the accounts a fund names, in the order of the form. The first two are main accounts
@@ -52,7 +53,7 @@ async function get(rawId) {
     ...ACCOUNTS.map(([key, column, label]) => ({ key, label, id: f[column], text: names.get(f[column]) || '' })),
   ];
   const rates = (await repo.rates(id)).map((r) => ({ id: r.id, from: periods.label(r.from_period), interest: r.interest, rate: r.rate }));
-  return { ...shape(f), accounts: SHOWN.map((key) => accounts.find((a) => a.key === key)), rates };
+  return { ...shape(f), who: f.contributions_due, whoText: f.contribution_main_id ? WHO[f.contributions_due] : '', accounts: SHOWN.map((key) => accounts.find((a) => a.key === key)), rates };
 }
 
 /** The months a new fund may start from, or a rate may begin in: two years back to one ahead of this month. */
@@ -68,13 +69,15 @@ function months(back, ahead) {
 async function choices() {
   const { mains, accounts } = await repo.choices();
   const option = (a) => ({ id: a.id, text: `${a.code} ${a.name}`, active: !!a.is_active });
-  return { mains: mains.map(option), accounts: accounts.map(option), months: months(24, 1), thisMonth: todayIso().slice(0, 7).replace('-', '') };
+  return { who: Object.entries(WHO).map(([id, text]) => ({ id, text })), mains: mains.map(option), accounts: accounts.map(option), months: months(24, 1), thisMonth: todayIso().slice(0, 7).replace('-', '') };
 }
 
 /** Checks the form against the chart, holding every account it names. `before` is the fund's row when it is edited. */
 async function readForm(body, before, conn) {
   const { values, errors } = readFields(body, { name: ['Description', 100, true] });
-  const out = { name: values.name };
+  const who = String((body && body.who) || (before ? before.contributions_due : 'everyone'));
+  if (!Object.hasOwn(WHO, who)) errors.who = 'Choose one of the two.';
+  const out = { name: values.name, contributions_due: who };
   // the locks first, in one order, and the questions after them: what they answer then holds to the end
   MAINS.forEach(([key, column]) => { out[column] = toId(body && body[key]); });
   ACCOUNTS.forEach(([key, column]) => { out[column] = toId(body && body[key]); });

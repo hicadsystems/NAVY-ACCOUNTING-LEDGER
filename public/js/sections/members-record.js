@@ -154,10 +154,11 @@ export async function mountMember(outlet, { params, intent = null }) {
     const filter = filterRow([{ name: 'fund', label: 'Fund', options: funds.map((x) => ({ value: x.fundId, label: x.fund })), value: f.fundId }], (_name, value) => { f = funds.find((x) => String(x.fundId) === value); draw(); });
     const came = (r) => (r.received === null ? '-' : formatMoney(r.received, { symbol: false }));
     function draw() {
+      const unsent = f.who === 'sent' && !f.isDue;
       out.replaceChildren(
         twoTiles([
           statTile({ money: true, label: 'Contributed to Date', value: formatMoney(f.toDate), icon: 'database', tone: 'brand', sub: f.fund }),
-          statTile({ money: true, label: m.rank ? `Amount for ${m.rank}` : 'Amount for the Rank', value: f.amount === null ? 'Not set' : formatMoney(f.amount), icon: 'sliders-horizontal', tone: 'primary', sub: f.monthLabel ? `Each month, ${f.monthLabel}` : '' }),
+          statTile({ money: true, label: m.rank ? `Amount for ${m.rank}` : 'Amount for the Rank', value: unsent ? 'Not Due' : f.amount === null ? 'Not set' : formatMoney(f.amount), icon: 'sliders-horizontal', tone: 'primary', sub: unsent ? 'Payroll has sent nothing for this fund' : f.monthLabel ? `Each month, ${f.monthLabel}` : '' }),
         ]),
         lineTable({
           columns: [{ label: 'Month', render: (r) => r.monthLabel }, { label: 'Expected (₦)', num: true, render: (r) => formatMoney(r.expected, { symbol: false }) }, { label: 'Received (₦)', num: true, render: came }, { label: 'Difference (₦)', num: true, render: (r) => amount(r.difference) }, { label: 'Status', render: (r) => monthPill(r.status) }],

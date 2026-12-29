@@ -56,13 +56,13 @@ SELECT m.id, d.serial, CONCAT(d.main, '-', LPAD(d.serial, 4, '0')), d.name
        ) d
   JOIN main_accounts m ON m.code = d.main;
 
-INSERT IGNORE INTO funds (code, name, started_on, contribution_main_id, loan_main_id, bank_account_id, trustee_account_id, income_account_id, interest_account_id, surplus_account_id)
-SELECT d.code, d.name, d.started_on, c.id, l.id, b.id, t.id, i.id, n.id, s.id
+INSERT IGNORE INTO funds (code, name, started_on, contribution_main_id, contributions_due, loan_main_id, bank_account_id, trustee_account_id, income_account_id, interest_account_id, surplus_account_id)
+SELECT d.code, d.name, d.started_on, c.id, d.due, l.id, b.id, t.id, i.id, n.id, s.id
   FROM (
-        SELECT 'NVP' AS code, 'NAVIP' AS name, '2026-07-01' AS started_on, '2110' AS contribution, NULL AS loan, 1 AS own, '4010-0001' AS income
-        UNION ALL SELECT 'DPF', 'Dependant Fund', '2026-07-01', '2120', NULL, 2, '4010-0001'
-        UNION ALL SELECT 'WLF', 'Welfare Loan Fund', '2026-07-01', NULL, '1310', 3, '4020-0001'
-        UNION ALL SELECT 'CRF', 'Car Refurbishing Loan Fund', '2026-12-01', NULL, '1320', 4, '4020-0001'
+        SELECT 'NVP' AS code, 'NAVIP' AS name, '2026-07-01' AS started_on, '2110' AS contribution, 'everyone' AS due, NULL AS loan, 1 AS own, '4010-0001' AS income
+        UNION ALL SELECT 'DPF', 'Dependant Fund', '2026-07-01', '2120', 'sent', NULL, 2, '4010-0001'
+        UNION ALL SELECT 'WLF', 'Welfare Loan Fund', '2026-07-01', NULL, 'everyone', '1310', 3, '4020-0001'
+        UNION ALL SELECT 'CRF', 'Car Refurbishing Loan Fund', '2026-12-01', NULL, 'everyone', '1320', 4, '4020-0001'
        ) d
   LEFT JOIN main_accounts c ON c.code = d.contribution
   LEFT JOIN main_accounts l ON l.code = d.loan

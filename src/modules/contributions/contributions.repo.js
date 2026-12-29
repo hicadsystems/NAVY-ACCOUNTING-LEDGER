@@ -8,16 +8,16 @@ const db = require('../../db');
 const { escapeLike } = require('../../shared/request');
 const { keyOf, words } = require('../../shared/service-number');
 const { personColumns, personJoin } = require('../../shared/person');
-const { DUE, dueParams } = require('./contributions.rules');
+const rules = require('./contributions.rules');
 
 // ---- the amounts ----
 
 const SET = `SELECT s.*, ${personColumns('e', 'entered')}, ${personColumns('d', 'decided')} FROM contribution_rate_sets s ${personJoin('e', 's.entered_by')} ${personJoin('d', 's.decided_by')}`;
 
-/** The funds that take contributions: [{ id, code, name, open }]. */
+/** The funds that take contributions: [{ id, code, name, who, open }]. `who` is who is due in it (contributions.rules.js). */
 async function funds() {
   return db.query(
-    `SELECT f.id, f.code, f.name, p.period AS open FROM funds f LEFT JOIN fund_periods p ON p.open_fund_id = f.id
+    `SELECT f.id, f.code, f.name, f.contributions_due AS who, p.period AS open FROM funds f LEFT JOIN fund_periods p ON p.open_fund_id = f.id
       WHERE f.contribution_main_id IS NOT NULL AND f.is_active = 1 ORDER BY f.id`
   );
 }
@@ -67,11 +67,12 @@ async function rejectSet(id, by, reason, conn) {
  * One row for each member who is due an amount or for whom something came: expected, received, the month before, and
  * how the two agree. A member's rank is the last one payroll had given by the end of the month; the first ever brought
  * counts for the months before it too. `taken` is the classes whose month has been taken in: until then nothing is
- * short or missing.
+ * short or missing. NO_MERGE: each member is worked out once, not again wherever `expected` is used.
  *
- *   month   { setId, first, last, batches: [ids], taken: [class codes], before: [batch ids], takenBefore: [class codes] }
+ *   month   { setId, first, last, who, sent: [batch ids], batches: [ids], taken: [class codes], before: [batch ids], takenBefore: [class codes] }
  */
-function monthSql({ setId, first, last, batches, taken, before, takenBefore }, memberIds = null) {
+function monthSql({ setId, first, last, who, sent, batches, taken, before, takenBefore }, memberIds = null) {
+  const due = rules.due({ first, last, who, sent });
   const none = [0];
   const some = (list) => (list.length ? list : ['']);
   const of = memberIds ? 'AND member_id IN (?)' : '';
@@ -85,7 +86,7 @@ function monthSql({ setId, first, last, batches, taken, before, takenBefore }, m
         SELECT member_id, SUM(amount) AS amount FROM contribution_receipts WHERE batch_id IN (?) ${of} GROUP BY member_id
       ), whole AS (
         SELECT m.id, m.service_number, m.number_key, m.full_name, m.class_code, k.code AS rank_code, k.name AS rank_name, r.rank_id,
-               (${DUE}) AS due, COALESCE(IF(${DUE}, t.amount, 0), 0) AS expected, COALESCE(c.amount, 0) AS received,
+               COALESCE(IF(${due.sql}, t.amount, 0), 0) AS expected, COALESCE(c.amount, 0) AS received,
                (c.amount IS NOT NULL OR m.class_code IN (?)) AS taken,
                IF(b.amount IS NOT NULL OR m.class_code IN (?), COALESCE(b.amount, 0), NULL) AS previous
           FROM members m
@@ -96,14 +97,14 @@ function monthSql({ setId, first, last, batches, taken, before, takenBefore }, m
           LEFT JOIN prior b ON b.member_id = m.id
          WHERE m.status <> 'joined' ${memberIds ? 'AND m.id IN (?)' : ''}
       ), rows_ AS (
-        SELECT w.*, IF(w.taken, w.received - w.expected, NULL) AS difference,
+        SELECT /*+ NO_MERGE(w) */ w.*, IF(w.taken, w.received - w.expected, NULL) AS difference,
                CASE WHEN NOT w.taken THEN 'not-taken' WHEN w.received = 0 THEN 'missing' WHEN w.received < w.expected THEN 'short' WHEN w.received > w.expected THEN 'over' ELSE 'matched' END AS state,
                IF(w.taken AND w.previous IS NOT NULL, w.received - w.previous, NULL) AS moved
           FROM whole w WHERE w.expected > 0 OR w.received > 0
       )`,
     params: [
       last, ...ofParams, batches.length ? batches : none, ...ofParams, before.length ? before : none, ...ofParams,
-      ...dueParams(first, last), ...dueParams(first, last), some(taken), some(takenBefore), setId || 0, ...ofParams,
+      ...due.params, some(taken), some(takenBefore), setId || 0, ...ofParams,
     ],
   };
 }
@@ -151,14 +152,15 @@ async function monthTotals(month) {
 }
 
 /** Members who are due but whose rank has no amount: [{ rank_name, n }], so that nobody is left out in silence. */
-async function withoutAmount({ setId, first, last }) {
+async function withoutAmount({ setId, first, last, who, sent }) {
+  const due = rules.due({ first, last, who, sent });
   return db.query(
     `WITH ranked AS (SELECT member_id, rank_id, rank_text, ROW_NUMBER() OVER (PARTITION BY member_id ORDER BY from_date DESC) AS n FROM member_ranks WHERE from_date <= ?)
      SELECT COALESCE(k.name, r.rank_text) AS rank_name, COUNT(*) AS n
        FROM members m LEFT JOIN ranked r ON r.member_id = m.id AND r.n = 1 LEFT JOIN ref_rank k ON k.id = r.rank_id
        LEFT JOIN contribution_rates t ON t.set_id = ? AND t.rank_id = r.rank_id
-      WHERE ${DUE} AND t.id IS NULL GROUP BY COALESCE(k.name, r.rank_text) ORDER BY n DESC`,
-    [last, setId || 0, ...dueParams(first, last)]
+      WHERE ${due.sql} AND t.id IS NULL GROUP BY COALESCE(k.name, r.rank_text) ORDER BY n DESC`,
+    [last, setId || 0, ...due.params]
   );
 }
 

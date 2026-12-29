@@ -19,7 +19,7 @@ import { inPageTabs } from '../ui/tabs.js';
 import { toolbar } from '../ui/toolbar.js';
 import { getFund } from '../shell/fund.js';
 import { encode, filterRow, monthOptions, mono, note, num, plural, tileRow } from './accounts-common.js';
-import { MONTH_STATUS, monthPill } from './contributions-common.js';
+import { MONTH_STATUS, NOBODY_YET, monthPill, whoLine } from './contributions-common.js';
 
 const plainMoney = (v) => formatMoney(v, { symbol: false });
 const orDash = (v) => (v === null || v === undefined ? '-' : plainMoney(v));
@@ -38,7 +38,11 @@ const mount = (kind) => async (outlet, { info, query = {} }) => {
   let first = await api.get(`${base}?${encode({ month: query.month })}`);
   if (first.meta.takesNone) { noContributions(outlet, info.title); return; }
   let { month } = first.meta;
+  const { who: due } = first.meta;
   let status = '';
+  // what an empty list says: in a fund of those payroll sends, that it has sent nothing yet
+  const nothing = all ? { icon: 'users', title: 'Nothing Here', text: 'Nobody with this status or search, or nothing is expected for this month.' } : { icon: 'circle-check', title: 'Nothing to Look At', text: 'Everything taken in for this month agrees, or nothing has been taken in yet.' };
+  const empty = { ...nothing };
 
   const asked = () => ({ month, status, q: tb.values().q });
   const months = filterRow([{ name: 'month', label: 'Month', options: monthOptions(first.meta.months), value: month }], (_name, value) => { month = value; lv.reload({ resetPage: true }); });
@@ -61,13 +65,18 @@ const mount = (kind) => async (outlet, { info, query = {} }) => {
     columns: all
       ? [...who, { key: 'rankCode', label: 'Rank' }, expected, received, num('difference', 'Difference (₦)', (r) => orDash(r.difference)), previous, state]
       : [...who, expected, received, previous, { key: 'note', label: 'What Is Different', render: (r) => h('span', { className: 'whitespace-normal', text: r.note }) }, state],
-    load: async ({ page }) => { if (first) { const r = first; first = null; return r; } return api.get(`${base}?${encode({ ...asked(), page })}`); },
+    load: async ({ page }) => {
+      const r = first || await api.get(`${base}?${encode({ ...asked(), page })}`);
+      first = null;
+      Object.assign(empty, r.meta.who === 'sent' && !r.meta.anySent ? NOBODY_YET : nothing);
+      return r;
+    },
     onPick: can('members.register') ? (r) => navigate(`members/${r.memberId}`, { tab: 'contributions', fundId: fund.id }) : null,
     card: {
       title: (r) => r.name, aside: (r) => monthPill(r.status),
       subtitle: (r) => (all ? `${r.serviceNumber} · expected ${plainMoney(r.expected)}${r.received === null ? '' : ` · received ${plainMoney(r.received)}`}` : `${r.serviceNumber} · ${r.note}`),
     },
-    empty: all ? { icon: 'users', title: 'Nothing Here', text: 'Nobody with this status or search, or nothing is expected for this month.' } : { icon: 'circle-check', title: 'Nothing to Look At', text: 'Everything taken in for this month agrees, or nothing has been taken in yet.' },
+    empty,
     onLoaded: ({ meta, error }) => {
       tb.setCount(meta.total);
       printing.forEach((b) => { b.disabled = !!error; });
@@ -85,7 +94,7 @@ const mount = (kind) => async (outlet, { info, query = {} }) => {
   });
   fill(outlet, [
     pageHeader({ title: info.title, subtitle: all ? `${fund.name}: what each member should give and what payroll brought` : `${fund.name}: what does not agree, or changed since the month before`, actions: printing }),
-    months, sums, said, tabs && tabs.el, tb.el, lv.el,
+    whoLine(due), months, sums, said, tabs && tabs.el, tb.el, lv.el,
   ]);
 };
 

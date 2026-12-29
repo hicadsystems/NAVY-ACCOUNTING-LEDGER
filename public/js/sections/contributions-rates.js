@@ -20,6 +20,7 @@ import { getFund } from '../shell/fund.js';
 import { monthLabel } from '../core/dates.js';
 import { NO_CLEAR, askReason, attempt, confirmAnd, lineTable, mono, note, signed } from './accounts-common.js';
 import { noContributions } from './contributions.js';
+import { whoLine } from './contributions-common.js';
 
 const SCREEN = 'contributions.rates';
 const STATE = { waiting: ['Waiting for Approval', 'warning'], rejected: ['Rejected', 'error'], 'in-force': ['In Force', 'success'], 'to-come': ['To Come', 'info'], past: ['Past', 'neutral'] };
@@ -54,6 +55,7 @@ export async function mountRates(outlet, { info, intent = null }) {
         title: info.title, subtitle: `${fund.name}: the monthly amount of each rank`,
         actions: [!r.waiting && can(SCREEN, 'add') ? button({ label: 'Create Pay Per-Rank', icon: 'plus', variant: 'primary', onClick: () => form() }) : null, now ? print(now) : null].filter(Boolean),
       }),
+      whoLine(r.who),
       r.waiting ? waitingCard(r.waiting) : h('div'),
       h('div', { className: 'grid grid-cols-5 items-start gap-4 phone:grid-cols-1' }, [
         h('div', { className: 'col-span-3 min-w-0 phone:col-span-1', dataset: { inForce: '' } }, card({

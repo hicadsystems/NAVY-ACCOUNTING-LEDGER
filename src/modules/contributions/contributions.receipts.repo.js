@@ -29,13 +29,18 @@ async function insertReceipts(batchId, rows, conn) {
   }
 }
 
-/** The batches of these months of a fund, or of every fund: [{ id, fund_id, period, class_code, source_key }]. */
-async function batches({ fundId = null, periods = null }, conn = null) {
+/** The batches of a fund, or of every fund, of all months or up to and with one: [{ id, fund_id, period, class_code, source_key }]. */
+async function batches({ fundId = null, upTo = null }, conn = null) {
   const where = [];
   const params = [];
   if (fundId) { where.push('fund_id = ?'); params.push(fundId); }
-  if (periods) { where.push('period IN (?)'); params.push(periods); }
+  if (upTo) { where.push('period <= ?'); params.push(upTo); }
   return db.query(`SELECT id, fund_id, period, class_code, source_key FROM contribution_batches ${where.length ? `WHERE ${where.join(' AND ')}` : ''}`, params, conn);
+}
+
+/** Whether one of these batches has something for the member. */
+async function sentIn(batchIds, memberId, conn = null) {
+  return batchIds.length > 0 && (await db.query('SELECT 1 FROM contribution_receipts WHERE member_id = ? AND batch_id IN (?) LIMIT 1', [memberId, batchIds], conn)).length > 0;
 }
 
 /** Two records of one member are one now: what came for the newer is the older's, added up where both had some. */
@@ -50,4 +55,4 @@ async function giveReceipts(fromId, toId, conn) {
   await db.query('DELETE FROM contribution_receipts WHERE member_id = ?', [fromId], conn);
 }
 
-module.exports = { batchByKey, removeBatch, insertBatch, insertReceipts, batches, giveReceipts };
+module.exports = { batchByKey, removeBatch, insertBatch, insertReceipts, batches, sentIn, giveReceipts };

@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * Every accounting, personnel, contribution, payroll and school route: refused without its privilege, in a locked session, signed out, and for a fund that is not
+ * Every accounting, personnel, contribution, payroll, investment and school route: refused without its privilege, in a locked session, signed out, and for a fund that is not
  * the session's. The list of routes is read from the app itself, so a new route cannot be left out of this test.
  */
 const test = require('node:test');
@@ -10,9 +10,10 @@ const h = require('./harness').open('guards');
 const { start, EVERY } = require('./api');
 
 const { db } = h;
-const FOLDERS = ['documents', 'chart', 'books', 'reports', 'opening', 'periods', 'funds', 'dashboard', 'members', 'contributions', 'payroll', 'school'];
+const FOLDERS = ['documents', 'chart', 'books', 'reports', 'opening', 'periods', 'funds', 'dashboard', 'members', 'contributions', 'payroll', 'investments', 'school'];
 const CONFIRMED = ['POST /api/documents/:id/approve', 'POST /api/documents/:id/reverse', 'POST /api/opening/approve', 'POST /api/periods/month-end/approve',
-  'POST /api/members/refresh/runs/:run/go-on', 'POST /api/members/settle/:question/approve', 'POST /api/members/:id/beneficiaries/approve', 'POST /api/contributions/rates/:id/approve', 'POST /api/payroll/months/:id/approve', 'POST /api/payroll/months/:id/supplement/approve', 'POST /api/payroll/months/:id/reversal/approve', 'POST /api/payroll/codes/:id/approve', 'POST /api/school/amounts/:id/approve'];
+  'POST /api/members/refresh/runs/:run/go-on', 'POST /api/members/settle/:question/approve', 'POST /api/members/:id/beneficiaries/approve', 'POST /api/contributions/rates/:id/approve', 'POST /api/payroll/months/:id/approve', 'POST /api/payroll/months/:id/supplement/approve', 'POST /api/payroll/months/:id/reversal/approve', 'POST /api/payroll/codes/:id/approve',
+  'POST /api/investments/accounts/:id/approve', 'POST /api/investments/:id/approve', 'POST /api/investments/:id/reversal/approve', 'POST /api/school/amounts/:id/approve'];
 // these belong to no fund: a person sees the same members whatever fund they work in
 const OF_NO_FUND = ['/api/funds', '/api/dashboard', '/api/members', '/api/payroll', '/api/school'];
 let w;

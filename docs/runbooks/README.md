@@ -41,6 +41,7 @@ For looking after a running system, and for finding where to look when something
 | Daily jobs, backup | `src/shared/jobs/`, `src/shared/backup/`, `scripts/cron/` |
 | Members from payroll | `src/modules/payroll-source/` (reading), `src/modules/members/members.refresh.js` |
 | Payroll months | `src/modules/payroll-source/payroll.months.js` (reading), `src/modules/payroll/` (matching, posting, reversing) |
+| Investments | `src/modules/investments/`; `npm run investments:check` compares the register with the ledger |
 | Screens and routes | `public/js/core/nav.js`, `public/js/sections/` |
 
 ## Settings

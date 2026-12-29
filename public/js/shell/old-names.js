@@ -43,6 +43,12 @@ export const OLD_JOBS = [
   // Payroll: the old Update pages posted what an upload brought; now it is read from payroll
   ['payroll', 'Contribution Update', 'payroll/months', { also: ['Update'] }],
   ['payroll', 'Loan Update', 'payroll/months', {}],
+  // Investment Register
+  ['investments', 'Investment Register: Money Market', 'investments', { may: add('investments.register'), intent: { open: 'money' }, also: ['Create Investment Register Money Market', 'Investment Register Money Market'] }],
+  ['investments', 'Investment Register: Capital Market', 'investments', { may: add('investments.register'), intent: { open: 'shares' }, also: ['Create Investment Capital Market', 'Investment Register Capital Market', 'Registra'] }],
+  ['investments', 'Outstanding Investment', 'investments', { intent: { tab: 'running' } }],
+  ['investments', 'Stock List', 'investments/shares', {}],
+  ['investments', 'Create Stock', 'investments/shares', { may: add('investments.register'), intent: { open: true } }],
   // School
   ['school', 'New Student', 'school/students', { may: add('school.students'), intent: { open: 'new' }, also: ['Add Student'] }],
   ['school', 'New Student Upload', 'school/students', { may: add('school.students'), intent: { open: 'upload' }, also: ['Student Batch Upload'] }],

@@ -107,17 +107,19 @@ const texts = async (locator) => (await locator.allTextContents()).map((t) => t.
 
 // ---- the menu -----------------------------------------------------------------------------------------------
 
-const RAIL = ['Overview', 'Dashboard', 'Accounting', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'School', 'School', 'Period and Reports', 'Period Processing', 'Reports', 'Administration', 'Static Table', 'System Administration'];
+const RAIL = ['Overview', 'Dashboard', 'Accounting', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Benefits', 'Investment Register', 'School', 'School', 'Period and Reports', 'Period Processing', 'Reports', 'Administration', 'Static Table', 'System Administration'];
 const DOCUMENT_TABS = ['Document Enquiry', 'Chart of Account', 'Account History', 'Trial Balance', 'Fund Type'];
 const PERSONNEL_TABS = ['Personnel', 'Refresh From Payroll'];
 const CONTRIBUTION_TABS = ['Contribution Generated', 'Discrepancy', 'Pay Per-Rank'];
 const PAYROLL_TABS = ['Months', 'Pay Codes'];
+const INVESTMENT_TABS = ['Investment Register', 'Stock List'];
 const PERIOD_TABS = ['Open Balance', 'Month End Processing', 'Year End Processing'];
 const TAB_ROWS = [
   ['accounts/documents', DOCUMENT_TABS],
   ['members', PERSONNEL_TABS],
   ['contributions/monthly', CONTRIBUTION_TABS],
   ['payroll/months', PAYROLL_TABS],
+  ['investments', INVESTMENT_TABS],
   ['accounts/opening', PERIOD_TABS],
   ['tables/rank', ['Rank', 'States', 'Local Government', 'Relationship', 'Bank']],
   ['admin/users', ['Manage Users', 'Manage Roles', 'Manage Password', 'Audit Trail', 'Settings']],
@@ -125,7 +127,7 @@ const TAB_ROWS = [
 const TITLES = [
   ['accounts/documents', 'Document Enquiry'], ['accounts/chart', 'Chart of Account'], ['accounts/history', 'Account History'], ['accounts/trial-balance', 'Trial Balance'], ['accounts/funds', 'Fund Type'],
   ['members', 'Personnel'], ['members/refresh', 'Refresh From Payroll'], ['contributions/monthly', 'Contribution Generated'], ['contributions/discrepancies', 'Discrepancy'], ['contributions/rates', 'Pay Per-Rank'],
-  ['payroll/months', 'Payroll Months'], ['payroll/codes', 'Pay Codes'],
+  ['payroll/months', 'Payroll Months'], ['payroll/codes', 'Pay Codes'], ['investments', 'Investment Register'], ['investments/shares', 'Stock List'],
   ['accounts/opening', 'Open Balance'], ['accounts/month-end', 'Month End Processing'], ['accounts/year-end', 'Year End Processing'],
   ['reports', 'Reports'], ['reports/balance-sheet', 'Balance Sheet Report'], ['reports/surplus', 'Surplus & Deficit Report'],
 ];
@@ -155,7 +157,7 @@ async function menu() {
   await phone.page.locator('#bottom-bar button').last().click();
   const sheet = phone.page.locator('#overlay-root [role="dialog"]');
   await sheet.waitFor();
-  same(await texts(sheet.locator('a')), ['Home', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'School', 'Period Processing', 'Reports', 'Static Table', 'System Administration'], 'menu, 390 px: More lists the modules in the menu’s order');
+  same(await texts(sheet.locator('a')), ['Home', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Investment Register', 'School', 'Period Processing', 'Reports', 'Static Table', 'System Administration'], 'menu, 390 px: More lists the modules in the menu’s order');
   await shot(phone, 'menu-more');
   await phone.done('menu, 390 px');
 
@@ -211,6 +213,12 @@ const SEARCHES = [
   [['Create Payperrank'], 'Contribution · Create Payperrank', 'contributions/rates', {}],
   [['Contribution Update'], 'Payroll · Contribution Update', 'payroll/months', {}],
   [['Loan Update'], 'Payroll · Loan Update', 'payroll/months', {}],
+  // this fund has no investment accounts yet, so the two forms stay shut here: investments-walkthrough.js opens them
+  [['Investment Register: Money Market', 'Create Investment Register Money Market'], 'Investment Register · Investment Register: Money Market', 'investments', {}],
+  [['Investment Register: Capital Market', 'Create Investment Capital Market', 'Registra'], 'Investment Register · Investment Register: Capital Market', 'investments', {}],
+  [['Outstanding Investment'], 'Investment Register · Outstanding Investment', 'investments', { tab: 'Outstanding Investment' }],
+  [['Stock List'], 'Investment Register · Stock List', 'investments/shares', {}],
+  [['Create Stock'], 'Investment Register · Create Stock', 'investments/shares', { dialog: 'Create Stock' }],
   [['Open Balance'], `${P} · Open Balance`, 'accounts/opening', {}],
   [['Open Balance Upload', 'Open Balance Application Upload'], `${P} · Open Balance Upload`, 'accounts/opening', { dialog: 'Open Balance Application Upload' }],
   [['Month End Processing', 'Month End'], `${P} · Month End Processing`, 'accounts/month-end', {}],

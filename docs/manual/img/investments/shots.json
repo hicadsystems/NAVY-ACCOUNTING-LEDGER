@@ -1,0 +1,58 @@
+{
+  "investments-accounts-dialog": {
+    "spec": "bf611f01f4b532f1",
+    "source": "40c469a8a310aa46",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "investments-deposit-form": {
+    "spec": "f0e08cf3dafc071c",
+    "source": "40c469a8a310aa46",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "investments-record-page": {
+    "spec": "233089f3c87e5153",
+    "source": "eb9995e92a64feac",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "investments-register-page": {
+    "spec": "ef327b50ac129f88",
+    "source": "40c469a8a310aa46",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "investments-roll-form": {
+    "spec": "0884037d0e28b940",
+    "source": "40c469a8a310aa46",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "investments-stocks-page": {
+    "spec": "a077e3f523921915",
+    "source": "fa4b6e9ea0a93caa",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "investments-waiting-page": {
+    "spec": "0e2765f7ea2e8179",
+    "source": "eb9995e92a64feac",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  }
+}

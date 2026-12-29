@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en">
+<head>
+{{> head orientation="landscape"}}
+</head>
+<body>
+{{> header}}
+{{> facts items=facts cols=3}}
+{{#each groups}}{{> datatable this}}{{/each}}
+{{#if summary}}<div class="summary keep">{{#each summary}}<div class="item"><div class="label">{{label}}</div><div class="value">{{value}}</div></div>{{/each}}</div>{{/if}}
+</body>
+</html>

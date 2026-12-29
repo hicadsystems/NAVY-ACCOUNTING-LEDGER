@@ -31,7 +31,7 @@ const TABLES = ['rank', 'states', 'local-government', 'relationship'];
 const ACCOUNTING = { 'accounts.funds': ['view', 'add', 'edit'], 'accounts.chart': ['view', 'add', 'edit', 'delete'], 'accounts.documents': ['view', 'add', 'edit', 'delete', 'approve'], 'accounts.history': ['view'], 'accounts.trial': ['view'], 'accounts.monthend': ['view', 'add', 'approve'], 'accounts.yearend': ['view', 'add', 'approve'], 'accounts.opening': ['view', 'add', 'approve'] };
 // the personnel and contribution screens, the same way
 const PERSONNEL = { 'members.register': ['view'], 'members.refresh': ['view', 'add', 'approve'], 'members.beneficiaries': ['view', 'add', 'edit', 'approve'], 'contributions.monthly': ['view'], 'contributions.rates': ['view', 'add', 'approve'],
-  'payroll.months': ['view', 'add', 'edit', 'approve'], 'payroll.codes': ['view', 'edit', 'approve'] };
+  'payroll.months': ['view', 'add', 'edit', 'approve'], 'payroll.codes': ['view', 'edit', 'approve'], 'investments.register': ['view', 'add', 'edit', 'approve'] };
 // and the school's
 const SCHOOL = { 'school.home': ['view'], 'school.students': ['view', 'add', 'edit'], 'school.parents': ['view', 'add', 'edit'], 'school.setup': ['view', 'add', 'edit', 'approve'], 'school.reports': ['view'] };
 const ADMIN_TABS = ['users', 'roles', 'password', 'audit', 'settings'];
@@ -136,7 +136,7 @@ async function adminDesktop(browser, theme) {
   await page.waitForSelector('text=Open Balance Is Not Loaded');
   check(page.url().endsWith('#dashboard'), 'lands on the dashboard');
   const railItems = await page.locator('#rail nav a').count();
-  check(railItems === 10, 'the rail shows all 10 modules', `${railItems}`);
+  check(railItems === 11, 'the rail shows all 11 modules', `${railItems}`);
   check(await page.evaluate(() => document.documentElement.getAttribute('data-theme') || 'light') === theme, `the page is drawn ${theme}`);
   await shot(page, `admin-dashboard-${theme}`);
 
@@ -355,7 +355,7 @@ async function adminPhone(browser, theme) {
   await page.click('#bottom-bar button');
   await page.waitForSelector('#overlay-root [role="dialog"]');
   const tiles = await page.locator('#overlay-root [role="dialog"] a').count();
-  check(tiles === 10, 'More lists every module', `${tiles}`);
+  check(tiles === 11, 'More lists every module', `${tiles}`);
   await page.keyboard.press('Escape');
   await page.click('#phone-header button[aria-label="Account"]');
   await Promise.all([page.waitForURL(/index\.html/), page.getByRole('menuitem', { name: 'Sign Out' }).click()]);

@@ -13,7 +13,7 @@ A question that has been answered moves to `docs/PLAN.md` section 10.
 | Q8 | Member balances may be wrong in the old system (F3, F4): which is the truth, the balance table or the history | WP11 |
 | Q12 | School: which fund and which accounts move at each step. What puts a student on claim is answered | Posting in WP9 |
 | Q18 | Which account of a fund does a payroll month debit: its bank account (as built) or its NHQ trustee account (F7) | Go-live of WP6 |
-| Q19 | Do yearly amounts (indicator P, X or none) grow every month in the live payroll? In the exported `sp_calculate_01_complete_optimized` last month's `amtthismth` is added to a twelfth of the yearly amount, and nothing in the export or the app clears it. Two payslips in a row of one member with an unchanged yearly deduction answer it. If they grow, it is put right in payroll first | Go-live of WP6 |
+| Q19 | Which system worked out the published months: the old office payroll or NAVY-PAYROLL? In the exported `sp_calculate_01_complete_optimized` a yearly amount (indicator P, X or none) grows every month, since last month's `amtthismth` is added and nothing clears it. Real payslips the owner showed, one a year from June 2022 to June 2026, do not grow: the same amounts stand for years. So those months were right; if NAVY-PAYROLL did not work them out, its procedure is put right before it does, and none of its months is posted until then | Go-live of WP6 |
 
 The module questions are in `docs/legacy/differences.md` section 4; F1 to F10 come first. The database script may answer
 many of them.

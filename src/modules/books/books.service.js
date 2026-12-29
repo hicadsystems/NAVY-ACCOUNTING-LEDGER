@@ -66,6 +66,7 @@ async function printHistory(fund, query, generatedBy) {
 
 // ---- the trial balance ----
 
+const ONE_ONLY = 'One main account only: the debit and credit totals need not agree.';
 // the old report's Indicator
 const MODES = { main: 'Main Ledger', all: 'Subsidiary Ledger', one: 'Specific Main Ledger' };
 
@@ -105,22 +106,24 @@ async function printTrial(fund, query, generatedBy) {
       rows: t.rows,
       totals: { name: 'Total', debit: t.debit, credit: t.credit },
     },
-    note: t.mode === 'one' ? 'One main account only: the debit and credit totals need not agree.' : '',
+    note: t.mode === 'one' ? ONE_ONLY : '',
   });
   return { buffer, fileName: `NAVY-LEDGER_${fund.code}_trial-balance_${t.upTo}.pdf` };
 }
 
-async function trialExcel(fund, query) {
+async function trialExcel(fund, query, by) {
   const t = await readTrial(fund, query, false);
   // amounts go over as the text the database gives: a spreadsheet's own numbers lose kobo from sixteen digits on
-  const buffer = await excel.buildListWorkbook('Trial Balance', [
-    { key: 'code', header: 'Code', width: 16, text: true }, { key: 'name', header: 'Description', width: 48 },
-    { key: 'debit', header: 'Debit Balance (NGN)', width: 22, text: true }, { key: 'credit', header: 'Credit Balance (NGN)', width: 22, text: true },
-  ], [
-    ...t.rows,
-    { code: '', name: 'Total', debit: t.debit, credit: t.credit },
-    { code: '', name: `${fund.name}, at the end of ${periods.label(t.upTo)}: ${indicator(t)}` },
-  ]);
+  const buffer = await excel.buildExportWorkbook('Trial Balance', {
+    title: t.mode === 'main' ? 'Main Trial Balance' : 'Trial Balance', by,
+    about: [['Fund', fund.name], ['At the end of', periods.label(t.upTo)], ['Indicator', indicator(t)]],
+    columns: [
+      { key: 'code', header: 'Code', width: 16, text: true }, { key: 'name', header: 'Description', width: 40 },
+      { key: 'debit', header: 'Debit Balance (NGN)', width: 22, kind: 'money' }, { key: 'credit', header: 'Credit Balance (NGN)', width: 22, kind: 'money' },
+    ],
+    rows: t.rows, totals: { name: 'Total', debit: t.debit, credit: t.credit },
+    notes: t.mode === 'one' ? [ONE_ONLY] : [],
+  });
   return { buffer, fileName: `NAVY-LEDGER_${fund.code}_trial-balance_${t.upTo}.xlsx` };
 }
 

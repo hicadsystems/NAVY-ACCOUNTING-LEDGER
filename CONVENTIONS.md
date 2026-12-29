@@ -311,9 +311,8 @@ seed. A table holding money or a rate is a module's own screen, not a Static Tab
   (`renderPdf(template, data, { landscape })`, `src/shared/printouts/`) and shown in the app's preview
   (`openPdfPreview`). Pass `generatedBy`; give amounts to a column or fact of kind `money` as their database text.
   Nothing is fetched from the internet while rendering.
-- Excel and CSV go through `src/shared/excel.js` (lists, upload templates, reading an upload). Uploaded files are
-  checked and stored by `src/middleware/upload.js` under `UPLOAD_DIR`, outside `public/`, and served only through
-  signed-in routes.
+- Excel and CSV go through `src/shared/excel.js`; see *Excel* below. Uploaded files are checked and stored
+  by `src/middleware/upload.js` under `UPLOAD_DIR`, outside `public/`, and served only through signed-in routes.
 - Mail goes through `src/shared/mail/` only: `mail.send({ to, ...mail.compose({ subject, title, rows }) })`. With no
   `SMTP_HOST`, development writes it to `storage/mail/` and production sends nothing and says so. `send` never throws
   and never logs a body.
@@ -324,6 +323,23 @@ seed. A table holding money or a rate is a module's own screen, not a Static Tab
 - **A daily job** is `src/modules/<module>/<module>.jobs.js` calling `jobs.register` (`src/shared/jobs`): it works in
   the transaction it is given, runs once a day, and sends mail only from `afterCommit`. Nothing is scheduled inside the
   server process.
+
+## Excel
+
+The owner's rule (29/12/2026): every upload has a designed `.xlsx` template and every export the same care. One form for all, in
+`src/shared/excel.js`; a module never styles a workbook of its own.
+
+- **A template** is `buildTemplateWorkbook(sheetName, columns, notes, { title, about, examples })`, downloaded from the page that takes
+  the file. The sheet to fill has its header on row 1. Each column says `header`, `required`, `kind` (`money`, `number`, `date`) or
+  `text`, `accepts` (what is accepted, in a sentence), `example` (made up, never a real person) and, where its values are fixed,
+  `list: { title, values }`: a list to choose from in every row. The Guidance sheet, its example and the Lists sheet are made from that.
+- **An export** is `buildExportWorkbook(sheetName, { title, by, about, columns, rows, totals, notes })`: `about` has the fund first, then
+  the period and every filter in force; `by` is `req.user.fullName`; `totals` are the page's own, never added up in the export.
+- **Amounts** are the database's text in a column of kind `money`. Service numbers, codes and account numbers are `text`. A date a person
+  types is kind `date`, which is text too, and is read with `parseTypedDate` (`src/shared/dates.js`).
+- **An upload** is read by `readUpload(buffer, columns)` with the template's own columns: header on row 1, anything else refused in
+  words. Every mistake is listed with its row before anything is saved.
+- `buildListWorkbook` is a bare table for tests and for a file that is read back; it is not an export.
 
 ## Checks
 

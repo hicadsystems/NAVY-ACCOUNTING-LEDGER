@@ -29,6 +29,7 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const ExcelJS = require('exceljs');
 const h = require('./harness').open('payflow', { payroll: true });
 const { start, EVERY } = require('./api');
 const clock = require('../../src/shared/clock');
@@ -407,6 +408,16 @@ test('on paper and in Excel, and the audit trail has every step', async () => {
     assert.deepEqual([pdf.status, pdf.body.subarray(0, 5).toString()], [200, '%PDF-'], what);
     const xlsx = await ada.get(`/api/payroll/months/${id}/${what}/excel`);
     assert.deepEqual([xlsx.status, xlsx.body.subarray(0, 2).toString()], [200, 'PK'], what);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(xlsx.body);
+    const cells = wb.worksheets[0].getSheetValues().filter(Boolean).map((r) => r.slice(1));
+    assert.ok(cells.some((r) => r[0] === 'Class: Rate A') && cells.some((r) => /^Made by .+ on \d\d\/\d\d\/\d{4}/.test(r[0])), what);
+    if (what === 'summary') {
+      // the total under the lines is payroll's own total of the month
+      const { body } = await ada.get(`/api/payroll/months/${id}`);
+      const plain = (v) => v.replace(/0+$/, '');
+      assert.equal(plain(cells.find((r) => r[0] === 'Total')[4]), plain(body.data.total));
+    }
   }
   const trail = await db.query("SELECT username, action, record_id FROM audit_trail WHERE table_name = 'payroll_months'");
   assert.ok(trail.length > 20 && trail.some((t) => t.record_id === 'Navy Payroll, Rate A, December 2026'));

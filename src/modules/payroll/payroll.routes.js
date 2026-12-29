@@ -66,11 +66,11 @@ router.get('/months/:id/against', may('view'), list((req) => months.against(req.
 router.get('/months/:id/credits', may('view'), list((req) => months.credits(req.params.id, req.query)));
 router.get('/months/:id/differences', may('view'), list((req) => months.differences(req.params.id, req.query)));
 router.get('/months/:id/summary/print', may('view'), asyncHandler(async (req, res) => sendPdf(res, await print.summary(req.params.id, req.user))));
-router.get('/months/:id/summary/excel', may('view'), asyncHandler(async (req, res) => sendExcel(res, await print.summaryExcel(req.params.id))));
+router.get('/months/:id/summary/excel', may('view'), asyncHandler(async (req, res) => sendExcel(res, await print.summaryExcel(req.params.id, req.user))));
 router.get('/months/:id/unmatched/print', may('view'), asyncHandler(async (req, res) => sendPdf(res, await print.unmatched(req.params.id, req.user))));
-router.get('/months/:id/unmatched/excel', may('view'), asyncHandler(async (req, res) => sendExcel(res, await print.unmatchedExcel(req.params.id))));
+router.get('/months/:id/unmatched/excel', may('view'), asyncHandler(async (req, res) => sendExcel(res, await print.unmatchedExcel(req.params.id, req.user))));
 router.get('/months/:id/discrepancies/print', may('view'), asyncHandler(async (req, res) => sendPdf(res, await print.discrepancies(req.params.id, req.query, req.user))));
-router.get('/months/:id/discrepancies/excel', may('view'), asyncHandler(async (req, res) => sendExcel(res, await print.discrepanciesExcel(req.params.id, req.query))));
+router.get('/months/:id/discrepancies/excel', may('view'), asyncHandler(async (req, res) => sendExcel(res, await print.discrepanciesExcel(req.params.id, req.query, req.user))));
 
 router.post('/months/:id/outside', may('add'), answer((req) => work.outside(req.params.id, req.body, req.actor)));
 router.post('/months/:id/match', may('add'), answer((req) => work.matchAgain(req.params.id, req.body, req.actor)));

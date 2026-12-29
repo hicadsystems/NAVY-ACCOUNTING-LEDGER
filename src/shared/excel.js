@@ -1,21 +1,26 @@
 'use strict';
 
 /*
- * Excel and CSV: the one place a workbook is written or read.
+ * Excel and CSV: the one place a workbook is written or read. Every workbook of the app has one design
+ * (CONVENTIONS.md, Excel).
  *
- *   buildListWorkbook(sheetName, columns, rows)        a list as an .xlsx buffer
- *   buildCsv(columns, rows)                            the same as CSV text
- *   buildTemplateWorkbook(sheetName, columns, notes)   an upload template with a guidance sheet
- *   readUpload(buffer, columns)                        { headerErrors, rows: [{ rowNumber, data }] }
+ *   buildTemplateWorkbook(sheetName, columns, notes, options)   an upload template: the sheet to fill, Guidance, Lists
+ *   buildExportWorkbook(sheetName, options)                     what a page shows, with its heading and totals
+ *   readUpload(buffer, columns)                                 { headerErrors, rows: [{ rowNumber, data }] }
+ *   buildListWorkbook(sheetName, columns, rows)                 a bare table, its header on row 1, as an upload is read
+ *   buildCsv(columns, rows)                                     the same as CSV text
  *
- * `columns` is [{ key, header, width, required, aliases, text }]. `text` keeps Excel from changing what is
- * typed (leading zeros, long numbers).
+ * A column is { key, header, width, required, aliases, kind, text }. `kind` is money (right-aligned), number
+ * (right-aligned) or date; `text` keeps Excel from changing what is typed (leading zeros, long numbers), and money and
+ * date columns have it always: an amount keeps its kobo and 05/03/2027 stays the fifth of March.
  *
- * Amounts: hand a list's amounts over as the strings the database gives ("1234.50"), in a column with
- * `text`, never as numbers. An uploaded cell is returned as a string; read an amount from it with
- * money.parse, which refuses anything with more than two decimals instead of rounding it.
+ * Amounts: hand them over as the strings the database gives ("1234.50"), in a column of kind money, never as
+ * numbers. An uploaded cell is returned as a string; read an amount from it with money.parse, which refuses anything
+ * with more than two decimals instead of rounding it.
  */
 const ExcelJS = require('exceljs');
+const clock = require('./clock');
+const { NAVY, DIRECTORATE } = require('./organisation');
 
 const APP_NAME = 'NAVY ACCOUNTING LEDGER';
 
@@ -23,13 +28,22 @@ const APP_NAME = 'NAVY ACCOUNTING LEDGER';
 const BAND = 'FF153D77';
 const BAND_EDGE = 'FF0E2A54';
 const ON_BAND = 'FFFFFFFF';
+const PALE = 'FFE8EEF7'; // totals and the headings of groups
+const EXAMPLE = 'FFFFF4D6'; // what is only an example
+const FONT = 'Calibri';
+const WIDEST = 60;
+const LIST_ROWS = 5000; // rows of a template that offer a list to choose from
 
-function styleHeaderRow(row) {
+const solid = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
+const isText = (c) => c.text || c.kind === 'money' || c.kind === 'date';
+const isRight = (c) => c.kind === 'money' || c.kind === 'number';
+
+function styleHeaderRow(row, columns = []) {
   row.height = 24;
-  row.eachCell((cell) => {
-    cell.font = { bold: true, color: { argb: ON_BAND }, size: 10, name: 'Calibri' };
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: BAND } };
-    cell.alignment = { vertical: 'middle', horizontal: 'left', wrapText: false };
+  row.eachCell((cell, at) => {
+    cell.font = { bold: true, color: { argb: ON_BAND }, size: 10, name: FONT };
+    cell.fill = solid(BAND);
+    cell.alignment = { vertical: 'middle', ...(columns[at - 1] && isRight(columns[at - 1]) ? { horizontal: 'right', indent: 1 } : { horizontal: 'left' }), wrapText: false };
     cell.border = { bottom: { style: 'thin', color: { argb: BAND_EDGE } } };
   });
 }
@@ -41,11 +55,31 @@ function newWorkbook() {
   return wb;
 }
 
-function addSheet(wb, name, columns) {
+/** Wide enough for its heading and for what is in it. */
+function widthOf(column, rows = []) {
+  let most = Math.max(column.width || 0, String(column.header).length + 5);
+  for (const row of rows) {
+    const n = String(row[column.key] ?? '').length + 2;
+    if (n > most) most = n;
+  }
+  return Math.min(most, Math.max(WIDEST, column.width || 0));
+}
+
+const styleOf = (c) => ({
+  ...(isText(c) ? { numFmt: '@' } : {}),
+  alignment: isRight(c) ? { horizontal: 'right', vertical: 'top', indent: 1 } : { vertical: 'top' },
+});
+
+function onPaper(sheet, headerRow) {
+  sheet.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: `${headerRow}:${headerRow}` };
+}
+
+/** A sheet that is a table from its first row down. */
+function addSheet(wb, name, columns, rows = []) {
   const sheet = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
-  sheet.columns = columns.map((c) => ({ header: c.header, key: c.key, width: c.width || 18 }));
-  styleHeaderRow(sheet.getRow(1));
-  columns.filter((c) => c.text).forEach((c) => { sheet.getColumn(c.key).numFmt = '@'; });
+  sheet.columns = columns.map((c) => ({ header: c.header, key: c.key, width: widthOf(c, rows), style: styleOf(c) }));
+  styleHeaderRow(sheet.getRow(1), columns);
+  onPaper(sheet, 1);
   return sheet;
 }
 
@@ -53,8 +87,62 @@ const pick = (columns, row) => Object.fromEntries(columns.map((c) => [c.key, row
 
 async function buildListWorkbook(sheetName, columns, rows) {
   const wb = newWorkbook();
-  const sheet = addSheet(wb, sheetName, columns);
+  const sheet = addSheet(wb, sheetName, columns, rows);
   rows.forEach((row) => sheet.addRow(pick(columns, row)));
+  return wb.xlsx.writeBuffer();
+}
+
+/**
+ * What a page shows, as a workbook:
+ *
+ *   title, about: [[label, value]]      the heading: the fund first, then the period and every filter in force
+ *   by                                  the full name of who asked; the time is added
+ *   columns, rows                       a row with `part: 'group'` is a heading among the rows, `part: 'total'` a sum
+ *   totals                              the page's own totals, as one more row: nothing is added up here
+ *   notes: [text]                       sentences under the table
+ */
+async function buildExportWorkbook(sheetName, { title, about = [], by, columns, rows, totals = null, notes = [] }) {
+  if (!title || !by) throw new Error('An export says what it is and who asked for it: give title and by.');
+  const wb = newWorkbook();
+  const sheet = wb.addWorksheet(sheetName);
+  const all = totals ? [...rows, { ...totals, part: 'total' }] : rows;
+  sheet.columns = columns.map((c) => ({ key: c.key, width: widthOf(c, all), style: styleOf(c) }));
+
+  const line = (text, font) => {
+    const row = sheet.addRow([text]);
+    row.getCell(1).font = { name: FONT, ...font };
+    row.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
+    row.getCell(1).numFmt = '@';
+    return row;
+  };
+  line(`${NAVY}, ${DIRECTORATE}`, { size: 10, color: { argb: BAND } });
+  line(title, { size: 14, bold: true, color: { argb: BAND } }).height = 22;
+  about.filter(([, value]) => value).forEach(([label, value]) => line(`${label}: ${value}`, { size: 11 }));
+  line(`Made by ${by} on ${clock.now()}`, { size: 10, italic: true });
+  sheet.addRow([]);
+
+  const header = sheet.addRow(columns.map((c) => c.header));
+  styleHeaderRow(header, columns);
+  const first = header.number;
+  sheet.views = [{ state: 'frozen', ySplit: first }];
+  onPaper(sheet, first);
+
+  all.forEach((data) => {
+    const row = sheet.addRow(pick(columns, data));
+    if (!data.part) return;
+    columns.forEach((c, i) => {
+      const cell = row.getCell(i + 1);
+      cell.font = { name: FONT, bold: true };
+      if (data.part === 'total') cell.border = { top: { style: 'thin', color: { argb: BAND_EDGE } } };
+      cell.fill = solid(PALE);
+    });
+  });
+  // a list can be filtered in Excel; a statement, with headings among its rows, cannot
+  if (rows.length && !rows.some((r) => r.part)) sheet.autoFilter = { from: { row: first, column: 1 }, to: { row: first + rows.length, column: columns.length } };
+  if (notes.length) {
+    sheet.addRow([]);
+    notes.forEach((text) => line(text, { size: 10, italic: true }));
+  }
   return wb.xlsx.writeBuffer();
 }
 
@@ -74,20 +162,116 @@ function buildCsv(columns, rows) {
   return `${lines.join('\r\n')}\r\n`;
 }
 
-/** The upload template: the header row to fill, and a second sheet of [label, guidance] notes. */
-async function buildTemplateWorkbook(sheetName, columns, notes = []) {
+/**
+ * The upload template: the sheet to fill, whose header is on row 1; Guidance, which says what each column takes and
+ * shows an example; and Lists, the values to choose from.
+ *
+ * Besides what every column has, a template's column says:
+ *   accepts    what is accepted, in a sentence
+ *   example    a value for the example row
+ *   must       what "Required" says when it is neither Yes nor No ("Debit or Credit")
+ *   list       { title, values: [value or [value, meaning]], only }  a list to choose from in every row. `only: false` offers it
+ *              and still takes anything else
+ * notes      [[label, sentence]] for what belongs to no column
+ * options    { title, about: [[label, value]], examples: [row] when one example is not enough, lists: [{ title, values }] to look up only }
+ */
+async function buildTemplateWorkbook(sheetName, columns, notes = [], { title = sheetName, about = [], examples = null, lists = [] } = {}) {
   const wb = newWorkbook();
-  addSheet(wb, sheetName, columns.map((c) => (c.required ? { ...c, header: `${c.header} *` } : c)));
-  const guide = addSheet(wb, 'Guidance', [
-    { header: 'Field', key: 'field', width: 34 },
-    { header: 'Details', key: 'details', width: 85 },
-  ]);
-  notes.forEach(([field, details]) => {
-    const row = guide.addRow({ field, details });
-    row.getCell(1).font = { bold: true, size: 10 };
-    row.getCell(2).alignment = { wrapText: true, vertical: 'top' };
+  const sheet = addSheet(wb, sheetName, columns.map((c) => (c.required ? { ...c, header: `${c.header} *` } : c)));
+  const guide = wb.addWorksheet('Guidance');
+  const chosen = columns.filter((c) => c.list);
+  const shown = [...chosen.map((c) => c.list), ...lists].filter((l, i, every) => every.indexOf(l) === i);
+  const places = shown.length ? addLists(wb, shown) : new Map();
+
+  chosen.forEach((c) => {
+    const letter = sheet.getColumn(c.key).letter;
+    sheet.dataValidations.add(`${letter}2:${letter}${LIST_ROWS + 1}`, {
+      type: 'list', allowBlank: true, formulae: [places.get(c.list)], showErrorMessage: c.list.only !== false,
+      errorStyle: 'stop', errorTitle: c.header.slice(0, 32), error: 'Choose a value from the list. All of them are on the sheet Lists.',
+    });
   });
+  addGuidance(guide, { title, about, columns, notes, examples, lists: shown });
   return wb.xlsx.writeBuffer();
+}
+
+/** One column for each list, and one for what its values mean. Answers list -> the range a cell chooses from. */
+function addLists(wb, lists) {
+  const columns = [];
+  lists.forEach((l, i) => {
+    columns.push({ key: `v${i}`, header: l.title, text: true, values: l.values.map((v) => (Array.isArray(v) ? v[0] : v)) });
+    if (l.values.some(Array.isArray)) columns.push({ key: `m${i}`, header: `${l.title}: Name`, text: true, values: l.values.map((v) => (Array.isArray(v) ? v[1] : '')) });
+  });
+  const longest = Math.max(...columns.map((c) => c.values.length));
+  const rows = Array.from({ length: longest }, (_, r) => Object.fromEntries(columns.map((c) => [c.key, c.values[r] ?? ''])));
+  const sheet = addSheet(wb, 'Lists', columns, rows);
+  rows.forEach((row) => sheet.addRow(row));
+  return new Map(lists.map((l, i) => {
+    const { letter } = sheet.getColumn(`v${i}`);
+    return [l, `Lists!$${letter}$2:$${letter}$${Math.max(l.values.length, 1) + 1}`];
+  }));
+}
+
+function addGuidance(sheet, { title, about, columns, notes, examples, lists }) {
+  const table = examples || (columns.some((c) => c.example !== undefined) ? [Object.fromEntries(columns.map((c) => [c.key, c.example ?? '']))] : []);
+  // the explanation needs four columns; the example as many as the template has
+  const least = [30, 18, 70, 24];
+  const guideWidth = (i) => Math.max(least[i] || 0, columns[i] ? Math.min(widthOf(columns[i], table), i === 1 ? 24 : 30) : 0);
+  sheet.columns = Array.from({ length: Math.max(least.length, columns.length) }, (_, i) => ({ width: guideWidth(i), style: { numFmt: '@' } }));
+  const line = (text, font) => {
+    const row = sheet.addRow([text]);
+    row.getCell(1).font = { name: FONT, ...font };
+    return row;
+  };
+  const wrapped = (values) => {
+    const row = sheet.addRow(values);
+    row.eachCell((cell) => { cell.alignment = { wrapText: true, vertical: 'top' }; });
+    row.getCell(1).font = { name: FONT, bold: true };
+    return row;
+  };
+  // Excel does not grow the height of joined cells by itself
+  const lines = (text, width) => 15 * Math.max(1, Math.ceil(String(text).length / width));
+
+  line(title, { size: 14, bold: true, color: { argb: BAND } }).height = 22;
+  about.filter(([, value]) => value).forEach(([label, value]) => line(`${label}: ${value}`, { size: 11 }));
+  line('Fill the first sheet, one row for each record, and leave its header row as it is. A column marked * must be there. Only the first sheet is read.', { size: 11 });
+  sheet.addRow([]);
+  styleHeaderRow(sheet.addRow(['Column', 'Required', 'What Is Accepted', 'Example']));
+  columns.forEach((c) => {
+    let accepts = c.accepts || '';
+    if (c.list) accepts += c.list.only === false ? ` The list offers what is on the sheet Lists, under ${c.list.title}.` : ` Choose from the list: all of it is on the sheet Lists, under ${c.list.title}.`;
+    accepts = accepts.trim();
+    const example = c.example ?? (table.map((r) => r[c.key]).find((v) => v) || '');
+    wrapped([c.header, c.must || (c.required ? 'Yes' : 'No'), accepts, example]).height = lines(accepts, 66);
+  });
+  if (table.length) {
+    sheet.addRow([]);
+    line('EXAMPLE ONLY. Made-up values: nothing on this sheet is read.', { bold: true, size: 11 });
+    styleHeaderRow(sheet.addRow(columns.map((c) => (c.required ? `${c.header} *` : c.header))), columns);
+    table.forEach((data) => {
+      const row = sheet.addRow(columns.map((c) => data[c.key] ?? ''));
+      columns.forEach((c, i) => {
+        const cell = row.getCell(i + 1);
+        cell.font = { name: FONT, italic: true };
+        cell.fill = solid(EXAMPLE);
+        cell.alignment = isRight(c) ? { horizontal: 'right', vertical: 'top', indent: 1 } : { horizontal: 'left', vertical: 'top' };
+      });
+    });
+  }
+  if (notes.length) {
+    sheet.addRow([]);
+    styleHeaderRow(sheet.addRow(['Also', 'What to Know', '', '']));
+    notes.forEach(([label, text]) => {
+      const row = wrapped([label, text]);
+      sheet.mergeCells(row.number, 2, row.number, 4);
+      row.height = lines(text, 105);
+    });
+  }
+  const only = lists.filter((l) => !columns.some((c) => c.list === l));
+  if (only.length) {
+    sheet.addRow([]);
+    line(`Also on the sheet Lists, to look up: ${only.map((l) => l.title).join(', ')}.`, { size: 11 });
+  }
+  sheet.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
 }
 
 function cellText(value) {
@@ -110,7 +294,9 @@ const headerKey = (label) => String(label || '')
   .replace(/[^a-z0-9]+/g, ' ')
   .trim();
 
-/** Reads the first sheet of an uploaded .xlsx against `columns`; blank rows are skipped. */
+const LOOKED_AT = 20; // rows in which a header that is not on row 1 is looked for, to say where it is
+
+/** Reads the first sheet of an uploaded .xlsx against `columns`, its header on row 1; blank rows are skipped. */
 async function readUpload(buffer, columns) {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buffer);
@@ -119,16 +305,25 @@ async function readUpload(buffer, columns) {
 
   const names = new Map();
   columns.forEach((c) => [c.header, ...(c.aliases || [])].forEach((label) => names.set(headerKey(label), c.key)));
-  const at = new Map(); // column number -> key
-  sheet.getRow(1).eachCell({ includeEmpty: false }, (cell, number) => {
-    const key = names.get(headerKey(cellText(cell.value)));
-    if (key && ![...at.values()].includes(key)) at.set(number, key);
-  });
+  const headings = (number) => {
+    const at = new Map(); // column number -> key
+    sheet.getRow(number).eachCell({ includeEmpty: false }, (cell, column) => {
+      const key = names.get(headerKey(cellText(cell.value)));
+      if (key && ![...at.values()].includes(key)) at.set(column, key);
+    });
+    return at;
+  };
+  const missingIn = (at) => columns.filter((c) => c.required && ![...at.values()].includes(c.key)).map((c) => c.header);
 
-  const found = new Set(at.values());
-  const missing = columns.filter((c) => c.required && !found.has(c.key)).map((c) => c.header);
-  if (missing.length) {
-    return { headerErrors: [`Missing column(s) on row 1: ${missing.join(', ')}. Keep the template's header row.`], rows: [] };
+  const at = headings(1);
+  const missing = missingIn(at);
+  if (missing.length || !at.size) {
+    for (let r = 2; r <= Math.min(sheet.rowCount, LOOKED_AT); r += 1) {
+      const there = headings(r);
+      if (there.size && !missingIn(there).length) return { headerErrors: [`The header row is on row ${r}. It must be on row 1: delete the rows above it, or use the template.`], rows: [] };
+    }
+    const what = missing.length ? `Missing column(s) on row 1: ${missing.join(', ')}.` : 'Row 1 has none of the template’s columns.';
+    return { headerErrors: [`${what} Keep the template's header row.`], rows: [] };
   }
 
   const rows = [];
@@ -143,6 +338,7 @@ async function readUpload(buffer, columns) {
 
 module.exports = {
   buildListWorkbook,
+  buildExportWorkbook,
   buildCsv,
   buildTemplateWorkbook,
   readUpload,

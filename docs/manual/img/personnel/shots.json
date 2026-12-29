@@ -41,7 +41,7 @@
   },
   "members-refresh-page": {
     "spec": "9f11b399c8e519f3",
-    "source": "170de2df1378b1bd",
+    "source": "83d347ea5ca3deca",
     "devices": [
       "desktop",
       "phone"
@@ -49,7 +49,7 @@
   },
   "members-settle-form": {
     "spec": "df5bbe9239c4c0db",
-    "source": "170de2df1378b1bd",
+    "source": "83d347ea5ca3deca",
     "devices": [
       "desktop",
       "phone"

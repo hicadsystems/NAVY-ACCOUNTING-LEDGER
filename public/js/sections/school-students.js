@@ -74,7 +74,7 @@ export async function mountStudents(outlet, { info, intent = null }) {
       if (!error && meta.counts) tabs.setCount('link', meta.counts.link);
     };
   }
-  const load = (toolbarOf, url, more = {}) => ({ page }) => api.get(`${url}?${encode({ ...more, ...toolbarOf.values(), page })}`);
+  function load(toolbarOf, url, more = {}) { return ({ page }) => api.get(`${url}?${encode({ ...more, ...toolbarOf.values(), page })}`); }
 
   function studentList() {
     const former = tab === 'former';

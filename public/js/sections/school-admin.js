@@ -58,6 +58,8 @@ export async function mountSchoolAdmin(outlet, { info, intent = null }) {
   let options = await loadOptions();
   let tab = intent && TABS.some(([k]) => k === intent.tab) ? intent.tab : 'schools';
   const fee = { session: options.session, term: '1' };
+  let schoolList = null;
+  let set = null; // the amounts, as last read
   const mayAdd = can(SCREEN, 'add');
   const mayEdit = can(SCREEN, 'edit');
   const tabs = inPageTabs({ tabs: TABS.map(([key, label]) => ({ key, label })), active: tab, onChange: (key) => { tab = key; show(); } });
@@ -79,7 +81,6 @@ export async function mountSchoolAdmin(outlet, { info, intent = null }) {
 
   // ---- schools ----
 
-  let schoolList = null;
   function schools(box, act) {
     const tb = toolbar({ search: { placeholder: 'Search name, code or city', name: 'q' }, noun: ['school', 'schools'], onChange: () => schoolList.reload({ resetPage: true }) });
     schoolList = listView({
@@ -180,7 +181,6 @@ export async function mountSchoolAdmin(outlet, { info, intent = null }) {
 
   // ---- amounts ----
 
-  let set = null;
   async function amounts(box, act) {
     set = (await api.get('/api/school/amounts')).data;
     box.replaceChildren(h('div', { className: 'space-y-4' }, [

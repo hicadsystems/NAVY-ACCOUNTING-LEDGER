@@ -1,8 +1,9 @@
 <header class="doc-header">
   <img src="assets/navy-logo.png" alt="">
   <div>
-    <div class="org">NIGERIAN NAVY</div>
-    <div class="sys">NAVY ACCOUNTING LEDGER</div>
+    <div class="org">{{organisation.NAVY}}</div>
+    <div class="org two">{{organisation.DIRECTORATE}}</div>
+    {{#if fund}}<div class="fund">{{fund}}</div>{{/if}}
     <div class="title">{{title}}</div>
   </div>
   {{#if ref}}<div class="ref">{{ref}}</div>{{/if}}

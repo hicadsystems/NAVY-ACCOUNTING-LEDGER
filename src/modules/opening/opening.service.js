@@ -23,16 +23,14 @@ const members = require('../members/members.repo');
 const repo = require('./opening.repo');
 
 const COLUMNS = [
-  { key: 'account', header: 'Account Number', width: 20, required: true, text: true, aliases: ['Account', 'Account No', 'Code'] },
-  { key: 'debit', header: 'Debit', width: 22, required: true, text: true },
-  { key: 'credit', header: 'Credit', width: 22, required: true, text: true },
+  { key: 'account', header: 'Account Number', width: 24, required: true, text: true, aliases: ['Account', 'Account No', 'Code'], accepts: 'The account as it is in the Chart of Account, each account once. A member’s account is the main account, a hyphen and the service number.' },
+  { key: 'debit', header: 'Debit', width: 22, required: true, kind: 'money', must: 'Debit or Credit', accepts: 'The balance when it is a debit (money the fund has or is owed): digits, with at most two decimals. Leave it empty when the balance is a credit.' },
+  { key: 'credit', header: 'Credit', width: 22, required: true, kind: 'money', must: 'Debit or Credit', accepts: 'The balance when it is a credit (money the fund owes, its reserves and income). Leave it empty when the balance is a debit.' },
 ];
+const EXAMPLES = [{ account: '1010-0001', debit: '1250000.50', credit: '' }, { account: '2110-NN/1234', debit: '', credit: '1250000.50' }];
 const NOTES = [
-  ['Account Number', 'The account as it is in the Chart of Account, for example 1010-0001. Each account once.'],
-  ['Debit', 'The balance when it is a debit (money the fund has or is owed): digits with at most two decimals, for example 1250000.50. Leave it empty when the balance is a credit.'],
-  ['Credit', 'The balance when it is a credit (money the fund owes, its reserves and income). Leave it empty when the balance is a debit.'],
   ['Totals', 'The debits and the credits of the whole file must be equal. Do not add a total row.'],
-  ['Members’ Accounts', 'The main account, a hyphen and the service number, for example 2110-NN/1234. Each member has a row of their own.'],
+  ['Members’ Accounts', 'Each member has a row of their own, for example 2110-NN/1234. The member has to be in Personnel.'],
 ];
 const MAX_ROWS = 60000;
 const LOOK_UP = 1000; // members looked for at once
@@ -60,7 +58,9 @@ async function state(fund, user, query = {}) {
 }
 
 async function template(fund) {
-  return { buffer: await excel.buildTemplateWorkbook('Open Balance', COLUMNS, NOTES), fileName: `NAVY-LEDGER_${fund.code}_open-balance_template.xlsx` };
+  const list = { title: 'Account Number', only: false, values: (await repo.accountsToOffer(fund.id)).map((a) => [a.code, a.name]) };
+  const buffer = await excel.buildTemplateWorkbook('Open Balance', COLUMNS.map((c) => (c.key === 'account' ? { ...c, list } : c)), NOTES, { title: 'Open Balance', about: [['Fund', fund.name]], examples: EXAMPLES });
+  return { buffer, fileName: `NAVY-LEDGER_${fund.code}_open-balance_template.xlsx` };
 }
 
 /** An amount cell: { kobo } or { wrong }. */

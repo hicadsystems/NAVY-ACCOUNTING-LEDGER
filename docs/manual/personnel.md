@@ -50,7 +50,7 @@ The record has a tab for each thing the system holds about the member:
 
 ## Beneficiaries {#members-beneficiaries screen=members.beneficiaries}
 
-A member may name one beneficiary or several, each with a share in per cent. The shares may have two decimals and may not be more than 100 in all. A change counts only when a second person has approved it, and the lists that were in force before are kept.
+A member may name one beneficiary or several, each with a share in per cent. The shares may have two decimals and may not be more than 100 in all. Shares that make less than 100% may be saved, but no claim is paid until they make 100%. A change counts only when a second person has approved it, and the lists that were in force before are kept.
 
 ![A change that waits for approval](shot:members-beneficiaries-tab)
 
@@ -181,11 +181,11 @@ do:
   - wait: text "Linked Records"
   - click: tab "Beneficiaries"
   - wait: button "Approve"
+  - scroll: button "Approve"
 crop: #app-main
 marks:
   1: button "Reject" | Send it back with a reason
   2: button "Approve" | The change is then in force
-  3: button "Earlier Lists" | Who was in force before
 sources:
   - public/js/sections/members-record.js
   - public/js/sections/members-beneficiaries.js

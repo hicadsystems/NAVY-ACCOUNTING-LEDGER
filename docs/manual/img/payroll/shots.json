@@ -1,7 +1,7 @@
 {
   "payroll-code-form": {
     "spec": "7f8ce08505118cb5",
-    "source": "b5f213b2cab0bf32",
+    "source": "a2a49274164dfed8",
     "devices": [
       "desktop",
       "phone"
@@ -9,7 +9,7 @@
   },
   "payroll-codes-page": {
     "spec": "d54c49e18e243b62",
-    "source": "b5f213b2cab0bf32",
+    "source": "a2a49274164dfed8",
     "devices": [
       "desktop",
       "phone"
@@ -17,7 +17,7 @@
   },
   "payroll-month-changed": {
     "spec": "083bc963ccb7c904",
-    "source": "36ad38aa02de27a4",
+    "source": "b81022b63d6360a3",
     "devices": [
       "desktop",
       "phone"
@@ -25,7 +25,7 @@
   },
   "payroll-month-page": {
     "spec": "54fab6c5f7c4ea16",
-    "source": "36ad38aa02de27a4",
+    "source": "b81022b63d6360a3",
     "devices": [
       "desktop",
       "phone"
@@ -33,7 +33,7 @@
   },
   "payroll-month-waiting": {
     "spec": "a5d38cdcbb406015",
-    "source": "36ad38aa02de27a4",
+    "source": "b81022b63d6360a3",
     "devices": [
       "desktop",
       "phone"
@@ -41,7 +41,7 @@
   },
   "payroll-months-page": {
     "spec": "105d00d09f7ffb7f",
-    "source": "c2b3f58bfe983955",
+    "source": "ffd94e66bec2fd5e",
     "devices": [
       "desktop",
       "phone"
@@ -49,7 +49,7 @@
   },
   "payroll-take-in": {
     "spec": "f01e1ef09c460c2a",
-    "source": "c2b3f58bfe983955",
+    "source": "ffd94e66bec2fd5e",
     "devices": [
       "desktop",
       "phone"

@@ -51,7 +51,11 @@ Every receipt, payment and journal of the fund is a document. The page opens on 
 
 ![Entering a payment](shot:accounts-payment-form)
 
-A receipt debits the bank account. A payment credits it. A journal moves amounts between accounts. While something is missing, the words under the totals say what it is.
+A receipt debits the bank account. A payment credits it. Each always has a bank account of the fund in one of its lines: without one it can be saved as a draft, and neither sent nor approved. A journal moves amounts between accounts; use it whenever no money moved at the bank.
+
+The fund's bank accounts are the **Bank Account** on Fund Type, and those under a main account of the sub type Bank.
+
+ While something is missing, the words under the totals say what it is.
 
 ### Correct a draft or a rejected document {#accounts-edit-document needs="accounts.documents edit"}
 
@@ -156,8 +160,8 @@ The open balance is what a fund's books start from. It is loaded once, from an E
 
 ### Load the open balance {#accounts-load-opening needs="accounts.opening add"}
 
-1. Open [Open Balance](#accounts/opening) and press **Download Template**.
-2. Give each account its row: the account number, and its balance under **Debit** or **Credit**. The two totals must be equal. A member's account is the main account and the service number, such as `2110-NN/1234`; it is opened if the member has none.
+1. Open [Open Balance](#accounts/opening) and press **Download Template**. Its Guidance sheet says what each column takes, with an example; its Lists sheet has the fund's accounts.
+2. On the first sheet, give each account its row: the account number, typed or chosen from the list, and its balance under **Debit** or **Credit**. The two totals must be equal. A member's account is the main account and the service number, such as `2110-NN/1234`; it is opened if the member has none.
 3. Press **Open Balance Upload** and choose the file.
 4. Read **Check Result**. If it lists mistakes, nothing was saved: correct the file and press **Upload Again**.
 5. Press **Send for Approval**.

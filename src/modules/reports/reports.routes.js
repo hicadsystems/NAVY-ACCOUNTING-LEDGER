@@ -23,10 +23,10 @@ router.use(requireAuth, requireFund);
 router.get('/balance-sheet', view, asyncHandler(async (req, res) => { res.json({ data: await service.balanceSheet(req.fund, req.query) }); }));
 router.get('/balance-sheet/accounts', view, asyncHandler(async (req, res) => listAnswer(res, await service.sheetAccounts(req.fund, req.query))));
 router.get('/balance-sheet/print', view, asyncHandler(async (req, res) => sendPdf(res, await print.printSheet(req.fund, req.query, req.user.fullName))));
-router.get('/balance-sheet/excel', view, asyncHandler(async (req, res) => sendExcel(res, await print.sheetExcel(req.fund, req.query))));
+router.get('/balance-sheet/excel', view, asyncHandler(async (req, res) => sendExcel(res, await print.sheetExcel(req.fund, req.query, req.user.fullName))));
 router.get('/surplus', view, asyncHandler(async (req, res) => { res.json({ data: await service.surplusDeficit(req.fund, req.query) }); }));
 router.get('/surplus/accounts', view, asyncHandler(async (req, res) => listAnswer(res, await service.surplusAccounts(req.fund, req.query))));
 router.get('/surplus/print', view, asyncHandler(async (req, res) => sendPdf(res, await print.printSurplus(req.fund, req.query, req.user.fullName))));
-router.get('/surplus/excel', view, asyncHandler(async (req, res) => sendExcel(res, await print.surplusExcel(req.fund, req.query))));
+router.get('/surplus/excel', view, asyncHandler(async (req, res) => sendExcel(res, await print.surplusExcel(req.fund, req.query, req.user.fullName))));
 
 module.exports = router;

@@ -154,7 +154,7 @@ export async function mountPayrollMonth(outlet, { params }) {
     }
     return list;
   }
-  function whyNot() { return (d.payrollNow.state !== 'same' ? 'Payroll has changed this month since it was taken in.' : d.problem || (d.outside && d.outside.total === null ? 'Enter the total on the IPPIS schedule first.' : '')); }
+  function whyNot() { return (d.payrollNow.state !== 'same' ? 'Payroll has changed this month since it was taken in.' : d.problem || ''); }
   function preview(what, title, query = '') { return openPdfPreview({ url: `${base}/${what}/print${query}`, title, filename: `NAVY-LEDGER_payroll-${what}_${d.source}-${d.classCode}_${d.period}.pdf` }); }
 
   /** One step on the server under a waiting dialog; whatever came of it, the page is loaded again. */
@@ -276,15 +276,15 @@ export async function mountPayrollMonth(outlet, { params }) {
     return h('div', { className: 'mb-4', dataset: { ippisTotal: '' } }, card({
       title: 'IPPIS Total', actions: d.can.outside && may('add') ? button({ label: none ? 'Enter Total' : 'Change', icon: 'pencil', variant: 'ghost', onClick: enterTotal }) : null,
       body: h('div', { className: 'space-y-3' }, [
-        h('div', { className: 'grid grid-cols-3 gap-4 phone:grid-cols-1' }, [figure('On the IPPIS Schedule', none ? 'Not Entered' : sum(total)), figure('Total of the Lines', sum(d.total)), figure('Gap', none ? '-' : sum(positive(gap)))]),
-        none ? note('Enter the total on the IPPIS schedule, so it can be compared with the lines.') : agrees ? note('The total on the schedule agrees with the lines.', 'success')
+        h('div', { className: 'grid grid-cols-3 gap-4 phone:grid-cols-1' }, [figure('On the IPPIS Schedule', none ? 'Not entered' : sum(total)), figure('Total of the Lines', sum(d.total)), figure('Gap', none ? '-' : sum(positive(gap)))]),
+        none ? note('The total may be left out, but people an IPPIS import skipped show only against the schedule.', 'info') : agrees ? note('The total on the schedule agrees with the lines.', 'success')
           : note(`The schedule is ${sum(positive(gap))} ${gap.startsWith('-') ? 'less' : 'more'} than the lines. Find out why before approving.`, 'error'),
       ]),
     }));
   }
   function enterTotal() {
     const input = textInput({ name: 'total', value: d.outside.total || '', inputmode: 'decimal', maxlength: 22, autocomplete: 'off' });
-    const form = h('form', { className: 'space-y-3', novalidate: true }, field({ label: 'Total on the IPPIS Schedule (₦) *', control: input, hint: d.label }));
+    const form = h('form', { className: 'space-y-3', novalidate: true }, field({ label: 'Total on the IPPIS Schedule (₦)', control: input, hint: `${d.label}. Leave it empty when there is none.` }));
     const dlg = openDialog({ title: 'IPPIS Total', size: 'sm', body: form, initialFocus: input });
     const go = button({ label: 'Save', icon: 'check', variant: 'primary', onClick: save });
     dlg.setFooter([button({ label: 'Cancel', onClick: () => dlg.close() }), go]);
@@ -294,7 +294,7 @@ export async function mountPayrollMonth(outlet, { params }) {
       const { error } = await attempt(go, () => api.post(`${base}/outside`, { version: d.version, total: input.value.replace(/,/g, '').trim() }));
       if (error && error.fields) { setFieldErrors(form, error.fields); return; }
       dlg.close();
-      if (!error) toast('IPPIS total saved.');
+      if (!error) toast(input.value.trim() ? 'IPPIS total saved.' : 'IPPIS total left out.');
       await load();
     }
   }

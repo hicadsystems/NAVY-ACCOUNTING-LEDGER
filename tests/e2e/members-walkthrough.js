@@ -298,7 +298,8 @@ async function beneficiaries(viewport, theme, number) {
   await approveAs(approve, waiting(approve), 'Beneficiaries approved.');
   await waiting(approve).waitFor({ state: 'detached' });
   same(await inForce(), 'EXAMPLE Ada 66.67', `${label}: one is taken off once it is approved`);
-  await visible(main(approve.page), '33.33% is not given to anyone.').waitFor();
+  await visible(main(approve.page), '33.33% is not given to anyone. No claim is paid until they make 100%.').waitFor();
+  check((await main(approve.page).innerText()).includes('Shares that make less than 100% may be saved, but no claim is paid until they make 100%.'), 'beneficiaries: the page says what shares under 100% mean');
   await press(main(approve.page), 'Earlier Lists');
   const past = dialog(approve.page);
   await visible(past, 'The form is not signed').waitFor();

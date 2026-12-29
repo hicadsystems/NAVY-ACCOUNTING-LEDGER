@@ -19,7 +19,7 @@ async function printStatement(rawId, query, user) {
   const a = meta.account;
   if (!a) throw notFound('This member has no account yet, so there is nothing to state.');
   const buffer = await renderPdf('member-statement', {
-    title: TITLES[a.type], ref: m.serviceNumber, generatedBy: user.fullName, subtitle: `${a.fund}  |  ${range(meta.from, meta.to)}`,
+    fund: a.fund, title: TITLES[a.type], ref: m.serviceNumber, generatedBy: user.fullName, subtitle: range(meta.from, meta.to),
     facts: [
       { label: 'Name', value: m.name }, { label: 'Service Number', value: m.serviceNumber }, { label: 'Rank', value: m.rank }, { label: 'Class', value: m.class },
       { label: 'Account', value: a.code }, { label: 'Paid Through', value: m.notSent.includes('paidThrough') ? NOT_SENT : '' },

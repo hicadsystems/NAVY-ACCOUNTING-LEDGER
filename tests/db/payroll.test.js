@@ -29,8 +29,10 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const ExcelJS = require('exceljs');
 const h = require('./harness').open('payflow', { payroll: true });
 const { start, EVERY } = require('./api');
+const { pdfText } = require('./pdf');
 const clock = require('../../src/shared/clock');
 const ledger = require('../../src/modules/ledger/ledger.api');
 const jobs = require('../../src/shared/jobs');
@@ -127,6 +129,9 @@ test('pay codes: entered by one, approved by another, checked against the fund, 
   await matchCode('PR301', 'navy', 'none');
   await matchCode('PL501', 'navy', 'loan', w.funds.a);
   const all = (await ada.get('/api/payroll/codes')).body;
+  // what payroll says of IPPIS, and what is proposed from the first two letters: proposed only, for nothing is matched by it
+  assert.deepEqual(all.data.map((c) => [c.code, c.byIppis, c.proposed]).sort(), [['BP101', true, 'none'], ['PL501', false, 'loan'], ['PL502', false, 'loan'], ['PL510', null, 'loan'], ['PL601', true, 'loan'], ['PR301', true, 'contribution'], ['PR401', true, 'contribution'], ['PR402', true, 'contribution'], ['PR409', false, 'contribution']]);
+  assert.deepEqual([all.data.find((c) => c.code === 'PR409').navy, all.data.find((c) => c.code === 'PL510').ippis], [{ now: null, waiting: null }, { now: null, waiting: null }]);
   const row = all.data.find((c) => c.code === 'PR401');
   assert.deepEqual([row.navy.now.fund, row.ippis.now.fund, row.history.map((x) => x.status)], ['Alpha Fund', 'Alpha Fund', ['approved', 'approved', 'replaced', 'rejected']]);
   assert.deepEqual([all.meta.counts.unmatched, all.meta.counts.none, all.meta.counts.loan], [5, 1, 1]);
@@ -276,10 +281,17 @@ test('IPPIS: the schedule’s total is typed in and its gap shown; until it is t
   assert.deepEqual((await ada.get(`/api/payroll/months/${ip}/against?state=missing`)).body.data.map((x) => x.serviceNumber), ['TT/1013']);
   const states = async () => Object.fromEntries((await ada.get(`/api/contributions?month=${M}`)).body.data.map((x) => [x.serviceNumber, x.status]));
   assert.equal((await states())['TT/1013'], 'not-taken');
-  no(await act(ada, ip, 'send'), 422, 'VALIDATION_ERROR');
-  for (const total of ['', 'x', '-1', '1.001']) no(await act(ada, ip, 'outside', { total }), 422, 'VALIDATION_ERROR');
+  // the total is optional: without it the page says so and the month may go
+  assert.deepEqual([(await page(ip)).outside, (await page(ip)).can.send], [{ total: null, gap: null }, true]);
+  ok(await act(ada, ip, 'send'));
+  assert.equal((await page(ip)).status, 'waiting');
+  ok(await act(ben, ip, 'reject', { reason: 'The schedule has come' }));
+  for (const total of ['x', '-1', '1.001']) no(await act(ada, ip, 'outside', { total }), 422, 'VALIDATION_ERROR');
   ok(await act(ada, ip, 'outside', { total: '1,250.10' }));
   assert.deepEqual((await page(ip)).outside, { total: '1250.10', gap: '250.10' });
+  ok(await act(ada, ip, 'outside', { total: '' })); // entered by mistake: taken out again
+  assert.deepEqual((await page(ip)).outside, { total: null, gap: null });
+  ok(await act(ada, ip, 'outside', { total: '1250.10' }));
   no(await act(ada, id, 'outside', { total: '1' }), 409, 'STATUS_CHANGED');
   ok(await act(ada, ip, 'send'));
   ok(await act(ben, ip, 'approve'));
@@ -407,7 +419,26 @@ test('on paper and in Excel, and the audit trail has every step', async () => {
     assert.deepEqual([pdf.status, pdf.body.subarray(0, 5).toString()], [200, '%PDF-'], what);
     const xlsx = await ada.get(`/api/payroll/months/${id}/${what}/excel`);
     assert.deepEqual([xlsx.status, xlsx.body.subarray(0, 2).toString()], [200, 'PK'], what);
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(xlsx.body);
+    const cells = wb.worksheets[0].getSheetValues().filter(Boolean).map((r) => r.slice(1));
+    assert.ok(cells.some((r) => r[0] === 'Class: Rate A') && cells.some((r) => /^Made by .+ on \d\d\/\d\d\/\d{4}/.test(r[0])), what);
+    if (what === 'summary') {
+      // the total under the lines is payroll's own total of the month
+      const { body } = await ada.get(`/api/payroll/months/${id}`);
+      assert.equal(Number(cells.find((r) => r[0] === 'Total')[4]), Number(body.data.total)); // text when it has a third decimal
+    }
   }
+  // the summary carries our own total of each code, and for IPPIS the schedule's total or that there is none
+  const { body: { data: own } } = await ada.get(`/api/payroll/months/${id}/codes`);
+  const summary = await pdfText((await ada.get(`/api/payroll/months/${id}/summary/print`)).body);
+  assert.ok(own.length > 2 && summary.includes('By Pay Code'), summary);
+  for (const c of own) assert.ok(summary.includes(c.code) && summary.includes(c.amount.replace(/\B(?=(\d{3})+\.)/g, ',')), `${c.code} ${c.amount}: ${summary}`);
+  const [{ id: ippis }] = await db.query("SELECT id FROM payroll_months WHERE source = 'ippis' AND class_code = '1' ORDER BY id LIMIT 1");
+  const paper = async () => pdfText((await ada.get(`/api/payroll/months/${ippis}/summary/print`)).body);
+  assert.match(await paper(), /Total on the IPPIS Schedule ₦ ?1,250\.10 Schedule Less Our Total ₦ ?250\.10/);
+  await db.query('UPDATE payroll_months SET outside_total = NULL WHERE id = ?', [ippis]);
+  assert.match(await paper(), /Total on the IPPIS Schedule Not entered/);
   const trail = await db.query("SELECT username, action, record_id FROM audit_trail WHERE table_name = 'payroll_months'");
   assert.ok(trail.length > 20 && trail.some((t) => t.record_id === 'Navy Payroll, Rate A, December 2026'));
 });

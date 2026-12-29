@@ -24,7 +24,7 @@ async function whole(read, fund, query) {
 async function printMonth(fund, query, generatedBy) {
   const { rows, meta, total } = await whole(service.monthly, fund, query);
   const buffer = await renderPdf('static-table-list', {
-    title: 'CONTRIBUTION GENERATED', generatedBy, orientation: 'portrait', subtitle: `${members(total)}  |  Printed ${today()}`,
+    fund: fund.name, title: 'CONTRIBUTION GENERATED', generatedBy, orientation: 'portrait', subtitle: `${members(total)}  |  Printed ${today()}`,
     facts: [{ label: 'Fund', value: fund.name }, { label: 'Month', value: meta.monthLabel }, { label: 'Status', value: STATUS[query.status] || 'All' }, ...(searchText(query.q) ? [{ label: 'Search', value: searchText(query.q) }] : [])],
     table: {
       columns: [
@@ -41,7 +41,7 @@ async function printMonth(fund, query, generatedBy) {
 async function printDiscrepancies(fund, query, generatedBy) {
   const { rows, meta, total } = await whole(service.discrepancies, fund, query);
   const buffer = await renderPdf('discrepancy-list', {
-    title: 'CONTRIBUTION DISCREPANCY REPORT', generatedBy, orientation: 'landscape', subtitle: `${fund.name}  |  ${meta.monthLabel}`,
+    fund: fund.name, title: 'CONTRIBUTION DISCREPANCY REPORT', generatedBy, orientation: 'landscape', subtitle: meta.monthLabel,
     facts: [{ label: 'Fund', value: fund.name }, { label: 'Month', value: meta.monthLabel }, { label: 'Members Listed', value: String(total) }],
     table: {
       columns: [
@@ -64,11 +64,11 @@ async function printRates(fund, rawId, user) {
   if (!s) throw notFound('Those amounts are not in this fund.');
   if (!s.decidedBy || ['waiting', 'rejected'].includes(s.state)) throw conflict('Only approved amounts are printed.', 'STATUS_CHANGED');
   const buffer = await renderPdf('static-table-list', {
-    title: 'CONTRIBUTION PAYABLE AND ACCRUING', generatedBy: user.fullName, orientation: 'portrait', subtitle: `${fund.name}  |  from ${s.fromLabel}`,
+    fund: fund.name, title: 'CONTRIBUTION PAYABLE AND ACCRUING', generatedBy: user.fullName, orientation: 'portrait', subtitle: `From ${s.fromLabel}`,
     facts: [{ label: 'Fund', value: fund.name }, { label: 'Takes Effect', value: s.fromLabel }, { label: 'Approved By', value: s.decidedBy.name }],
     table: {
       columns: [{ label: 'No', kind: 'index', w: '6%' }, { label: 'Rank/Rate', key: 'rank', kind: 'name' }, { label: `Monthly Contributor ${s.from.slice(0, 4)}`, key: 'amount', kind: 'money' }, { label: 'Code', key: 'code', kind: 'code' }],
-      rows: s.amounts,
+      rows: s.amounts.map((a) => (a.amount === null ? { ...a, rank: `${a.rank}: none due`, amount: '' } : a)),
     },
   });
   return { buffer, fileName: `NAVY-LEDGER_${fund.code}_pay-per-rank_${s.from}.pdf` };

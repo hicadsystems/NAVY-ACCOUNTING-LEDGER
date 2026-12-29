@@ -15,9 +15,10 @@
  */
 const { PACKAGES } = require('../../src/modules/payroll-source/payroll.rules');
 
+// code, description, and whether IPPIS pays it; PL510 does not say
 const CODES = [
-  ['PR401', 'NAVIP CONTRIBUTION'], ['PR402', 'DEPENDANT FUND CONTR'], ['PR409', 'NAVIP ARREARS'], ['PR301', 'PENSION'], ['PL501', 'WELFARE LOAN'], ['PL502', 'CAR REFURBISHING LOAN'],
-  ['PL510', 'SPECIAL LOAN 2026'], ['PL601', 'HOUSING FUND LOAN'], ['BP101', 'BASIC SALARY'],
+  ['PR401', 'NAVIP CONTRIBUTION', 'Yes'], ['PR402', 'DEPENDANT FUND CONTR', 'Yes'], ['PR409', 'NAVIP ARREARS', 'No'], ['PR301', 'PENSION', 'Yes'], ['PL501', 'WELFARE LOAN', 'No'], ['PL502', 'CAR REFURBISHING LOAN', 'No'],
+  ['PL510', 'SPECIAL LOAN 2026', null], ['PL601', 'HOUSING FUND LOAN', 'Yes'], ['BP101', 'BASIC SALARY', 'Yes'],
 ];
 
 const classDatabase = (database, classCode) => (classCode === '1' ? database : `${database}_${classCode}`);
@@ -34,7 +35,7 @@ const CLASS_TABLES = {
 const make = (conn, where, table, columns) => conn.query(`CREATE TABLE ${where} (${columns}) ENGINE=InnoDB DEFAULT CHARSET=latin1 COMMENT='${table}'`);
 
 async function makeClasses(conn, database, { apart = true } = {}) {
-  await make(conn, at(database, '1', 'py_elementtype'), 'codes', 'PaymentType VARCHAR(6) NOT NULL PRIMARY KEY, elmDesc VARCHAR(60)');
+  await make(conn, at(database, '1', 'py_elementtype'), 'codes', 'PaymentType VARCHAR(6) NOT NULL PRIMARY KEY, elmDesc VARCHAR(60), ipis VARCHAR(3)');
   await conn.query(`INSERT INTO ${at(database, '1', 'py_elementtype')} VALUES ?`, [CODES]);
   await make(conn, at(database, '1', 'sync_publications'), 'published', `database_name VARCHAR(30) NOT NULL, period VARCHAR(6) NOT NULL, status VARCHAR(20), staff_count INT, total_net DECIMAL(19,4), package_id VARCHAR(40),
     run_id INT, published_at DATETIME, PRIMARY KEY (database_name, period)`);

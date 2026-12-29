@@ -10,7 +10,9 @@ const crypto = require('crypto');
 process.env.TEST_POOL = '50';
 const h = require('./harness').open('documents');
 const { start, EVERY } = require('./api');
+const { pdfText, heading } = require('./pdf');
 const clock = require('../../src/shared/clock');
+const ExcelJS = require('exceljs');
 const excel = require('../../src/shared/excel');
 const openingService = require('../../src/modules/opening/opening.service');
 const ledger = require('../../src/modules/ledger/ledger.api');
@@ -172,7 +174,7 @@ test('a rejected reversal is discarded, not edited, and the document can then be
 });
 
 test('a failure in the middle of approving leaves nothing', async () => {
-  const d = await make(ada, '44.00', { lines: lines('44.00', { credit: w.acc.other }) });
+  const d = await make(ada, '44.00', { kind: 'journal', lines: lines('44.00', { credit: w.acc.other }) });
   const state = async () => JSON.stringify([await count('journal_entries'), await count('journal_lines'), await count('audit_trail'), await count('ledger_source_keys'), await db.query('SELECT * FROM account_balances ORDER BY 1, 2, 3')]);
   await db.query('UPDATE accounts SET is_active = 0 WHERE id = ?', [w.acc.other]);
   const before = await state();
@@ -190,6 +192,67 @@ test('a failure in the middle of approving leaves nothing', async () => {
   assert.equal(await state(), before);
   ok(await ben.post(`/api/documents/${d.id}/approve`, at(d)));
   await clean();
+});
+
+test('a receipt or a payment has a bank account of the fund in its lines; anything else is a journal', async () => {
+  // 40.00 moved from Stationery to Bank Charges: nothing at the bank
+  const inside = [{ accountId: w.acc.charges, debit: '40.00' }, { accountId: w.acc.stationery, credit: '40.00' }];
+  const before = [await bal(w.acc.charges), await bal(w.acc.stationery)];
+  for (const [kind, word] of [['payment', 'payment'], ['receipt', 'receipt']]) {
+    const e = no(await ada.post('/api/documents', body('40.00', { kind, lines: inside })), 422);
+    assert.equal(e.message, `A ${word} needs a bank account of the fund in one of its lines. If no money moved at the bank, enter a journal.`);
+    assert.equal(e.fields.lines, e.message);
+  }
+  // it may be kept as a draft, and is not sent from there either, whichever way
+  const draft = await make(ada, '40.00', { lines: inside, send: false });
+  assert.deepEqual([draft.canSend, draft.difference, draft.banks], [false, null, []]);
+  assert.match(draft.bankMissing, /needs a bank account/);
+  no(await ada.post(`/api/documents/${draft.id}/send`, at(draft)), 422);
+  no(await ada.put(`/api/documents/${draft.id}`, { ...body('40.00', { lines: inside }), version: draft.version }), 422);
+  // one that was sent before the rule is not approved: it is rejected, corrected and sent again
+  await db.query("UPDATE documents SET status = 'waiting', sent_by = entered_by, sent_at = NOW() WHERE id = ?", [draft.id]);
+  const old = ok(await ben.get(`/api/documents/${draft.id}`));
+  assert.match(old.bankMissing, /needs a bank account/);
+  assert.match(no(await ben.post(`/api/documents/${draft.id}/approve`, at(old)), 422).message, /needs a bank account/);
+  assert.deepEqual([await bal(w.acc.charges), await bal(w.acc.stationery)], before, 'nothing was posted');
+  const back = ok(await ben.post(`/api/documents/${draft.id}/reject`, { ...at(old), reason: 'No bank' }));
+  const right = ok(await ada.put(`/api/documents/${draft.id}`, { ...body('40.00'), version: back.version }));
+  assert.deepEqual([right.status, right.banks, right.bankMissing], ['waiting', [w.acc.bankA], null]);
+  assert.equal(ok(await ben.post(`/api/documents/${draft.id}/approve`, at(right))).status, 'posted');
+
+  // the same lines as a journal are fine
+  const journal = await make(ada, '40.00', { kind: 'journal', lines: inside });
+  assert.deepEqual([journal.bankMissing, ok(await ben.post(`/api/documents/${journal.id}/approve`, at(journal))).status], [null, 'posted']);
+
+  // the trustee account counts once its main account has the sub type Bank, and Beta's bank never does for Alpha
+  const trustee = lines('6.00', { credit: w.acc.trusteeA });
+  no(await ada.post('/api/documents', body('6.00', { lines: trustee })), 422);
+  await db.query("UPDATE main_accounts SET kind = 'Bank' WHERE id = ?", [w.mains.trustee]);
+  try {
+    const d = await make(ada, '6.00', { lines: trustee });
+    assert.deepEqual(d.banks, [w.acc.trusteeA]);
+    ok(await ben.post(`/api/documents/${d.id}/approve`, at(d)));
+    const offered = ok(await ada.get('/api/documents/accounts?q=Alpha&usable=1')).rows;
+    assert.deepEqual(offered.map((a) => [a.name, a.bank]), [['Alpha Bank', true], ['Alpha Trustee', true]]);
+  } finally { await db.query("UPDATE main_accounts SET kind = 'gl' WHERE id = ?", [w.mains.trustee]); }
+
+  // what is already posted is left alone: it is read and reversed as before
+  const posted = await make(ada, '9.00', { kind: 'journal', lines: inside.map((l) => ({ ...l, ...(l.debit ? { debit: '9.00' } : { credit: '9.00' }) })) });
+  ok(await ben.post(`/api/documents/${posted.id}/approve`, at(posted)));
+  await db.query("UPDATE documents SET kind = 'payment' WHERE id = ?", [posted.id]);
+  const seen = ok(await ada.get(`/api/documents/${posted.id}`));
+  assert.deepEqual([seen.status, seen.bankMissing, seen.canReverse], ['posted', null, true]);
+  const reversal = ok(await ada.post(`/api/documents/${posted.id}/reverse`, { ...at(seen), date: D, reason: 'Entered twice' }), 201);
+  const r = ok(await ada.get(`/api/documents/${reversal.id}`));
+  ok(await ben.post(`/api/documents/${reversal.id}/approve`, at(r)));
+  await clean();
+});
+
+test('a draft of more than a hundred lines goes to the form whole', async () => {
+  const many = Array.from({ length: 149 }, () => ({ accountId: w.acc.stationery, debit: '1.00' }));
+  const d = await make(ada, '149.00', { send: false, lines: [...many, { accountId: w.acc.bankA, credit: '149.00' }] });
+  assert.deepEqual([d.lines.length, d.canSend, d.banks], [150, true, [w.acc.bankA]]);
+  ok(await ada.del(`/api/documents/${d.id}`, at(d)));
 });
 
 test('opening balances: every mistake is listed, nothing is saved; then two people load them once', async () => {
@@ -229,6 +292,22 @@ test('opening balances: every mistake is listed, nothing is saved; then two peop
   const doc = ok(await bea.get(`/api/documents/${state.documentId}`));
   assert.deepEqual([doc.kind, doc.date, doc.status, doc.canReverse], ['opening', '2026-12-01', 'posted', false]);
   await clean();
+});
+
+test('the opening template offers the fund’s own accounts, and is read back once it is filled', async () => {
+  const bea = await ada.as(w.funds.b);
+  const file = await bea.get('/api/opening/template');
+  assert.equal(file.status, 200);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(file.body);
+  assert.deepEqual(wb.worksheets.map((x) => x.name), ['Open Balance', 'Guidance', 'Lists']);
+  const offered = wb.getWorksheet('Lists').getSheetValues().filter(Boolean).map((r) => r[1]);
+  // Beta's bank and trustee accounts, and not Alpha's
+  assert.deepEqual(['1010-0002', '1020-0002', '3010-0001', '1010-0001', '1020-0001'].map((c) => offered.includes(c)), [true, true, true, false, false]);
+  wb.worksheets[0].addRow(['1010-0002', '12.50', '']);
+  wb.worksheets[0].addRow(['3010-0001', '', '12.50']);
+  const read = ok(await bea.file('/api/opening/check', await wb.xlsx.writeBuffer()));
+  assert.deepEqual([read.ok, read.count, read.total], [true, 2, '12.50']);
 });
 
 test('month-end: what waits stops it, two people close it, the next month opens, and nothing is posted to it again', async () => {
@@ -287,7 +366,7 @@ test('month-end: what waits stops it, two people close it, the next month opens,
   const [row] = ok(await ada.get('/api/periods/closed'));
   assert.deepEqual([row.month, row.closedBy.username, row.approvedBy.username], ['December 2026', 'ada', 'ben']);
   assert.equal((await db.query("SELECT COUNT(*) AS n FROM fund_periods WHERE fund_id = ? AND status = 'open'", [w.funds.a]))[0].n, 1);
-  // numbering starts again with the year (working choice A1)
+  // numbering starts again with the year (A1)
   assert.equal((await make(ada, '1.00', { date: '2027-01-04' })).number, 'P20270001');
   assert.equal(ok(await ada.get('/api/periods/year-end')).year, '2027');
   await clean();
@@ -380,5 +459,29 @@ test('a balance of an earlier month that is wrong stops the close, though the pa
   only(await ben.post('/api/periods/month-end/approve'));
   await add('-1.00');
   assert.equal(ok(await ben.post('/api/periods/month-end/approve')).open, 'February 2027');
+  await clean();
+});
+
+test('every voucher is headed by the Navy, the directorate and the fund, and is signed Entered, Approved, Received', async () => {
+  for (const kind of ['receipt', 'payment', 'journal']) {
+    const d = await make(ada, '7.00', { kind, date: '2027-02-01', send: false });
+    const text = await pdfText((await ada.get(`/api/documents/${d.id}/print`)).body);
+    assert.ok(text.includes(heading('Alpha Fund', `${kind.toUpperCase()} VOUCHER`)), text);
+    assert.match(text, /Entered By.*Approved By.*Received By/);
+    assert.ok(!/Prepared By/.test(text));
+  }
+});
+
+test('a receipt and a journal may go straight to a member’s account, and still need a second person', async () => {
+  const mine = (await ledger.transaction((tx) => ledger.openMemberAccount(tx, h.actorOf(ada.userId, 'ada'), { fundId: w.funds.a, memberId: 32, type: 'contribution' }))).accountId;
+  const found = ok(await ada.get('/api/documents/accounts')).rows;
+  assert.ok(found.some((a) => a.id === mine && !a.bank), 'the member’s account is not offered on the form');
+  const over = { date: '2027-02-01' };
+  const paid = await make(ada, '900.40', { ...over, kind: 'receipt', lines: lines('900.40', { debit: w.acc.bankA, credit: mine }) });
+  const moved = await make(ada, '100.15', { ...over, kind: 'journal', lines: lines('100.15', { debit: mine, credit: w.acc.charges }) });
+  for (const d of [paid, moved]) no(await ada.post(`/api/documents/${d.id}/approve`, at(d)), 403, 'SAME_PERSON');
+  assert.equal(await bal(mine), '0.00');
+  for (const d of [paid, moved]) assert.equal(ok(await ben.post(`/api/documents/${d.id}/approve`, at(d))).status, 'posted');
+  assert.equal(await bal(mine), '-800.25'); // 900.40 held for the member, less 100.15
   await clean();
 });

@@ -5,7 +5,7 @@
  * payroll.columns.js, and only a month payroll has published, with no package being applied (docs/legacy/payroll.md 12.3).
  *
  *   look(period)       what stands ready for a month, every class and source:
- *                      { classes: [{ code, name }], published: [periods], codes: [{ code, name }],
+ *                      { classes: [{ code, name }], published: [periods], codes: [{ code, name, byIppis }],
  *                        rows: [{ classCode, source, state, reason, publication, lines, total }] }
  *                      state 'ready', 'none' (published, with no line), 'not-ready' (with the reason) or 'not-published'
  *   take({ classCode, source, period })
@@ -25,7 +25,7 @@ const { keyOf } = require('../../shared/service-number');
 const { TABLES } = require('./payroll.columns');
 const { withPayroll, isSetUp, PayrollFault } = require('./payroll.db');
 const { name, isDatabase, tableOf, listOf, whatIsThere, noPackageNow } = require('./payroll.there');
-const { SOURCES, PACKAGES, whereIs, historyColumn, decimal } = require('./payroll.rules');
+const { SOURCES, PACKAGES, whereIs, historyColumn, decimal, yesNo } = require('./payroll.rules');
 
 const OF_CLASS = Object.keys(TABLES).filter((k) => TABLES[k].of);
 
@@ -174,7 +174,14 @@ async function look(period) {
     const published = (await select(`SELECT DISTINCT ${col(p, 'period')} AS period FROM ${tableOf(p)} WHERE ${col(p, 'status')} = 'published'`)).map((r) => r.period).filter((m) => /^[1-9]\d{3}(0[1-9]|1[0-2])$/.test(m)).sort();
     const rows = [];
     const codes = new Map();
-    const learn = async (t) => { if (t.table) for (const r of await select(`SELECT ${listOf(t)} FROM ${tableOf(t)}`)) codes.set(String(r.code ?? '').trim().toUpperCase(), String(r.name ?? '').trim()); };
+    const learn = async (t) => {
+      if (!t.table) return;
+      for (const r of await select(`SELECT ${listOf(t)} FROM ${tableOf(t)}`)) {
+        const code = String(r.code ?? '').trim().toUpperCase();
+        const byIppis = yesNo(r.byIppis);
+        codes.set(code, { name: String(r.name ?? '').trim(), byIppis: byIppis === null && codes.has(code) ? codes.get(code).byIppis : byIppis });
+      }
+    };
     for (const { code: classCode, name: className } of at.classes) {
       let c = null;
       let publication = null;
@@ -203,7 +210,7 @@ async function look(period) {
     }
     await learn(at.central.codes); // the central list has the last word
     codes.delete('');
-    return { classes: at.classes.map(({ code, name: n }) => ({ code, name: n })), published, rows, codes: [...codes].filter(([k]) => !k.startsWith('PY')).map(([code, n]) => ({ code, name: n })) };
+    return { classes: at.classes.map(({ code, name: n }) => ({ code, name: n })), published, rows, codes: [...codes].filter(([k]) => !k.startsWith('PY')).map(([code, c]) => ({ code, ...c })) };
   });
 }
 

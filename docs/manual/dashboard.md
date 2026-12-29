@@ -9,7 +9,7 @@ The Dashboard is the first page after you sign in.
 
 ## The Dashboard {#dashboard-home-page screen=dashboard.home}
 
-The Dashboard shows the fund you work in: its cash, what it holds for members or has lent them, its surplus this year, and what is waiting for a second person. Under the figures are the documents waiting for approval, what still stops the month from being closed, and the documents posted last. The balances are checked against the journal every night: the line under Month End Processing says when that was done last and whether they agreed. Month End Processing checks this month's again when you open it. A person whose role has no accounting page sees **Nothing for Your Role Yet**.
+The Dashboard shows the fund you work in: its cash, what it holds for members or has lent them, its surplus this year (a deficit has a minus), and what is waiting for a second person. The surplus and the loans are shown only to people who may see the Balance Sheet and the Surplus and Deficit. Under the figures are the documents waiting for approval, what still stops the month from being closed, and the documents posted last. The balances are checked against the journal every night: the line under Month End Processing says when that was done last and whether they agreed. Month End Processing checks this month's again when you open it. A person whose role has no accounting page sees **Nothing for Your Role Yet**.
 
 ![The Dashboard](shot:dashboard-overview)
 
@@ -21,7 +21,7 @@ The Dashboard shows the fund you work in: its cash, what it holds for members or
 ### Go from a figure to what is behind it {#dashboard-figures needs="accounts.documents view"}
 
 1. {needs="accounts.trial view"} Press **Cash at Bank and Trustee** to open the Trial Balance.
-2. {needs="accounts.yearend view"} Press **Surplus This Year** to open Year End Processing.
+2. {needs="accounts.yearend view"} If it is shown, press **Surplus This Year** to open Year End Processing.
 3. Press **Waiting for Approval** to list the documents that need a second person.
 4. Press a document under the figures to open it.
 

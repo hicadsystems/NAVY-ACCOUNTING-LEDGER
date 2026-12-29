@@ -60,7 +60,7 @@ Press a month to open it. The figures at the top say how many lines came, what w
 | **Short**, **Over**, **Missing** | Members who gave less, more or nothing, against [Pay Per-Rank](#contributions/rates) |
 | **Unknown Codes** | Pay codes nobody has matched to a fund |
 | **Left Out** | Other lines that are not posted, each with why |
-| **By Pay Code** | What the lines of each pay code come to |
+| **By Pay Code** | What the lines of each pay code come to. **Print Summary** has it too |
 | **Posting** | What will be posted in each fund, or was |
 
 Only matched lines are posted. The others stop nothing: they are shown, and they are counted.
@@ -76,12 +76,12 @@ To start again, press **Discard**. Nothing was posted, and the month can be take
 
 ### Enter the total of an IPPIS month {#payroll-ippis-total needs="payroll.months add"}
 
-An IPPIS month is compared with the total on the schedule IPPIS sends.
+The total on the schedule IPPIS sends may be entered, to compare it with the lines. It is optional: a month without it says **Not entered** and can still be sent. People an IPPIS import skipped show only against the schedule, so enter it when you have it.
 
 1. Open the month. Under **IPPIS Total**, press **Enter Total**.
 2. Type the total on the schedule, and press **Save**.
 
-The page shows the gap. A gap does not stop the month, and the person who approves it sees it too. The month cannot be sent before the total is entered.
+The page shows the gap. A gap does not stop the month, and the person who approves it sees it too. To take the total out again, press **Change**, empty it and press **Save**.
 
 ### Send a month for approval {#payroll-send-month needs="payroll.months edit"}
 
@@ -141,6 +141,8 @@ Each deduction in payroll has a pay code. This page says what each code is to th
 
 ![The pay codes](shot:payroll-codes-page)
 
+**Through IPPIS** is what payroll says of the code: whether IPPIS pays it. **N/A** means payroll does not say.
+
 A code nobody has matched stops nothing. Its lines are left out, and the page shows how many there are and what they come to.
 
 Loan repayments are not posted yet. Their lines wait under **Left Out** as **Waiting for Loans**.
@@ -149,7 +151,7 @@ Loan repayments are not posted yet. Their lines wait under **Left Out** as **Wai
 
 1. Open [Pay Codes](#payroll/codes) and press the code.
 2. Under **Navy Payroll** or **IPPIS**, press **Match**. To match it differently from a later month, press **Change**.
-3. Choose **What Is It?** and the **Fund**. Only a fund that takes contributions can be chosen for a contribution, and only one that gives loans for a loan repayment.
+3. Choose **What Is It?** and the **Fund**. For a code nobody has matched, one is proposed from its first two letters: a contribution for PR, a loan repayment for PL, not for the ledger for BP, BT, PT and FP. Choose another when it is something else: not every PR code belongs to a fund. Only a fund that takes contributions can be chosen for a contribution, and only one that gives loans for a loan repayment.
 4. Choose the month it starts **From**, and press **Send for Approval**.
 
 ![Matching a pay code](shot:payroll-code-form)

@@ -16,6 +16,7 @@ const { AppError, conflict, notFound, validationError } = require('../../shared/
 const { toId, searchText, paging, readReason } = require('../../shared/request');
 const { SOURCES } = require('../payroll-source/payroll.rules');
 const repo = require('./payroll.codes.repo');
+const { proposal } = require('./payroll.choices');
 const { plain } = require('./payroll.months');
 
 const GOES = Object.freeze({ contribution: 'A Contribution', loan: 'A Loan Repayment', none: 'Not for the Ledger' });
@@ -42,7 +43,7 @@ async function list(query, user) {
         const approved = own.filter((m) => m.source === source && m.status === 'approved');
         return { now: approved[0] || null, waiting: own.find((m) => m.source === source && m.status === 'waiting') || null };
       };
-      return { id: c.id, code: c.code, description: c.description, navy: of('navy'), ippis: of('ippis'), unmatched: { lines: Number.parseInt(c.unmatched_lines, 10), amount: plain(c.unmatched_amount), from: c.first_period }, history: own };
+      return { id: c.id, code: c.code, description: c.description, byIppis: c.by_ippis === null ? null : !!c.by_ippis, proposed: proposal(c.code), navy: of('navy'), ippis: of('ippis'), unmatched: { lines: Number.parseInt(c.unmatched_lines, 10), amount: plain(c.unmatched_amount), from: c.first_period }, history: own };
     }),
     meta: { counts: Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, Number.parseInt(v, 10)])), funds: funds.map((x) => ({ id: x.id, name: x.name, contributions: !!x.contributions, loans: !!x.loans })), goes: GOES, sources: SOURCES },
   };

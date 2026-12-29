@@ -25,6 +25,6 @@ router.get('/history', history, asyncHandler(async (req, res) => listAnswer(res,
 router.get('/history/print', history, asyncHandler(async (req, res) => sendPdf(res, await service.printHistory(req.fund, req.query, req.user.fullName))));
 router.get('/trial-balance', trial, asyncHandler(async (req, res) => listAnswer(res, await service.trialBalance(req.fund, req.query))));
 router.get('/trial-balance/print', trial, asyncHandler(async (req, res) => sendPdf(res, await service.printTrial(req.fund, req.query, req.user.fullName))));
-router.get('/trial-balance/excel', trial, asyncHandler(async (req, res) => sendExcel(res, await service.trialExcel(req.fund, req.query))));
+router.get('/trial-balance/excel', trial, asyncHandler(async (req, res) => sendExcel(res, await service.trialExcel(req.fund, req.query, req.user.fullName))));
 
 module.exports = router;

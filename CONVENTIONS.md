@@ -138,13 +138,13 @@ await ledger.transaction(async (tx) => {
 - **A member's account** is written main account and service number (`2110-NN/1234`), worked out from the member, never stored.
 - **Contributions from payroll** are credited by `contributions.credits.js`, inside the posting's own transaction, with its source
   key. What was due is worked out from the amounts by rank; who is due is the fund's own rule (`funds.contributions_due`), and it and the
-  unconfirmed rules are together in `contributions.rules.js`.
+  other rules are together in `contributions.rules.js`.
 
 ## Payroll months
 
 - **A month is one class, one source (Navy or IPPIS) and one payroll month**, taken in once payroll has published it. Its lines are kept
   here as they were read (`payroll_lines`) and never edited: a wrong line is put right in payroll and the month taken in again.
-- **The unconfirmed rules are together in `payroll.choices.js`.** An answer from the Navy changes that file and nothing beside it.
+- **The rules of a month are together in `payroll.choices.js`.** Another answer from the Navy changes that file and nothing beside it.
 - **Every line has a state and is counted.** One that cannot be posted is held out with its reason in words. None is guessed at,
   rounded or dropped.
 - **A pay code means nothing until two people have said so**, from a month on, for each source. A change never touches a posted month.
@@ -309,11 +309,11 @@ seed. A table holding money or a rate is a module's own screen, not a Static Tab
 
 - A printout is a Handlebars template in `src/templates/printouts/` made into PDF by Chromium
   (`renderPdf(template, data, { landscape })`, `src/shared/printouts/`) and shown in the app's preview
-  (`openPdfPreview`). Pass `generatedBy`; give amounts to a column or fact of kind `money` as their database text.
+  (`openPdfPreview`). Its data begins with `fund`: the heading is the Navy, the directorate, the fund, all from
+  `src/shared/organisation.js`, which also says who signs (`signatures('statement' | 'voucher', names)`). Pass `generatedBy`; give amounts to a column or fact of kind `money` as their database text.
   Nothing is fetched from the internet while rendering.
-- Excel and CSV go through `src/shared/excel.js` (lists, upload templates, reading an upload). Uploaded files are
-  checked and stored by `src/middleware/upload.js` under `UPLOAD_DIR`, outside `public/`, and served only through
-  signed-in routes.
+- Excel and CSV go through `src/shared/excel.js`; see *Excel* below. Uploaded files are checked and stored
+  by `src/middleware/upload.js` under `UPLOAD_DIR`, outside `public/`, and served only through signed-in routes.
 - Mail goes through `src/shared/mail/` only: `mail.send({ to, ...mail.compose({ subject, title, rows }) })`. With no
   `SMTP_HOST`, development writes it to `storage/mail/` and production sends nothing and says so. `send` never throws
   and never logs a body.
@@ -324,6 +324,24 @@ seed. A table holding money or a rate is a module's own screen, not a Static Tab
 - **A daily job** is `src/modules/<module>/<module>.jobs.js` calling `jobs.register` (`src/shared/jobs`): it works in
   the transaction it is given, runs once a day, and sends mail only from `afterCommit`. Nothing is scheduled inside the
   server process.
+
+## Excel
+
+The owner's rule (29/12/2026): every upload has a designed `.xlsx` template and every export the same care. One form for all, in
+`src/shared/excel.js`; a module never styles a workbook of its own.
+
+- **A template** is `buildTemplateWorkbook(sheetName, columns, notes, { title, about, examples })`, downloaded from the page that takes
+  the file. The sheet to fill has its header on row 1. Each column says `header`, `required`, `kind` (`money`, `number`, `date`) or
+  `text`, `accepts` (what is accepted, in a sentence), `example` (made up, never a real person) and, where its values are fixed,
+  `list: { title, values }`: a list to choose from in every row. The Guidance sheet, its example and the Lists sheet are made from that.
+- **An export** is `buildExportWorkbook(sheetName, { title, by, about, columns, rows, totals, notes })`: `about` has the fund first, then
+  the period and every filter in force; `by` is `req.user.fullName`; `totals` are the page's own, never added up in the export.
+- **Amounts** are handed over as the database's text in a column of kind `money`; an export writes them as Excel numbers (`1,234.50`), so
+  a column can be added up. Service numbers, codes and account numbers are `text`. A date a person
+  types is kind `date`, which is text too, and is read with `parseTypedDate` (`src/shared/dates.js`).
+- **An upload** is read by `readUpload(buffer, columns)` with the template's own columns: header on row 1, anything else refused in
+  words. Every mistake is listed with its row before anything is saved.
+- `buildListWorkbook` is a bare table for tests and for a file that is read back; it is not an export.
 
 ## Checks
 

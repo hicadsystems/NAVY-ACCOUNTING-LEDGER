@@ -16,7 +16,7 @@ const repo = require('./funds.repo');
 
 // the accounts a fund names, in the order of the form. The first two are main accounts
 const MAINS = [
-  ['contribution', 'contribution_main_id', 'Members’ Contribution Account'],
+  ['contribution', 'contribution_main_id', 'Fund Account'],
   ['loan', 'loan_main_id', 'Members’ Loan Account'],
 ];
 const ACCOUNTS = [
@@ -26,11 +26,13 @@ const ACCOUNTS = [
   ['interest', 'interest_account_id', 'Interest Account'],
   ['surplus', 'surplus_account_id', 'Surplus Account'],
 ];
+// the order a fund's accounts are shown in: the old form's (income, interest, fund, NHQ trustee), then what is new
+const SHOWN = ['income', 'interest', 'contribution', 'trustee', 'loan', 'bank', 'surplus'];
 const RATE = /^\d{1,3}(\.\d{1,4})?$/;
 const MAX_LIST = 5000;
 
 const shape = (f) => ({
-  id: f.id, code: f.code, name: f.name, active: !!f.is_active, period: f.period, periodLabel: f.period ? periods.label(f.period) : '',
+  id: f.id, code: f.code, name: f.name, active: !!f.is_active, started: f.started_on, period: f.period, periodLabel: f.period ? periods.label(f.period) : '',
   contribution: f.contribution_code, loan: f.loan_code,
 });
 
@@ -50,7 +52,7 @@ async function get(rawId) {
     ...ACCOUNTS.map(([key, column, label]) => ({ key, label, id: f[column], text: names.get(f[column]) || '' })),
   ];
   const rates = (await repo.rates(id)).map((r) => ({ id: r.id, from: periods.label(r.from_period), interest: r.interest, rate: r.rate }));
-  return { ...shape(f), started: f.started_on, accounts, rates };
+  return { ...shape(f), accounts: SHOWN.map((key) => accounts.find((a) => a.key === key)), rates };
 }
 
 /** The months a new fund may start from, or a rate may begin in: two years back to one ahead of this month. */
@@ -71,7 +73,7 @@ async function choices() {
 
 /** Checks the form against the chart, holding every account it names. `before` is the fund's row when it is edited. */
 async function readForm(body, before, conn) {
-  const { values, errors } = readFields(body, { name: ['Name', 100, true] });
+  const { values, errors } = readFields(body, { name: ['Description', 100, true] });
   const out = { name: values.name };
   // the locks first, in one order, and the questions after them: what they answer then holds to the end
   MAINS.forEach(([key, column]) => { out[column] = toId(body && body[key]); });
@@ -83,7 +85,7 @@ async function readForm(body, before, conn) {
 
   if (!errors.name && await repo.nameTaken(values.name, before && before.id, conn)) errors.name = `${values.name} is already a fund.`;
 
-  if (!mainIds.length) errors.contribution = 'Give the contribution account or the loan account.';
+  if (!mainIds.length) errors.contribution = 'Give the fund account or the loan account.';
   else if (out.contribution_main_id === out.loan_main_id) errors.loan = 'Not the same main account as the contributions.';
   const ordinary = await repo.withOrdinary(mainIds, conn);
   const owners = await repo.controlOwners(mainIds, before && before.id, conn);
@@ -134,7 +136,7 @@ async function create(body, user, actor) {
       if (!/^[A-Z]{3}$/.test(code)) errors.code = 'The code is three letters.';
       else if (await repo.codeTaken(code, tx.connection)) errors.code = `${code} is already a fund.`;
       const start = String((body && body.start) || '');
-      if (!months(24, 1).some((m) => m.code === start)) errors.start = 'Choose the first open month.';
+      if (!months(24, 1).some((m) => m.code === start)) errors.start = 'Choose the processing month and year.';
       throwIf(errors);
       const newId = await repo.insert(code, todayIso(), values, actor.userId, tx.connection);
       await repo.openFirstPeriod(newId, start, actor.userId, tx.connection);
@@ -193,14 +195,17 @@ async function addRate(rawId, body, actor) {
 async function printList({ q }, generatedBy) {
   const rows = (await repo.list(searchText(q), MAX_LIST, 0)).map(shape);
   const buffer = await renderPdf('static-table-list', {
-    title: 'FUNDS', generatedBy, orientation: 'portrait', subtitle: `${rows.length} ${rows.length === 1 ? 'fund' : 'funds'}  |  Printed ${today()}`,
+    title: 'FUND TYPE', generatedBy, orientation: 'portrait', subtitle: `${rows.length} ${rows.length === 1 ? 'fund' : 'funds'}  |  Printed ${today()}`,
     facts: [{ label: 'Search', value: searchText(q) || 'None' }],
     table: {
-      columns: [{ label: 'Code', key: 'code', kind: 'code', w: '10%' }, { label: 'Fund', key: 'name', kind: 'name' }, { label: 'Open Month', key: 'periodLabel', w: '22%' }, { label: 'Member Accounts', key: 'members', w: '30%' }],
-      rows: rows.map((f) => ({ ...f, members: [f.contribution && `Contributions ${f.contribution}`, f.loan && `Loans ${f.loan}`].filter(Boolean).join(', ') })),
+      columns: [{ label: 'Code', key: 'code', kind: 'code', w: '8%' }, { label: 'Description', key: 'name', kind: 'name' }, { label: 'Start Date', key: 'startDate', nowrap: true, w: '13%' }, { label: 'Processing Month', key: 'month', w: '13%' }, { label: 'Processing Year', key: 'year', w: '11%' }, { label: 'Member Accounts', key: 'members', w: '24%' }],
+      rows: rows.map((f) => {
+        const [month = '', year = ''] = f.periodLabel.split(' ');
+        return { ...f, month, year, startDate: String(f.started || '').split('-').reverse().join('/'), members: [f.contribution && `Contributions ${f.contribution}`, f.loan && `Loans ${f.loan}`].filter(Boolean).join(', ') };
+      }),
     },
   });
-  return { buffer, fileName: 'NAVY-LEDGER_funds.pdf' };
+  return { buffer, fileName: 'NAVY-LEDGER_fund-type.pdf' };
 }
 
 module.exports = { list, get, choices, create, update, addRate, printList };

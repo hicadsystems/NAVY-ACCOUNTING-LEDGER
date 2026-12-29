@@ -1,11 +1,13 @@
 ---
-title: Accounts
-summary: Enter, approve and reverse receipts, payments and journals, read the books, and close the month.
+title: Document and Period Processing
+summary: Capture, approve and reverse receipts, payments and journals, read the books, and close the month.
 order: 20
 module: accounts
 ---
 
-The Accounts pages hold the books of each fund. You always work in one fund, named in the top bar. See [Change the fund](#getting-started-change-fund).
+**Document Processing** and **Period Processing** hold the books of each fund. You always work in one fund, named in the top bar. See [Change the fund](#getting-started-change-fund).
+
+Document Processing has five pages: **Document Enquiry**, **Chart of Account**, **Account History**, **Trial Balance** and **Fund Type**. Period Processing is its own line of the menu, with **Open Balance**, **Month End Processing** and **Year End Processing**.
 
 Three rules hold on every page:
 
@@ -13,7 +15,7 @@ Three rules hold on every page:
 - **Nothing posted is changed or deleted.** A mistake is put right by a reversal, and both stay in the books.
 - **Only the open month can be posted to.** A closed month stays closed.
 
-## Documents {#accounts-documents screen=accounts.documents}
+## Document Enquiry {#accounts-documents screen=accounts.documents}
 
 Every receipt, payment and journal of the fund is a document. The page opens on the open month, newest first. A document has a number of its own, such as `P20260012`, and one of these states:
 
@@ -29,21 +31,21 @@ Every receipt, payment and journal of the fund is a document. The page opens on 
 
 ### Find a document {#accounts-find-document}
 
-1. Open [Documents](#accounts/documents).
+1. Open [Document Enquiry](#accounts/documents).
 2. Press a tab, such as **Waiting for Approval**, to see one state only.
 3. Choose a **Month**. Clear it to see all months.
-4. Choose a **Type** to see only receipts, payments or journals.
-5. Type a number, a reference, words of the narration or an account code in the search box.
+4. Choose a **Document Type** to see only receipts, payments or journals.
+5. Type a document number, a reference, words of the narration or an account code in the search box.
 6. Press the document to open it.
 
 ### Enter a receipt, a payment or a journal {#accounts-enter-document needs="accounts.documents add"}
 
-1. Open [Documents](#accounts/documents) and press **Receipt**, **Payment** or **Journal**.
-2. Check the **Date**. It must be in the open month.
-3. Type the **Reference**, such as the bank advice or voucher number, and the **Narration**, which says what it is for.
-4. In the first line, type an account number or name in **Account** and press the account.
-5. Type the amount in **Debit** or in **Credit**, never both.
-6. Do the same for the other lines. Press **Add Line** for one more.
+1. Open [Document Enquiry](#accounts/documents) and press **Receipt**, **Payment** or **Journal**. **Document Capture** opens.
+2. Type the **Reference No**, such as the bank advice or voucher number. Check the **Document Date**: it must be in the open month.
+3. Type the **Narration**, which says what it is for. The **Document No** is given when the document is saved.
+4. In the first line, type an account number or name in **Account Code** and press the account.
+5. Type the amount in **Debit Amount (₦)** or in **Credit Amount (₦)**, never both.
+6. Do the same for the other lines. Press **Add Item** for one more.
 7. Look at **Difference** under the lines. It must be ₦0.00.
 8. Press **Send for Approval**. To go on later, press **Save as Draft** instead.
 
@@ -61,7 +63,7 @@ A receipt debits the bank account. A payment credits it. A journal moves amounts
 
 ### Approve or reject a document {#accounts-approve-document needs="accounts.documents approve"}
 
-1. Open [Documents](#accounts/documents) and press **Waiting for Approval**.
+1. Open [Document Enquiry](#accounts/documents) and press **Waiting for Approval**.
 2. Press the document and read every line. Compare it with the paper.
 3. Press **Approve and Post**. To send it back, press **Reject** and give the reason.
 4. If **Confirm It Is You** opens, give your password. The document is then in the books.
@@ -74,7 +76,7 @@ You cannot approve what you entered or changed. The button is off and the page s
 
 A posted document is never edited. Reverse it, then enter it again correctly.
 
-1. Open the posted document and press **Reverse**.
+1. Open the posted document and press **Document Reversal**. **Receipt Number** shows the number you are reversing.
 2. Give the **Date of the Reversal**. It must be in the open month.
 3. Give the **Reason**.
 4. Press **Send Reversal for Approval**. A second person approves it like any other document.
@@ -88,26 +90,26 @@ A document can be reversed once, and a reversal is not itself reversed.
 1. Open the document.
 2. Press **Print Voucher**. The voucher opens in the preview. See [Previewing and Printing](#getting-started-pdf-preview).
 
-## Chart of Accounts {#accounts-chart screen=accounts.chart}
+## Chart of Account {#accounts-chart screen=accounts.chart}
 
-The Chart of Accounts lists every account. One chart serves every fund; the balances beside the accounts are those of the fund you work in. Its tabs are **Accounts**, **Main Accounts**, **Member Accounts** and **Balance Sheet Lines**.
+The Chart of Account lists every account. One chart serves every fund; the balances beside the accounts are those of the fund you work in. Its tabs are **Chart of Account**, **Main Account**, **Member Accounts** and **Balance Sheet**.
 
-![The Chart of Accounts](shot:accounts-chart-list)
+![The Chart of Account](shot:accounts-chart-list)
 
-An account belongs to a main account, and a main account falls on a line of the balance sheet. The first digit of a code is its class: 1 Assets, 2 Liabilities, 3 Capital and Reserves, 4 Income, 5 Expenses.
+An account belongs to a main account, and a main account falls on a line of the balance sheet, which the **Balance Sheet** tab lists. The first digit of a code is its class: 1 Assets, 2 Liabilities, 3 Capital and Reserves, 4 Income, 5 Expenses.
 
 ### Add an account {#accounts-add-account needs="accounts.chart add"}
 
-1. Open [Chart of Accounts](#accounts/chart) and press **Add Account**.
+1. Open [Chart of Account](#accounts/chart) and press **Create Chart of Account**.
 2. Choose the **Main Account**. The code it will have is shown.
-3. Type the **Name** and press **Save**.
+3. Type the **Description** and press **Save**.
 
-The system gives the code and it never changes. **Main Accounts** and **Balance Sheet Lines** have their own add button and work the same way.
+The system gives the code and it never changes. The **Main Account** and **Balance Sheet** tabs have **Create Main Account** and **Create Balance Sheet** and work the same way.
 
 ### Change or remove an account {#accounts-edit-account needs="accounts.chart edit"}
 
 1. Press the account, then **Edit**.
-2. Change the **Name**. To stop its use, choose **Inactive** in **Status**.
+2. Change the **Description**. To stop its use, choose **Inactive** in **Status**.
 3. Press **Save**.
 
 {needs="accounts.chart delete"} An account nothing was ever posted to can be deleted with **Delete**. Any other account is refused: make it **Inactive**.
@@ -137,8 +139,8 @@ The Trial Balance lists the balances of the fund at the end of a month. Total De
 ### Read the Trial Balance {#accounts-read-trial}
 
 1. Open [Trial Balance](#accounts/trial-balance).
-2. Choose the month in **At the End Of**.
-3. Choose **Main Accounts**, **All Accounts** or **One Main Account** in **Show**.
+2. Choose **Main Ledger**, **Subsidiary Ledger** or **Specific Main Ledger** in **Indicator**.
+3. Choose the month in **Period**. The balances are those at the end of it.
 4. Press a main account to see the accounts under it. {needs="accounts.history view"} Press an account to see its history.
 5. Press **Download Excel** or **Print** to take it away.
 
@@ -146,41 +148,41 @@ A main account can have a debit and a credit at once: accounts under it that are
 
 > **Important:** If the page says **Differ by** and an amount, tell the administrator at once. Do not close the month.
 
-## Opening Balances {#accounts-opening screen=accounts.opening}
+## Open Balance {#accounts-opening screen=accounts.opening}
 
-Opening balances are what a fund's books start from. They are loaded once, from an Excel file, before anything else is posted.
+The open balance is what a fund's books start from. It is loaded once, from an Excel file, before anything else is posted.
 
-![Opening balances waiting for approval, or loaded](shot:accounts-opening-page)
+![The open balance waiting for approval, or loaded](shot:accounts-opening-page)
 
-### Load the opening balances {#accounts-load-opening needs="accounts.opening add"}
+### Load the open balance {#accounts-load-opening needs="accounts.opening add"}
 
-1. Open [Opening Balances](#accounts/opening) and press **Download Template**.
+1. Open [Open Balance](#accounts/opening) and press **Download Template**.
 2. Give each account its row: the account number, and its balance under **Debit** or **Credit**. The two totals must be equal.
-3. Press **Upload File** and choose the file.
+3. Press **Open Balance Upload** and choose the file.
 4. Read **Check Result**. If it lists mistakes, nothing was saved: correct the file and press **Upload Again**.
 5. Press **Send for Approval**.
 
-### Approve the opening balances {#accounts-approve-opening needs="accounts.opening approve"}
+### Approve the open balance {#accounts-approve-opening needs="accounts.opening approve"}
 
-1. Open [Opening Balances](#accounts/opening) and read the lines and totals.
+1. Open [Open Balance](#accounts/opening) and read the lines and totals.
 2. Press **Approve and Load**. To send them back, press **Reject** and give the reason.
 3. If **Confirm It Is You** opens, give your password.
 
-Opening balances that are waiting stop the month from being closed.
+An open balance that is waiting stops the month from being closed.
 
-> **Important:** They load once. A mistake found afterwards is put right with a journal.
+> **Important:** It loads once. A mistake found afterwards is put right with a journal.
 
-## Month-End {#accounts-month-end screen=accounts.monthend}
+## Month End Processing {#accounts-month-end screen=accounts.monthend}
 
-Month-End closes the open month and opens the next. Closing posts nothing. Each fund closes its own months, one after the other.
+Month End Processing closes the open month and opens the next. Closing posts nothing. Each fund closes its own months, one after the other.
 
-![Month-End](shot:accounts-month-end-page)
+![Month End Processing](shot:accounts-month-end-page)
 
-Six checks must be done first: the month has begun, no opening balances waiting for approval, no document waiting for approval, no draft or rejected document in the month, a trial balance that agrees, and balances that agree with the journal. The page works out this month's balances again; sending and approving work out every month's.
+Six checks must be done first: the month has begun, no open balance waiting for approval, no document waiting for approval, no draft or rejected document in the month, a trial balance that agrees, and balances that agree with the journal. The page works out this month's balances again; sending and approving work out every month's.
 
 ### Send a month for closing {#accounts-send-month needs="accounts.monthend add"}
 
-1. Open [Month-End](#accounts/month-end).
+1. Open [Month End Processing](#accounts/month-end).
 2. Clear every check that is not done.
 3. Press the button that sends the month for closing, at the top right, then **Send**.
 
@@ -188,31 +190,31 @@ A month can be closed before its last day. The page and the confirmation then sa
 
 ### Approve and close a month {#accounts-close-month needs="accounts.monthend approve"}
 
-1. Open [Month-End](#accounts/month-end) and read the checks.
+1. Open [Month End Processing](#accounts/month-end) and read the checks.
 2. Press **Approve and Close Month**. To leave the month open, press **Reject** and give the reason.
 3. If **Confirm It Is You** opens, give your password. The next month opens.
 
 > **Important:** A closed month is not opened again. A correction goes into the open month.
 
-## Year-End {#accounts-year-end screen=accounts.yearend}
+## Year End Processing {#accounts-year-end screen=accounts.yearend}
 
-Year-End shows the income, expenses and surplus of the year so far, and what still stands before the year is closed. A year cannot be closed yet: the entries it makes are still to be confirmed.
+Year End Processing shows the income, expenses and surplus of the year so far, and what still stands before the year is closed. A year cannot be closed yet: the entries it makes are still to be confirmed, so **Update Year** cannot be pressed.
 
-![Year-End](shot:accounts-year-end-page)
+![Year End Processing](shot:accounts-year-end-page)
 
-## Funds {#accounts-funds screen=accounts.funds}
+## Fund Type {#accounts-funds screen=accounts.funds}
 
-Each fund keeps its own books and its own open month. This page lists them, with the accounts each fund uses.
+Each fund keeps its own books and its own open month. This page lists them, with its start date, processing month and year, and the accounts each fund uses.
 
 ![A fund](shot:accounts-fund-record)
 
 ### Add a fund {#accounts-add-fund needs="accounts.funds add"}
 
-The fund's accounts must be in the Chart of Accounts first.
+The fund's accounts must be in the Chart of Account first.
 
-1. Open [Funds](#accounts/funds) and press **Add Fund**.
+1. Open [Fund Type](#accounts/funds) and press **Create Fund Type**.
 2. Type a **Code** of three letters. It never changes.
-3. Type the **Name** and choose the **First Open Month**. The month cannot be changed afterwards.
+3. Type the **Description** and choose the **Processing Month and Year**, the first open month. It cannot be changed afterwards.
 4. Choose the fund's accounts. Give the members' contribution account, or the members' loan account.
 5. Press **Save**.
 
@@ -227,10 +229,8 @@ open: #accounts/documents
 as: accountant
 crop: #app-main
 marks:
-  1: button "Receipt" | Enter a receipt
-  2: button "Payment" | Enter a payment
-  3: button "Journal" | Enter a journal
-  4: searchbox | Find a document
+  1: button "Journal" | Receipt, Payment and Journal each start a new document
+  2: searchbox | Find a document
 sources:
   - public/js/sections/accounts-common.js
 ```
@@ -241,17 +241,17 @@ as: accountant
 do:
   - click: button "Payment"
   - wait: button "Send for Approval"
-  - fill: label "Voucher or Cheque Reference *" = VCH-1222
+  - fill: label "Reference No *" = VCH-1222
   - fill: label "Narration *" = Stationery for the office
-  - fill: label "Account, Line 1" = 5020-0001
+  - fill: label "Account Code, Line 1" = 5020-0001
   - click: css [role=option]:has-text("5020-0001")
-  - fill: label "Debit, Line 1" = 48500.00
-  - fill: label "Account, Line 2" = 1010-0001
+  - fill: label "Debit Amount, Line 1" = 48500.00
+  - fill: label "Account Code, Line 2" = 1010-0001
   - click: css [role=option]:has-text("1010-0001")
-  - fill: label "Credit, Line 2" = 48500.00
+  - fill: label "Credit Amount, Line 2" = 48500.00
 crop: modal
 marks:
-  1: button "Add Line" | One more line
+  1: button "Add Item" | One more line
   2: button "Save as Draft" | Go on later
   3: button "Send for Approval" | Can be pressed once the document balances
 ```
@@ -274,8 +274,8 @@ open: #accounts/documents?status=posted
 as: accountant
 do:
   - click: css #app-main tbody tr:has-text("Interest on money"), #app-main button:has-text("Interest on money")
-  - wait: button "Reverse"
-  - click: button "Reverse"
+  - wait: button "Document Reversal"
+  - click: button "Document Reversal"
   - wait: button "Send Reversal for Approval"
 crop: modal
 marks:
@@ -290,7 +290,7 @@ crop: #app-main
 height: 620
 marks:
   1: searchbox | Find an account
-  2: button "Add Account" | Add an account
+  2: button "Create Chart of Account" | Add an account
 ```
 
 ```shot accounts-history-page

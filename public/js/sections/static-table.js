@@ -38,7 +38,7 @@ function refOptions(rows, heldId) {
     .map((r) => ({ value: r.id, label: r.active ? r.name : `${r.name} (Inactive)` }));
 }
 
-export async function mountStaticTable(outlet, { slug, info } = {}) {
+export async function mountStaticTable(outlet, { slug, info, intent = null } = {}) {
   const screen = `tables.${slug}`;
   const allow = { add: can(screen, 'add'), edit: can(screen, 'edit'), del: can(screen, 'delete') };
   const base = `/api/tables/${slug}`;
@@ -51,8 +51,10 @@ export async function mountStaticTable(outlet, { slug, info } = {}) {
     return row[c.key];
   };
   const lower = meta.title.toLowerCase();
+  // the old system says Create Relationship
+  const addLabel = `${slug === 'relationship' ? 'Create' : 'Add'} ${meta.item}`;
 
-  const addButton = allow.add ? button({ label: `Add ${meta.item}`, icon: 'plus', variant: 'primary', onClick: () => openForm(null) }) : null;
+  const addButton = allow.add ? button({ label: addLabel, icon: 'plus', variant: 'primary', onClick: () => openForm(null) }) : null;
   // Print List: the list as a PDF in the app's own preview, following the search on screen (anyone who may view the table)
   const printButton = button({
     label: 'Print List',
@@ -98,6 +100,8 @@ export async function mountStaticTable(outlet, { slug, info } = {}) {
   });
 
   outlet.replaceChildren(header, tb.el, lv.el);
+  // Search Screens: Create Relationship opens its form
+  if (intent && intent.open && allow.add) openForm(null);
 
   // ---- the dialog: add (row null) or edit / view
   async function openForm(row) {
@@ -137,7 +141,7 @@ export async function mountStaticTable(outlet, { slug, info } = {}) {
 
     const form = h('form', { className: 'grid grid-cols-2 gap-4 phone:grid-cols-1', novalidate: true, autocomplete: 'off' }, [...controls, status, note]);
     const dlg = openDialog({
-      title: row ? `${readOnly ? '' : 'Edit '}${meta.item}` : `Add ${meta.item}`,
+      title: row ? `${readOnly ? '' : 'Edit '}${meta.item}` : addLabel,
       size: 'md',
       body: form,
       initialFocus: readOnly ? undefined : 'input:not([type="hidden"]), [name]',

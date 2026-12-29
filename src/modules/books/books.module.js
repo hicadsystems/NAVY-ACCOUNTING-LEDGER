@@ -3,7 +3,7 @@
 /* Reading the books: one account's history, and the trial balance. */
 module.exports = {
   key: 'books',
-  label: 'Accounting',
+  label: 'Document Processing',
   basePath: '/api/books',
   routes: './books.routes',
   order: 220,

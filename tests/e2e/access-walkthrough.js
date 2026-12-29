@@ -128,10 +128,10 @@ async function adminDesktop(browser, theme) {
   console.log(`\nAdministrator, desktop, ${theme}`);
   const { context, page, errors } = await open(browser, { viewport: DESKTOP, theme });
   await signIn(page, BASE, ADMIN);
-  await page.waitForSelector('text=Opening Balances Are Not Loaded');
+  await page.waitForSelector('text=Open Balance Is Not Loaded');
   check(page.url().endsWith('#dashboard'), 'lands on the dashboard');
   const railItems = await page.locator('#rail nav a').count();
-  check(railItems === 4, 'the rail shows all 4 modules', `${railItems}`);
+  check(railItems === 5, 'the rail shows all 5 modules', `${railItems}`);
   check(await page.evaluate(() => document.documentElement.getAttribute('data-theme') || 'light') === theme, `the page is drawn ${theme}`);
   await shot(page, `admin-dashboard-${theme}`);
 
@@ -140,11 +140,11 @@ async function adminDesktop(browser, theme) {
   check(await page.getByRole('button', { name: 'Add Rank' }).first().isVisible(), 'Add Rank shows on the list');
   check(await page.getByRole('button', { name: 'Print List' }).first().isVisible(), 'Print List shows on the list');
   const tabs = await page.locator('#module-tabs a').filter({ visible: true }).count();
-  check(tabs === 4, 'all four Static Tables tabs show', `${tabs}`);
+  check(tabs === 4, 'all four Static Table tabs show', `${tabs}`);
 
   await page.goto(`${BASE}/app.html#admin/users`);
   await page.waitForSelector('#app-main table tbody tr');
-  check(await page.getByRole('button', { name: 'Add Account' }).first().isVisible(), 'Add Account shows on Manage Users');
+  check(await page.getByRole('button', { name: 'Add User' }).first().isVisible(), 'Add User shows on Manage Users');
   const adminTabs = await page.locator('#module-tabs a').filter({ visible: true }).count();
   check(adminTabs === 5, 'all five System Administration tabs show', `${adminTabs}`);
   await shot(page, `admin-users-${theme}`);
@@ -329,8 +329,9 @@ async function adminPhone(browser, theme) {
   console.log(`\nAdministrator, phone, ${theme}`);
   const { context, page, errors } = await open(browser, { viewport: PHONE, theme });
   await signIn(page, BASE, ADMIN);
-  await page.waitForSelector('text=Opening Balances Are Not Loaded');
-  check(await page.locator('#bottom-bar > *').count() === 5, 'the bottom bar shows its five items');
+  await page.waitForSelector('text=Open Balance Is Not Loaded');
+  const bar = (await page.locator('#bottom-bar > *').allInnerTexts()).map((t) => t.trim()).join(',');
+  check(bar === 'Home,Documents,Tables,More', 'the bottom bar shows Home, the modules it holds and More', bar);
   await shot(page, `admin-dashboard-phone-${theme}`);
   await page.goto(`${BASE}/app.html#tables/states`);
   await page.locator('#app-main').getByText('Abia', { exact: true }).filter({ visible: true }).first().waitFor();
@@ -347,7 +348,7 @@ async function adminPhone(browser, theme) {
   await page.click('#bottom-bar button');
   await page.waitForSelector('#overlay-root [role="dialog"]');
   const tiles = await page.locator('#overlay-root [role="dialog"] a').count();
-  check(tiles === 4, 'More lists every module', `${tiles}`);
+  check(tiles === 5, 'More lists every module', `${tiles}`);
   await page.keyboard.press('Escape');
   await page.click('#phone-header button[aria-label="Account"]');
   await Promise.all([page.waitForURL(/index\.html/), page.getByRole('menuitem', { name: 'Sign Out' }).click()]);

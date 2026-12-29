@@ -46,7 +46,7 @@ async function listLines(fund) {
 }
 
 async function createLine(body, actor) {
-  const { values, errors } = readFields(body, { code: ['Code', 10, true], name: ['Name', 100, true] });
+  const { values, errors } = readFields(body, { code: ['Balance Sheet Code', 10, true], name: ['Description', 100, true] });
   const code = values.code.toUpperCase();
   if (!errors.code && !/^[A-Z0-9]+$/.test(code)) errors.code = 'Letters and digits only.';
   if (!errors.code && (await repo.lines.all()).some((l) => l.code === code)) errors.code = `${code} is already a line.`;
@@ -59,7 +59,7 @@ async function createLine(body, actor) {
 }
 
 async function updateLine(rawId, body, actor) {
-  const { values, errors } = readFields(body, { name: ['Name', 100, true] });
+  const { values, errors } = readFields(body, { name: ['Description', 100, true] });
   throwIf(errors);
   return db.transaction(async (tx) => {
     const before = toId(rawId) ? await repo.lines.lock(toId(rawId), tx.connection) : null;
@@ -85,7 +85,7 @@ async function removeLine(rawId, actor) {
 
 const mainShape = (m, balance = NIL) => ({
   id: m.id, code: m.code, name: m.name, class: classOf(m.code), kind: m.kind, shortCode: m.short_code || '', active: !!m.is_active, control: !!m.is_control,
-  lineId: m.balance_sheet_line_id, line: `${m.line_code} ${m.line_name}`, balance,
+  lineId: m.balance_sheet_line_id, line: `${m.line_code} ${m.line_name}`, lineName: m.line_name, balance,
 });
 
 async function listMains(fund, { q, page }) {
@@ -109,12 +109,12 @@ function nextMainCode(first, highest) {
 }
 
 async function readMain(body, before, conn) {
-  const { values, errors } = readFields(body, { name: ['Name', 100, true], kind: ['Kind', 20, true], shortCode: ['Short Code', 10, false] });
-  if (!errors.kind && !KINDS.includes(values.kind)) errors.kind = 'Choose the kind from the list.';
+  const { values, errors } = readFields(body, { name: ['Description', 100, true], kind: ['Sub Type', 20, true], shortCode: ['Short Name', 10, false] });
+  if (!errors.kind && !KINDS.includes(values.kind)) errors.kind = 'Choose the sub type from the list.';
   const lineId = toId(body && body.lineId);
-  if (!lineId) errors.lineId = 'Balance Sheet Line is required.';
-  else if (!(await repo.lines.find(lineId, conn))) errors.lineId = 'Choose the line from the list.';
-  if (!before && !CLASSES[String(body && body.class)]) errors.class = 'Class is required.';
+  if (!lineId) errors.lineId = 'Balance Sheet is required.';
+  else if (!(await repo.lines.find(lineId, conn))) errors.lineId = 'Choose the balance sheet from the list.';
+  if (!before && !CLASSES[String(body && body.class)]) errors.class = 'Type of Account is required.';
   throwIf(errors);
   return { name: values.name, kind: values.kind, short_code: values.shortCode || null, balance_sheet_line_id: lineId, is_active: readActive(body.active) };
 }
@@ -140,7 +140,7 @@ async function updateMain(rawId, body, actor) {
       const control = await repo.mains.controlOf(before.id, tx.connection);
       const use = control ? null : await repo.mains.fundUsing(before.id, tx.connection);
       if (control) throw inUse(`${before.code} ${before.name} holds the members’ accounts of ${control.name}, so it stays active.`);
-      if (use) throw inUse(`${use.account}, under it, is an account of ${use.name}. Choose another on Funds first.`);
+      if (use) throw inUse(`${use.account}, under it, is an account of ${use.name}. Choose another on Fund Type first.`);
     }
     await repo.mains.update(before.id, values, tx.connection);
     await audit.record(tx, actor, { action: 'UPDATE', table: 'main_accounts', recordId: before.code, before, after: await repo.mains.raw(before.id, tx.connection) });
@@ -168,7 +168,10 @@ async function listAccounts(fund, { q, page }) {
   const p = paging(await repo.accounts.count(search), page);
   const rows = await repo.accounts.list(search, p.pageSize, p.offset);
   const balances = await ledger.balances(fund.id, rows.map((a) => a.id));
-  return { ...p, rows: rows.map((a) => ({ id: a.id, code: a.code, name: a.name, class: classOf(a.code), active: !!a.is_active, balance: balances.get(a.id) || NIL })) };
+  return {
+    ...p,
+    rows: rows.map((a) => ({ id: a.id, code: a.code, name: a.name, main: a.main_code, line: a.line_name, kind: a.kind, class: classOf(a.code), active: !!a.is_active, balance: balances.get(a.id) || NIL })),
+  };
 }
 
 async function getAccount(rawId) {
@@ -183,7 +186,7 @@ async function getAccount(rawId) {
 const accountCode = (mainCode, serial) => `${mainCode}-${String(serial).padStart(4, '0')}`;
 
 async function createAccount(body, actor) {
-  const { values, errors } = readFields(body, { name: ['Name', 150, true] });
+  const { values, errors } = readFields(body, { name: ['Description', 150, true] });
   const mainId = toId(body && body.mainId);
   if (!mainId) errors.mainId = 'Main Account is required.';
   throwIf(errors);
@@ -205,7 +208,7 @@ async function createAccount(body, actor) {
 }
 
 async function updateAccount(rawId, body, actor) {
-  const { values, errors } = readFields(body, { name: ['Name', 150, true] });
+  const { values, errors } = readFields(body, { name: ['Description', 150, true] });
   throwIf(errors);
   await db.transaction(async (tx) => {
     const before = toId(rawId) ? await repo.accounts.lock(toId(rawId), tx.connection) : null;
@@ -213,7 +216,7 @@ async function updateAccount(rawId, body, actor) {
     const active = readActive(body.active);
     if (before.is_active && !active) {
       const use = await repo.accounts.fundUse(before.id, tx.connection);
-      if (use) throw inUse(`${before.code} ${before.name} is the ${use.purpose} of ${use.name}. Choose another on Funds first.`);
+      if (use) throw inUse(`${before.code} ${before.name} is the ${use.purpose} of ${use.name}. Choose another on Fund Type first.`);
     }
     await repo.accounts.update(before.id, { name: values.name, is_active: active }, tx.connection);
     await audit.record(tx, actor, { action: 'UPDATE', table: 'accounts', recordId: before.code, before, after: await repo.accounts.raw(before.id, tx.connection) });
@@ -265,25 +268,28 @@ async function choices() {
 
 // ---- printing the tab in view ----
 
+// each list's file is named for the list
+const FILES = { accounts: 'chart-of-account', mains: 'main-account', members: 'member-accounts', lines: 'balance-sheet-list' };
+
 async function printTab(fund, tab, query, generatedBy) {
   const search = searchText(query.q);
   const read = {
     accounts: async () => {
       const rows = await repo.accounts.list(search, MAX_LIST, 0);
       const balances = await ledger.balances(fund.id, null);
-      return ['CHART OF ACCOUNTS', [['Code', 'code'], ['Account', 'name'], ['Class'], ['Status'], ['Balance', 'num']], rows.map((a) => [a.code, a.name, classOf(a.code), a.is_active ? 'Active' : 'Inactive', balances.get(a.id) || NIL])];
+      return ['CHART OF ACCOUNT', [['Account Code', 'code'], ['Main Account', 'code'], ['Description', 'name'], ['Type of Account'], ['Status'], ['Balance', 'num']], rows.map((a) => [a.code, a.main_code, a.name, classOf(a.code), a.is_active ? 'Active' : 'Inactive', balances.get(a.id) || NIL])];
     },
     mains: async () => {
       const rows = await repo.mains.list(search, MAX_LIST, 0);
       const balances = await ledger.mainBalances(fund.id);
-      return ['MAIN ACCOUNTS', [['Code', 'code'], ['Main Account', 'name'], ['Class'], ['Kind'], ['Balance', 'num']], rows.map((m) => [m.code, m.name, classOf(m.code), m.kind, balances.get(m.id) || NIL])];
+      return ['MAIN ACCOUNT', [['Code', 'code'], ['Description', 'name'], ['Sub Type'], ['Type of Account'], ['Balance', 'num']], rows.map((m) => [m.code, m.name, m.kind, classOf(m.code), balances.get(m.id) || NIL])];
     },
     members: async () => {
       const rows = await repo.members.list(fund.id, search, MAX_LIST, 0);
       const balances = await ledger.balances(fund.id, null);
-      return ['MEMBER ACCOUNTS', [['Account', 'code'], ['Member', 'name'], ['Balance', 'num']], rows.map((a) => [a.code, a.name, balances.get(a.id) || NIL])];
+      return ['MEMBER ACCOUNTS', [['Account Code', 'code'], ['Name', 'name'], ['Balance', 'num']], rows.map((a) => [a.code, a.name, balances.get(a.id) || NIL])];
     },
-    lines: async () => ['BALANCE SHEET LINES', [['Code', 'code'], ['Line', 'name'], ['Main Accounts'], ['Balance', 'num']], (await listLines(fund)).map((l) => [l.code, l.name, l.mains.map((m) => m.code).join(', ') || '-', l.balance])],
+    lines: async () => ['BALANCE SHEET LIST', [['Code', 'code'], ['Description', 'name'], ['Main Accounts'], ['Balance', 'num']], (await listLines(fund)).map((l) => [l.code, l.name, l.mains.map((m) => m.code).join(', ') || '-', l.balance])],
   }[tab];
   if (!read) throw notFound('There is no such list.');
   const [title, columns, rows] = await read();
@@ -296,7 +302,7 @@ async function printTab(fund, tab, query, generatedBy) {
       rows: rows.map((r) => Object.fromEntries(r.map((v, i) => [`c${i}`, i === balanceAt ? money.sided(money.parse(v)) : v]))),
     },
   });
-  return { buffer, fileName: `NAVY-LEDGER_${fund.code}_${tab}.pdf` };
+  return { buffer, fileName: `NAVY-LEDGER_${fund.code}_${FILES[tab]}.pdf` };
 }
 
 module.exports = {

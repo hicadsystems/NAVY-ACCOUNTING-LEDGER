@@ -9,7 +9,7 @@
  *   t.el  t.setActive(key)  t.setCount(key, n)  t.active()
  *
  * Arrow keys move between tabs. The row scrolls sideways with no scrollbar showing
- * (a mouse wheel moves it too). Phones: rounded chips.
+ * (a mouse wheel moves it too), and brings the open tab to its middle. Phones: rounded chips.
  */
 import { cx, h } from './html.js';
 import { scrollRow } from './scroll-row.js';
@@ -57,6 +57,14 @@ export function inPageTabs({ tabs = [], active, onChange = () => {}, pills = fal
       b.tabIndex = on ? 0 : -1;
       if (on) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     });
+    centre();
+  }
+
+  // a row too long for its place brings the open tab to its middle, as the module's tabs do (shell/module-tabs.js)
+  function centre() {
+    const b = buttons.get(current);
+    if (!b || el.scrollWidth <= el.clientWidth) return;
+    el.scrollLeft += b.getBoundingClientRect().left - el.getBoundingClientRect().left - (el.clientWidth - b.offsetWidth) / 2;
   }
 
   function select(key, fire) {
@@ -71,8 +79,12 @@ export function inPageTabs({ tabs = [], active, onChange = () => {}, pills = fal
     const c = counts.get(key);
     if (!c) return;
     const has = n !== undefined && n !== null && n !== '' && Number(n) !== 0;
-    c.textContent = has ? String(n) : '';
+    const text = has ? String(n) : '';
+    const changed = c.textContent !== text;
+    c.textContent = text;
     c.classList.toggle('hidden', !has);
+    // a count that arrives moves the tabs after it, so the open one is centred again
+    if (changed) centre();
   }
 
   // scrollIntoView before the strip is on the page does nothing, so paint after it lands too

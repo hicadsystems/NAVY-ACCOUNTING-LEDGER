@@ -7,7 +7,7 @@
  *   AREAS     areas in rail order, each with its modules
  *   MODULES   every module, flat, with `href` (its first page)
  *   PAGES     every route pattern with its title, module, tab and screen id
- *   BOTTOM    the phone's bottom bar
+ *   BOTTOM    what the phone's bottom bar holds
  *
  * Adding a module's screens: its pages here (with `screen` and `view`), its tabs in AREAS,
  * and its section files in js/sections/. The shell loads each page's `view` itself and checks
@@ -26,6 +26,14 @@ export const TABLES = [
   { slug: 'relationship', tab: 'Relationship', title: 'Relationships' },
 ];
 
+/*
+ * The menu, in one list: the areas, the modules and their tabs, by name and in order. The names are the old
+ * system's (the approved demo's MENU). Names, order and grouping change here and nowhere else; routes and
+ * screen ids are not names and do not move. A module not built yet stays out, and the comment where it goes
+ * says what it will be, for the package that adds it.
+ *
+ *   module: { key, label, short (a phone's header and bottom bar), icon, href, tabs: [{ route, label, screen }] }
+ */
 export const AREAS = [
   {
     key: 'overview',
@@ -40,21 +48,58 @@ export const AREAS = [
     modules: [
       {
         key: 'accounts',
-        label: 'Accounts',
-        short: 'Accounts',
+        label: 'Document Processing',
+        short: 'Documents',
         icon: 'book-open',
         href: 'accounts/documents',
         tabs: [
-          { route: 'accounts/documents', label: 'Documents', screen: 'accounts.documents' },
-          { route: 'accounts/chart', label: 'Chart of Accounts', screen: 'accounts.chart' },
+          { route: 'accounts/documents', label: 'Document Enquiry', screen: 'accounts.documents' },
+          { route: 'accounts/chart', label: 'Chart of Account', screen: 'accounts.chart' },
           { route: 'accounts/history', label: 'Account History', screen: 'accounts.history' },
           { route: 'accounts/trial-balance', label: 'Trial Balance', screen: 'accounts.trial' },
-          { route: 'accounts/opening', label: 'Opening Balances', screen: 'accounts.opening' },
-          { route: 'accounts/month-end', label: 'Month-End', screen: 'accounts.monthend' },
-          { route: 'accounts/year-end', label: 'Year-End', screen: 'accounts.yearend' },
-          { route: 'accounts/funds', label: 'Funds', screen: 'accounts.funds' },
+          { route: 'accounts/funds', label: 'Fund Type', screen: 'accounts.funds' },
         ],
       },
+      // then: members 'Personnel' (icon users): Personnel, Refresh From Payroll
+      // then: contributions 'Contribution' (icon database): Contribution Generated, Discrepancy, Pay Per-Rank
+      // then: payroll 'Payroll' (icon refresh-cw): Months, Pay Codes
+    ],
+  },
+  {
+    key: 'benefits',
+    label: 'Benefits',
+    modules: [
+      // loans 'Loan Processing' (short Loans, icon hand-coins): Loan Register, Batch Approval, Loan Repayment, Loan Type, Reports
+      // claims 'Claim Processing' (short Claims, icon file-text): Claim Application, Claim Application Approval, Claim Type, Claim Report
+      // navip 'Navip' (icon shield-user): Navip, Navip Report, Pay Per-Rank
+      // investments 'Investment Register' (short Investment, icon trending-up): Investment Register, Stock List
+    ],
+  },
+  {
+    key: 'school',
+    label: 'School',
+    modules: [
+      // 'Overview' (short School), 'Student Records' (Students), 'Payment Processing' (Payments),
+      // 'Student Claims' (Claims), 'School Administration' (School Admin), 'School Reports' (Reports)
+    ],
+  },
+  {
+    key: 'period-reports',
+    label: 'Period and Reports',
+    modules: [
+      {
+        key: 'period',
+        label: 'Period Processing',
+        short: 'Periods',
+        icon: 'calendar-check',
+        href: 'accounts/opening',
+        tabs: [
+          { route: 'accounts/opening', label: 'Open Balance', screen: 'accounts.opening' },
+          { route: 'accounts/month-end', label: 'Month End Processing', screen: 'accounts.monthend' },
+          { route: 'accounts/year-end', label: 'Year End Processing', screen: 'accounts.yearend' },
+        ],
+      },
+      // then: reports 'Reports' (icon chart-column, no tabs)
     ],
   },
   {
@@ -62,7 +107,7 @@ export const AREAS = [
     label: 'Administration',
     modules: [
       // one tab and page per table (TABLES above); each is its own privilege, screen tables.<slug>
-      { key: 'tables', label: 'Static Tables', short: 'Tables', icon: 'database', href: 'tables/rank', tabs: [] },
+      { key: 'tables', label: 'Static Table', short: 'Tables', icon: 'database', href: 'tables/rank', tabs: [] },
       {
         key: 'admin',
         label: 'System Administration',
@@ -81,12 +126,15 @@ export const AREAS = [
   },
 ];
 
-// the Static Tables module's tabs, one per table
+// the Static Table module's tabs, one per table
 AREAS.flatMap((a) => a.modules).find((m) => m.key === 'tables').tabs = TABLES.map((t) => ({ route: `tables/${t.slug}`, label: t.tab, screen: `tables.${t.slug}` }));
 
 export const MODULES = AREAS.flatMap((area) =>
   area.modules.map((m) => ({ tabs: [], ...m, area: area.key }))
 );
+
+// a tab's name in the menu, by its route
+const nameOf = (route) => MODULES.flatMap((m) => m.tabs).find((t) => t.route === route).label;
 
 export function findModule(key) {
   return MODULES.find((m) => m.key === key) || null;
@@ -115,18 +163,19 @@ export const PAGES = [
   { pattern: 'guide/:section', title: 'User Guide', subtitle: 'How to use NAVY ACCOUNTING LEDGER', short: 'User Guide', screen: 'guide', open: true, view: { file: 'guide.js', mount: 'mountGuide' } },
   // My Profile, from the account menu: every signed-in person, and only ever their own account
   { pattern: 'profile', title: 'My Profile', subtitle: 'Your own account', short: 'Profile', screen: 'account.profile', open: true, view: { file: 'profile.js', mount: 'mountProfile' } },
-  // Accounts: every page but Funds is about the fund in view (`fund`)
+  // Document Processing and Period Processing: every page but Fund Type is about the fund in view (`fund`).
+  // The title is the tab's name in the menu above; `short` is the phone header's.
   ...[
-    ['documents', 'Documents', 'Documents', 'accounts.documents', 'accounts-documents.js', 'mountDocuments'],
-    ['chart', 'Chart of Accounts', 'Chart', 'accounts.chart', 'accounts-chart.js', 'mountChart'],
-    ['history', 'Account History', 'History', 'accounts.history', 'accounts-history.js', 'mountHistory'],
-    ['trial-balance', 'Trial Balance', 'Trial Balance', 'accounts.trial', 'accounts-trial.js', 'mountTrial'],
-    ['opening', 'Opening Balances', 'Opening', 'accounts.opening', 'accounts-opening.js', 'mountOpening'],
-    ['month-end', 'Month-End', 'Month-End', 'accounts.monthend', 'accounts-month-end.js', 'mountMonthEnd'],
-    ['year-end', 'Year-End', 'Year-End', 'accounts.yearend', 'accounts-year-end.js', 'mountYearEnd'],
-    ['funds', 'Funds', 'Funds', 'accounts.funds', 'accounts-funds.js', 'mountFunds'],
-  ].map(([route, title, short, screen, file, mount]) => ({
-    pattern: `accounts/${route}`, module: 'accounts', tab: `accounts/${route}`, title, short, screen, fund: route !== 'funds', view: { file, mount },
+    ['accounts', 'documents', 'Documents', 'accounts.documents', 'accounts-documents.js', 'mountDocuments'],
+    ['accounts', 'chart', 'Chart', 'accounts.chart', 'accounts-chart.js', 'mountChart'],
+    ['accounts', 'history', 'History', 'accounts.history', 'accounts-history.js', 'mountHistory'],
+    ['accounts', 'trial-balance', 'Trial Balance', 'accounts.trial', 'accounts-trial.js', 'mountTrial'],
+    ['accounts', 'funds', 'Fund Type', 'accounts.funds', 'accounts-funds.js', 'mountFunds'],
+    ['period', 'opening', 'Open Balance', 'accounts.opening', 'accounts-opening.js', 'mountOpening'],
+    ['period', 'month-end', 'Month End', 'accounts.monthend', 'accounts-month-end.js', 'mountMonthEnd'],
+    ['period', 'year-end', 'Year End', 'accounts.yearend', 'accounts-year-end.js', 'mountYearEnd'],
+  ].map(([module, route, short, screen, file, mount]) => ({
+    pattern: `accounts/${route}`, module, tab: `accounts/${route}`, title: nameOf(`accounts/${route}`), short, screen, fund: route !== 'funds', view: { file, mount },
   })),
   ...TABLES.map((t) => ({
     pattern: `tables/${t.slug}`,
@@ -145,14 +194,9 @@ export const PAGES = [
   { pattern: 'admin/settings', module: 'admin', tab: 'admin/settings', title: 'Settings', subtitle: 'Values the business may change', short: 'Settings', screen: 'admin.settings', view: { file: 'admin-settings.js', mount: 'mountAdminSettings' } },
 ];
 
-// the phone's bottom bar; an item shows when its page may be opened (More always shows)
-export const BOTTOM = [
-  { key: 'dashboard', label: 'Home', icon: 'house', href: 'dashboard' },
-  { key: 'accounts', label: 'Accounts', icon: 'book-open', href: 'accounts/documents' },
-  { key: 'tables', label: 'Tables', icon: 'database', href: 'tables/rank' },
-  { key: 'users', label: 'Users', icon: 'users', href: 'admin/users' },
-  { key: 'more', label: 'More', icon: 'layout-grid' },
-];
+// The phone's bottom bar: Home, then the first three of these modules the person may open, then More (which
+// always shows and holds every module). A module not built yet is passed over.
+export const BOTTOM = { home: { key: 'dashboard', label: 'Home', icon: 'house', href: 'dashboard' }, modules: ['accounts', 'members', 'payroll', 'school', 'tables'], count: 3, more: { key: 'more', label: 'More', icon: 'layout-grid' } };
 
 /** Splits "#a/b?x=1" into its clean path, segments and query. */
 export function parseHash(hash) {
@@ -209,13 +253,4 @@ export function describe(path) {
     back: page.back || null,
     screen: page.screen,
   };
-}
-
-/** Which bottom bar item a page belongs to on a phone. */
-export function bottomKeyFor(info) {
-  if (!info) return 'more';
-  if (info.path === 'dashboard') return 'dashboard';
-  if (info.module && ['accounts', 'tables'].includes(info.module.key)) return info.module.key;
-  if (info.tab === 'admin/users') return 'users';
-  return 'more';
 }

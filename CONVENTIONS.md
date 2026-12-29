@@ -349,7 +349,8 @@ The owner's rule (29/12/2026): every upload has a designed `.xlsx` template and 
   `list: { title, values }`: a list to choose from in every row. The Guidance sheet, its example and the Lists sheet are made from that.
 - **An export** is `buildExportWorkbook(sheetName, { title, by, about, columns, rows, totals, notes })`: `about` has the fund first, then
   the period and every filter in force; `by` is `req.user.fullName`; `totals` are the page's own, never added up in the export.
-- **Amounts** are the database's text in a column of kind `money`. Service numbers, codes and account numbers are `text`. A date a person
+- **Amounts** are handed over as the database's text in a column of kind `money`; an export writes them as Excel numbers (`1,234.50`), so
+  a column can be added up. Service numbers, codes and account numbers are `text`. A date a person
   types is kind `date`, which is text too, and is read with `parseTypedDate` (`src/shared/dates.js`).
 - **An upload** is read by `readUpload(buffer, columns)` with the template's own columns: header on row 1, anything else refused in
   words. Every mistake is listed with its row before anything is saved.

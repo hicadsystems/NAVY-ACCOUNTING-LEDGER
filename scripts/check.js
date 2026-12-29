@@ -168,11 +168,14 @@ const RULES = [
   },
 ];
 
+// another system's database as its owner exported it, kept to be read and rehearsed with; no code of ours
+const REFERENCE = /^docs\/legacy\/payroll-structure\//;
+
 const problems = [];
 const files = listFiles();
 
 for (const file of files) {
-  if (BINARY.test(file)) continue;
+  if (BINARY.test(file) || REFERENCE.test(file)) continue;
   const raw = fs.readFileSync(path.join(ROOT, file), 'utf8');
   const lines = raw.split('\n');
   const kind = kindOf(file);

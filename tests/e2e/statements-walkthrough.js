@@ -269,7 +269,7 @@ async function sheet(viewport, theme) {
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.readFile(await file.path());
     const cash = wb.worksheets[0].getSheetValues().find((r) => r && r[1] === 'Cash and Bank Balances');
-    same(cash.slice(1), ['Cash and Bank Balances', '-16250.50', '105000.00'], `${label}: Excel has the amounts as text`);
+    same(cash.slice(1), ['Cash and Bank Balances', -16250.5, 105000], `${label}: Excel has the amounts as numbers to add up`);
     same(file.suggestedFilename(), 'NAVY-LEDGER_TWO_balance-sheet_202612.xlsx', `${label}: and names the fund and month`);
   }
   await press(main(page), 'Print');

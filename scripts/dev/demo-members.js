@@ -13,9 +13,7 @@
  *
  * Every person in it is invented. Refused outside development, off this machine, and when there are members already.
  */
-const mysql = require('mysql2/promise');
 const db = require('../../src/db');
-const config = require('../../src/config');
 const money = require('../../src/shared/money');
 const ledger = require('../../src/modules/ledger/ledger.api');
 const documents = require('../../src/modules/documents/documents.service');
@@ -32,17 +30,6 @@ const amountOf = (list, i) => list[Math.min(i, list.length - 1)];
 const half = (amount) => money.toDecimal(money.parse(amount) / 2n);
 const everything = () => true;
 
-async function payroll() {
-  const { PAYROLL_DB_HOST: host = '', PAYROLL_DB_NAME: database = '', PAYROLL_DB_USER: user, PAYROLL_DB_PASSWORD: password } = process.env;
-  if (!config.isDevelopment || !/^(localhost|::1|127(\.\d{1,3}){3})$/i.test(host) || !/_payroll_made_up$/.test(database) || !user || !password) {
-    throw new Error('This is for a development database on this machine, with a made-up payroll (npm run payroll:made-up) named in .env.');
-  }
-  const conn = await mysql.createConnection({ host: process.env.DB_HOST || '127.0.0.1', port: Number.parseInt(process.env.DB_PORT || '3306', 10), user: process.env.DB_USER, password: process.env.DB_PASSWORD });
-  await madeUp.create(conn, database, { people: PEOPLE });
-  await madeUp.login(conn, { database, user, host: '%', password });
-  return { conn, database };
-}
-
 async function read() {
   const r = await refresh.run({ userId: null, username: 'SYSTEM', ip: null, userAgent: 'demo:members' });
   if (r.status !== 'done') throw new Error(`Payroll was not read: ${r.problem}`);
@@ -55,13 +42,13 @@ async function main() {
   const funds = Object.fromEntries((await db.query("SELECT f.id, f.code, f.name, f.bank_account_id, p.period FROM funds f JOIN fund_periods p ON p.open_fund_id = f.id WHERE f.code IN ('NVP', 'DPF')")).map((f) => [f.code, f]));
   if (!who.approver || !funds.NVP || funds.NVP.period !== MONTH) throw new Error('The demo accounts and books are missing: run npm run seed and npm run demo:books first.');
 
-  const { conn, database } = await payroll();
+  const payroll = await madeUp.fromEnv({ people: PEOPLE });
   try {
     await read();
-    await madeUp.later(conn, database, { people: PEOPLE });
+    await payroll.later();
     await read();
   } finally {
-    await conn.end();
+    await payroll.close();
   }
 
   // the amounts of each rank
@@ -72,12 +59,12 @@ async function main() {
   }
   await enter(funds.NVP, '202701', (i) => money.toDecimal(money.add(money.parse(amountOf(NVP, i)), 50000n)));
 
-  // what December brought for three classes: the 5th short, the 9th over, the 13th missing
+  // what December brought for three classes: the 5th short, the 9th over, the 7th missing
   let taken = 0;
   for (const classCode of ['3', '4', '5']) {
     const due = (await contributions.monthly(funds.NVP, { month: MONTH }, 1000)).rows;
     const of = new Set((await db.query('SELECT id FROM members WHERE class_code = ?', [classCode])).map((m) => m.id));
-    const items = due.filter((r) => of.has(r.memberId)).map((r, i) => ({ memberId: r.memberId, amount: i === 4 ? half(r.expected) : i === 8 ? money.toDecimal(money.add(money.parse(r.expected), 25000n)) : r.expected })).filter((_, i) => i !== 12);
+    const items = due.filter((r) => of.has(r.memberId)).map((r, i) => ({ memberId: r.memberId, amount: i === 4 ? half(r.expected) : i === 8 ? money.toDecimal(money.add(money.parse(r.expected), 25000n)) : r.expected })).filter((_, i) => i !== 6);
     if (!items.length) continue;
     const sourceKey = `demo:NVP:${classCode}:${MONTH}`;
     await ledger.transaction(async (tx) => {
@@ -103,9 +90,9 @@ async function main() {
     await beneficiaries.approve(m.id, { waiting: waiting.id, version: waiting.version }, who.approver, who.approver);
   }
   const [first, second, third] = members;
-  await propose(first, [heir(first, 'Amara', 'wife', '60.00'), heir(first, 'Tobi', 'son', '30.00')], true);
-  await propose(first, [heir(first, 'Amara', 'wife', '50.00'), heir(first, 'Tobi', 'son', '25.00'), heir(first, 'Sade', 'daughter', '25.00')], false);
-  await propose(second, [heir(second, 'Kemi', 'wife', '100.00')], true);
+  await propose(first, [heir(first, 'Amara', 'spouse', '60.00'), heir(first, 'Tobi', 'son', '30.00')], true);
+  await propose(first, [heir(first, 'Amara', 'spouse', '50.00'), heir(first, 'Tobi', 'son', '25.00'), heir(first, 'Sade', 'daughter', '25.00')], false);
+  await propose(second, [heir(second, 'Kemi', 'spouse', '100.00')], true);
   await propose(third, [heir(third, 'Bola', 'brother', '100.00')], false);
   const [{ n }] = await db.query('SELECT COUNT(*) AS n FROM members');
   console.log(`demo:members: ${n} invented members read from the made-up payroll, amounts for ${ranks.length} ranks, ${taken} contributions of December 2026, beneficiaries of 3 members.`);

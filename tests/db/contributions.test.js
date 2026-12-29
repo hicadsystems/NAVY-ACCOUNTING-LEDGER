@@ -160,3 +160,17 @@ test('the credits refuse a member twice, nothing, and an amount that is not abov
   for (const items of [[], [{ memberId: 1, amount: '0.00' }], [{ memberId: 1, amount: '-5' }], [{ memberId: 1, amount: '1' }, { memberId: 1, amount: '2' }]]) await assert.rejects(takeIn('202701', '9', items, 'payroll:bad'));
   assert.equal((await db.query("SELECT COUNT(*) AS n FROM contribution_batches WHERE source_key = 'payroll:bad'"))[0].n, 0);
 });
+
+test('the printouts: only for whoever may see the page, only of the fund in view, approved amounts alone', async () => {
+  const pdf = (r) => assert.deepEqual([r.status, r.type, r.body.subarray(0, 5).toString()], [200, 'application/pdf', '%PDF-'], JSON.stringify(r.status));
+  const sets = ok(await ada.get('/api/contributions/rates')).sets;
+  const approved = sets.find((s) => s.decidedBy && !['waiting', 'rejected'].includes(s.state));
+  const rejected = sets.find((s) => s.state === 'rejected');
+  const urls = ['/api/contributions/print?month=202612', '/api/contributions/discrepancies/print?month=202612', `/api/contributions/rates/${approved.id}/print`, '/api/members/2/statement/print'];
+  for (const url of urls) pdf(await ada.get(url));
+  no(await ada.get(`/api/contributions/rates/${rejected.id}/print`), 409, 'STATUS_CHANGED');
+  const elsewhere = await ada.as(w.funds.b);
+  no(await elsewhere.get(`/api/contributions/rates/${approved.id}/print`), 404, 'NOT_FOUND');
+  const none = await app.person({ username: 'noprint', fund: w.funds.a, may: ['dashboard.home:view'] });
+  for (const url of urls) assert.equal((await none.get(url)).status, 403, url);
+});

@@ -12,8 +12,8 @@
  *   M6  no interest is worked out on contributions
  *
  * Two more, found while building:
- *   who gives to which fund   every active member to every fund that has amounts. Who is in the Dependant Fund is not
- *                             known to payroll's tables as far as they are described, so it cannot be told apart
+ *   who gives to which fund   every active member to every fund that has amounts. Question Q16 of
+ *                             docs/OPEN-QUESTIONS.md: who is in the Dependant Fund, and where that is written
  *   the month a person joins or leaves   due whole: joined on or before its last day, not left before its first
  */
 

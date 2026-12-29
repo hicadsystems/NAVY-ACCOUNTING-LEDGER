@@ -12,6 +12,7 @@ const { db } = h;
 const PEOPLE = 30000;
 const REFRESH_MS = 60000;
 const PAGE_MS = 1000;
+const PRINT_MS = 60000;
 const TIMES = 5;
 
 async function main() {
@@ -87,6 +88,17 @@ async function main() {
       }
       say(label, worst, PAGE_MS);
     }
+    // paper: a whole service in one printout is refused at once; the longest printout there can be is made in a minute
+    const print = '/api/contributions/print?month=202612';
+    const all30 = await timed('Contributions on paper, everyone: refused', PAGE_MS, () => who.get(print));
+    if (all30.status !== 409) throw new Error(`everyone on paper: ${all30.status}`);
+    // whoever's money came is listed even after leaving; of the others, enough stay to make it 8,000
+    const others = (await db.query('SELECT id FROM members WHERE rank_id IS NOT NULL AND id NOT IN (SELECT member_id FROM contribution_receipts) ORDER BY id')).map((m) => m.id);
+    await db.query("UPDATE members SET status = 'left', date_left = '2026-01-31' WHERE id IN (?)", [others.slice(8000 - list.length)]);
+    const due = (await who.get('/api/contributions?month=202612')).body.meta.total;
+    if (due !== 8000) throw new Error(`${due} members are due, not 8000`);
+    const paper = await timed(`Contributions on paper, ${due} members`, PRINT_MS, () => who.get(print));
+    if (paper.status !== 200) throw new Error(`on paper: ${paper.status} ${JSON.stringify(paper.body).slice(0, 200)}`);
   } finally {
     if (app) await app.stop();
     await h.drop();

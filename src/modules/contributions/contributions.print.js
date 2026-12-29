@@ -1,7 +1,6 @@
 'use strict';
 
 /* Contribution Generated, the Discrepancy Report and Pay Per-Rank on paper. */
-const money = require('../../shared/money');
 const { renderPdf, today } = require('../../shared/printouts');
 const { conflict, notFound } = require('../../shared/errors');
 const { toId, searchText } = require('../../shared/request');
@@ -13,7 +12,6 @@ const STATUS = { matched: 'Matched', short: 'Short', over: 'Over', missing: 'Mis
 const MOST = 8000;
 
 const members = (n) => `${n} ${n === 1 ? 'member' : 'members'}`;
-const received = (r) => (r.received === null ? '-' : money.format(money.parse(r.received), { symbol: false }));
 
 async function whole(read, fund, query) {
   const list = await read(fund, query, MOST);
@@ -30,10 +28,10 @@ async function printMonth(fund, query, generatedBy) {
     facts: [{ label: 'Fund', value: fund.name }, { label: 'Month', value: meta.monthLabel }, { label: 'Status', value: STATUS[query.status] || 'All' }, ...(searchText(query.q) ? [{ label: 'Search', value: searchText(query.q) }] : [])],
     table: {
       columns: [
-        { label: 'No', kind: 'index', w: '6%' }, { label: 'Account', key: 'account', kind: 'code' }, { label: 'Name', key: 'name', kind: 'name' }, { label: 'Amount', key: 'expected', kind: 'money', nowrap: true },
-        { label: 'Service No', key: 'serviceNumber', kind: 'code' }, { label: 'Rank', key: 'rank' }, { label: 'Amount Received', key: 'received', kind: 'num', nowrap: true }, { label: 'Status', key: 'status' },
+        { label: 'No', kind: 'index', w: '6%' }, { label: 'Account', key: 'account', kind: 'code', nowrap: true }, { label: 'Name', key: 'name', kind: 'name' }, { label: 'Amount', key: 'expected', kind: 'money', nowrap: true },
+        { label: 'Service No', key: 'serviceNumber', kind: 'code', nowrap: true }, { label: 'Rank', key: 'rank' }, { label: 'Amount Received', key: 'received', kind: 'money', nowrap: true }, { label: 'Status', key: 'status' },
       ],
-      rows: rows.map((r) => ({ ...r, received: received(r), status: STATUS[r.status] })),
+      rows: rows.map((r) => ({ ...r, received: r.received === null ? '' : r.received, status: STATUS[r.status] })),
       empty: 'Nothing is expected for this month.',
     },
   });

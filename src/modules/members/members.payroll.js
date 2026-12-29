@@ -12,7 +12,7 @@
 const { parseIsoDate } = require('../../shared/dates');
 const { keyOf } = require('../../shared/service-number');
 
-// Working choice (docs/reports/WP5.md): payroll's Title is read as the rank. Whether it is Title or gradelevel is not
+// Working choice, question Q17 of docs/OPEN-QUESTIONS.md: payroll's Title is read as the rank. Whether it is Title or gradelevel is not
 // known until payroll's data has been seen; it is changed here and nowhere else.
 const RANK_FROM = 'title';
 

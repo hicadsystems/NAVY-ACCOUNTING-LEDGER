@@ -140,6 +140,18 @@ async function login(conn, { database, user, host = 'localhost', password }) {
   return failed;
 }
 
+/** For demo:members: the made-up payroll .env names, made again with the login .env names. later() moves it on. */
+async function fromEnv({ people }) {
+  const { NODE_ENV, PAYROLL_DB_HOST: host = '', PAYROLL_DB_NAME: database = '', PAYROLL_DB_USER: user, PAYROLL_DB_PASSWORD: password } = process.env;
+  if (NODE_ENV !== 'development' || !/^(localhost|::1|127(\.\d{1,3}){3})$/i.test(host) || !/_payroll_made_up$/.test(database) || !user || !password) {
+    throw new Error('This is for a development database on this machine, with a made-up payroll (npm run payroll:made-up) named in .env.');
+  }
+  const conn = await mysql.createConnection({ host, port: Number.parseInt(process.env.PAYROLL_DB_PORT || '3306', 10), user: process.env.DB_USER, password: process.env.DB_PASSWORD });
+  await create(conn, database, { people });
+  await login(conn, { database, user, host: '%', password });
+  return { later: () => later(conn, database, { people }), close: () => conn.end() };
+}
+
 async function main() {
   require('dotenv').config({ path: require('path').join(__dirname, '..', '..', '.env') }); // eslint-disable-line global-require
   const env = process.env;
@@ -170,4 +182,4 @@ if (require.main === module) {
   main().catch((err) => { console.error(`payroll:made-up: ${err.message}`); process.exitCode = 1; });
 }
 
-module.exports = { UNREADABLE, create, later, login, person, addPerson, insert };
+module.exports = { UNREADABLE, fromEnv, create, later, login, person, addPerson, insert };

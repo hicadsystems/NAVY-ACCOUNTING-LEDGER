@@ -75,6 +75,8 @@ export async function mountPayrollMonth(outlet, { params }) {
     draw();
   }
 
+  // functions, not constants, from here on: these lines come after the return above, which a constant would never be set by
+
   // ---- the top of the page ----
 
   function draw() {
@@ -150,8 +152,8 @@ export async function mountPayrollMonth(outlet, { params }) {
     }
     return list;
   }
-  const whyNot = () => (d.payrollNow.state !== 'same' ? 'Payroll has changed this month since it was taken in.' : d.problem || (d.outside && d.outside.total === null ? 'Enter the total on the IPPIS schedule first.' : ''));
-  const preview = (what, title, query = '') => openPdfPreview({ url: `${base}/${what}/print${query}`, title, filename: `NAVY-LEDGER_payroll-${what}_${d.source}-${d.classCode}_${d.period}.pdf` });
+  function whyNot() { return (d.payrollNow.state !== 'same' ? 'Payroll has changed this month since it was taken in.' : d.problem || (d.outside && d.outside.total === null ? 'Enter the total on the IPPIS schedule first.' : '')); }
+  function preview(what, title, query = '') { return openPdfPreview({ url: `${base}/${what}/print${query}`, title, filename: `NAVY-LEDGER_payroll-${what}_${d.source}-${d.classCode}_${d.period}.pdf` }); }
 
   /** One step on the server under a waiting dialog; whatever came of it, the page is loaded again. */
   async function step(path, body, { title, text, told, tone }) {
@@ -167,18 +169,18 @@ export async function mountPayrollMonth(outlet, { params }) {
     toast(`${d.label} discarded.`);
     navigate(`payroll/months?month=${d.period}`);
   }
-  const matchAgain = () => step('/match', {}, { title: 'Matching Again', text: 'Matching the lines to members and pay codes as they are now.', told: (r) => (r.changed ? `Matched again. ${plural(r.toPost, 'line')} can be posted; it was ${r.before}.` : 'Matched again. Nothing changed.'), tone: 'info' });
+  function matchAgain() { return step('/match', {}, { title: 'Matching Again', text: 'Matching the lines to members and pay codes as they are now.', told: (r) => (r.changed ? `Matched again. ${plural(r.toPost, 'line')} can be posted; it was ${r.before}.` : 'Matched again. Nothing changed.'), tone: 'info' }); }
   async function compare() {
     const { done } = await whileWaiting({ title: 'Comparing With Payroll', text: 'Reading this month from payroll again and comparing it.', work: () => api.post(`${base}/compare`) });
     if (done) toast(...compared(done.data));
     if (!left) await load();
   }
-  const send = () => step('/send', {}, { title: 'Sending', text: 'Sending the month for approval.', told: `${d.label} sent for approval.` });
+  function send() { return step('/send', {}, { title: 'Sending', text: 'Sending the month for approval.', told: `${d.label} sent for approval.` }); }
   async function reject() {
     if (await askReason({ title: 'Reject Payroll Month', text: `${d.label} goes back to be checked, with your reason. Nothing is posted.`, label: 'Reject', work: (reason) => api.post(`${base}/reject`, { version: d.version, reason }) })) toast(`${d.label} rejected.`, 'info');
     await load();
   }
-  const whatPosts = () => d.posting.map((p) => `${formatMoney(p.amount)} in ${p.fund}`).join(', ');
+  function whatPosts() { return d.posting.map((p) => `${formatMoney(p.amount)} in ${p.fund}`).join(', '); }
   async function approve() {
     const reason = d.posting.length ? `Approve ${d.label} and post ${whatPosts()}. A posted month cannot be edited.` : `Approve ${d.label}. It has nothing to post, so nothing is posted.`;
     if (!(await confirmIdentity({ reason, confirmLabel: 'Approve and Post' }))) return;
@@ -301,11 +303,11 @@ export async function mountPayrollMonth(outlet, { params }) {
     const draws = { codes: byCode, totals: byCode, posting };
     below.replaceChildren(h('div', { dataset: { list: tab } }, (draws[tab] || (AGAINST[tab] ? against : lines))()));
   }
-  const lead = (text) => h('p', { className: 'mb-3 text-sm text-muted-foreground', text });
-  const paper = (what, title, query = () => '') => [
+  function lead(text) { return h('p', { className: 'mb-3 text-sm text-muted-foreground', text }); }
+  function paper(what, title, query = () => '') { return [
     button({ label: 'Print', icon: 'printer', onClick: () => preview(what, title, query()) }),
     button({ label: 'Excel', icon: 'download', onClick: (e) => attempt(e.currentTarget, () => downloadFile(`${base}/${what}/excel${query()}`, `payroll-${what}.xlsx`)) }),
-  ];
+  ]; }
 
   function lines() {
     const kind = tab;
@@ -341,7 +343,7 @@ export async function mountPayrollMonth(outlet, { params }) {
   }
 
   /** The funds of the month, for what is worked out one fund at a time. */
-  const fundPicker = (onChange) => (d.funds.length > 1 ? filterRow([{ name: 'fund', label: 'Fund', options: d.funds.map((f) => ({ value: String(f.id), label: f.name })), value: String(fundId), className: `w-72 ${NO_CLEAR}` }], (_n, v) => { fundId = Number.parseInt(v, 10); onChange(); }) : null);
+  function fundPicker(onChange) { return (d.funds.length > 1 ? filterRow([{ name: 'fund', label: 'Fund', options: d.funds.map((f) => ({ value: String(f.id), label: f.name })), value: String(fundId), className: `w-72 ${NO_CLEAR}` }], (_n, v) => { fundId = Number.parseInt(v, 10); onChange(); }) : null); }
 
   function against() {
     const [text, by, none] = AGAINST[tab];

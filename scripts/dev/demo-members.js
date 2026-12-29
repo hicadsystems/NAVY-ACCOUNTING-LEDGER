@@ -114,10 +114,10 @@ async function december(who, funds, payroll) {
   const [a, b, c, d, ...rest] = of('1');
   const line = (r, code, amount) => ({ number: r.serviceNumber || r, code, amount });
   await publish('1', [a, { ...b, amount: half(b.expected) }, ...rest], [
-    line(a, 'PR402', half(a.expected)), line(b, 'PR402', half(b.expected)), line(c, 'PR409', '2500.00'), line(d, 'PR401', '-500.00'), line(a, 'PL501', '12000.00'), line(b, 'PL510', '7500.50'), line('NN/00417', 'PR401', '6000.00'),
+    line(a, 'PR402', half(a.expected)), line(b, 'PR402', half(b.expected)), line(c, 'PR409', '2500.00'), line(d, 'PR402', '-500.00'), line(a, 'PL501', '12000.00'), line(b, 'PL510', '7500.50'), line('NN/00417', 'PR401', '6000.00'),
   ]);
   await publish('2', of('2'));
-  await months.ippis(conn, database, '1', MONTH, [line(c, 'PR401', c.expected), line(c, 'PR402', half(c.expected))]);
+  await months.ippis(conn, database, '1', MONTH, [line(c, 'PR401', c.expected), line(d, 'PR401', half(d.expected))]);
 
   await taking.lookAt(MONTH);
   const known = new Map((await db.query('SELECT id, code FROM payroll_codes')).map((x) => [x.code, x.id]));

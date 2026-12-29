@@ -1,5 +1,5 @@
 /*
- * Opening Balances (#accounts/opening): the balances a fund's books start from, loaded once from an Excel file in the
+ * Open Balance (#accounts/opening): the balances a fund's books start from, loaded once from an Excel file in the
  * template's layout. The file is checked and every mistake listed before anything is saved; a second person approves.
  */
 import { api, downloadFile } from '../core/api.js';
@@ -30,9 +30,11 @@ const steps = (at) => h('ol', { className: cx(CARD, 'mb-4 grid grid-cols-4 gap-2
   h('span', { className: i === at ? 'font-semibold' : 'text-muted-foreground', text: t }),
 ])));
 
-export async function mountOpening(outlet, { info }) {
+export async function mountOpening(outlet, { info, intent = null }) {
   const fund = getFund();
   let page = 1;
+  // Search Screens: Open Balance Upload opens its dialog, while there is still something to upload
+  let toUpload = !!(intent && intent.open);
   await load();
 
   async function load() {
@@ -41,12 +43,14 @@ export async function mountOpening(outlet, { info }) {
     if (o.status === 'loaded') drawLoaded(o, head);
     else if (o.status === 'waiting') drawWaiting(o, head);
     else drawNone(o, head);
+    if (toUpload && o.status !== 'loaded' && o.status !== 'waiting' && can(SCREEN, 'add')) openUpload();
+    toUpload = false;
   }
 
   function drawLoaded(o, head) {
     const sees = can('accounts.documents');
     outlet.replaceChildren(
-      head(sees ? [button({ label: 'Print Voucher', icon: 'printer', variant: 'blue', onClick: () => openPdfPreview({ url: `/api/documents/${o.documentId}/print`, title: `Opening Balances ${o.number}`, filename: `NAVY-LEDGER_${fund.code}_${o.number}.pdf` }) })] : null),
+      head(sees ? [button({ label: 'Print Voucher', icon: 'printer', variant: 'blue', onClick: () => openPdfPreview({ url: `/api/documents/${o.documentId}/print`, title: `Open Balance ${o.number}`, filename: `NAVY-LEDGER_${fund.code}_${o.number}.pdf` }) })] : null),
       steps(4),
       h('div', { className: 'space-y-4' }, [
         note('Loaded. Opening balances load once; a mistake is put right with a journal.', 'success'),
@@ -72,7 +76,7 @@ export async function mountOpening(outlet, { info }) {
     pages.update({ page: o.page, pageSize: o.pageSize, total: o.count, totalPages: o.totalPages });
     outlet.replaceChildren(head(buttons), steps(2), h('div', { className: 'space-y-4' }, [
       o.own ? ownNote('these balances') : note(`${o.enteredBy ? o.enteredBy.name : 'Someone'} sent ${o.file} for approval on ${formatDisplayDate(o.enteredAt)}. Nothing is in the books yet.`),
-      documentLines(o.lines, { debit: o.total, credit: o.total }, { memo: false }),
+      documentLines(o.lines, { debit: o.total, credit: o.total }, { opening: true }),
       o.totalPages > 1 ? h('div', { className: CARD }, pages) : null,
     ]));
 
@@ -93,8 +97,8 @@ export async function mountOpening(outlet, { info }) {
   }
 
   function drawNone(o, head) {
-    const template = button({ label: 'Download Template', icon: 'download', onClick: () => attempt(template, () => downloadFile('/api/opening/template', `NAVY-LEDGER_${fund.code}_opening-balances_template.xlsx`)) });
-    const upload = button({ label: 'Upload File', icon: 'upload', variant: 'primary', onClick: openUpload });
+    const template = button({ label: 'Download Template', icon: 'download', onClick: () => attempt(template, () => downloadFile('/api/opening/template', `NAVY-LEDGER_${fund.code}_open-balance_template.xlsx`)) });
+    const upload = button({ label: 'Open Balance Upload', icon: 'upload', variant: 'primary', onClick: openUpload });
     outlet.replaceChildren(
       head(can(SCREEN, 'add') ? [template, upload] : null), steps(0),
       h('div', { className: 'space-y-4' }, [
@@ -110,7 +114,7 @@ export async function mountOpening(outlet, { info }) {
     const zone = h('label', { for: 'opening-file', className: 'flex cursor-pointer flex-col items-center gap-2 rounded-card border-2 border-dashed border-border bg-subtle/60 px-4 py-10 text-center hover:border-brand focus-within:ring-4 focus-within:ring-ring/15' }, [icon('upload', 'icon h-6 w-6 text-brand'), h('b', { className: 'text-sm font-semibold', text: 'Choose a File, or Drop It Here' }), state, input]);
     zone.addEventListener('dragover', (e) => e.preventDefault());
     zone.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files[0]) check(e.dataTransfer.files[0]); });
-    const dlg = openDialog({ title: 'Upload Opening Balances', size: 'lg', body: zone });
+    const dlg = openDialog({ title: 'Open Balance Application Upload', size: 'lg', body: zone });
     dlg.setFooter([button({ label: 'Cancel', onClick: () => dlg.close() })]);
 
     async function check(file) {
@@ -131,7 +135,7 @@ export async function mountOpening(outlet, { info }) {
         body: h('div', { className: 'space-y-4' }, [
           note(`The file has ${plural(r.errorCount, 'mistake')}, so nothing was saved. Correct it and upload it again.`, 'error'),
           lineTable({
-            columns: [{ label: 'Row', render: (e) => e.row }, { label: 'Account', render: (e) => mono(e.account) }, { label: 'What Is Wrong', render: (e) => e.wrong }],
+            columns: [{ label: 'Row', render: (e) => e.row }, { label: 'Code', render: (e) => mono(e.account) }, { label: 'What Is Wrong', render: (e) => e.wrong }],
             rows: r.errors, phone: (e) => ({ title: e.wrong, subtitle: [e.row === 'Total' ? 'Total' : e.row && `Row ${e.row}`, e.account].filter(Boolean).join(' · ') }),
           }),
           r.errorCount > r.errors.length ? h('p', { className: 'text-sm text-muted-foreground', text: `The first ${r.errors.length} are shown.` }) : null,
@@ -144,7 +148,7 @@ export async function mountOpening(outlet, { info }) {
       title: 'Check Result', size: '2xl',
       body: h('div', { className: 'space-y-4' }, [
         note(`${plural(r.count, 'row')} read, no mistakes. Debits equal credits. Nothing is loaded until it is approved.`, 'success'),
-        documentLines(r.rows, { debit: r.total, credit: r.total }, { memo: false }),
+        documentLines(r.rows, { debit: r.total, credit: r.total }, { opening: true }),
         r.count > r.rows.length ? h('p', { className: 'text-sm text-muted-foreground', text: `The first ${r.rows.length} are shown; the totals are of the whole file.` }) : null,
       ]),
     });

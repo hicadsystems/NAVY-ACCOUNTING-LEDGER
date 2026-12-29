@@ -59,7 +59,8 @@ const accountFilter = (q) => (q ? { sql: 'AND (a.code LIKE ? OR a.name LIKE ?)',
 
 const accounts = {
   count: async (q, conn = null) => (await one(`SELECT COUNT(*) AS n FROM accounts a WHERE a.member_id IS NULL ${accountFilter(q).sql}`, accountFilter(q).params, conn)).n,
-  list: (q, limit, offset, conn = null) => db.query(`SELECT a.id, a.code, a.name, a.is_active FROM accounts a WHERE a.member_id IS NULL ${accountFilter(q).sql} ORDER BY a.code LIMIT ? OFFSET ?`, [...accountFilter(q).params, limit, offset], conn),
+  list: (q, limit, offset, conn = null) => db.query(`SELECT a.id, a.code, a.name, a.is_active, m.code AS main_code, m.kind, l.name AS line_name
+    FROM accounts a ${JOIN} JOIN balance_sheet_lines l ON l.id = m.balance_sheet_line_id WHERE a.member_id IS NULL ${accountFilter(q).sql} ORDER BY a.code LIMIT ? OFFSET ?`, [...accountFilter(q).params, limit, offset], conn),
   find: (id, conn = null) => one(`SELECT a.id, a.main_id, a.code, a.name, a.is_active, m.code AS main_code, m.name AS main_name FROM accounts a ${JOIN} WHERE a.id = ? AND a.member_id IS NULL`, [id], conn),
   lock: (id, conn) => one('SELECT * FROM accounts WHERE id = ? AND member_id IS NULL FOR UPDATE', [id], conn),
   raw: (id, conn) => one('SELECT * FROM accounts WHERE id = ?', [id], conn),

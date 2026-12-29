@@ -1,12 +1,12 @@
 /*
  * phone chrome (760 px and below): the header (crest, or a back arrow on a
- * record; the title with the fund in view under it, which changes it; search; account), the bottom bar (Home, Accounts, Tables,
- * Users, More) and the More sheet of every module as tiles.
+ * record; the title with the fund in view under it, which changes it; search; account), the bottom bar (Home, the
+ * first three modules of nav.BOTTOM the person may open, More) and the More sheet of every module as tiles.
  *
  *   renderPhone(info)   openMore()
  *   setPhoneTitle(text)   a record page names its record once it has loaded
  */
-import { AREAS, BOTTOM, PAGES, bottomKeyFor, matchPattern } from '../core/nav.js';
+import { AREAS, BOTTOM, PAGES, findModule, matchPattern } from '../core/nav.js';
 import { pageAllowed, moduleVisible, moduleHref } from '../core/access.js';
 import { icon } from '../core/icons.js';
 import { openSearch } from '../core/search.js';
@@ -28,11 +28,12 @@ export function openMore() {
       h('div', { className: 'mb-2 text-2xs font-semibold uppercase tracking-widest text-muted-foreground', text: a.label }),
       h('div', { className: 'grid grid-cols-4 gap-2' }, a.modules.filter(moduleVisible).map((m) => h('a', {
         href: `#${moduleHref(m)}`,
-        className: 'relative flex flex-col items-center gap-1.5 rounded-card p-2 text-center text-2xs font-medium hover:bg-muted',
+        className: 'relative flex min-w-0 flex-col items-center gap-1.5 rounded-card p-2 text-center text-2xs font-medium hover:bg-muted',
         'aria-label': m.label,
       }, [
         h('span', { className: 'flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-fill to-brand-deep text-on-fill shadow-md shadow-brand-fill/30' }, icon(m.icon, 'icon h-6 w-6')),
-        m.short,
+        // every module by its full name; the Dashboard's tile says Home, as the bar does
+        h('span', { className: 'max-w-full', text: m.key === 'dashboard' ? m.short : m.label }),
       ]))),
     ])),
   });
@@ -57,12 +58,21 @@ function renderHeader(info) {
   );
 }
 
+// Home, then the first modules of BOTTOM's list the person may open, each at its first page they may open
+function bottomItems() {
+  const modules = BOTTOM.modules.map(findModule).filter((m) => m && moduleVisible(m)).slice(0, BOTTOM.count);
+  const home = pageAllowed(PAGES.find((p) => matchPattern(p.pattern, BOTTOM.home.href))) ? [BOTTOM.home] : [];
+  return [...home, ...modules.map((m) => ({ key: m.key, label: m.short, icon: m.icon, href: moduleHref(m) }))];
+}
+
 function renderBottom(info) {
   const bar = document.getElementById('bottom-bar');
   if (!bar) return;
-  const cur = bottomKeyFor(info);
-  // only the items whose page the person may open; More always
-  const items = BOTTOM.filter((b) => !b.href || pageAllowed(PAGES.find((p) => matchPattern(p.pattern, b.href))));
+  const items = bottomItems();
+  // a page of a module with no place in the bar lights More
+  const here = info && info.module ? info.module.key : null;
+  const cur = items.some((b) => b.key === here) ? here : 'more';
+  items.push(BOTTOM.more);
   bar.className = cx('grid flex-none border-t border-border/60 bg-background/80 px-1 pb-[env(safe-area-inset-bottom)] shadow-pop backdrop-blur-xl desk:hidden', COLS[items.length] || 'grid-cols-5');
   bar.replaceChildren(...items.map((b) => {
     const on = b.key === cur;

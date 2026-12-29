@@ -291,7 +291,7 @@ async function openMemberAccount(tx, actor, { fundId, memberId, type }) {
   if (!fund) throw notFound('That fund does not exist.');
   const mainId = type === 'loan' ? fund.loan_main_id : fund.contribution_main_id;
   if (!mainId) {
-    throw conflict(`${fund.name} has no members’ ${type} account: set it on Accounts, Funds.`, 'NO_CONTROL_ACCOUNT');
+    throw conflict(`${fund.name} has no members’ ${type} account: set it on Fund Type.`, 'NO_CONTROL_ACCOUNT');
   }
   const known = await repo.findMemberAccount(fundId, mainId, memberId, tx.connection);
   if (known) return { accountId: known, opened: false };

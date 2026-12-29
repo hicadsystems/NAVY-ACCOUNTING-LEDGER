@@ -3,8 +3,8 @@
  *
  *   openDocument(id, { onChange })      onChange runs after anything about it was changed
  *
- * Approving posts it at once and asks who it is first. A posted document is never edited: Reverse makes a journal of
- * exactly the opposite lines, which a second person approves. The server checks all of it again.
+ * Approving posts it at once and asks who it is first. A posted document is never edited: Document Reversal makes a
+ * journal of exactly the opposite lines, which a second person approves. The server checks all of it again.
  */
 import { api } from '../core/api.js';
 import { can } from '../core/access.js';
@@ -63,7 +63,7 @@ export async function openDocument(id, { onChange = () => {} } = {}) {
       h('div', { className: 'flex flex-wrap items-center gap-2' }, [docPill(d.status), h('span', { className: 'text-sm text-muted-foreground', text: `${d.kindLabel} · ${d.fund} · ${plural(d.lineCount, 'line')}` })]),
       ...notes,
       h('div', { className: 'grid grid-cols-2 gap-x-6 phone:grid-cols-1' }, [
-        facts([['Number', d.number], ['Date', formatDisplayDate(d.date)], ['Month', d.month], ['Reference', d.reference], ['Narration', d.narration]]),
+        facts([['Document Type', d.kindLabel], ['Document No', d.number], ['Reference No', d.reference], ['Document Date', formatDisplayDate(d.date)], ['Month', d.month], ['Narration', d.narration]]),
         facts([
           ['Entered By', signed(d.enteredBy, d.enteredAt)], ...(d.changedBy ? [['Last Changed By', signed(d.changedBy, d.changedAt)]] : []), ['Sent for Approval', signed(d.sentBy, d.sentAt)],
           d.status === 'rejected' ? ['Rejected By', signed(d.rejectedBy, d.rejectedAt)] : ['Approved and Posted By', signed(d.approvedBy, d.approvedAt)],
@@ -84,7 +84,7 @@ export async function openDocument(id, { onChange = () => {} } = {}) {
       if (may('approve') && !stopped) add({ label: 'Reject', icon: 'x', variant: 'outline', className: '!text-destructive', onClick: reject });
       if (may('approve') || stopped) add({ label: 'Approve and Post', icon: 'shield-check', variant: 'primary', disabled: !!stopped, attrs: { title: stopped || undefined }, onClick: approve });
     }
-    if (d.canReverse && may('add')) add({ label: 'Reverse', icon: 'rotate-ccw', variant: 'outline', onClick: () => { dlg.close(); openReversal(d, onChange); } });
+    if (d.canReverse && may('add')) add({ label: 'Document Reversal', icon: 'rotate-ccw', variant: 'outline', onClick: () => { dlg.close(); openReversal(d, onChange); } });
     dlg.setFooter(buttons);
 
     const finish = (message, tone) => { dlg.close(); toast(message, tone); onChange(); };
@@ -115,14 +115,15 @@ function openReversal(d, onChange) {
   wireDateField(date);
   const form = h('form', { className: 'space-y-4', novalidate: true, autocomplete: 'off' }, [
     h('p', { className: 'text-sm', text: `A new journal with exactly the opposite lines is made and sent for approval. ${d.number} is not changed; both stay in the books.` }),
-    h('div', { className: 'grid grid-cols-3 gap-3 phone:grid-cols-1' }, [
+    h('div', { className: 'grid grid-cols-4 gap-3 phone:grid-cols-1' }, [
+      field({ label: 'Receipt Number', control: textInput({ value: d.number, disabled: true }) }),
       field({ label: 'Date of the Reversal *', control: date, hint: `In the open month, ${openMonth()}.` }),
       field({ label: 'Reason *', control: textInput({ name: 'reason', maxlength: 255 }), className: 'col-span-2 phone:col-span-1' }),
     ]),
     documentLines(d.lines.map((l) => ({ ...l, debit: l.credit, credit: l.debit })), { debit: d.credit, credit: d.debit }),
     d.lines.length < d.lineCount ? h('p', { className: 'text-sm text-muted-foreground', text: `The first ${d.lines.length} of ${d.lineCount} lines are shown; every line is reversed.` }) : null,
   ]);
-  const dlg = openDialog({ title: `Reverse ${d.number}`, size: '2xl', body: form, initialFocus: '[name="reason"]' });
+  const dlg = openDialog({ title: 'Document Reversal', size: '2xl', body: form, initialFocus: '[name="reason"]' });
   const go = button({ label: 'Send Reversal for Approval', icon: 'rotate-ccw', variant: 'primary', onClick: () => submit() });
   dlg.setFooter([button({ label: 'Cancel', variant: 'outline', onClick: () => dlg.close() }), go]);
   form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });

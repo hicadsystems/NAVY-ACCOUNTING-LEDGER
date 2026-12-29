@@ -3,11 +3,11 @@
 /* Receipts, payments and journals: entered by one person, approved and posted by another. */
 module.exports = {
   key: 'documents',
-  label: 'Accounting',
+  label: 'Document Processing',
   basePath: '/api/documents',
   routes: './documents.routes',
   order: 200,
   privileges: [
-    { screen: 'accounts.documents', label: 'Documents', actions: ['view', 'add', 'edit', 'delete', 'approve'] },
+    { screen: 'accounts.documents', label: 'Document Enquiry', actions: ['view', 'add', 'edit', 'delete', 'approve'] },
   ],
 };

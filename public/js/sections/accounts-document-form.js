@@ -63,7 +63,7 @@ export async function openDocumentForm({ kind, document: doc = null, onSaved = (
     const small = () => h('span', { className: cx(LABEL, 'desk:sr-only') });
     const labels = { account: small(), debit: small(), credit: small(), memo: small() };
     const changed = () => { touched = true; refresh(); };
-    row.account = accountSelect({ value: line.account || null, label: 'Account', onPick: changed });
+    row.account = accountSelect({ value: line.account || null, label: 'Account Code', onPick: changed });
     row.debit = amountInput('debit', line.debit, changed);
     row.credit = amountInput('credit', line.credit, changed);
     row.memo = h('input', { name: 'memo', value: line.memo || '', maxlength: '200', autocomplete: 'off', placeholder: 'Remarks', className: INPUT, onInput: () => { touched = true; } });
@@ -77,12 +77,12 @@ export async function openDocumentForm({ kind, document: doc = null, onSaved = (
       h('div', { className: 'min-w-0 phone:col-span-2' }, [labels.account, row.account.el]), cell(labels.debit, row.debit), cell(labels.credit, row.credit), cell(labels.memo, row.memo, true), remove,
     ]);
     row.number = (n) => {
-      labels.account.textContent = `Account, Line ${n}`;
-      row.account.input.setAttribute('aria-label', `Account, Line ${n}`);
-      labels.debit.textContent = 'Debit (₦)';
-      row.debit.setAttribute('aria-label', `Debit, Line ${n}`);
-      labels.credit.textContent = 'Credit (₦)';
-      row.credit.setAttribute('aria-label', `Credit, Line ${n}`);
+      labels.account.textContent = `Account Code, Line ${n}`;
+      row.account.input.setAttribute('aria-label', `Account Code, Line ${n}`);
+      labels.debit.textContent = 'Debit Amount (₦)';
+      row.debit.setAttribute('aria-label', `Debit Amount, Line ${n}`);
+      labels.credit.textContent = 'Credit Amount (₦)';
+      row.credit.setAttribute('aria-label', `Credit Amount, Line ${n}`);
       labels.memo.textContent = 'Remarks';
       row.memo.setAttribute('aria-label', `Remarks, Line ${n}`);
       remove.setAttribute('aria-label', `Remove Line ${n}`);
@@ -136,22 +136,26 @@ export async function openDocumentForm({ kind, document: doc = null, onSaved = (
     addBtn.disabled = rows.length >= MAX_LINES;
   }
 
-  const addBtn = button({ label: 'Add Line', icon: 'plus', variant: 'outline', onClick: () => { const r = addLine(); number(); refresh(); r.account.input.focus(); } });
+  const addBtn = button({ label: 'Add Item', icon: 'plus', variant: 'outline', onClick: () => { const r = addLine(); number(); refresh(); r.account.input.focus(); } });
   const form = h('form', { className: 'space-y-4', novalidate: true, autocomplete: 'off' }, [
     h('p', { className: 'text-sm text-muted-foreground', text: `${fund.name} · ${openMonth()} is open. ${HELP[type]}` }),
     errorBox,
+    // the old form's boxes in its order; the type and the number are given, not typed
     h('div', { className: 'grid grid-cols-4 gap-3 phone:grid-cols-1' }, [
-      field({ label: 'Date *', control: date }), field({ label: type === 'payment' ? 'Voucher or Cheque Reference *' : 'Reference *', control: reference }),
-      field({ label: 'Narration *', control: narration, className: 'col-span-2 phone:col-span-1' }),
+      field({ label: 'Document Type', control: textInput({ value: KINDS[type], disabled: true }) }),
+      field({ label: 'Document No', control: textInput({ value: doc ? doc.number : 'Given on saving', disabled: true }) }),
+      field({ label: 'Reference No *', control: reference, hint: type === 'payment' ? 'The voucher or cheque number.' : '' }),
+      field({ label: 'Document Date *', control: date }),
+      field({ label: 'Narration *', control: narration, className: 'col-span-4 phone:col-span-1' }),
     ]),
-    h('div', { className: 'space-y-2' }, [h('div', { className: cx(COLS, 'phone:hidden') }, ['Account', 'Debit (₦)', 'Credit (₦)', 'Remarks', ''].map((t) => h('div', { className: LABEL, text: t }))), rowsBox]),
+    h('div', { className: 'space-y-2' }, [h('div', { className: cx(COLS, 'phone:hidden') }, ['Account Code', 'Debit Amount (₦)', 'Credit Amount (₦)', 'Remarks', ''].map((t) => h('div', { className: LABEL, text: t }))), rowsBox]),
     h('div', {}, addBtn),
     totals,
   ]);
   form.addEventListener('input', () => { touched = true; });
   form.addEventListener('submit', (e) => e.preventDefault());
 
-  const dlg = openDialog({ title: `${doc ? 'Edit' : 'New'} ${KINDS[type]}${doc ? ` ${doc.number}` : ''}`, size: '2xl', body: form, initialFocus: reference, dismissible: false });
+  const dlg = openDialog({ title: 'Document Capture', size: '2xl', body: form, initialFocus: reference, dismissible: false });
   // what was typed is not lost to a stray click: closing asks first
   const leave = async () => {
     if (touched && !(await confirmDialog({ title: 'Close Without Saving', message: 'What you typed is not saved.', confirmLabel: 'Close Without Saving', cancelLabel: 'Go On Typing', danger: true, icon: 'x' }))) return;

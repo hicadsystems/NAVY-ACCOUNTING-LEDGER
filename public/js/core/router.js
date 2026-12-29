@@ -8,6 +8,7 @@
  *     routes            [{ pattern, mount(outlet, { params, query, route }) }] (patterns as in core/nav.js PAGES)
  *     onRouteActivated(route, params, query, path)   before the page draws (the shell redraws its chrome)
  *   navigate('#tables/states')   goes there (draws the page again if already there)
+ *   navigate(hash, intent)       and hands the page `intent` once, as ctx.intent: the tab or dialog it was asked for
  */
 import { clear, el } from './dom.js';
 import { matchPattern, parseHash } from './nav.js';
@@ -15,6 +16,7 @@ import { icon } from './icons.js';
 
 let activeCleanup = null;
 let routeTable = [];
+let pending = null; // the intent of the move being made
 
 function matchRoute(hash) {
   const { path, query } = parseHash(hash);
@@ -25,8 +27,9 @@ function matchRoute(hash) {
   return null;
 }
 
-export function navigate(hash) {
+export function navigate(hash, intent = null) {
   const target = hash.startsWith('#') ? hash : `#${hash}`;
+  pending = intent;
   if (window.location.hash === target) window.dispatchEvent(new HashChangeEvent('hashchange'));
   else window.location.hash = target;
 }
@@ -37,6 +40,8 @@ export function startRouter({ routes, outlet, onRouteActivated }) {
 
   async function resolveCurrentHash() {
     const token = ++navCounter;
+    const intent = pending;
+    pending = null;
     const match = matchRoute(window.location.hash);
     if (!match) {
       window.location.replace('#dashboard');
@@ -57,7 +62,7 @@ export function startRouter({ routes, outlet, onRouteActivated }) {
     outlet.appendChild(page);
 
     try {
-      const ctx = { params, query, route };
+      const ctx = { params, query, route, intent };
       const cleanup = route.mount ? await route.mount(page, ctx) : null;
       if (typeof cleanup !== 'function') return;
       // a page left before it finished drawing cleans up at once

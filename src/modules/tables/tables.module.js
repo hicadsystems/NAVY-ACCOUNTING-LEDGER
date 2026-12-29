@@ -1,15 +1,15 @@
 'use strict';
 
 /*
- * Static Tables: one engine for every table in tables.config.js. A privilege per table,
+ * Static Table: one engine for every table in tables.config.js. A privilege per table,
  * screen `tables.<slug>` with view, add, edit and delete; Manage Roles groups them under
- * Static Tables.
+ * Static Table.
  */
 const { TABLES } = require('./tables.config');
 
 module.exports = {
   key: 'tables',
-  label: 'Static Tables',
+  label: 'Static Table',
   basePath: '/api/tables',
   routes: './tables.routes',
   order: 800,

@@ -31,15 +31,15 @@ async function figures(fund, user) {
   }));
   let waitingCount = await documents.count(fund.id, { status: 'waiting' });
   const request = can(user, 'accounts.monthend', 'view') ? await periodsRepo.waitingRequest(fund.id) : null;
-  if (request) items.push({ title: 'Month-end', text: `Close ${periods.label(request.period)}`, by: person(request, 'requested'), href: 'accounts/month-end' });
+  if (request) items.push({ title: 'Month End Processing', text: `Close ${periods.label(request.period)}`, by: person(request, 'requested'), href: 'accounts/month-end' });
   const opening = await openingRepo.live(fund.id);
   const openingWaits = opening && opening.status === 'waiting' && can(user, 'accounts.opening', 'view');
-  if (openingWaits) items.push({ title: 'Opening balances', text: opening.file_name, by: person(opening, 'entered'), href: 'accounts/opening' });
+  if (openingWaits) items.push({ title: 'Open Balance', text: opening.file_name, by: person(opening, 'entered'), href: 'accounts/opening' });
   waitingCount += (request ? 1 : 0) + (openingWaits ? 1 : 0);
 
   let monthEnd = null;
   if (can(user, 'accounts.monthend', 'view')) {
-    // the balances are not worked out here: everybody opens this page. Month-End works them out, and so does the night
+    // the balances are not worked out here: everybody opens this page. Month End Processing works them out, and so does the night
     const found = await periodsService.checks(fund.id, fund.period, { rebuild: 'none' });
     const night = await ledger.lastCheck(fund.id);
     monthEnd = {

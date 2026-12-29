@@ -78,16 +78,20 @@ export function lineTable({ columns, rows, phone, foot = null, none = 'No lines.
   return h('div', {}, [table, cards]);
 }
 
-export const accountCell = (l) => [h('span', { className: 'block font-medium', text: l.name }), h('span', { className: 'block font-mono text-xs text-muted-foreground', text: l.code })];
-
-/** The lines of a document; `memo: false` leaves the remarks out. `total` is { debit, credit }. */
-export const documentLines = (lines, total, { memo = true } = {}) => lineTable({
+/**
+ * The lines of a document, under the old form's column names. `total` is { debit, credit }. `opening: true` is the
+ * Open Balance's own table: the code, its description and the two sides, no remarks.
+ */
+export const documentLines = (lines, total, { opening = false } = {}) => lineTable({
   columns: [
-    { label: 'Account', render: accountCell }, ...(memo ? [{ label: 'Remarks', render: (l) => l.memo, className: 'max-w-[12rem] break-words' }] : []),
-    { label: 'Debit (₦)', num: true, render: (l) => amount(l.debit) }, { label: 'Credit (₦)', num: true, render: (l) => amount(l.credit) },
+    { label: opening ? 'Code' : 'Account Code', render: (l) => h('span', { className: 'whitespace-nowrap font-mono text-xs', text: l.code }) },
+    { label: opening ? 'Description' : 'Account Name', render: (l) => h('span', { className: 'font-medium', text: l.name }) },
+    { label: opening ? 'Debit (₦)' : 'Debit Amount (₦)', num: true, render: (l) => amount(l.debit) },
+    { label: opening ? 'Credit (₦)' : 'Credit Amount (₦)', num: true, render: (l) => amount(l.credit) },
+    ...(opening ? [] : [{ label: 'Remarks', render: (l) => l.memo, className: 'max-w-[12rem] break-words' }]),
   ],
   rows: lines,
-  foot: ['Total', ...(memo ? [''] : []), formatMoney(total.debit, { symbol: false }), formatMoney(total.credit, { symbol: false })],
+  foot: ['Total', '', formatMoney(total.debit, { symbol: false }), formatMoney(total.credit, { symbol: false }), ...(opening ? [] : [''])],
   phone: (l) => ({ title: l.name, subtitle: [l.code, l.memo].filter(Boolean).join(' · '), amounts: [['Debit', amount(l.debit)], ['Credit', amount(l.credit)]] }),
 });
 

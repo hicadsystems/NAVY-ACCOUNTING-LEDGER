@@ -33,14 +33,14 @@ import {
   accountHead, rowTooltip, showOneTimePassword, stamp, dateOnly, statusPill, twoFactorText, lockedUntil, resetTwoFactor, unlockAccount, outOfReach,
 } from './admin-common.js';
 
-export async function mountAdminUsers(outlet, { info } = {}) {
+export async function mountAdminUsers(outlet, { info, intent = null } = {}) {
   const allow = { add: can('admin.users', 'add'), edit: can('admin.users', 'edit'), reset: can('admin.password', 'edit') };
   const me = getUser() || {};
   const meta = (await api.get('/api/users/meta')).data;
   // the roles this person may give (the Administrator role is an administrator's to give)
   const givable = meta.roles.filter((r) => r.givable);
 
-  const addBtn = allow.add ? button({ label: 'Add Account', icon: 'user-plus', variant: 'primary', onClick: () => openForm(null) }) : null;
+  const addBtn = allow.add ? button({ label: 'Add User', icon: 'user-plus', variant: 'primary', onClick: () => openForm(null) }) : null;
   const header = pageHeader({ title: info ? info.title : 'Manage Users', subtitle: info ? info.subtitle : '', actions: addBtn ? [addBtn] : null });
 
   const tb = toolbar({
@@ -87,6 +87,8 @@ export async function mountAdminUsers(outlet, { info } = {}) {
   });
   rowTooltip(lv.el);
   outlet.replaceChildren(header, tb.el, lv.el);
+  // Search Screens: Add User opens its form
+  if (intent && intent.open && allow.add) openForm(null);
 
   // ---- the account's dialog
   function openAccount(u) {
@@ -96,7 +98,7 @@ export async function mountAdminUsers(outlet, { info } = {}) {
     const locked = lockedUntil(u);
     const rows = [
       ['Role', u.role],
-      ['E-mail', u.email],
+      ['Email', u.email],
       ['Phone', u.phone],
       ['Last Sign In', stamp(u.lastLoginAt)],
       ['Password', u.mustChangePassword ? 'Must be chosen at next sign-in' : (u.passwordChangedAt ? `Chosen ${dateOnly(u.passwordChangedAt)}` : 'Chosen by the person')],
@@ -192,14 +194,16 @@ export async function mountAdminUsers(outlet, { info } = {}) {
     }
   }
 
-  // ---- Add Account (u null) and Edit
+  // ---- Add User (u null) and Edit
   function openForm(u) {
     const isSelf = !!u && u.id === me.id;
     // the user name is chosen once, when the account is added
     const userName = u
       ? field({ label: 'User Name', control: h('div', { className: 'rounded-ctl border border-border bg-subtle px-3 py-2 text-sm font-semibold', text: u.username }), hint: 'The user name cannot be changed.' })
       : field({ label: 'User Name *', control: textInput({ name: 'username', maxlength: 50, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' }), hint: 'What the person types to sign in: letters, digits, dots, hyphens or underscores.' });
+    // the old form's boxes in its order: email, user name, full name, role; the phone is new
     const form = h('form', { className: 'grid grid-cols-2 gap-4 phone:grid-cols-1', novalidate: true, autocomplete: 'off' }, [
+      field({ label: 'Email', optional: true, control: textInput({ name: 'email', type: 'email', value: u ? u.email || '' : '', maxlength: 150 }), hint: 'Forgot Password sends its code here.' }),
       userName,
       field({ label: 'Full Name *', control: textInput({ name: 'fullName', value: u ? u.fullName : '', maxlength: 150, autocomplete: 'off' }) }),
       field({
@@ -208,13 +212,12 @@ export async function mountAdminUsers(outlet, { info } = {}) {
         hint: isSelf ? 'You cannot change the role of your own account.' : '',
       }),
       field({ label: 'Phone', optional: true, control: textInput({ name: 'phone', type: 'tel', value: u ? u.phone || '' : '', maxlength: 30 }) }),
-      field({ label: 'E-mail', optional: true, control: textInput({ name: 'email', type: 'email', value: u ? u.email || '' : '', maxlength: 150 }), hint: 'Forgot Password sends its code here.', className: 'col-span-2 phone:col-span-1' }),
       u ? null : h('div', { className: 'col-span-2 flex items-start gap-2 rounded-card bg-info-soft px-4 py-3 text-sm text-info phone:col-span-1', role: 'note' }, [
         'A one-time password is shown once the account is saved. The person chooses their own at first sign-in.',
       ]),
     ]);
-    const dlg = openDialog({ title: u ? 'Edit Account' : 'Add Account', size: 'lg', body: form, initialFocus: u ? undefined : 'input[name="username"]' });
-    const save = button({ label: u ? 'Save' : 'Add Account', icon: 'check', variant: 'primary', onClick: () => submit() });
+    const dlg = openDialog({ title: u ? 'Edit User' : 'Add User', size: 'lg', body: form, initialFocus: u ? undefined : 'input[name="email"]' });
+    const save = button({ label: u ? 'Save' : 'Add User', icon: 'check', variant: 'primary', onClick: () => submit() });
     dlg.setFooter([button({ label: 'Cancel', variant: 'outline', onClick: () => dlg.close() }), save]);
     form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
 

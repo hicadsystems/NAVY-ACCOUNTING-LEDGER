@@ -1,5 +1,5 @@
 /*
- * Month-End (#accounts/month-end): what still stops the open month of the fund in view from being closed, who asked
+ * Month End Processing (#accounts/month-end): what still stops the open month of the fund in view from being closed, who asked
  * for it to be closed, and the months closed already. One person asks, another approves; a closed month stays closed.
  */
 import { api } from '../core/api.js';
@@ -26,14 +26,14 @@ export async function mountMonthEnd(outlet) {
   const top = h('div');
   const closed = listView({
     columns: [
-      { key: 'month', label: 'Month', render: (m) => m.month }, { key: 'closedBy', label: 'Asked For By', render: (m) => (m.closedBy ? byline(m.closedBy) : ''), className: 'font-normal' },
+      { key: 'month', label: 'Month', render: (m) => m.month }, { key: 'closedBy', label: 'Closed By', render: (m) => (m.closedBy ? byline(m.closedBy) : ''), className: 'font-normal' },
       { key: 'approvedBy', label: 'Approved By', render: (m) => (m.approvedBy ? byline(m.approvedBy) : '') }, { key: 'closedAt', label: 'Closed On', render: (m) => formatDisplayDate(m.closedAt) },
     ],
     load: ({ page }) => api.get(`/api/periods/closed?page=${page}`),
     onPick: (m) => {
       const dlg = openDialog({
         title: m.month, size: 'sm',
-        body: [facts([['Status', 'Closed'], ['Asked For By', byline(m.closedBy)], ['Approved By', byline(m.approvedBy)], ['Closed On', formatDisplayDate(m.closedAt)]]), h('p', { className: 'mt-3 text-sm text-muted-foreground', text: 'Nothing can be posted to a closed month. A correction goes to the open month.' })],
+        body: [facts([['Status', 'Closed'], ['Closed By', byline(m.closedBy)], ['Approved By', byline(m.approvedBy)], ['Closed On', formatDisplayDate(m.closedAt)]]), h('p', { className: 'mt-3 text-sm text-muted-foreground', text: 'Nothing can be posted to a closed month. A correction goes to the open month.' })],
       });
       dlg.setFooter([button({ label: 'Close', onClick: () => dlg.close() })]);
     },
@@ -61,7 +61,7 @@ export async function mountMonthEnd(outlet) {
     if (early) banners.push(note(early));
     if (!m.blocking && !m.request) banners.push(note(`Nothing stops ${m.month} from being closed.`, 'success'));
     top.replaceChildren(
-      pageHeader({ title: `Month-End, ${m.month}`, subtitle: `${m.fund}: close the open month and move to ${m.next}`, actions: buttons }),
+      pageHeader({ title: `Month End Processing, ${m.month}`, subtitle: `${m.fund}: close the open month and move to ${m.next}`, actions: buttons }),
       h('div', { className: 'space-y-4' }, [
         ...banners,
         card({ title: 'Before the Month Is Closed', padded: false, body: m.checks.map(checkRow) }),

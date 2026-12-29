@@ -1,39 +1,73 @@
 /*
  * search palette (Ctrl K, Cmd K on a Mac; the top bar's and the phone
- * header's search buttons). Finds screens (from core/nav.js) and the User
+ * header's search buttons). Finds screens (from core/nav.js), the old
+ * system's names for them and its jobs (shell/old-names.js), and the User
  * Guide. Arrow keys move, Enter opens, Esc closes.
  *
  * Desktop: a dialog near the top of the window. Phones: full screen.
  *
  *   openPalette()   (registered with core/search.js setSearchHandler by the shell)
  */
-import { AREAS } from '../core/nav.js';
-import { moduleVisible, moduleHref, visibleTabs } from '../core/access.js';
+import { AREAS, PAGES, findModule, matchPattern } from '../core/nav.js';
+import { can, moduleVisible, moduleHref, pageAllowed, visibleTabs } from '../core/access.js';
 import { icon } from '../core/icons.js';
 import { navigate } from '../core/router.js';
 import { h, cx, fill } from '../ui/html.js';
 import { emptyState } from '../ui/empty-state.js';
+import { OLD_JOBS, searchKey } from './old-names.js';
 
-// the screens the person may open (core/access.js)
+// the screens the person may open (core/access.js), under the names the menu shows
 function screens() {
   const out = [];
   AREAS.forEach((area) => area.modules.filter(moduleVisible).forEach((m) => {
     if (m.tabs && m.tabs.length) {
-      visibleTabs(m).forEach((t) => out.push({ label: `${m.short} · ${t.label}`, words: `${m.label} ${t.label}`, href: t.route, icon: t.icon || m.icon }));
+      visibleTabs(m).forEach((t) => out.push({ label: `${m.label} · ${t.label}`, href: t.route, icon: t.icon || m.icon }));
     } else {
-      out.push({ label: m.label, words: `${m.label} ${m.short}`, href: moduleHref(m), icon: m.icon });
+      out.push({ label: m.label, href: moduleHref(m), icon: m.icon });
     }
   }));
   // the guide is for everyone
-  out.push({ label: 'User Guide', words: 'user guide help manual how to instructions', href: 'guide', icon: 'book-open' });
+  out.push({ label: 'User Guide', also: ['help', 'manual', 'how to', 'instructions'], href: 'guide', icon: 'book-open' });
   return out;
+}
+
+// the old system's jobs the person may do (shell/old-names.js). A module's name is the menu's; Reports is not a
+// module yet, and its old jobs keep that name
+function jobs() {
+  const out = [];
+  OLD_JOBS.forEach(([key, name, route, how]) => {
+    if (!pageAllowed(PAGES.find((p) => matchPattern(p.pattern, route))) || (how.may && !can(...how.may))) return;
+    const m = findModule(key);
+    out.push({ label: `${m ? m.label : 'Reports'} · ${name}`, also: how.also, href: route, intent: how.intent, icon: m ? m.icon : 'list' });
+  });
+  return out;
+}
+
+/**
+ * What a search shows, the best first and one line for each name: the job or screen of exactly that name, then
+ * of exactly that other name, then names that begin with it, hold it, or have it among their other names.
+ */
+function found(all, typed) {
+  const q = searchKey(typed);
+  const rank = ({ label, also = [] }) => {
+    const name = searchKey(label.split(' · ').pop());
+    if (name === q) return 0;
+    if (also.some((x) => searchKey(x) === q)) return 1;
+    if (name.startsWith(q)) return 2;
+    if (searchKey(label).includes(q)) return 3;
+    return also.some((x) => searchKey(x).includes(q)) ? 4 : 9;
+  };
+  const seen = new Set();
+  return all.map((x) => [rank(x), x]).filter(([r]) => r < 9).sort((a, b) => a[0] - b[0]).map(([, x]) => x)
+    .filter(({ label }) => !seen.has(searchKey(label)) && seen.add(searchKey(label)));
 }
 
 let open = null;
 
 export function openPalette() {
   if (open) { open.input.focus(); return; }
-  const all = screens();
+  const shown = screens();
+  const all = [...jobs(), ...shown];
   let items = [];
   let at = 0;
   const lastFocus = document.activeElement;
@@ -83,15 +117,16 @@ export function openPalette() {
   function activate(item) {
     if (!item) return;
     close();
-    navigate(`#${item.href}`);
+    navigate(`#${item.href}`, item.intent);
   }
 
   function draw() {
-    const q = input.value.trim().toLowerCase();
-    items = all.filter((s) => !q || `${s.label} ${s.words}`.toLowerCase().includes(q)).slice(0, q ? 8 : 6);
+    const q = searchKey(input.value);
+    // with nothing typed, the first screens; with something typed, the old system's names are searched too
+    items = q ? found(all, q).slice(0, 8) : shown.slice(0, 6);
     at = Math.max(0, Math.min(at, items.length - 1));
     if (!items.length) {
-      fill(results, emptyState({ icon: 'search', title: 'Nothing Matches', text: 'Try the name of a screen.' }));
+      fill(results, emptyState({ icon: 'search', title: 'Nothing Matches', text: 'Try the name of a screen or of a job.' }));
       input.removeAttribute('aria-activedescendant');
       return;
     }

@@ -1,0 +1,49 @@
+/*
+ * old names: Search Screens by the old system's names. Every old page and job whose screen is built, with the tab
+ * or dialog where it is done now, and the old system's spelling mistakes found as well: what is typed and what is
+ * searched are both put right first. A package that builds a screen adds its old names here, from the approved
+ * demo's list (docs/design/demo/77-old-names.js).
+ *
+ *   searchKey(text)   the form two names are compared in
+ *   OLD_JOBS          [module, old name, route, { may, intent, also }]
+ *     may      [screen, action] the job needs; without it, the page's own view privilege is enough
+ *     intent   what the page is asked to do when it opens (core/router.js): { tab, open, mode }
+ *     also     other names the old system used for it
+ */
+export const searchKey = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '')
+  .replace(/rec(ie|ei)ve?able/g, 'receivable').replace(/reciept/g, 'receipt').replace(/personn?els?/g, 'personnel')
+  .replace(/suplus/g, 'surplus').replace(/balsheet/g, 'balancesheet').replace(/cliam/g, 'claim')
+  .replace(/registra(?!r)/g, 'registrar').replace(/payp(e|a)?rr?ank/g, 'payperrank');
+
+const add = (screen) => [screen, 'add'];
+
+export const OLD_JOBS = [
+  // Document Processing
+  ['accounts', 'Document Enquiry', 'accounts/documents', { also: ['Receipt Number'] }],
+  ['accounts', 'Document Capture', 'accounts/documents', { may: add('accounts.documents'), intent: { open: 'receipt' } }],
+  ['accounts', 'Payment Capture', 'accounts/documents', { may: add('accounts.documents'), intent: { open: 'payment' } }],
+  ['accounts', 'Document Reversal', 'accounts/documents', { may: add('accounts.documents'), intent: { tab: 'posted' }, also: ['Batch Number'] }],
+  ['accounts', 'Chart of Account', 'accounts/chart', { intent: { tab: 'accounts' }, also: ['Chart of Account List'] }],
+  ['accounts', 'Create Chart of Account', 'accounts/chart', { may: add('accounts.chart'), intent: { tab: 'accounts', open: true } }],
+  ['accounts', 'Main Account', 'accounts/chart', { intent: { tab: 'mains' }, also: ['Main Account List'] }],
+  ['accounts', 'Create Main Account', 'accounts/chart', { may: add('accounts.chart'), intent: { tab: 'mains', open: true } }],
+  ['accounts', 'Balance Sheet', 'accounts/chart', { intent: { tab: 'lines' }, also: ['Balance Sheet List'] }],
+  ['accounts', 'Create Balance Sheet', 'accounts/chart', { may: add('accounts.chart'), intent: { tab: 'lines', open: true } }],
+  ['accounts', 'Fund Type', 'accounts/funds', { also: ['Fund Type List'] }],
+  ['accounts', 'Create Fund Type', 'accounts/funds', { may: add('accounts.funds'), intent: { open: true } }],
+  // Period Processing
+  ['period', 'Open Balance', 'accounts/opening', {}],
+  ['period', 'Open Balance Upload', 'accounts/opening', { may: add('accounts.opening'), intent: { open: true }, also: ['Open Balance Application Upload'] }],
+  ['period', 'Month End Processing', 'accounts/month-end', { also: ['Month End'] }],
+  ['period', 'Year End Processing', 'accounts/year-end', { also: ['Year End', 'Update Year'] }],
+  // Static Table
+  ['tables', 'Relationship', 'tables/relationship', {}],
+  ['tables', 'Create Relationship', 'tables/relationship', { may: add('tables.relationship'), intent: { open: true } }],
+  // the old Reports menu: these three are answered by pages built already
+  ['reports', 'Trial Balance Report', 'accounts/trial-balance', { intent: { mode: 'all' } }],
+  ['reports', 'Main Trial Balance Report', 'accounts/trial-balance', { intent: { mode: 'main' } }],
+  ['reports', 'Audit Trail', 'accounts/history', { also: ['Account History'] }],
+  // System Administration
+  ['admin', 'Add User', 'admin/users', { may: add('admin.users'), intent: { open: true } }],
+  ['admin', 'Add Roles', 'admin/roles', { may: add('admin.roles'), intent: { open: true }, also: ['Add Role'] }],
+];

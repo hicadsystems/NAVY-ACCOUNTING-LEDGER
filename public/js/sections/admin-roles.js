@@ -48,7 +48,7 @@ function actionChip(label, on, disabled, onToggle, notYours = false) {
   return b;
 }
 
-export async function mountAdminRoles(outlet, { info } = {}) {
+export async function mountAdminRoles(outlet, { info, intent = null } = {}) {
   const allow = { add: can('admin.roles', 'add'), edit: can('admin.roles', 'edit'), del: can('admin.roles', 'delete') };
   const catalogue = (await api.get('/api/access/privileges')).data;
 
@@ -79,6 +79,8 @@ export async function mountAdminRoles(outlet, { info } = {}) {
   });
   rowTooltip(lv.el);
   outlet.replaceChildren(header, tb.el, lv.el);
+  // Search Screens: Add Roles opens its form
+  if (intent && intent.open && allow.add) openRole(null);
 
   // ---- the role's dialog: add (role null), edit, or read-only for a role that cannot be edited
   function openRole(role) {
@@ -92,7 +94,7 @@ export async function mountAdminRoles(outlet, { info } = {}) {
 
     const form = h('form', { className: 'space-y-4', novalidate: true, autocomplete: 'off' });
     const top = h('div', { className: 'grid grid-cols-2 gap-4 phone:grid-cols-1' }, [
-      field({ label: 'Role Name *', control: textInput({ name: 'name', value: role ? role.name : '', maxlength: 60, disabled: readOnly }) }),
+      field({ label: 'Name *', control: textInput({ name: 'name', value: role ? role.name : '', maxlength: 60, disabled: readOnly }) }),
       field({ label: 'Description', optional: true, control: textInput({ name: 'description', value: role ? role.description || '' : '', maxlength: 255, disabled: readOnly }) }),
     ]);
     const explain = (text) => h('p', { className: 'flex items-start gap-2 rounded-card bg-info-soft px-4 py-3 text-sm text-info', role: 'note' }, [icon('lock-keyhole', 'icon mt-0.5 flex-none'), text]);

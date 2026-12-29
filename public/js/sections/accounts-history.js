@@ -41,8 +41,8 @@ export async function mountHistory(outlet, { info, query = {} }) {
   const opens = can('accounts.documents');
   const lv = listView({
     columns: [
-      { key: 'date', label: 'Date', render: (r) => formatDisplayDate(r.date) }, { key: 'number', label: 'Document', render: (r) => mono(r.number) },
-      { key: 'narration', label: 'Narration', render: (r) => h('span', { className: 'block max-w-[20rem] truncate', text: r.narration }) },
+      { key: 'date', label: 'Date', render: (r) => formatDisplayDate(r.date) }, { key: 'number', label: 'Document No', render: (r) => mono(r.number) },
+      { key: 'narration', label: 'Remarks', render: (r) => h('span', { className: 'block max-w-[20rem] truncate', text: r.narration }) },
       num('debit', 'Debit (₦)', (r) => amount(r.debit) || ' '), num('credit', 'Credit (₦)', (r) => amount(r.credit) || ' '), num('balance', 'Balance (₦)', (r) => formatSided(r.balance, { symbol: false })),
     ],
     load: ({ page }) => api.get(`/api/books/history?${encode({ ...now, page })}`),

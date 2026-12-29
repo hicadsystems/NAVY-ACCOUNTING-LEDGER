@@ -55,7 +55,7 @@ function mountNoFund(outlet) {
       icon: 'database',
       title: 'No Fund Yet',
       text: may ? 'Set up the chart of accounts’ first fund to start its books.' : 'The books start once a fund is set up. Ask the administrator.',
-      action: may ? button({ label: 'Funds', icon: 'database', variant: 'primary', href: '#accounts/funds' }) : null,
+      action: may ? button({ label: 'Fund Type', icon: 'database', variant: 'primary', href: '#accounts/funds' }) : null,
     }),
     padded: false,
   }));

@@ -64,7 +64,7 @@ ever sent is asked of all the months. The first version took 10 to 16 s; it now 
 ### This package's own walkthrough
 
 `tests/e2e/members-walkthrough.js`, light and dark, 1440 and 390 px. It was run twelve times in a row on the final code with at
-least 8 busy loops on 4 cores: 83 passed and 0 failed each time, in 45 to 61 s. On a free machine it takes 40 s.
+least 8 busy loops on 4 cores: 83 passed and 0 failed each time, in 44 to 61 s. On a free machine it takes 40 s.
 
 Before that, two of ten such runs failed. Neither was run again and left: both causes are under "Found by the tests".
 

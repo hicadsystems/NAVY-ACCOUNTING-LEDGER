@@ -39,6 +39,12 @@ if (!forDevelopment && weakJwtSecret) {
 const dbHost = process.env.DB_HOST || '127.0.0.1';
 const dbOnThisMachine = /^(localhost|::1|127(\.\d{1,3}){3})$/i.test(dbHost);
 
+// Payroll's database (src/modules/payroll-source): another server's or this one's, with a login of its own that only
+// reads. The public key is fetched on the same terms as above; over a network use TLS (PAYROLL_DB_TLS=true).
+const payrollHost = (process.env.PAYROLL_DB_HOST || '').trim();
+const payrollOnThisMachine = /^(localhost|::1|127(\.\d{1,3}){3})$/i.test(payrollHost);
+const isTrue = (value) => /^(1|true|yes)$/i.test((value || '').trim());
+
 const uploadRoot = process.env.UPLOAD_DIR
   ? path.resolve(ROOT_DIR, process.env.UPLOAD_DIR)
   : path.join(ROOT_DIR, 'storage', 'uploads');
@@ -61,6 +67,20 @@ const config = Object.freeze({
     password: process.env.DB_PASSWORD || '',
     database: process.env.DB_NAME || 'navy_ledger',
     connectionLimit: toInt(process.env.DB_POOL_LIMIT, 10),
+  }),
+
+  // read by src/modules/payroll-source/payroll.db.js alone (npm run check)
+  payroll: Object.freeze({
+    configured: !!(payrollHost && process.env.PAYROLL_DB_USER && process.env.PAYROLL_DB_NAME),
+    host: payrollHost,
+    port: toInt(process.env.PAYROLL_DB_PORT, 3306),
+    user: (process.env.PAYROLL_DB_USER || '').trim(),
+    password: process.env.PAYROLL_DB_PASSWORD || '',
+    database: (process.env.PAYROLL_DB_NAME || '').trim(),
+    timeoutSeconds: toInt(process.env.PAYROLL_DB_TIMEOUT_SECONDS, 60),
+    tls: isTrue(process.env.PAYROLL_DB_TLS),
+    tlsCa: process.env.PAYROLL_DB_TLS_CA ? path.resolve(ROOT_DIR, process.env.PAYROLL_DB_TLS_CA) : '',
+    allowPublicKeyRetrieval: payrollOnThisMachine || isTrue(process.env.PAYROLL_DB_ALLOW_PUBLIC_KEY_RETRIEVAL),
   }),
 
   jwt: Object.freeze({

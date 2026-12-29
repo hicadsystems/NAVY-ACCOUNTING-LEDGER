@@ -34,6 +34,8 @@
     "admin:unlock": "node scripts/admin-unlock.js",
     "key:generate": "node scripts/key-generate.js",
     "ledger:check": "node scripts/ledger-check.js",
+    "payroll:grants": "node scripts/payroll-grants.js",
+    "payroll:made-up": "node scripts/dev/made-up-payroll.js",
     "demo:books": "node scripts/dev/demo-books.js",
     "cron:daily": "node scripts/cron/daily.js",
     "cron:backup": "node scripts/cron/backup.js",

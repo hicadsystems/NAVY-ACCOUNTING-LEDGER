@@ -21,6 +21,7 @@ Start with [differences.md](differences.md): what to keep, rename, change and ad
 | [system-admin.md](system-admin.md) | Sign-in, fund choice, users, roles, menus, audit, messages, home pages |
 | [payroll.md](payroll.md) | What the ledger reads from NAVY-PAYROLL |
 | [payroll-codes.md](payroll-codes.md) | Payroll's deduction and loan codes, and which are proposed for the ledger |
+| [payroll-old-and-new.md](payroll-old-and-new.md) | The old payroll's procedures beside NAVY-PAYROLL's: put aside until before it goes live |
 | [sql/tables.md](sql/tables.md) | Every table and column, money columns, disagreements |
 | [sql/procedures.md](sql/procedures.md) | The 60 stored procedures the code calls |
 | [import-map.md](import-map.md) | Old tables for the later import |

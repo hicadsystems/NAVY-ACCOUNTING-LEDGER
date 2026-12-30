@@ -321,7 +321,7 @@ async function runStatements(conn, { direction, fileName, statements, completedF
   }
 }
 
-async function runUpOnConn(conn) {
+async function runUpOnConn(conn, until) {
   await ensureMigrationsTable(conn);
   const diskFiles = readDiskSqlFiles(MIGRATIONS_DIR);
   const diskMap = new Map(diskFiles.map((f) => [f.name, f]));
@@ -330,7 +330,7 @@ async function runUpOnConn(conn) {
 
   assertNoChecksumDrift(applied, diskMap);
 
-  const pending = diskFiles.filter((f) => !appliedSet.has(f.name));
+  const pending = diskFiles.filter((f) => !appliedSet.has(f.name) && (!until || f.name < until));
   if (pending.length === 0) {
     return { batch: null, applied: [] };
   }
@@ -395,8 +395,9 @@ async function runSeedsOnConn(conn) {
   return results;
 }
 
-async function migrateUp() {
-  return withLock((conn) => runUpOnConn(conn));
+/** Everything pending. `until`: only the files whose name comes before it, for a test that needs an older database. */
+async function migrateUp({ until = null } = {}) {
+  return withLock((conn) => runUpOnConn(conn, until));
 }
 
 async function migrateDown(steps = 1) {

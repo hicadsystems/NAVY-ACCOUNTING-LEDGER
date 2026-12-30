@@ -46,11 +46,12 @@ function open(name, { payroll = false, reader = null } = {}) {
   }
   const onServer = (sql) => withServer((conn) => conn.query(sql));
 
-  async function create() {
+  /** `until`: only the migrations before that name, for a database as an older version left it; h.upgrade() runs the rest. */
+  async function create({ until = null } = {}) {
     await onServer(`DROP DATABASE IF EXISTS \`${database}\``);
     await onServer(`CREATE DATABASE \`${database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
     // eslint-disable-next-line global-require
-    await require('../../src/db/migrator').migrateUp();
+    await require('../../src/db/migrator').migrateUp({ until });
   }
 
   async function drop() {
@@ -139,7 +140,11 @@ function open(name, { payroll = false, reader = null } = {}) {
     return { people, mains, acc, funds };
   }
 
-  return { db, create, drop, world, actorOf, database, payroll: payrollDb };
+  /** The migrations that `create({ until })` left out. */
+  // eslint-disable-next-line global-require
+  const upgrade = () => require('../../src/db/migrator').migrateUp();
+
+  return { db, create, upgrade, drop, world, actorOf, database, payroll: payrollDb };
 }
 
 module.exports = { open };

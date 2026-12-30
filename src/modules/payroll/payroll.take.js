@@ -3,11 +3,17 @@
 /*
  * What payroll has, and taking a month in.
  *
- *   lookAt(period, actor)                                what stands ready, kept for the Months page
- *   take({ classCode, source, period }, actor)           { id, repeated }: the month's own copy of every line, matched
+ *   lookAt(period, actor)                      what stands ready, kept for the Months page
+ *   take({ classCode, period, withoutIppis }, actor)
+ *                                              { id, repeated }: the month's own copy of every line of both of payroll's tables, matched
+ *   copyOf(read)                               { lineTotal, ippisLines, ippisTotal, rowsFor(ids) }: what was read, as the month keeps it
  *
- * Taking in is all or nothing, one at a time for a class, source and month, and asking twice gives the same month:
- * everything after it uses the copy, never a second reading.
+ * Taking in is all or nothing, one at a time for a class and month, and asking twice gives the same month:
+ * everything after it uses the copy, never a second reading. A month posted before 30/12/2026, when Navy Payroll and IPPIS each had its
+ * own, is not the class's month: while it stands nothing is taken in beside it.
+ *
+ * When codes of the ledger come from IPPIS and it has no line for the month at all, NO_IPPIS says so and nothing is taken in, unless the
+ * person was told and goes on (withoutIppis).
  */
 const audit = require('../../shared/audit');
 const db = require('../../db');
@@ -17,8 +23,9 @@ const { AppError, conflict, validationError } = require('../../shared/errors');
 const { keyOf } = require('../../shared/service-number');
 const payroll = require('../payroll-source/payroll.months');
 const { SOURCES, total } = require('../payroll-source/payroll.rules');
+const { comesFrom, noIppis, oldMonth } = require('./payroll.choices');
 const repo = require('./payroll.repo');
-const { match } = require('./payroll.match.repo');
+const { match, goesTo } = require('./payroll.match.repo');
 
 const DUPLICATE = 'ER_DUP_ENTRY';
 
@@ -38,30 +45,38 @@ async function lookAt(period) {
   await db.transaction(async (tx) => {
     await repo.addClasses(seen.classes, tx.connection);
     await repo.saveCodes(seen.codes, tx.connection);
+    for (const r of seen.rows) {
+      if (!r.flags) continue;
+      await repo.saveCodes([...r.flags.keys()].filter((code) => !code.startsWith('PY')).map((code) => ({ code, name: '' })), tx.connection);
+      await repo.saveFlags(r.classCode, r.flags, tx.connection);
+    }
+    await repo.saveCodes([...new Set(seen.rows.flatMap((r) => r.codes.map((c) => c.code)))].map((code) => ({ code, name: '' })), tx.connection);
     await repo.saveSeen(period, seen.rows, tx.connection);
   }, { attempts: 5 });
   return { period, ready: seen.rows.filter((r) => r.state === 'ready').length, published: seen.published };
 }
 
-/** The class, source and month asked for, or a refusal. */
+/** The class and month asked for, or a refusal. */
 async function readAsk(body) {
-  const source = body && body.source;
-  if (!SOURCES[source]) throw validationError('Choose Navy Payroll or IPPIS.', { source: 'Choose one.' });
   let period = null;
   try { period = periods.parse(String((body && body.period) ?? '')).code; } catch (_) { throw validationError('Choose the month from the list.', { period: 'Choose the month.' }); }
   const classCode = String((body && body.classCode) ?? '').trim();
   const c = (await repo.classes()).find((x) => x.code === classCode);
   if (!c) throw validationError('Choose the class from the list. Look at payroll first when it is new.', { classCode: 'Choose the class.' });
-  return { source, period, classCode, className: c.name };
+  return { period, classCode, className: c.name, withoutIppis: !!(body && body.withoutIppis === true) };
 }
 
 async function take(body, actor) {
   const ask = await readAsk(body);
-  const known = async () => { const m = await repo.live(ask); return m ? { id: m.id, repeated: true } : null; };
+  const known = async () => {
+    const m = await repo.live(ask);
+    if (m && m.source) throw conflict(oldMonth(`${SOURCES[m.source]}, ${m.class_name}, ${periods.label(m.period)}`), 'POSTED_BEFORE');
+    return m ? { id: m.id, repeated: true } : null;
+  };
   const before = await known();
   if (before) return before;
-  const label = `${SOURCES[ask.source]}, ${ask.className}, ${periods.label(ask.period)}`;
-  return lock.alone(`payroll ${ask.source} ${ask.classCode} ${ask.period}`, async () => {
+  const label = `${ask.className}, ${periods.label(ask.period)}`;
+  return lock.alone(`payroll ${ask.classCode} ${ask.period}`, async () => {
     const done = await known();
     if (done) return done;
     const m = await asked(() => payroll.take(ask));
@@ -75,26 +90,44 @@ async function take(body, actor) {
   }, { busy: () => { throw conflict(`${label} is being taken in now. Load the page again in a moment.`, 'TAKING_IN'); } });
 }
 
+/** What was read, as a month keeps it. `codes` are all of its lines; ids is Map(code -> id). */
+function copyOf(m) {
+  const ippis = m.lines.filter((l) => l.source === 'ippis');
+  return {
+    codes: [...new Set(m.lines.map((l) => l.code))], lineTotal: total(m.lines.map((l) => l.amount)), ippisLines: ippis.length, ippisTotal: total(ippis.map((l) => l.amount)),
+    publication: { ...m.publication, staff: /^\d+$/.test(m.publication.staff || '') ? m.publication.staff : null }, net: m.net === null ? null : total(m.net), staff: m.staff,
+    rowsFor: (ids) => m.lines.map((l) => {
+      const key = keyOf(l.number);
+      return [l.source, l.number, key, (m.people.get(key) || '').slice(0, 255) || null, ids.get(l.code), l.amount, l.unpaid ? 1 : 0];
+    }),
+  };
+}
+
+/** Whether a code of the ledger comes from IPPIS in this class and month. */
+async function wantsIppis(period, flags, conn) {
+  const from = [...flags].filter(([code, says]) => comesFrom(says) === 'ippis' && !code.startsWith('PY')).map(([code]) => code);
+  if (!from.length) return false;
+  const where = await goesTo(period, conn);
+  return [...(await repo.codeIds(from, conn)).values()].some((id) => ['contribution', 'loan'].includes(where.get(id)));
+}
+
 async function keep(tx, ask, m, label, actor) {
   const conn = tx.connection;
-  const codes = [...new Set(m.lines.map((l) => l.code))];
-  await repo.saveCodes(codes.map((code) => ({ code, name: '' })), conn);
-  const ids = await repo.codeIds(codes, conn);
-  const lineTotal = total(m.lines.map((l) => l.amount));
-  const id = await repo.insertMonth({
-    ...ask, from: m.from, publication: { ...m.publication, staff: /^\d+$/.test(m.publication.staff || '') ? m.publication.staff : null }, mark: m.mark, lineCount: m.lines.length, lineTotal,
-    net: m.net === null ? null : total(m.net), staff: m.staff, by: actor.userId,
-  }, conn);
-  await repo.insertLines(id, m.lines.map((l) => {
-    const key = keyOf(l.number);
-    return [l.number, key, (m.people.get(key) || '').slice(0, 255) || null, ids.get(l.code), l.amount, l.unpaid ? 1 : 0];
-  }), conn);
-  await match({ id, source: ask.source, period: ask.period }, conn);
+  const copy = copyOf(m);
+  const without = !copy.ippisLines && await wantsIppis(ask.period, m.flags, conn);
+  if (without && !ask.withoutIppis) throw conflict(`${noIppis(ask.period)} Some of this class’s pay codes come from IPPIS. Wait for it, or take the month in without it.`, 'NO_IPPIS');
+  await repo.saveCodes(copy.codes.map((code) => ({ code, name: '' })), conn);
+  const ids = await repo.codeIds(copy.codes, conn);
+  const id = await repo.insertMonth({ ...ask, ...copy, from: m.from, mark: m.mark, lineCount: m.lines.length, noIppis: without, by: actor.userId }, conn);
+  await repo.insertLines(id, copy.rowsFor(ids), conn);
+  await repo.saveMonthCodes(id, new Map([...ids].map(([code, codeId]) => [codeId, m.flags.get(code) ?? null])), conn);
+  await match({ id, period: ask.period }, conn);
   await audit.record(tx, actor, {
     action: 'INSERT', table: 'payroll_months', recordId: label,
-    changes: [{ field: 'status', from: null, to: 'checking' }, { field: 'package', from: null, to: m.publication.packageId }, { field: 'lines', from: null, to: m.lines.length }, { field: 'total', from: null, to: lineTotal }],
+    changes: [{ field: 'status', from: null, to: 'checking' }, { field: 'package', from: null, to: m.publication.packageId }, { field: 'lines', from: null, to: m.lines.length }, { field: 'total', from: null, to: copy.lineTotal },
+      { field: 'IPPIS lines', from: null, to: copy.ippisLines }, ...(without ? [{ field: 'taken in without IPPIS', from: null, to: 'yes' }] : [])],
   });
   return id;
 }
 
-module.exports = { lookAt, take, asked };
+module.exports = { lookAt, take, asked, copyOf };

@@ -189,19 +189,27 @@ test('nobody settles their own record, on either side of it', async () => {
 test('payroll’s lines and what stands posted follow the member; one deduction both had becomes one row, and is still held once', async () => {
   // both numbers, 30 and 31, had 10.00 posted by one code in December; 31 had 5.00 by another
   await db.query("INSERT INTO payroll_codes (id, code) VALUES (901, 'T1'), (902, 'T2')");
-  const month = async (classCode) => (await db.query("INSERT INTO payroll_months (source, class_code, period, read_from, package_id, published_at, mark, line_count, line_total, taken_by) VALUES ('navy', ?, '202612', 'history', 'P', '2026-12-21', 'm', 1, 1, ?)", [classCode, ada.userId])).insertId;
+  const month = async (classCode) => (await db.query("INSERT INTO payroll_months (class_code, period, read_from, package_id, published_at, mark, line_count, line_total, taken_by) VALUES (?, '202612', 'history', 'P', '2026-12-21', 'm', 1, 1, ?)", [classCode, ada.userId])).insertId;
   await db.query("INSERT IGNORE INTO payroll_classes (code, name) VALUES ('7', 'Seven'), ('8', 'Eight')");
   const doc = await post([[33, 'contribution', null, '1.00']]);
   const m = await month('7');
   const posting = (await db.query("INSERT INTO payroll_postings (month_id, fund_id, source_key, document_id, member_count, amount) VALUES (?, ?, 'x:y', ?, 2, 25)", [m, w.funds.a, doc.id])).insertId;
   for (const [memberId, codeId, amount] of [[30, 901, '10.00'], [31, 901, '10.00'], [31, 902, '5.00']]) {
-    await db.query("INSERT INTO payroll_lines (month_id, payroll_number, number_key, code_id, amount, state, member_id, posting_id) VALUES (?, 'x', 'X', ?, ?, 'matched', ?, ?)", [m, codeId, amount, memberId, posting]);
+    await db.query("INSERT INTO payroll_lines (month_id, source, payroll_number, number_key, code_id, amount, state, member_id, posting_id) VALUES (?, 'navy', 'x', 'X', ?, ?, 'matched', ?, ?)", [m, codeId, amount, memberId, posting]);
     await db.query("INSERT INTO payroll_posted (source, period, member_id, code_id, posting_id, amount) VALUES ('navy', '202612', ?, ?, ?, ?)", [memberId, codeId, posting, amount]);
   }
+  // and one by a third code in two documents: each stands until its own is reversed, one behind the other
+  await db.query("INSERT INTO payroll_codes (id, code) VALUES (903, 'T3')");
+  const doc2 = await post([[33, 'contribution', null, '1.00']]);
+  const second = (await db.query("INSERT INTO payroll_postings (month_id, fund_id, source_key, document_id, member_count, amount) VALUES (?, ?, 'x:z', ?, 1, 7)", [await month('8'), w.funds.a, doc2.id])).insertId;
+  await db.query("INSERT INTO payroll_posted (source, period, member_id, code_id, posting_id, amount) VALUES ('navy', '202612', 30, 903, ?, 7), ('ippis', '202612', 31, 903, ?, 7)", [posting, second]);
   const q = await ask(30);
   ok(await ada.post(`/api/members/settle/${q.id}`, { answer: 'same', otherId: 31, reason: 'Same person', version: q.version }));
   ok(await ben.post(`/api/members/settle/${q.id}/approve`, { version: (await question(30)).version }));
-  assert.deepEqual((await db.query('SELECT member_id, code_id, amount FROM payroll_posted ORDER BY code_id')).map((r) => [r.member_id, r.code_id, r.amount]), [[30, 901, '20.00'], [30, 902, '5.00']]);
+  assert.deepEqual((await db.query('SELECT member_id, code_id, amount, place FROM payroll_posted ORDER BY code_id, place')).map((r) => [r.member_id, r.code_id, r.amount, r.place]), [[30, 901, '20.00', 0], [30, 902, '5.00', 0], [30, 903, '7.00', 0], [30, 903, '7.00', 1]]);
+  const payroll = require('../../src/modules/payroll/payroll.repo'); // eslint-disable-line global-require
+  await db.transaction((tx) => payroll.markReversed(posting, doc.id, tx.connection));
+  assert.deepEqual((await db.query('SELECT code_id, posting_id, place FROM payroll_posted')).map((r) => [r.code_id, r.posting_id, r.place]), [[903, second, 0]], 'the one that is left stands against another');
   assert.deepEqual((await db.query('SELECT DISTINCT member_id FROM payroll_lines')).map((r) => r.member_id), [30]);
 });
 

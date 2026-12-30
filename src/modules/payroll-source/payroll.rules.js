@@ -3,7 +3,7 @@
 /*
  * What is known of payroll and stated in this one place (docs/legacy/payroll.md, sections 2, 3 and 5).
  *
- *   SOURCES           the two payrolls: the navy's own and IPPIS
+ *   SOURCES           payroll's two tables of a month: the navy's own lines and the IPPIS lines. A class has one month, with both in it
  *   PACKAGES          a class's code to the name its months are published under (sync_publications.database_name)
  *   whereIs(row, m)   where the month m of a class's own payroll is to be read now, by its row BT05:
  *                       { from: 'history' }   the month is closed

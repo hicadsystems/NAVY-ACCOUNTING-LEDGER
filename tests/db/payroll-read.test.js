@@ -2,7 +2,8 @@
 
 /*
  * Reading payroll's months, by the ledger's own login, from a made-up payroll with a database for each class: where a
- * month comes from, everything that makes one not ready, and that nothing half read is ever taken.
+ * month comes from, both of payroll's tables in it and the class's own Yes or No for each code, everything that makes one not ready, and that
+ * nothing half read is ever taken.
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -13,12 +14,11 @@ const there = require('../../src/modules/payroll-source/payroll.there');
 
 const { payroll: p } = h;
 const M = '202612';
-const NAVY = { classCode: '3', source: 'navy', period: M };
-const IPPIS = { ...NAVY, source: 'ippis' };
+const NAVY = { classCode: '3', period: M };
 const line = (number, code, amount) => ({ number, code, amount });
 const LINES = [line('NN/90001', 'PR401', '1000.00'), line('nn 90002', 'PR401', '750.2500'), line('NN/90002', 'PR402', '-50.1'), line('NN/90003', 'PR401', '0.00'), line('NN/90001', 'PY01', '90000.00'), line('NN/90002', 'PY01', '80000.50'), line('nn 90002', 'PY01', '10.00'),
   line('NN/90001', 'FP310', '500.00'), line('NN/90009', 'PR401', '999.00')]; // free pay is no deduction; 90009 left before December: their old lines are still in payroll's tables
-const amounts = (r) => r.lines.map((l) => `${l.number} ${l.code} ${l.amount}${l.unpaid ? ' unpaid' : ''}`).sort();
+const amounts = (r, source = 'navy') => r.lines.filter((l) => l.source === source).map((l) => `${l.number} ${l.code} ${l.amount}${l.unpaid ? ' unpaid' : ''}`).sort();
 const EXPECTED = ['NN/90001 PR401 1000.00', 'NN/90002 PR402 -50.10', 'NN/90009 PR401 999.00 unpaid', 'nn 90002 PR401 750.25'];
 const notReady = (ask, words) => assert.rejects(payroll.take(ask), (err) => err instanceof payroll.PayrollFault && words.test(err.message) || assert.fail(`${err.name}: ${err.message}`));
 const central = (sql, params) => p.query(sql, params);
@@ -63,30 +63,52 @@ test('the month being worked on: people without pay in it are told apart, and on
   await p.months('bt05', '4', { year: 2026, month: 12, previous: 11 });
 });
 
-test('IPPIS: the rows of the month by bpm, whatever month the class is on', async () => {
-  await p.months('ippis', '3', M, [line('NN/90001', 'PR401', '12.34'), line('NN/90002', 'PR401', '0')]);
+test('the IPPIS lines of the month come with the navy’s, by bpm, each line with the table it was found in, and none of them is asked for net pay', async () => {
+  await p.months('ippis', '3', M, [line('NN/90001', 'PR401', '12.34'), line('NN/90002', 'PR401', '0'), line('NN/90008', 'PR402', '3.00')]);
   await p.months('ippis', '3', '202611', [line('NN/90001', 'PR401', '99.99')]);
-  const r = await payroll.take(IPPIS);
-  assert.deepEqual([r.from, amounts(r), r.net, r.staff], ['ippis', ['NN/90001 PR401 12.34'], null, null]);
+  const r = await payroll.take(NAVY);
+  assert.deepEqual([r.from, amounts(r), amounts(r, 'ippis'), r.net.length, r.staff], ['history', EXPECTED, ['NN/90001 PR401 12.34', 'NN/90008 PR402 3.00'], 3, 3]);
+  assert.ok(r.lines.filter((l) => l.source === 'ippis').every((l) => l.unpaid === false));
+  // a month of one table alone is asked for only of the months of before
+  const old = await payroll.take({ ...NAVY, source: 'ippis' });
+  assert.deepEqual([old.from, amounts(old, 'ippis'), amounts(old), old.net, old.staff, old.flags], ['ippis', ['NN/90001 PR401 12.34', 'NN/90008 PR402 3.00'], [], null, null, null]);
 });
 
-test('looking: each class and source with its state, and payroll’s own words for the codes', async () => {
+test('whether a code comes from IPPIS is read from the class’s own list, with the lines', async () => {
+  await p.months('says', '3', { PR401: 'No', PR402: undefined, PR777: 'yes', PR778: '?' });
+  const { flags } = await payroll.take(NAVY);
+  assert.deepEqual(['PR401', 'PR402', 'PR409', 'PR777', 'PR778', 'PL510'].map((c) => (flags.has(c) ? flags.get(c) : 'not there')), [false, 'not there', false, true, null, null]);
+  assert.equal((await payroll.take({ ...NAVY, classCode: '4' })).flags.get('PR401'), true);
+  await p.months('says', '3', { PR401: 'Yes', PR402: 'Yes', PR777: undefined, PR778: undefined });
+});
+
+test('looking: each class with its state and what each code came to, and payroll’s own words for the codes', async () => {
   const seen = await payroll.look(M);
-  const of = (c, s) => seen.rows.find((r) => r.classCode === c && r.source === s);
-  assert.deepEqual([of('3', 'navy').state, of('3', 'navy').lines, of('3', 'navy').total], ['ready', 4, '2699.15']);
-  assert.deepEqual([of('3', 'ippis').state, of('4', 'ippis').state, of('5', 'navy').state], ['ready', 'none', 'not-published']);
+  const of = (c) => seen.rows.find((r) => r.classCode === c);
+  assert.deepEqual([of('3').state, of('3').navy, of('3').ippis], ['ready', { lines: 4, total: '2699.15' }, { lines: 2, total: '15.34' }]);
+  // a code's sum is without the 999.00 of whoever payroll paid nothing
+  assert.deepEqual(of('3').codes.map((c) => [c.source, c.code, c.lines, c.amount]).sort(), [['ippis', 'PR401', 1, '12.34'], ['ippis', 'PR402', 1, '3.00'], ['navy', 'PR401', 3, '1750.25'], ['navy', 'PR402', 1, '-50.10']]);
+  assert.deepEqual([of('4').state, of('4').ippis.lines, of('5').state, of('5').flags.get('PR409')], ['ready', 0, 'not-published', false]);
   assert.deepEqual(seen.published, ['202611', '202612']);
   assert.equal(seen.codes.find((c) => c.code === 'PR401').name, 'NAVIP CONTRIBUTION');
-  assert.equal(seen.rows.length, 12);
+  assert.equal(seen.rows.length, 6);
   assert.deepEqual(['PR401', 'PR409', 'PL510'].map((code) => seen.codes.find((c) => c.code === code).byIppis), [true, false, null]);
 });
 
-test('whether a code comes through IPPIS is unknown when payroll has no such column, and the codes are read all the same', async () => {
+test('a class whose list does not say what comes from IPPIS is not ready, and the codes are read all the same', async () => {
+  await central(`ALTER TABLE ${class3}.py_elementtype RENAME COLUMN ipis TO away`);
   await central('ALTER TABLE py_elementtype RENAME COLUMN ipis TO away');
   try {
-    const { codes } = await payroll.look(M);
-    assert.deepEqual([codes.length, codes.find((c) => c.code === 'PR401')], [9, { code: 'PR401', name: 'NAVIP CONTRIBUTION', byIppis: null }]);
-  } finally { await central('ALTER TABLE py_elementtype RENAME COLUMN away TO ipis'); }
+    const { codes, rows } = await payroll.look(M);
+    assert.deepEqual([codes.length, codes.find((c) => c.code === 'PR409')], [9, { code: 'PR409', name: 'NAVIP ARREARS', byIppis: false }]); // the other classes say it
+    const three = rows.find((r) => r.classCode === '3');
+    assert.deepEqual([three.state, three.flags, rows.find((r) => r.classCode === '1').state], ['not-ready', null, 'not-published']);
+    assert.match(three.reason, /“Comes Through IPPIS” of payroll’s table “Pay Codes”/);
+    await notReady(NAVY, /“Comes Through IPPIS” of payroll’s table “Pay Codes”/);
+  } finally {
+    await central('ALTER TABLE py_elementtype RENAME COLUMN away TO ipis');
+    await central(`ALTER TABLE ${class3}.py_elementtype RENAME COLUMN away TO ipis`);
+  }
 });
 
 test('while a package is applied nothing is read, and one that was applied meanwhile throws the reading away', async () => {
@@ -116,7 +138,7 @@ test('while a package is applied nothing is read, and one that was applied meanw
   await during(() => p.months('publish', { classCode: '3', period: M, status: 'withdrawn' }));
   await p.months('publish', { classCode: '3', period: M });
   await during(() => central("INSERT INTO sync_runs (run_uuid, package_id, status, started_at, finished_at) VALUES (UUID(), 1, 'done', NOW(), NOW())"));
-  assert.equal((await payroll.take(NAVY)).lines.length, 4);
+  assert.equal((await payroll.take(NAVY)).lines.length, 6);
 });
 
 test('a package that is prepared and not live yet: payroll names it already, and its lines are still the old ones', async () => {
@@ -125,14 +147,14 @@ test('a package that is prepared and not live yet: payroll names it already, and
   await notReady(NAVY, /new package of this month that is not live yet/);
   const taken = await payroll.compare([{ ...NAVY, mark: 'x' }]);
   assert.deepEqual([taken[0].state, /not live yet/.test(taken[0].reason)], ['unknown', true]);
-  assert.match((await payroll.look(M)).rows.find((r) => r.classCode === '3' && r.source === 'navy').reason, /not live yet/);
+  assert.match((await payroll.look(M)).rows.find((r) => r.classCode === '3').reason, /not live yet/);
   await central('UPDATE sync_runs SET live_at = NOW() WHERE id = 900');
-  assert.equal((await payroll.take(NAVY)).lines.length, 4);
+  assert.equal((await payroll.take(NAVY)).lines.length, 6);
   await p.months('publish', { classCode: '3', period: M, staff: 3, net: '170010.50' });
 });
 
 test('a month has the same mark before payroll closes it and after', async () => {
-  const month = { classCode: '5', source: 'navy', period: M };
+  const month = { classCode: '5', period: M };
   await p.months('bt05', '5', { year: 2026, month: 12, previous: 11 });
   await p.months('publish', { classCode: '5', period: M });
   await p.months('working', '5', M, LINES.filter((l) => !l.code.startsWith('PY')), ['NN/90001', 'NN/90002', 'nn 90002'].map((number) => ({ number, net: '10.00' })));
@@ -154,7 +176,8 @@ test('a table or a column that is not there makes the month not ready; it is nev
   await without(`ALTER TABLE ${class3}.py_payhistory RENAME COLUMN amtthismth12 TO away`, `ALTER TABLE ${class3}.py_payhistory RENAME COLUMN away TO amtthismth12`, NAVY, /“Amount of Month 12” of payroll’s table “Pay History”/);
   await without(`RENAME TABLE ${class3}.py_stdrate TO ${class3}.away`, `RENAME TABLE ${class3}.away TO ${class3}.py_stdrate`, NAVY, /“Payroll Period” is not there/);
   await without(`DELETE FROM ${class3}.py_stdrate`, `INSERT INTO ${class3}.py_stdrate (type, ord, mth, pmth, sun) VALUES ('BT05', 2026, 12, 12, 999)`, NAVY, /own month for this class cannot be read/);
-  await without(`ALTER TABLE ${class3}.py_ipis_payhistory RENAME COLUMN bpm TO away`, `ALTER TABLE ${class3}.py_ipis_payhistory RENAME COLUMN away TO bpm`, IPPIS, /“IPPIS Lines” is not there/);
+  await without(`ALTER TABLE ${class3}.py_ipis_payhistory RENAME COLUMN bpm TO away`, `ALTER TABLE ${class3}.py_ipis_payhistory RENAME COLUMN away TO bpm`, NAVY, /“IPPIS Lines” is not there/);
+  await without(`RENAME TABLE ${class3}.py_elementtype TO ${class3}.away`, `RENAME TABLE ${class3}.away TO ${class3}.py_elementtype`, NAVY, /“Pay Codes” is not there/);
   await without('RENAME TABLE sync_publications TO away', 'RENAME TABLE away TO sync_publications', NAVY, /“Published Months” is not there/);
   await without('RENAME TABLE sync_runs TO away', 'RENAME TABLE away TO sync_runs', NAVY, /“Packages” is not there|“.*” is not there/);
 });
@@ -175,9 +198,9 @@ test('the class databases are found from payroll’s own list, and a name that i
 test('a line that cannot be read stops the month; one with more than two decimals does not', async () => {
   await central(`ALTER TABLE ${class3}.py_ipis_payhistory MODIFY bpm VARCHAR(20)`);
   await p.months('ippis', '3', M, [line('NN/90003', 'PR401', '1.0050')]);
-  assert.ok(amounts(await payroll.take(IPPIS)).includes('NN/90003 PR401 1.005'));
+  assert.ok(amounts(await payroll.take(NAVY), 'ippis').includes('NN/90003 PR401 1.005'));
   await p.months('ippis', '3', M, [line('NN/90003', 'PR401', '5,000')]);
-  await notReady(IPPIS, /cannot be read/);
+  await notReady(NAVY, /cannot be read/);
   await central(`DELETE FROM ${class3}.py_ipis_payhistory WHERE bpm = '5,000'`);
 });
 
@@ -192,6 +215,19 @@ test('comparing: the same, changed by one kobo, withdrawn, or not to be said', a
   await central(`UPDATE ${class3}.py_payhistory SET amtthismth12 = 999.99 WHERE amtthismth12 = 1000`);
   await central(`UPDATE ${class3}.py_payhistory SET amtthismth12 = 750.26 WHERE amtthismth12 = 750.25`);
   assert.equal(await ask(), 'other'); // the count and the sum are what they were, and it is still seen
+  await central(`UPDATE ${class3}.py_payhistory SET amtthismth12 = 1000 WHERE amtthismth12 = 999.99`);
+  await central(`UPDATE ${class3}.py_payhistory SET amtthismth12 = 750.25 WHERE amtthismth12 = 750.26`);
+  assert.equal(await ask(), 'same');
+  await p.months('ippis', '3', M, [line('NN/90004', 'PR401', '0.01')]);
+  assert.equal(await ask(), 'other'); // an IPPIS line more
+  await central(`DELETE FROM ${class3}.py_ipis_payhistory WHERE numb = 'NN/90004'`);
+  await p.months('says', '3', { PR401: 'No' });
+  assert.equal(await ask(), 'other'); // the same lines, and another word of payroll's for where one of their codes comes from
+  await p.months('says', '3', { PR401: 'Yes', PR409: 'Yes' });
+  assert.equal(await ask(), 'same'); // a code none of them has
+  // a month of before is compared with its own table alone, by the mark it was taken in with
+  const [{ n, total, mark }] = await central(`SELECT COUNT(*) AS n, SUM(amount) AS total, SUM(CRC32(CONCAT_WS('|', numb, Type, CAST(amount AS DECIMAL(19,4)), 0))) AS mark FROM (SELECT numb, Type, bpm AS amount FROM ${class3}.py_ipis_payhistory WHERE period = '${M}' AND bpm <> 0) x`);
+  assert.equal(await ask({ source: 'ippis', mark: `${n}/${Number(total).toFixed(2)}/${mark}` }), 'same');
   await p.months('publish', { classCode: '3', period: M, status: 'withdrawn' });
   assert.equal(await ask(), 'withdrawn');
   await p.months('publish', { classCode: '3', period: M });

@@ -198,15 +198,14 @@ const discrepancies = (fund, query, pageSize) => monthList(fund, query, 'differe
 
 /**
  * For the payroll link: how a class's month agrees in a fund, with what it is about to bring counted already.
- *   take   { period, classCode, source, pending: { sql, params }, members: { sql, params } }   (contributions.repo.js, monthSql)
- * Answers a page of rows with meta { counts, hasAmounts, waits }, or null when the fund takes no contributions. `waits`: the
- * other payroll still has a month of this class to bring, so nobody is called missing or short yet unless something came.
+ *   take   { period, classCode, waits, pending: { sql, params }, members: { sql, params } }   (contributions.repo.js, monthSql)
+ * Answers a page of rows with meta { counts, hasAmounts, waits }, or null when the fund takes no contributions. `waits`: the class has more to
+ * bring for this month (payroll.outstanding.js), so nobody is called missing or short yet unless something came.
  */
-async function ofTake(fundId, { period, classCode, source, pending, members }, { state = '', q = '', page = 1, pageSize = PAGE_SIZE }) {
+async function ofTake(fundId, { period, classCode, waits, pending, members }, { state = '', q = '', page = 1, pageSize = PAGE_SIZE }) {
   const f = (await repo.funds()).find((x) => x.id === fundId);
   if (!f) return null;
-  const waiting = await outstanding({ period, except: { period, classCode, source } });
-  const waits = (waiting.get(period) || new Set()).has(classCode);
+  const waiting = await outstanding({ period });
   const month = await monthOf(f, period, { waiting });
   Object.assign(month, { taken: waits ? month.taken : [...new Set([...month.taken, classCode])], pending, only: { classCode, ...members } });
   const filter = { state, q: searchText(q) };
@@ -214,7 +213,7 @@ async function ofTake(fundId, { period, classCode, source, pending, members }, {
   const p = paging(total, page, pageSize);
   return {
     ...p, rows: (await repo.monthRows(month, filter, { limit: p.pageSize, offset: p.offset })).map(rowShape),
-    meta: { counts: { short: Number.parseInt(totals.short, 10), over: Number.parseInt(totals.over_, 10), missing: Number.parseInt(totals.missing, 10) }, hasAmounts: !!month.setId, waits },
+    meta: { counts: { short: Number.parseInt(totals.short, 10), over: Number.parseInt(totals.over_, 10), missing: Number.parseInt(totals.missing, 10) }, hasAmounts: !!month.setId, waits: !!waits },
   };
 }
 

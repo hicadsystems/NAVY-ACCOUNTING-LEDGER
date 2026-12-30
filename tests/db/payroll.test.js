@@ -6,7 +6,10 @@
  * Alpha Fund (ALP): everyone is due; Seaman 1,000.00, Lieutenant 2,500.50 from November 2026; December is open.
  * Beta Fund (BET): those payroll sends; 500.00 for every rank; its open month is January 2027.
  *
- * Class 3, Navy Payroll, December 2026                                     what becomes of it
+ * In classes 2 to 6 payroll says No to IPPIS for each of these codes, so they come from the Navy; in class 1 PR401 is Yes. What comes from
+ * which of the two when payroll has both is in payroll-ippis-or-navy.test.js.
+ *
+ * Class 3, December 2026                                                   what becomes of it
  *   TT/1000   PR401 1,000.00                                               Alpha, as due
  *   TT/1001   PR401   600.00   "tt 1001"  PR401 400.00                     Alpha, two spellings: 1,000.00, as due
  *   TT/1002   PR401   900.25                                               Alpha, short by 99.75
@@ -60,11 +63,11 @@ const ok = (r) => { assert.equal(r.status, 200, JSON.stringify(r.body)); return 
 const no = (r, status, code) => assert.deepEqual([r.status, r.body.error && r.body.error.code], [status, code], JSON.stringify(r.body));
 const page = async (id, who = ada) => ok(await who.get(`/api/payroll/months/${id}`));
 const act = async (who, id, what, body = {}) => { const m = await page(id, who); return who.post(`/api/payroll/months/${id}/${what}`, { version: m.version, opens: m.opens, ...body }); };
-const take = async (classCode, source = 'navy', period = M) => ok(await ada.post('/api/payroll/months', { classCode, source, period }));
+const take = async (classCode, period = M) => ok(await ada.post('/api/payroll/months', { classCode, period }));
 const lines = async (id, query) => (await ada.get(`/api/payroll/months/${id}/lines?${query}`)).body.data.map((l) => [l.number, l.code, l.amount, l.why]);
 const codeId = async (code) => (await db.query('SELECT id FROM payroll_codes WHERE code = ?', [code]))[0].id;
-async function matchCode(code, source, goesTo, fundId, from = '202601') {
-  const { id } = ok(await ada.post('/api/payroll/codes', { codeId: await codeId(code), source, goesTo, fundId, from }));
+async function matchCode(code, goesTo, fundId, from = '202601') {
+  const { id } = ok(await ada.post('/api/payroll/codes', { codeId: await codeId(code), goesTo, fundId, from }));
   return ok(await ben.post(`/api/payroll/codes/${id}/approve`));
 }
 const bank = (which) => ledger.balance({ fundId: w.funds[which], accountId: w.acc[which === 'a' ? 'bankA' : 'bankB'] });
@@ -94,6 +97,7 @@ test.before(async () => {
     const { insertId } = await db.query("INSERT INTO contribution_rate_sets (fund_id, from_period, approved_period, status, entered_by, decided_by, decided_at) VALUES (?, '202611', '202611', 'approved', ?, ?, NOW())", [fund, ada.userId, ben.userId]);
     await db.query('INSERT INTO contribution_rates (set_id, rank_id, amount) VALUES (?, 1, ?), (?, 2, ?)', [insertId, amounts[0], insertId, amounts[1]]);
   }
+  for (const c of ['2', '3', '4', '5', '6']) await p.months('says', c, { PR401: 'No', PR402: 'No', PR301: 'No' });
   for (const c of ['3', '4']) {
     await p.months('bt05', c, { year: 2026, month: 12, previous: 12 });
     await p.months('publish', { classCode: c, period: M, staff: 13, net: '130000.00' });
@@ -105,19 +109,19 @@ test.after(async () => { await app.stop(); await require('../../src/shared/print
 
 let id;
 
-test('looking: what stands ready, class by source; nothing is taken by it', async () => {
+test('looking: what stands ready, class by class; nothing is taken by it', async () => {
   const before = ok(await ada.get(`/api/payroll/months?month=${M}`));
   assert.equal(before.lookedAt, null);
   assert.equal(ok(await ada.post('/api/payroll/look', { period: M })).ready, 2);
   const grid = ok(await ada.get(`/api/payroll/months?month=${M}`));
-  assert.deepEqual(grid.rows.map((r) => [r.classCode, r.cells.map((c) => c.state)]).filter(([c]) => ['1', '3'].includes(c)), [['1', ['not-published', 'not-published']], ['3', ['ready', 'none']]]);
+  assert.deepEqual(grid.rows.map((r) => [r.classCode, r.state, r.lines, r.total]).filter(([c]) => ['1', '3'].includes(c)), [['1', 'not-published', null, null], ['3', 'ready', 19, '0.00']]); // no code is matched yet, so nothing is for the ledger
   assert.deepEqual([grid.counts.ready, (await db.query('SELECT COUNT(*) AS n FROM payroll_months'))[0].n], [2, 0]);
 });
 
 test('pay codes: entered by one, approved by another, checked against the fund, one waiting at a time', async () => {
   const pr401 = await codeId('PR401');
-  const ask = (more) => ada.post('/api/payroll/codes', { codeId: pr401, source: 'navy', goesTo: 'contribution', fundId: w.funds.a, from: '202601', ...more });
-  for (const wrong of [{ source: 'x' }, { goesTo: 'gift' }, { fundId: 99 }, { fundId: null }, { from: '202613' }]) no(await ask(wrong), 422, 'VALIDATION_ERROR');
+  const ask = (more) => ada.post('/api/payroll/codes', { codeId: pr401, goesTo: 'contribution', fundId: w.funds.a, from: '202601', ...more });
+  for (const wrong of [{ goesTo: 'gift' }, { fundId: 99 }, { fundId: null }, { from: '202613' }]) no(await ask(wrong), 422, 'VALIDATION_ERROR');
   const first = ok(await ask());
   no(await ask(), 409, 'ALREADY_WAITING');
   no(await ada.post(`/api/payroll/codes/${first.id}/approve`), 403, 'SAME_PERSON');
@@ -126,17 +130,17 @@ test('pay codes: entered by one, approved by another, checked against the fund, 
   const second = ok(await ask({ fundId: w.funds.b })); // wrong on purpose: put right below, from the same month
   ok(await ben.post(`/api/payroll/codes/${second.id}/approve`));
   no(await ben.post(`/api/payroll/codes/${second.id}/approve`), 409, 'STATUS_CHANGED');
-  await matchCode('PR401', 'navy', 'contribution', w.funds.a);
-  await matchCode('PR402', 'navy', 'contribution', w.funds.b);
-  await matchCode('PR401', 'ippis', 'contribution', w.funds.a);
-  await matchCode('PR301', 'navy', 'none');
-  await matchCode('PL501', 'navy', 'loan', w.funds.a);
+  await matchCode('PR401', 'contribution', w.funds.a);
+  await matchCode('PR402', 'contribution', w.funds.b);
+  await matchCode('PR301', 'none');
+  await matchCode('PL501', 'loan', w.funds.a);
   const all = (await ada.get('/api/payroll/codes')).body;
   // what payroll says of IPPIS, and what is proposed from the first two letters: proposed only, for nothing is matched by it
-  assert.deepEqual(all.data.map((c) => [c.code, c.byIppis, c.proposed]).sort(), [['BP101', true, 'none'], ['PL501', false, 'loan'], ['PL502', false, 'loan'], ['PL510', null, 'loan'], ['PL601', true, 'loan'], ['PR301', true, 'contribution'], ['PR401', true, 'contribution'], ['PR402', true, 'contribution'], ['PR409', false, 'contribution']]);
-  assert.deepEqual([all.data.find((c) => c.code === 'PR409').navy, all.data.find((c) => c.code === 'PL510').ippis], [{ now: null, waiting: null }, { now: null, waiting: null }]);
+  assert.deepEqual(all.data.map((c) => [c.code, c.byIppis, c.proposed]).sort(), [['BP101', true, 'none'], ['PL501', false, 'loan'], ['PL502', false, 'loan'], ['PL510', null, 'loan'], ['PL601', true, 'loan'], ['PR301', null, 'contribution'], ['PR401', null, 'contribution'], ['PR402', null, 'contribution'], ['PR409', false, 'contribution']]);
+  assert.deepEqual(all.data.find((c) => c.code === 'PR401').byClass.map((c) => c.says), [true, false, false, false, false, false]); // the classes do not say the same
+  assert.deepEqual([all.data.find((c) => c.code === 'PR409').now, all.data.find((c) => c.code === 'PL510').waiting, all.data.find((c) => c.code === 'PR409').byClass], [null, null, null]);
   const row = all.data.find((c) => c.code === 'PR401');
-  assert.deepEqual([row.navy.now.fund, row.ippis.now.fund, row.history.map((x) => x.status)], ['Alpha Fund', 'Alpha Fund', ['approved', 'approved', 'replaced', 'rejected']]);
+  assert.deepEqual([row.now.fund, row.history.map((x) => x.status)], ['Alpha Fund', ['approved', 'replaced', 'rejected']]);
   assert.deepEqual([all.meta.counts.unmatched, all.meta.counts.none, all.meta.counts.loan], [5, 1, 1]);
 });
 
@@ -145,13 +149,13 @@ test('taking in: every line and what becomes of it, the sums to the last kobo', 
   ({ id } = taken);
   assert.equal(taken.repeated, false);
   const m = await page(id);
-  assert.deepEqual([m.status, m.lines, m.total, m.from, m.packageId], ['checking', 19, '27310.495', 'history', '2026123']);
+  assert.deepEqual([m.status, m.lines, m.total, m.readFrom, m.packageId], ['checking', 19, '27310.495', 'history', '2026123']);
   assert.deepEqual([m.sums.toPost, m.sums.unmatched, m.sums.unknown, m.sums.loans, m.sums.notOurs], [
     { lines: 11, amount: '7650.49' }, { lines: 1, amount: '700.00' }, { lines: 1, amount: '50.00' }, { lines: 1, amount: '5000.00' }, { lines: 1, amount: '12000.00' },
   ]);
   assert.deepEqual([m.net, m.staff], [{ ours: '130000.00', published: '130000.00', same: true }, { ours: 13, published: 13, same: true }]);
   assert.deepEqual(m.posting.map((f) => [f.fund, f.members, f.amount, f.open, f.otherMonth]), [['Alpha Fund', 7, '6650.50', M, false], ['Beta Fund', 2, '999.99', '202701', true]]);
-  assert.match(m.posting[1].narration, /^Deductions of December 2026, Navy Payroll, Rate A, posted in January 2027$/);
+  assert.match(m.posting[1].narration, /^Payroll deductions of December 2026, Rate A, posted in January 2027$/);
   assert.deepEqual(await lines(id, 'list=left-out'), [
     ['TT/1000', 'PR301', '12000.00', 'Not for the ledger'],  ['TT/1001', 'PL501', '5000.00', 'Waiting for loans'], ['OLD/9', 'PR401', '1000.00', 'The same deduction again'],
     ['TT/1007', 'PR401', '-100.00', 'The member’s lines do not add up to more than zero'], ['TT/1008', 'PR401', '10.005', 'More than two decimals'],
@@ -228,7 +232,7 @@ test('approved by two people at once, and twice by one: posted once, one documen
   const docs = await db.query("SELECT f.code, d.document_date, d.period, d.total_debit, d.narration, d.entered_by, d.kind FROM documents d JOIN funds f ON f.id = d.fund_id ORDER BY d.id");
   assert.deepEqual(docs.map((d) => [d.code, d.document_date, d.period, d.total_debit, d.kind, d.entered_by]), [['ALP', '2026-12-28', M, '6650.50', 'payroll', ben.userId], ['BET', '2027-01-01', '202701', '999.99', 'payroll', ben.userId]]);
   const keys = await db.query('SELECT source_key FROM payroll_postings ORDER BY id');
-  assert.deepEqual(keys.map((k) => k.source_key), ['payroll:ALP:navy:3:202612', 'payroll:BET:navy:3:202612']);
+  assert.deepEqual(keys.map((k) => k.source_key), ['payroll:ALP:3:202612', 'payroll:BET:3:202612']);
   const after = await page(id);
   assert.deepEqual([after.status, after.sums.posted, after.sums.toPost.lines], ['posted', { lines: 11, amount: '7650.49' }, 0]);
   const credits = (await ada.get(`/api/payroll/months/${id}/credits?posting=${after.postings[0].id}`)).body;
@@ -258,10 +262,10 @@ test('left out before, right now: a supplement with a key of its own, sent and a
   assert.equal((await page(id)).can.sendSupplement, false);
   no(await act(ada, id, 'supplement'), 409, 'NOTHING_TO_POST');
   await db.query("UPDATE members SET number_key = 'XX7777', service_number = 'XX/7777' WHERE id = 15");
-  await matchCode('PR409', 'navy', 'contribution', w.funds.b, '202701'); // from January: not for December's line
+  await matchCode('PR409', 'contribution', w.funds.b, '202701'); // from January: not for December's line
   assert.equal(ok(await act(ada, id, 'match')).toPost, 1);
   const m = await page(id);
-  assert.deepEqual([m.can.sendSupplement, m.posting.map((x) => [x.fund, x.amount, x.narration])], [true, [['Alpha Fund', '700.00', 'Deductions of December 2026, Navy Payroll, Rate A, supplement 1']]]);
+  assert.deepEqual([m.can.sendSupplement, m.posting.map((x) => [x.fund, x.amount, x.narration])], [true, [['Alpha Fund', '700.00', 'Payroll deductions of December 2026, Rate A, supplement 1']]]);
   ok(await act(ada, id, 'supplement'));
   no(await act(ada, id, 'match'), 409, 'SUPPLEMENT_WAITING');
   no(await act(ada, id, 'reversal', { reason: 'x' }), 409, 'SUPPLEMENT_WAITING');
@@ -272,7 +276,7 @@ test('left out before, right now: a supplement with a key of its own, sent and a
   const both = await Promise.all([ben, cal].map((x) => x.post(`/api/payroll/months/${id}/supplement/approve`, { version: at.version, opens: at.opens })));
   assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
   assert.deepEqual([await given(15), await bank('a')], ['-700.00', '8350.50']);
-  assert.deepEqual((await db.query("SELECT source_key FROM payroll_postings WHERE supplement_id IS NOT NULL")).map((k) => k.source_key), ['payroll:ALP:navy:3:202612:s2']);
+  assert.deepEqual((await db.query("SELECT source_key FROM payroll_postings WHERE supplement_id IS NOT NULL")).map((k) => k.source_key), ['payroll:ALP:3:202612:s2']);
   assert.deepEqual((await page(id)).supplements.map((s) => [s.number, s.status, s.reason]), [[1, 'rejected', 'Not yet'], [2, 'posted', null]]);
 });
 
@@ -281,7 +285,7 @@ test('IPPIS: the schedule’s total is typed in and its gap shown; until it is t
   await p.months('ippis', '1', M, [line('TT/1012', 'PR401', '1000.00'), line('TT/1012', 'PY01', '5.00')]);
   ok(await ada.post('/api/payroll/look', { period: M }));
   // TT/1013, a lieutenant of class 1, gave nothing: the class has not been taken, so that is not said yet
-  const { id: ip } = await take('1', 'ippis');
+  const { id: ip } = await take('1');
   assert.deepEqual((await ada.get(`/api/payroll/months/${ip}/against?state=missing`)).body.data.map((x) => x.serviceNumber), ['TT/1013']);
   const states = async () => Object.fromEntries((await ada.get(`/api/contributions?month=${M}`)).body.data.map((x) => [x.serviceNumber, x.status]));
   assert.equal((await states())['TT/1013'], 'not-taken');
@@ -307,7 +311,7 @@ test('payroll changed a posted month: marked, line by line, and nothing is rever
   const db3 = `\`${p.database}_3\`.py_payhistory`;
   await p.query(`UPDATE ${db3} SET amtthismth12 = 13000 WHERE his_type = 'PR301'`);
   let r = ok(await ada.post(`/api/payroll/months/${id}/compare`));
-  assert.deepEqual([r.changed, (await page(id)).payrollNow.differences], [0, { ours: 0, others: 1 }]); // not for the ledger: no change
+  assert.deepEqual([r.changed, (await page(id)).payrollNow.differences], [0, { ours: 0, others: 1, posted: 0 }]); // not for the ledger: no change
   await p.query(`UPDATE ${db3} SET amtthismth12 = 1000 WHERE his_empno = 'TT/1002' AND his_type = 'PR401'`);
   await p.query(`DELETE FROM ${db3} WHERE his_empno = 'TT/1003'`);
   await p.months('history', '3', M, [line('TT/1004', 'PY01', '10000.00')]); // paid after all
@@ -322,7 +326,7 @@ test('payroll changed a posted month: marked, line by line, and nothing is rever
   // payroll cannot be asked: the mark stays, and it is said
   await p.query("INSERT INTO sync_runs (run_uuid, package_id, status, started_at) VALUES (UUID(), 1, 'applying', NOW())");
   no(await ada.post(`/api/payroll/months/${id}/compare`), 503, 'PAYROLL_NOT_READ');
-  no(await ada.post('/api/payroll/months', { classCode: '2', source: 'navy', period: M }), 503, 'PAYROLL_NOT_READ');
+  no(await ada.post('/api/payroll/months', { classCode: '2', period: M }), 503, 'PAYROLL_NOT_READ');
   await p.query('UPDATE sync_runs SET finished_at = NOW() WHERE finished_at IS NULL');
   assert.equal((await page(id)).payrollNow.state, 'changed');
 });
@@ -339,7 +343,7 @@ test('payroll moved a person to another class, with every month they ever had: n
   await p.query(`DELETE FROM ${was} WHERE his_empno = 'TT/1010'`);
   const state = async (x) => { ok(await ada.post(`/api/payroll/months/${x}/compare`)); return (await page(x)).payrollNow; };
   assert.deepEqual([(await state(four)).state, (await state(two)).state], ['same', 'same']);
-  assert.deepEqual([(await state(four)).differences, (await state(two)).differences], [{ ours: 0, others: 1 }, { ours: 0, others: 1 }]);
+  assert.deepEqual([(await state(four)).differences, (await state(two)).differences], [{ ours: 0, others: 1, posted: 0 }, { ours: 0, others: 1, posted: 0 }]);
   // moved, and another amount than was posted: that is a change, and is said in both
   await p.query(`UPDATE ${now} SET amtthismth12 = 1000.01 WHERE his_empno = 'TT/1010' AND his_type = 'PR401'`);
   assert.deepEqual([(await state(four)).state, (await state(two)).state], ['changed', 'changed']);
@@ -378,7 +382,7 @@ test('reversed whole, every fund and supplement or none, by a second person; the
   ok(await act(ada, again.id, 'send'));
   ok(await act(ben, again.id, 'approve'));
   assert.deepEqual([await bank('a'), await bank('b')], ['9449.50', '999.99']);
-  assert.deepEqual((await db.query("SELECT source_key, reversal_document_id IS NULL AS stands FROM payroll_postings WHERE source_key = 'payroll:ALP:navy:3:202612' ORDER BY id")).map((x) => x.stands), [0, 1]);
+  assert.deepEqual((await db.query("SELECT source_key, reversal_document_id IS NULL AS stands FROM payroll_postings WHERE source_key = 'payroll:ALP:3:202612' ORDER BY id")).map((x) => x.stands), [0, 1]);
   id = again.id;
 });
 
@@ -398,7 +402,7 @@ test('withdrawn: marked; a month still being checked is not sent any more; put b
   ok(await act(ada, five.id, 'discard'));
   no(await ada.get(`/api/payroll/months/${five.id}`), 404, 'NOT_FOUND');
   // discarded, it is there to be taken; by eight at once, it is taken once
-  const eight = await Promise.all(Array.from({ length: 8 }, () => ada.post('/api/payroll/months', { classCode: '5', source: 'navy', period: M })));
+  const eight = await Promise.all(Array.from({ length: 8 }, () => ada.post('/api/payroll/months', { classCode: '5', period: M })));
   assert.ok(eight.every((r) => r.status === 200 || (r.status === 409 && r.body.error.code === 'TAKING_IN')), JSON.stringify(eight.map((r) => r.body)));
   assert.equal(new Set(eight.filter((r) => r.status === 200).map((r) => r.body.data.id)).size, 1);
   assert.equal((await db.query("SELECT COUNT(*) AS n FROM payroll_months WHERE class_code = '5'"))[0].n, 1);
@@ -462,13 +466,13 @@ test('on paper and in Excel, and the audit trail has every step', async () => {
   const summary = await pdfText((await ada.get(`/api/payroll/months/${id}/summary/print`)).body);
   assert.ok(own.length > 2 && summary.includes('By Pay Code'), summary);
   for (const c of own) assert.ok(summary.includes(c.code) && summary.includes(c.amount.replace(/\B(?=(\d{3})+\.)/g, ',')), `${c.code} ${c.amount}: ${summary}`);
-  const [{ id: ippis }] = await db.query("SELECT id FROM payroll_months WHERE source = 'ippis' AND class_code = '1' ORDER BY id LIMIT 1");
+  const [{ id: ippis }] = await db.query("SELECT id FROM payroll_months WHERE class_code = '1' ORDER BY id LIMIT 1");
   const paper = async () => pdfText((await ada.get(`/api/payroll/months/${ippis}/summary/print`)).body);
-  assert.match(await paper(), /Total on the IPPIS Schedule ₦ ?1,250\.10 Schedule Less Our Total ₦ ?250\.10/);
+  assert.match(await paper(), /Total on the IPPIS Schedule ₦ ?1,250\.10 Schedule Less Our IPPIS Lines ₦ ?250\.10/);
   await db.query('UPDATE payroll_months SET outside_total = NULL WHERE id = ?', [ippis]);
   assert.match(await paper(), /Total on the IPPIS Schedule Not entered/);
   const trail = await db.query("SELECT username, action, record_id FROM audit_trail WHERE table_name = 'payroll_months'");
-  assert.ok(trail.length > 20 && trail.some((t) => t.record_id === 'Navy Payroll, Rate A, December 2026'));
+  assert.ok(trail.length > 20 && trail.some((t) => t.record_id === 'Rate A, December 2026'));
 });
 
 test('the books agree with themselves at the end', async () => {

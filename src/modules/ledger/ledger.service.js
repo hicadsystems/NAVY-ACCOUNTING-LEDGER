@@ -205,7 +205,7 @@ function readSpec(input) {
   const { date, period } = readDate(input.date);
   if (!KIND.test(String(input.kind || ''))) throw new Error('A posting needs its kind, for example "receipt".');
   if (!SOURCE_KEY.test(String(input.sourceKey || '')) || input.sourceKey.length > 120) {
-    throw new Error(`"${input.sourceKey}" is not a source key: write it like payroll:NVP:navy:3:202612.`);
+    throw new Error(`"${input.sourceKey}" is not a source key: write it like payroll:NVP:3:202612.`);
   }
   return {
     fundId: wholeId(input.fundId, 'the fund'),

@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const { whereIs, historyColumn, decimal, total } = require('../../src/modules/payroll-source/payroll.rules');
 const { isDatabase } = require('../../src/modules/payroll-source/payroll.there');
 const { TABLES } = require('../../src/modules/payroll-source/payroll.columns');
-const { sourceKey, wording } = require('../../src/modules/payroll/payroll.choices');
+const { sourceKey, wording, comesFrom, why, HELD, mayNotApprove, mayNotApproveSupplement } = require('../../src/modules/payroll/payroll.choices');
 
 const at = (year, month, previous, stage = '999.00') => ({ year: String(year), month: String(month), previous: String(previous), stage: String(stage) });
 const says = (row, period) => { const w = whereIs(row, period); return w.from || w.problem; };
@@ -58,10 +58,24 @@ test('a class database’s name is checked before it is used', () => {
   for (const bad of ['', null, 'a`b', 'a b', 'a.b', 'a;b', "a'b", 'mysql', 'Information_Schema', 'sys', 'performance_schema', 'x'.repeat(65)]) assert.ok(!isDatabase(bad), String(bad));
 });
 
-test('source keys and words: another month is said, and a supplement has a key of its own', () => {
-  assert.equal(sourceKey({ fundCode: 'NVP', source: 'navy', classCode: '3', period: '202612' }), 'payroll:NVP:navy:3:202612');
-  assert.equal(sourceKey({ fundCode: 'NVP', source: 'ippis', classCode: '3', period: '202612', supplement: 2 }), 'payroll:NVP:ippis:3:202612:s2');
-  const of = { source: 'navy', className: 'RATE A', period: '202612' };
-  assert.equal(wording({ ...of, open: '202612' }).narration, 'Deductions of December 2026, Navy Payroll, RATE A');
-  assert.equal(wording({ ...of, open: '202701', supplement: 1 }).narration, 'Deductions of December 2026, Navy Payroll, RATE A, supplement 1, posted in January 2027');
+test('source keys and words: one key for a class and month, another month is said, and a supplement has a key of its own', () => {
+  assert.equal(sourceKey({ fundCode: 'NVP', classCode: '3', period: '202612' }), 'payroll:NVP:3:202612');
+  assert.equal(sourceKey({ fundCode: 'NVP', classCode: '3', period: '202612', supplement: 2 }), 'payroll:NVP:3:202612:s2');
+  const of = { className: 'RATE A', period: '202612' };
+  assert.equal(wording({ ...of, open: '202612' }).narration, 'Payroll deductions of December 2026, RATE A');
+  assert.equal(wording({ ...of, open: '202701', supplement: 1 }).narration, 'Payroll deductions of December 2026, RATE A, supplement 1, posted in January 2027');
+});
+
+test('Yes comes from IPPIS, No from the Navy, and anything else from neither', () => {
+  assert.deepEqual([true, false, null, undefined].map(comesFrom), ['ippis', 'navy', null, null]);
+  // of a line in the other table, the words say which table counts and whether the person has it there
+  assert.match(why('other-side', 'navy'), /comes from IPPIS, and this person has it there/);
+  assert.match(why('side-missing', 'ippis'), /comes from the Navy, and the Navy has no line for this person/);
+  for (const state of HELD) for (const source of ['navy', 'ippis']) assert.ok(why(state, source), state);
+  assert.equal(HELD[0], 'side-missing', 'what a person must look at is first');
+});
+
+test('whoever took a month in, or sent it, or took in the lines that came later, approves none of it', () => {
+  assert.deepEqual([1, 2, 3].map((id) => mayNotApprove({ taken_by: 1, sent_by: 2 }, id)), [true, true, false]);
+  assert.deepEqual([1, 2, 3, 4].map((id) => mayNotApproveSupplement({ taken_by: 1, added_by: 3 }, { sent_by: 2 }, id)), [false, true, true, false]);
 });

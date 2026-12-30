@@ -123,6 +123,7 @@ const TABLES = Object.freeze({
       publishedAt: ['published_at', 'Published'],
     },
   },
+  // each class has a list of its own, and it says whether a code of that class comes from IPPIS (`byIppis`)
   codes: {
     table: 'py_elementtype',
     label: 'Pay Codes',

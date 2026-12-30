@@ -1,6 +1,9 @@
 'use strict';
 
-/* The Payroll Posting Summary, the lines not posted and the discrepancies of a payroll month, on paper and in Excel. */
+/*
+ * The Payroll Posting Summary, the lines not posted and the discrepancies of a payroll month, on paper and in Excel. One summary for a class's
+ * month, with what came from the navy and what came from IPPIS as its two subtotals. A month of before 30/12/2026 keeps the name it had.
+ */
 const money = require('../../shared/money');
 const { ALL_FUNDS } = require('../../shared/organisation');
 const { renderPdf, today } = require('../../shared/printouts');
@@ -10,9 +13,10 @@ const { SOURCES, total } = require('../payroll-source/payroll.rules');
 const periods = require('../../shared/period');
 const months = require('./payroll.months');
 const repo = require('./payroll.repo');
+const { FROM } = require('./payroll.choices');
 
 // the heading of every Excel file of a month
-const aboutOf = (m, fund = null) => [...(fund ? [['Fund', fund]] : []), ['Source', SOURCES[m.source]], ['Class', m.class_name], ['Month', periods.label(m.period)], ['Package', m.package_id], ['Status', STATUS[m.status]]];
+const aboutOf = (m, fund = null) => [...(fund ? [['Fund', fund]] : []), ...(m.source ? [['Payroll', SOURCES[m.source]]] : []), ['Class', m.class_name], ['Month', periods.label(m.period)], ['Package', m.package_id], ['Status', STATUS[m.status]]];
 
 // one printout at most: about 200 pages. Excel takes them all
 const MOST = 8000;
@@ -20,14 +24,16 @@ const ALL = 1000000;
 
 const STATUS = { checking: 'Being Checked', waiting: 'Waiting for Approval', posted: 'Posted', reversed: 'Reversed' };
 const naira = (v) => { const text = months.plain(v); return /\.\d{2}$/.test(text) ? money.format(money.parse(text)) : `₦${text}`; };
-const fileOf = (what, m, type) => `NAVY-LEDGER_payroll-${what}_${m.source}-${m.class_code}_${m.period}.${type}`;
+const fileOf = (what, m, type) => `NAVY-LEDGER_payroll-${what}_${m.source ? `${m.source}-` : ''}${m.class_code}_${m.period}.${type}`;
 const factsOf = (m) => [
-  { label: 'Source', value: SOURCES[m.source] }, { label: 'Class', value: m.class_name }, { label: 'Month', value: periods.label(m.period) },
+  ...(m.source ? [{ label: 'Payroll', value: SOURCES[m.source] }] : []), { label: 'Class', value: m.class_name }, { label: 'Month', value: periods.label(m.period) },
   { label: 'Published', value: String(m.published_at).slice(0, 10), kind: 'date' }, { label: 'Package', value: m.package_id }, { label: 'Status', value: STATUS[m.status] },
 ];
-/** The total on the IPPIS schedule and how far it is from ours. */
-const scheduleOf = (d) => (d.outside ? [{ label: 'Total on the IPPIS Schedule', value: d.outside.total === null ? 'Not entered' : naira(d.outside.total) }, ...(d.outside.gap === null ? [] : [{ label: 'Schedule Less Our Total', value: naira(d.outside.gap) }])] : []);
-const subtitle = (m) => `${SOURCES[m.source]}  |  ${m.class_name}  |  ${periods.label(m.period)}`;
+/** The total on the IPPIS schedule and how far it is from the IPPIS lines; and that the month went without IPPIS. */
+const scheduleOf = (d) => (d.outside ? [{ label: 'Total on the IPPIS Schedule', value: d.outside.total === null ? 'Not entered' : naira(d.outside.total) }, ...(d.outside.gap === null ? [] : [{ label: 'Schedule Less Our IPPIS Lines', value: naira(d.outside.gap) }])] : d.noIppis ? [{ label: 'IPPIS', value: 'No lines when it was taken in' }] : []);
+const subtitle = (m) => `${m.source ? `${SOURCES[m.source]}  |  ` : ''}${m.class_name}  |  ${periods.label(m.period)}`;
+/** The two parts of a sum of the month, for a heading under it: 'Navy ₦1.00, IPPIS ₦2.00'; nothing when all of it is of one. */
+const partsOf = (navy, ippis) => (navy === '0.00' || ippis === '0.00' ? '' : `, Navy ${naira(navy)} and IPPIS ${naira(ippis)}`);
 
 const FUND_COLUMNS = [
   { label: 'Account Code', key: 'code', kind: 'code', w: '17%' }, { label: 'Account Name', key: 'name', kind: 'name' },
@@ -37,7 +43,7 @@ const FUND_COLUMNS = [
 async function summary(rawId, user) {
   const d = await months.get(rawId, user);
   const m = await repo.month(d.id);
-  const parts = [...d.postings.map((p) => ({ ...p, postingId: p.id, heading: `${p.fund}, ${p.number}${p.supplement ? `, supplement ${p.supplement}` : ''}${p.reversal ? `, reversed by ${p.reversal.number}` : ''}` })), ...d.posting.map((p) => ({ ...p, heading: `${p.fund}, not posted yet` }))];
+  const parts = [...d.postings.map((p) => ({ ...p, postingId: p.id, heading: `${p.fund}, ${p.number}${p.supplement ? `, supplement ${p.supplement}` : ''}${p.reversal ? `, reversed by ${p.reversal.number}` : ''}${partsOf(p.navy, p.ippis)}` })), ...d.posting.map((p) => ({ ...p, heading: `${p.fund}, not posted yet${partsOf(p.navy, p.ippis)}` }))];
   const listed = parts.reduce((n, p) => n + p.members, 0) <= MOST;
   const banks = await repo.accountsOf(parts.map((p) => p.fundId));
   const funds = [];
@@ -53,26 +59,28 @@ async function summary(rawId, user) {
       totals: { name: 'Total', dr: p.amount, cr: p.amount },
     });
   }
-  const named = d.sums.leftOut.lines - d.sums.notOurs.lines;
-  const left = named <= MOST ? (await months.lines(d.id, { list: 'all' }, ALL)).rows.filter((l) => l.state !== 'matched' && l.state !== 'not-ours') : null;
-  const rest = d.sums.notOurs;
+  // those beside the line that counts, and those not for the ledger, are only summed here: nothing is missing in either, and Excel has each
+  const summed = [[d.sums.otherSide, 'Held out: the person has the line that counts too'], [d.sums.notOurs, 'Not for the ledger']].filter(([x]) => x.lines);
+  const named = d.sums.leftOut.lines - summed.reduce((n, [x]) => n + x.lines, 0);
+  const left = named <= MOST ? (await months.lines(d.id, { list: 'all' }, ALL)).rows.filter((l) => !['matched', 'other-side', 'not-ours'].includes(l.state)) : null;
   const leftRows = [
-    ...(left ? left.map((l) => ({ svc: l.number, name: l.name || 'N/A', code: l.code, why: l.why, amount: l.amount })) : [{ svc: '', name: `${named} lines, each in the Excel file`, code: '', why: '', amount: total([d.sums.leftOut.amount, negative(rest.amount)]) }]),
-    ...(rest.lines ? [{ svc: '', name: `${rest.lines} lines`, code: '', why: 'Not for the ledger', amount: rest.amount }] : []),
+    ...(left ? left.map((l) => ({ svc: l.number, name: l.name || 'N/A', code: l.code, from: l.fromLabel, why: l.why, amount: l.amount })) : [{ svc: '', name: `${named} lines, each in the Excel file`, code: '', why: '', amount: total([d.sums.leftOut.amount, ...summed.map(([x]) => negative(x.amount))]) }]),
+    ...summed.map(([x, reason]) => ({ svc: '', name: `${x.lines} ${x.lines === 1 ? 'line' : 'lines'}`, code: '', why: reason, amount: x.amount })),
   ];
-  const codes = (await months.codes(d.id, {})).rows.map((c) => ({ ...c, description: c.description || 'N/A', to: c.goesTo ? (c.fund || 'Not for the ledger') : 'Not matched', lines: String(c.lines) }));
+  const codes = (await months.codes(d.id, {})).rows.map((c) => ({ ...c, description: c.description || 'N/A', from: c.fromLabel, to: !c.goesTo ? 'Not matched' : !c.fund ? 'Not for the ledger' : c.counts ? c.fund : 'Held out', lines: String(c.lines) }));
+  const part = (from) => { const own = codes.filter((c) => c.from === FROM[from]); return own.length ? [...own, { description: `Total from ${from === 'navy' ? 'the Navy' : 'IPPIS'}`, lines: String(d.tables[from].lines), amount: d.tables[from].total, sum: true }] : []; };
   const buffer = await renderPdf('payroll-posting-summary', {
     fund: [...new Set(parts.map((p) => p.fund))].join(', ') || ALL_FUNDS, title: 'PAYROLL POSTING SUMMARY', generatedBy: user.fullName, subtitle: subtitle(m), facts: [...factsOf(m), ...scheduleOf(d)],
     summary: [{ label: 'Lines', value: String(d.lines) }, { label: 'Total in Payroll', value: naira(d.total) }, { label: 'Posted', value: naira(d.sums.posted.amount) }, { label: 'Not Posted', value: naira(total([d.total, negative(d.sums.posted.amount)])) }],
     codes: {
       heading: 'By Pay Code',
-      columns: [{ label: 'Pay Code', key: 'code', kind: 'code', w: '14%' }, { label: 'Description in Payroll', key: 'description' }, { label: 'Goes To', key: 'to', w: '28%' }, { label: 'Lines', key: 'lines', kind: 'num', w: '10%' }, { label: 'Amount', key: 'amount', kind: kindOf([...codes, { amount: d.total }]), nowrap: true, w: '18%' }],
-      rows: codes, totals: { description: 'Total', lines: String(d.lines), amount: d.total },
+      columns: [{ label: 'Pay Code', key: 'code', kind: 'code', w: '14%' }, { label: 'Description in Payroll', key: 'description' }, { label: 'From', key: 'from', w: '9%' }, { label: 'Goes To', key: 'to', w: '24%' }, { label: 'Lines', key: 'lines', kind: 'num', w: '10%' }, { label: 'Amount', key: 'amount', kind: kindOf([...codes, { amount: d.total }]), nowrap: true, w: '18%' }],
+      rows: [...part('navy'), ...part('ippis')], totals: { description: 'Total', lines: String(d.lines), amount: d.total },
     },
     funds,
     left: {
       heading: 'Lines Not Posted', empty: 'Every line is posted.',
-      columns: [{ label: 'Service Number', key: 'svc', kind: 'code', w: '14%' }, { label: 'Name in Payroll', key: 'name' }, { label: 'Pay Code', key: 'code', kind: 'code', w: '10%' }, { label: 'Why', key: 'why', w: '26%' }, { label: 'Amount', key: 'amount', kind: kindOf([...leftRows, d.sums.leftOut]), nowrap: true, w: '15%' }],
+      columns: [{ label: 'Service Number', key: 'svc', kind: 'code', w: '14%' }, { label: 'Name in Payroll', key: 'name' }, { label: 'Pay Code', key: 'code', kind: 'code', w: '10%' }, { label: 'From', key: 'from', w: '9%' }, { label: 'Why', key: 'why', w: '26%' }, { label: 'Amount', key: 'amount', kind: kindOf([...leftRows, d.sums.leftOut]), nowrap: true, w: '15%' }],
       rows: leftRows, ...(leftRows.length ? { totals: { why: 'Total', amount: d.sums.leftOut.amount } } : {}),
     },
     signatures: [['Taken In By', d.takenBy, d.takenAt], ['Sent By', d.sentBy, d.sentAt], ['Approved By', d.approvedBy, d.approvedAt]].map(([role, by, at]) => ({ role, name: by ? by.name : '', date: at || null })),
@@ -82,17 +90,18 @@ async function summary(rawId, user) {
 
 // kind money refuses more than two decimals, which a line of payroll may have
 const kindOf = (rows) => (rows.every((r) => /\.\d{2}$/.test(r.amount)) ? 'money' : 'num');
-const negative = (v) => (v.startsWith('-') ? v.slice(1) : `-${v}`);
+const { negative } = months;
 
 /** Every line of the month and where it stands, for Excel. */
 async function summaryExcel(rawId, user) {
   const { rows, month } = await months.lines(rawId, { list: 'all' }, ALL);
+  const both = [['the Navy', 'navy'], ['IPPIS', 'ippis']].map(([name, from]) => [name, rows.filter((l) => l.from === from)]).filter(([, own]) => own.length);
   const text = (key, header, width) => ({ key, header, width, text: true });
   const buffer = await buildExportWorkbook('Lines', {
     title: 'Payroll Lines', about: aboutOf(month, 'Every fund'), by: user.fullName,
-    columns: [text('number', 'Service Number', 18), text('name', 'Name', 32), text('code', 'Pay Code', 12), text('description', 'Description', 30), { key: 'amount', header: 'Amount (NGN)', width: 18, kind: 'money' }, text('fund', 'Fund', 22), text('stands', 'State', 30)],
+    columns: [text('number', 'Service Number', 18), text('name', 'Name', 32), text('code', 'Pay Code', 12), text('description', 'Description', 30), { key: 'amount', header: 'Amount (NGN)', width: 18, kind: 'money' }, text('fromLabel', 'From', 10), text('fund', 'Fund', 22), text('stands', 'State', 30)],
     rows: rows.map((l) => ({ ...l, stands: l.state === 'matched' ? (l.posted ? 'Posted' : 'To be posted') : l.why })),
-    totals: { number: 'Total', amount: total(rows.map((l) => l.amount)) },
+    totals: [...both.map(([name, own]) => ({ number: `Total from ${name}`, amount: total(own.map((l) => l.amount)) })), { number: 'Total', amount: total(rows.map((l) => l.amount)) }],
   });
   return { buffer, fileName: fileOf('lines', month, 'xlsx') };
 }
@@ -100,7 +109,7 @@ async function summaryExcel(rawId, user) {
 // ---- the lines nobody can post yet ----
 
 const LEFT_COLUMNS = [
-  ['number', 'Service Number', 'code', '15%'], ['name', 'Name in Payroll', 'name', null], ['code', 'Pay Code', 'code', '11%'], ['description', 'Description', null, '22%'], ['why', 'Why', null, '22%'], ['amount', 'Amount', 'money', '13%'],
+  ['number', 'Service Number', 'code', '15%'], ['name', 'Name in Payroll', 'name', null], ['code', 'Pay Code', 'code', '11%'], ['description', 'Description', null, '20%'], ['fromLabel', 'From', null, '7%'], ['why', 'Why', null, '19%'], ['amount', 'Amount', 'money', '13%'],
 ];
 
 async function unmatchedRows(rawId, most) {

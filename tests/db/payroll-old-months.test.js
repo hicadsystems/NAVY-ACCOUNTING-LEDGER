@@ -114,7 +114,7 @@ test.before(async () => {
   await h.create({ until: NEW });
   oldShape = await shape();
   w = await h.world({ members: 12 });
-  await db.query("INSERT INTO payroll_classes (code, name) VALUES ('1', 'Officers'), ('2', 'W/Officers'), ('3', 'Rate A'), ('4', 'Rate B'), ('5', 'Rate C') ON DUPLICATE KEY UPDATE name = VALUES(name)");
+  await db.query("INSERT INTO payroll_classes (code, name) VALUES ('1', 'Officers'), ('2', 'Warrant Officers'), ('3', 'Rate A'), ('4', 'Rate B'), ('5', 'Rate C') ON DUPLICATE KEY UPDATE name = VALUES(name)");
   await db.query("UPDATE funds SET contributions_due = 'none'").catch(() => {});
 
   const a1 = await match('PR401', 0, 'navy', 'a', '202601'); // both say the same, and the navy's is the earlier
@@ -142,6 +142,7 @@ test.before(async () => {
   ids.navy1 = await month('navy', '1', [line(1, 'PR401', '100.00'), line(2, 'PR401', '200.00')], 'posted');
   const s1 = await run("INSERT INTO payroll_supplements (month_id, number, status, sent_by, decided_by, decided_at) VALUES (?, 1, 'posted', ?, ?, NOW())", [ids.navy1, w.people.enter.userId, w.people.approve.userId]);
   await post(ids.navy1, 'navy', '1', [line(3, 'PR401', '30.00')], { id: s1, number: 1 });
+  await db.query('UPDATE payroll_months SET line_count = 3, line_total = 330 WHERE id = ?', [ids.navy1]);
   ids.ippis2 = await month('ippis', '2', [line(4, 'PR402', '400.00')], 'posted');
   await run("INSERT INTO payroll_supplements (month_id, number, status, waiting_month_id, sent_by) VALUES (?, 1, 'waiting', ?, ?)", [ids.ippis2, ids.ippis2, w.people.enter.userId]);
   ids.navy3 = await month('navy', '3', [line(5, 'PR401', '500.00')], 'posted');
@@ -157,7 +158,7 @@ test.before(async () => {
     ('navy', '3', ?, 'ready', '', 1, 500, NOW()), ('ippis', '3', ?, 'not-ready', 'Why', NULL, NULL, NOW()), ('ippis', '6', ?, 'ready', '', 2, 20, NOW())`.replace("('ippis', '6'", "('ippis', '5'"), [M, M, M, M, M, M, M]);
   before = await kept();
 });
-test.after(h.drop);
+test.after(async () => { if (app) await app.stop(); await require('../../src/shared/printouts').close(); await h.drop(); }); // eslint-disable-line global-require
 
 const standing = async () => (await db.query('SELECT class_code, source, status, live FROM payroll_months ORDER BY id')).map((r) => [r.class_code, r.source, r.status, r.live]);
 
@@ -175,7 +176,7 @@ test('up: what was posted or reversed is kept to the letter; what was only a cop
   assert.deepEqual(done.applied.map((f) => f.slice(0, 15)), ['20261230_180000', '20261230_180100']);
   await isForward();
   const said = await db.query("SELECT action, record_id, changes FROM audit_trail WHERE username = 'SYSTEM' AND table_name = 'payroll_months' ORDER BY id");
-  assert.deepEqual(said.map((r) => [r.action, r.record_id]), [['DELETE', 'IPPIS, Rate B, 202612'], ['DELETE', 'Navy Payroll, Rate C, 202612'], ['UPDATE', 'IPPIS, W/Officers, 202612']]);
+  assert.deepEqual(said.map((r) => [r.action, r.record_id]), [['DELETE', 'IPPIS, Rate B, 202612'], ['DELETE', 'Navy Payroll, Rate C, 202612'], ['UPDATE', 'IPPIS, Warrant Officers, 202612']]);
   const [s] = await db.query("SELECT status, reason, decided_by FROM payroll_supplements WHERE month_id = ?", [ids.ippis2]);
   assert.deepEqual([s.status, s.decided_by], ['rejected', null]);
   assert.match(s.reason, /Reverse this one and take the month in again/);
@@ -211,4 +212,108 @@ test('down and up again: the old tables as they were, with the same rows, and fo
   await db.query("DELETE FROM payroll_seen WHERE class_code = '5' OR class_code = '3'"); // class 3's IPPIS was not ready, and going back made both of its rows so
   assert.equal(await kept(), before);
   assert.deepEqual(await standing(), [['1', 'navy', 'posted', 1], ['2', 'ippis', 'posted', 1], ['3', 'navy', 'posted', 1], ['3', 'ippis', 'posted', 2], ['4', 'navy', 'reversed', null]]);
+});
+
+// ---- the app, on what the old way left ----
+
+let app;
+let ada;
+let ben;
+const ok = (r) => { assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body.data; };
+const no = (r, status, code) => { assert.deepEqual([r.status, r.body.error && r.body.error.code], [status, code], JSON.stringify(r.body)); return r.body.error.message; };
+const page = async (id, who = ada) => ok(await who.get(`/api/payroll/months/${id}`));
+const act = async (who, id, what, body = {}) => { const m = await page(id, who); return who.post(`/api/payroll/months/${id}/${what}`, { version: m.version, opens: m.opens, ...body }); };
+const bank = () => ledger.balance({ fundId: w.funds.a, accountId: w.acc.bankA });
+const reversed = async (id) => { ok(await act(ada, id, 'reversal', { reason: 'Taken in again as one month' })); ok(await act(ben, id, 'reversal/approve')); };
+const history = (number, code, amount) => [{ number, code, amount }, { number, code: 'PY01', amount: '9000.00' }];
+
+test('while a month of before stands, its class’s month is not taken in, and nothing is added to it; it is read and printed as it was', async () => {
+  await p.make({ people: 20, awkward: false, classes: true });
+  app = await start(h);
+  ada = await app.person({ username: 'ada', fund: w.funds.a, may: EVERY });
+  ben = await app.person({ username: 'ben', fund: w.funds.a, may: EVERY });
+  for (const c of ['1', '2', '3', '4']) {
+    await p.months('bt05', c, { year: 2026, month: 12, previous: 12 });
+    await p.months('publish', { classCode: c, period: M });
+    await p.months('says', c, { PR401: 'No', PR402: 'Yes' });
+  }
+  await p.months('history', '1', M, [...history('TT/1000', 'PR401', '100.00'), ...history('TT/1001', 'PR401', '200.00'), ...history('TT/1002', 'PR401', '30.00')]);
+  await p.months('ippis', '2', M, [{ number: 'TT/1003', code: 'PR402', amount: '400.00' }]);
+  await p.months('history', '3', M, history('TT/1004', 'PR401', '500.00'));
+  await p.months('ippis', '3', M, [{ number: 'TT/1004', code: 'PR401', amount: '500.00' }, { number: 'TT/1005', code: 'PR402', amount: '60.00' }]);
+  await p.months('history', '4', M, history('TT/1006', 'PR401', '70.00'));
+  assert.equal(await bank(), '1790.00'); // 330 + 400 + 500 + 560, and 70 come and gone
+  const words = [];
+  for (const c of ['1', '2', '3']) words.push(no(await ada.post('/api/payroll/months', { classCode: c, period: M }), 409, 'POSTED_BEFORE'));
+  assert.match(words[0], /^Navy Payroll, Officers, December 2026 is posted already, .* Reverse it first/);
+  assert.match(words[1], /^IPPIS, Warrant Officers, December 2026/);
+  for (const [id, label] of [[ids.navy1, 'Navy Payroll, Officers, December 2026'], [ids.ippis3, 'IPPIS, Rate A, December 2026'], [ids.navy4, 'Navy Payroll, Rate B, December 2026']]) {
+    const m = await page(id);
+    assert.deepEqual([m.label, m.can.match, m.can.sendSupplement, m.can.newLines], [label, false, false, false]);
+    assert.equal(ok(await ada.get(`/api/payroll/months/${id}/lines?list=matched`)).length, m.lines);
+    const pdf = await ada.get(`/api/payroll/months/${id}/summary/print`);
+    assert.deepEqual([pdf.status, pdf.body.subarray(0, 5).toString()], [200, '%PDF-']);
+  }
+  no(await act(ada, ids.navy1, 'match'), 409, 'POSTED_BEFORE');
+  no(await act(ada, ids.navy1, 'supplement'), 409, 'POSTED_BEFORE');
+  const boxes = ok(await ada.get(`/api/payroll/months?month=${M}`)).rows;
+  assert.deepEqual(boxes.filter((b) => ['1', '3', '4'].includes(b.classCode)).map((b) => [b.classCode, b.state, b.total, b.navy, b.ippis, b.old && b.old.map((x) => [x.name, x.total])]), [
+    ['1', 'posted', '330.00', '330.00', '0.00', [['Navy Payroll', '330.00']]],
+    ['3', 'posted', '1060.00', '500.00', '560.00', [['Navy Payroll', '500.00'], ['IPPIS', '560.00']]],
+    ['4', 'not-looked', null, null, null, null],
+  ]);
+  // compared with its own table alone, as it was taken in
+  await db.query("UPDATE payroll_months SET mark = 'x' WHERE id = ?", [ids.navy1]);
+  ok(await ada.post(`/api/payroll/months/${ids.navy1}/compare`));
+  assert.deepEqual([(await page(ids.navy1)).payrollNow.state, (await page(ids.navy1)).payrollNow.differences.ours], ['same', 0]);
+});
+
+test('whatever became of the tables, nothing is posted while a posting of the class and month stands', async () => {
+  // as if the old month were not there at all: its row says reversed, and its document does not
+  await db.query("UPDATE payroll_months SET status = 'reversed', live = NULL WHERE id = ?", [ids.navy1]);
+  ok(await ada.post('/api/payroll/look', { period: M }));
+  const { id } = ok(await ada.post('/api/payroll/months', { classCode: '1', period: M, withoutIppis: true }));
+  assert.equal((await page(id)).sums.toPost.lines, 3);
+  ok(await act(ada, id, 'send'));
+  no(await act(ben, id, 'approve'), 409, 'POSTED_BEFORE');
+  assert.equal(await bank(), '1790.00');
+  // and the rows of what stands posted refuse it by themselves
+  const repo = require('../../src/modules/payroll/payroll.repo'); // eslint-disable-line global-require
+  await assert.rejects(db.transaction((tx) => repo.addPosting({ monthId: id, fundId: w.funds.a, sourceKey: 'x:y', documentId: 1, members: 3, amount: '330.00', by: ben.userId }, { period: M }, tx.connection)), { code: 'ER_DUP_ENTRY' });
+  ok(await act(ben, id, 'reject', { reason: 'It is posted' }));
+  ok(await act(ada, id, 'discard'));
+  await db.query("UPDATE payroll_months SET status = 'posted', live = 1 WHERE id = ?", [ids.navy1]);
+});
+
+test('reversed, one after the other, and taken in as one month: each deduction is in the books once', async () => {
+  // class 3, both: the Navy's is reversed, and IPPIS's still stands against the class's month and against its own deduction
+  await reversed(ids.navy3);
+  assert.equal(await bank(), '1290.00');
+  assert.match(no(await ada.post('/api/payroll/months', { classCode: '3', period: M }), 409, 'POSTED_BEFORE'), /^IPPIS, Rate A/);
+  assert.deepEqual((await db.query('SELECT member_id, source, place FROM payroll_posted WHERE member_id = 5')).map((r) => Object.values(r)), [[5, 'ippis', 0]]);
+  await db.query('UPDATE payroll_months SET reversal_by = NULL, reversal_at = NULL, reversal_reason = NULL WHERE id = ?', [ids.ippis3]); // asked for before, by somebody else
+  await reversed(ids.ippis3);
+  assert.equal(await bank(), '730.00');
+  const { id } = ok(await ada.post('/api/payroll/months', { classCode: '3', period: M }));
+  // PR401 is No: 500.00 once, from the Navy. PR402 is Yes: 60.00 from IPPIS
+  assert.deepEqual((await page(id)).posting.map((f) => [f.fund, f.amount]), [['Alpha Fund', '560.00']]);
+  ok(await act(ada, id, 'send'));
+  ok(await act(ben, id, 'approve'));
+  assert.equal(await bank(), '1290.00');
+  assert.deepEqual((await db.query("SELECT source_key FROM payroll_postings WHERE source_key LIKE 'payroll:ALP:%3:202612' ORDER BY id")).map((k) => k.source_key), ['payroll:ALP:navy:3:202612', 'payroll:ALP:ippis:3:202612', 'payroll:ALP:3:202612']);
+  // class 4's was reversed long ago: its month is taken in like any other
+  const four = ok(await ada.post('/api/payroll/months', { classCode: '4', period: M, withoutIppis: true })).id;
+  ok(await act(ada, four, 'send'));
+  ok(await act(ben, four, 'approve'));
+  assert.deepEqual([await bank(), (await ledger.check({})).problems], ['1360.00', []]);
+});
+
+test('down with a month that is one already posted, and up again: it comes back as it was', async () => {
+  const all = async () => JSON.stringify([await db.query('SELECT * FROM payroll_months ORDER BY id'), await db.query('SELECT * FROM payroll_lines ORDER BY id'), await db.query('SELECT month_id, code_id, source, by_ippis, line_count, amount FROM payroll_month_codes ORDER BY 1, 2, 3'), await db.query('SELECT source, period, member_id, code_id, place, posting_id, amount FROM payroll_posted ORDER BY id'), await db.query('SELECT * FROM payroll_postings ORDER BY id')]);
+  const was = await all();
+  await migrator.migrateDown(1);
+  assert.deepEqual((await db.query("SELECT class_code, source, live FROM payroll_months WHERE status = 'posted' ORDER BY id")).map((r) => Object.values(r)), [['1', 'navy', 1], ['2', 'ippis', 1], ['3', 'navy', 1], ['4', 'navy', 1]]);
+  assert.deepEqual((await db.query('SELECT source FROM payroll_posted WHERE member_id IN (5, 6) ORDER BY member_id')).map((r) => r.source), ['navy', 'ippis'], 'what came from IPPIS stays posted as that, against the old way');
+  await h.upgrade();
+  assert.equal(await all(), was);
 });

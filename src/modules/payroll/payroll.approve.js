@@ -9,7 +9,11 @@
  * person approves what the page showed them: the month's version, and the open month of each fund, come back with the
  * approval, and the lines are matched once more to see that none has moved since.
  *
- * Lines that were left out and are right now go as a supplement: sent, and approved by another person, in the same way.
+ * Lines that were left out and are right now, or came after the month was posted (payroll.changes.js, takeNewLines), go as a supplement: sent,
+ * and approved by another person, in the same way.
+ *
+ * A month of before 30/12/2026, when Navy Payroll and IPPIS each had its own, is only reversed: nothing is matched again or added to it. And
+ * nothing is posted for a class and month while such a one stands, whatever became of the tables (standsElsewhere).
  *
  * Order of the locks: the month, then the funds by their id, then the ledger's own.
  */
@@ -25,7 +29,7 @@ const loans = require('./payroll.loans');
 const repo = require('./payroll.repo');
 const matching = require('./payroll.match.repo');
 const { NOT_THERE, labelOf, plan, plain, sums } = require('./payroll.months');
-const { OWN_TEXT, mayNotApprove, sourceKey } = require('./payroll.choices');
+const { OWN_TEXT, ADDED_TEXT, mayNotApprove, mayNotApproveSupplement, sourceKey } = require('./payroll.choices');
 
 const NOW = { checking: 'is still being checked', waiting: 'is waiting for approval', posted: 'is approved and posted', reversed: 'is reversed' };
 const MATCH_AGAIN = 'The members, the pay codes or another class’s month changed since these lines were matched. Match them again and check them first.';
@@ -48,18 +52,23 @@ function refuseStale(m) {
   throw conflict(m.payroll_state === 'withdrawn' ? 'Payroll has withdrawn this month since it was taken in.' : 'Payroll has changed this month since it was taken in. Discard it and take it in again.', 'PAYROLL_CHANGED');
 }
 
+/** Nothing is added to a month of before the two were one. */
+function refuseOld(m) {
+  if (m.source) throw conflict('This month was posted when Navy Payroll and IPPIS each had its own month. Nothing can be added to it: reverse it, then take the class’s month in.', 'POSTED_BEFORE');
+}
+
 const waitingSupplement = async (m, conn) => (await repo.supplements(m.id, conn)).find((s) => s.status === 'waiting') || null;
 
 /** Matches the lines again; answers whether any of them stands differently now. */
 async function rematch(m, conn) {
   const before = await matching.markOf(m.id, conn);
-  await matching.match({ id: m.id, source: m.source, period: m.period }, conn);
+  await matching.match({ id: m.id, period: m.period }, conn);
   return before !== await matching.markOf(m.id, conn);
 }
 
 // ---- while it is checked ----
 
-/** The total on the IPPIS schedule, typed in; the gap to payroll's own is shown and stops nothing. */
+/** The total on the IPPIS schedule, typed in, for a month with IPPIS lines; the gap to their own sum is shown and stops nothing. */
 async function outside(rawId, body, actor) {
   const none = String((body && body.total) ?? '').trim() === ''; // it is optional, and one entered by mistake can be taken out
   let kobo = null;
@@ -67,7 +76,7 @@ async function outside(rawId, body, actor) {
   if (!none && (kobo === null || kobo < 0n || kobo > 99999999999999999n)) throw validationError('Give the total on the IPPIS schedule, with at most two decimals.', { total: 'Give an amount.' });
   return ledger.transaction(async (tx) => {
     const m = await hold(tx, rawId, body, ['checking']);
-    if (m.source !== 'ippis') throw conflict('Only an IPPIS month has a total of its own to compare with.', 'NOT_IPPIS');
+    if (!m.ippis_lines) throw conflict('This month has no IPPIS lines to compare the total with.', 'NO_IPPIS_LINES');
     const to = none ? null : money.toDecimal(kobo);
     await repo.update(m.id, { outside_total: to, outside_by: actor.userId }, tx.connection);
     await change(tx, actor, m, [{ field: 'IPPIS total', from: m.outside_total, to }]);
@@ -78,6 +87,7 @@ async function outside(rawId, body, actor) {
 async function matchAgain(rawId, body, actor) {
   return ledger.transaction(async (tx) => {
     const m = await hold(tx, rawId, body, ['checking', 'posted']);
+    refuseOld(m);
     if (m.reversal_by) throw conflict('This month’s reversal waits for approval.', 'REVERSAL_WAITING');
     if (m.status === 'posted' && await waitingSupplement(m, tx.connection)) throw conflict('A supplement of this month waits for approval.', 'SUPPLEMENT_WAITING');
     const before = sums(await matching.standing(m.id, tx.connection));
@@ -136,10 +146,11 @@ function sameMonths(funds, body) {
 async function post(tx, actor, m, funds, people, supplement = null) {
   const conn = tx.connection;
   const done = [];
+  if (await repo.standsElsewhere(m, conn)) throw conflict('This class and month is posted already. Reverse that first.', 'POSTED_BEFORE');
   for (const f of funds) {
     if (f.problem) throw conflict(f.problem, 'FUND_NOT_READY');
     await ledger.holdOpenPeriod(tx, f.fundId, f.open);
-    const key = sourceKey({ fundCode: f.code, source: m.source, classCode: m.class_code, period: m.period, supplement: supplement ? supplement.number : 0 });
+    const key = sourceKey({ fundCode: f.code, classCode: m.class_code, period: m.period, supplement: supplement ? supplement.number : 0 });
     const of = { fundId: f.fundId, period: m.period, classCode: m.class_code, sourceKey: key };
     const rows = await repo.credits(m.id, f.fundId, {}, conn);
     const parts = [];
@@ -196,6 +207,7 @@ async function approve(rawId, body, actor) {
 async function sendSupplement(rawId, body, actor) {
   return ledger.transaction(async (tx) => {
     const m = await hold(tx, rawId, body, ['posted']);
+    refuseOld(m);
     refuseStale(m);
     if (m.reversal_by) throw conflict('This month’s reversal waits for approval.', 'REVERSAL_WAITING');
     if (await waitingSupplement(m, tx.connection)) throw conflict('A supplement of this month waits for approval.', 'SUPPLEMENT_WAITING');
@@ -221,12 +233,13 @@ async function holdSupplement(tx, rawId, body) {
 async function approveSupplement(rawId, body, actor) {
   return neverTwice(() => ledger.transaction(async (tx) => {
     const { m, s } = await holdSupplement(tx, rawId, body);
-    if (s.sent_by === actor.userId) throw new AppError(403, 'SAME_PERSON', 'You sent this supplement, so another person must approve it.');
+    if (mayNotApproveSupplement(m, s, actor.userId)) throw new AppError(403, 'SAME_PERSON', ADDED_TEXT);
+    refuseOld(m);
     refuseStale(m);
     if (await rematch(m, tx.connection)) throw conflict(`${MATCH_AGAIN} Reject this supplement so that it can be.`, 'MATCH_AGAIN');
     const funds = await plan(m, s.number, tx.connection);
     sameMonths(funds, body);
-    const done = await post(tx, actor, m, funds, { enteredBy: s.sent_by, enteredAt: s.sent_at }, s);
+    const done = await post(tx, actor, m, funds, { enteredBy: s.sent_by, enteredAt: s.sent_at, ...(m.added_by ? { changedBy: m.added_by } : {}) }, s);
     await repo.decideSupplement(s.id, { status: 'posted', by: actor.userId }, tx.connection);
     await repo.update(m.id, {}, tx.connection);
     await change(tx, actor, m, [{ field: `supplement ${s.number}`, from: 'waiting', to: 'posted' }, ...postedChanges(done)]);
@@ -279,6 +292,7 @@ async function approveReversal(rawId, body, actor) {
       done.push({ fund: p.fund_name, number: made.number, amount: p.amount });
     }
     await repo.update(m.id, { status: 'reversed', live: null, reversed_by: actor.userId, reversed_at: repo.NOW }, tx.connection);
+    await repo.takePlace(m, tx.connection);
     await change(tx, actor, m, [statusFrom('posted', 'reversed'), ...done.map((d) => ({ field: 'reversed', from: null, to: `${d.fund}: ${d.amount} by ${d.number}` }))]);
     return { id: m.id, posted: done };
   });

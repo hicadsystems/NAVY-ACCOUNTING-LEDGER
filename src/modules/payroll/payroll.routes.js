@@ -3,12 +3,13 @@
 /*
  * /api/payroll. A payroll month belongs to no fund: one class's month may post to several.
  *
- *   GET  /months                 ?month=       every class by source, with where each stands         (payroll.months view)
+ *   GET  /months                 ?month=       every class, with where its month stands              (payroll.months view)
  *   POST /look                   { period }    asks payroll what it has for the month                 (add)
- *   POST /months                 { classCode, source, period }   takes it in; asking twice gives the same one          (add)
+ *   POST /months                 { classCode, period, withoutIppis }   takes it in; asking twice gives the same one. 409 NO_IPPIS when codes of
+ *                                the ledger come from IPPIS and it has no line yet, unless withoutIppis: true          (add)
  *   POST /compare                every month that stands, against payroll now     POST /months/:id/compare   one of them  (add)
  *   GET  /months/:id             the month: totals, what it posts or posted, and what may be done with it               (view)
- *   GET  /months/:id/lines       ?list=matched|unmatched|left-out&state=&fund=&q=&page=                                 (view)
+ *   GET  /months/:id/lines       ?list=matched|unmatched|left-out&from=navy|ippis&state=&fund=&q=&page=                (view)
  *   GET  /months/:id/codes       ?unmatched=1   the lines and the sum of each pay code                                  (view)
  *   GET  /months/:id/against     ?fund=&state=short|over|missing&q=&page=   contributions' reckoning of the class       (view)
  *   GET  /months/:id/credits     ?fund= (to be posted) or ?posting= (posted) &page=   what each member is credited      (view)
@@ -17,6 +18,7 @@
  *   GET  /documents/:id        the payroll month a posted document came from                                            (view)
  *   POST /months/:id/outside     { total, version }     the total on the IPPIS schedule                                 (add)
  *   POST /months/:id/match       { version }            matches the lines again                                         (add)
+ *   POST /months/:id/new-lines   { version }            what came after it was posted, for a supplement                  (add)
  *   POST /months/:id/discard     { version }                                                                            (add)
  *   POST /months/:id/send        { version }     POST /months/:id/supplement  { version }                               (edit)
  *   POST /months/:id/approve     { version, opens }   Confirm It Is You         /reject { version, reason }             (approve)
@@ -25,7 +27,7 @@
  *   POST /months/:id/reversal/approve                 Confirm It Is You         /reversal/reject                        (approve)
  *
  *   GET  /codes                  ?state=&q=&page=                                                                       (payroll.codes view)
- *   POST /codes                  { codeId, source, goesTo, fundId, from }                                               (edit)
+ *   POST /codes                  { codeId, goesTo, fundId, from }                                                       (edit)
  *   POST /codes/:id/approve      Confirm It Is You      POST /codes/:id/reject { reason }                               (approve)
  */
 const express = require('express');
@@ -74,6 +76,7 @@ router.get('/months/:id/discrepancies/excel', may('view'), asyncHandler(async (r
 
 router.post('/months/:id/outside', may('add'), answer((req) => work.outside(req.params.id, req.body, req.actor)));
 router.post('/months/:id/match', may('add'), answer((req) => work.matchAgain(req.params.id, req.body, req.actor)));
+router.post('/months/:id/new-lines', may('add'), answer((req) => changes.takeNewLines(req.params.id, req.body, req.actor)));
 router.post('/months/:id/discard', may('add'), answer((req) => work.discard(req.params.id, req.body, req.actor)));
 router.post('/months/:id/send', may('edit'), answer((req) => work.send(req.params.id, req.body, req.actor)));
 router.post('/months/:id/approve', may('approve'), requireConfirmed(), answer((req) => work.approve(req.params.id, req.body, req.actor)));

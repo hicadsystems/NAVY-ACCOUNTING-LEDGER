@@ -1,7 +1,8 @@
 'use strict';
 
 /*
- * Pay codes: what each of payroll's is to the ledger, for the navy's payroll and for IPPIS each, from a month on.
+ * Pay codes: what each of payroll's is to the ledger, from a month on. Whether its amounts come from IPPIS or from the navy is payroll's own Yes
+ * or No, class by class: it is shown here, and nobody changes it here (payroll.choices.js).
  *
  *   entered by one person -> waiting -> approved or rejected by another
  *
@@ -14,7 +15,6 @@ const periods = require('../../shared/period');
 const { person } = require('../../shared/person');
 const { AppError, conflict, notFound, validationError } = require('../../shared/errors');
 const { toId, searchText, paging, readReason } = require('../../shared/request');
-const { SOURCES } = require('../payroll-source/payroll.rules');
 const repo = require('./payroll.codes.repo');
 const { proposal } = require('./payroll.choices');
 const { plain } = require('./payroll.months');
@@ -24,7 +24,7 @@ const OWN = 'You entered this, so another person must approve it.';
 const STATES = ['unmatched', 'waiting', 'contribution', 'loan', 'none'];
 
 const matchShape = (m, user) => ({
-  id: m.id, source: m.source, from: m.from_period, fromLabel: periods.label(m.from_period), goesTo: m.goes_to, fundId: m.fund_id, fund: m.fund_name, status: m.status,
+  id: m.id, from: m.from_period, fromLabel: periods.label(m.from_period), goesTo: m.goes_to, fundId: m.fund_id, fund: m.fund_name, status: m.status,
   enteredBy: person(m, 'entered_user'), enteredAt: m.entered_at, decidedBy: person(m, 'decided_user'), decidedAt: m.decided_at, reason: m.reason, own: m.entered_by === user.id,
 });
 
@@ -35,18 +35,26 @@ async function list(query, user) {
   const p = paging(total, query.page);
   const codes = await repo.list(f, { limit: p.pageSize, offset: p.offset });
   const matches = await repo.matchesOf(codes.map((c) => c.id));
+  const flags = await repo.flagsOf(codes.map((c) => c.id));
   return {
     ...p,
     rows: codes.map((c) => {
       const own = matches.filter((m) => m.code_id === c.id).map((m) => matchShape(m, user));
-      const of = (source) => {
-        const approved = own.filter((m) => m.source === source && m.status === 'approved');
-        return { now: approved[0] || null, waiting: own.find((m) => m.source === source && m.status === 'waiting') || null };
+      const says = flags.filter((f) => f.code_id === c.id).map((f) => ({ className: f.class_name, says: f.by_ippis === null ? null : f.by_ippis === 1 }));
+      return {
+        id: c.id, code: c.code, description: c.description, ...ippisOf(c, says), proposed: proposal(c.code), now: own.find((m) => m.status === 'approved') || null, waiting: own.find((m) => m.status === 'waiting') || null,
+        unmatched: { lines: Number.parseInt(c.unmatched_lines, 10), amount: plain(c.unmatched_amount), from: c.first_period }, history: own,
       };
-      return { id: c.id, code: c.code, description: c.description, byIppis: c.by_ippis === null ? null : !!c.by_ippis, proposed: proposal(c.code), navy: of('navy'), ippis: of('ippis'), unmatched: { lines: Number.parseInt(c.unmatched_lines, 10), amount: plain(c.unmatched_amount), from: c.first_period }, history: own };
     }),
-    meta: { counts: Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, Number.parseInt(v, 10)])), funds: funds.map((x) => ({ id: x.id, name: x.name, contributions: !!x.contributions, loans: !!x.loans })), goes: GOES, sources: SOURCES },
+    meta: { counts: Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, Number.parseInt(v, 10)])), funds: funds.map((x) => ({ id: x.id, name: x.name, contributions: !!x.contributions, loans: !!x.loans })), goes: GOES },
   };
+}
+
+/** Payroll's Yes or No: { byIppis: true, false or null, byClass: [{ className, says }] when the classes do not say the same, else null }. */
+function ippisOf(c, says) {
+  if (!says.length) return { byIppis: c.by_ippis === null ? null : c.by_ippis === 1, byClass: null }; // no class's list has been read yet: payroll's central one
+  const same = says.every((s) => s.says === says[0].says);
+  return { byIppis: same ? says[0].says : null, byClass: same ? null : says };
 }
 
 async function read(body) {
@@ -54,7 +62,6 @@ async function read(body) {
   const b = body || {};
   const code = toId(b.codeId) ? await repo.code(toId(b.codeId)) : null;
   if (!code) throw notFound('That pay code is not there.');
-  if (!SOURCES[b.source]) errors.source = 'Choose Navy Payroll or IPPIS.';
   if (!GOES[b.goesTo]) errors.goesTo = 'Choose what it is.';
   let from = null;
   try { from = periods.parse(String(b.from ?? '')).code; } catch (_) { errors.from = 'Choose the month.'; }
@@ -68,7 +75,7 @@ async function read(body) {
   }
   const [first] = Object.values(errors);
   if (first) throw validationError(first, errors);
-  return { code, source: b.source, goesTo: b.goesTo, from, fundId };
+  return { code, goesTo: b.goesTo, from, fundId };
 }
 
 const textOf = (m) => `${GOES[m.goes_to || m.goesTo]}${m.fund_name ? `, ${m.fund_name}` : ''}, from ${periods.label(m.from_period || m.from)}`;
@@ -79,7 +86,7 @@ async function enter(body, actor) {
     return await db.transaction(async (tx) => {
       const id = await repo.insert({ ...m, codeId: m.code.id, by: actor.userId }, tx.connection);
       const saved = await repo.lock(id, tx.connection);
-      await audit.record(tx, actor, { action: 'INSERT', table: 'payroll_code_matches', recordId: `${m.code.code} ${SOURCES[m.source]}`, changes: [{ field: 'is', from: null, to: textOf(saved) }, { field: 'status', from: null, to: 'waiting' }] });
+      await audit.record(tx, actor, { action: 'INSERT', table: 'payroll_code_matches', recordId: m.code.code, changes: [{ field: 'is', from: null, to: textOf(saved) }, { field: 'status', from: null, to: 'waiting' }] });
       return { id };
     }, { attempts: 5 });
   } catch (err) {
@@ -96,7 +103,7 @@ async function hold(tx, rawId) {
   return m;
 }
 
-const decided = (tx, actor, m, changes) => audit.record(tx, actor, { action: 'UPDATE', table: 'payroll_code_matches', recordId: `${m.code} ${SOURCES[m.source]}`, changes });
+const decided = (tx, actor, m, changes) => audit.record(tx, actor, { action: 'UPDATE', table: 'payroll_code_matches', recordId: m.code, changes });
 
 async function approve(rawId, actor) {
   return db.transaction(async (tx) => {

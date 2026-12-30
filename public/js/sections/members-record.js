@@ -105,7 +105,7 @@ export async function mountMember(outlet, { params, intent = null }) {
           ['Date Joined', said('joinedOn', formatDisplayDate(m.joinedOn))], ['Date Left', said('dateLeft', formatDisplayDate(m.dateLeft))],
         ]) }),
         card({ title: 'Other Details', body: facts([
-          ['Former Service Numbers', m.formerNumbers.map((x) => `${x.serviceNumber} (until ${formatDisplayDate(x.until)})`).join(', ')], ['Class', m.class], ['Paid Through', said('paidThrough', '')],
+          ['Former Service Numbers', m.formerNumbers.map((x) => `${x.serviceNumber} (until ${formatDisplayDate(x.until)})`).join(', ')], ['Class', m.class],
           ['Grade Level', said('gradeLevel', m.gradeLevel)], ['Date Promoted', said('promotedOn', formatDisplayDate(m.promotedOn))], ['State of Origin', said('stateOfOrigin', m.stateOfOrigin)],
           ['Location', said('location', m.location)], ['Command', said('command', m.command)], ['Branch', said('branch', m.branch)], ['Status in Payroll', said('payrollStatus', m.payrollStatus)], ['Exit Type', said('exitType', m.exitType)],
           ['Photo', said('photo', '')],

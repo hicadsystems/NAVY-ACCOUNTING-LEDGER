@@ -54,7 +54,7 @@ async function find(rawId) {
 }
 
 // what payroll is not asked for, because nothing of it is known to be in its database (docs/reports/WP5.md)
-const NEVER_SENT = ['photo', 'paidThrough'];
+const NEVER_SENT = ['photo'];
 
 /** The keys of the record that say "Not sent by payroll": never brought, by the last refresh that finished or before. */
 async function notSent(m) {

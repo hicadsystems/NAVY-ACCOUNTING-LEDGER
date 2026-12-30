@@ -63,7 +63,7 @@ function statementData(book, m, fund, from, to) {
   const s = statement(book, fund, m, from, to);
   return ['member-statement', {
     title: s.type === 'loan' ? 'STATEMENT OF LOAN ACCOUNT' : 'STATEMENT OF CONTRIBUTIONS', ref: m.svc, subtitle: `${book.fund(fund).name}  |  ${rangeText(from, to)}`,
-    facts: [fact('Name', `${m.surname} ${m.first}${m.other ? ` ${m.other}` : ''}`), fact('Service Number', m.svc), fact('Rank', rankName(m.rank)), fact('Class', className(m.cls)), fact('Account', book.acctCode(s.acct)), fact('Paid Through', SOURCES[m.source])],
+    facts: [fact('Name', `${m.surname} ${m.first}${m.other ? ` ${m.other}` : ''}`), fact('Service Number', m.svc), fact('Rank', rankName(m.rank)), fact('Class', className(m.cls)), fact('Account', book.acctCode(s.acct))],
     summary: [{ label: 'Brought Forward', value: side(s.opening) }, { label: 'Debit', value: money.format(s.debit) }, { label: 'Credit', value: money.format(s.credit) }, { label: s.type === 'loan' ? 'Balance Owed' : 'Balance Held', value: side(s.closing) }],
     table: historyTable(s),
     note: 'Cr is money held for the member; Dr is money the member owes.',

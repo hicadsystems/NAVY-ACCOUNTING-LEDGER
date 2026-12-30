@@ -275,9 +275,9 @@ test('the template takes back what is written in it, and names the schools and c
   wb.eachSheet((s) => s.eachRow((r) => text.push(r.values.join(' '))));
   assert.match(text.join('\n'), /Test Secondary/);
   const sheet = wb.worksheets[0];
-  const headers = sheet.getRow(1).values.slice(1);
+  const headers = sheet.getRow(4).values.slice(1);
   assert.deepEqual(headers.map((x) => x.replace(' *', '')).filter((x) => x !== 'DateOfBirth'), HEAD);
-  sheet.getRow(2).values = headers.map((x) => ({ ...Object.fromEntries(HEAD.map((k, i) => [k, line({ Reg_Number: 'W/1', Age: '' })[i]])), DateOfBirth: '09/03/2014' })[x.replace(' *', '')]);
+  sheet.getRow(5).values = headers.map((x) => ({ ...Object.fromEntries(HEAD.map((k, i) => [k, line({ Reg_Number: 'W/1', Age: '' })[i]])), DateOfBirth: '09/03/2014' })[x.replace(' *', '')]);
   const filled = Buffer.from(await wb.xlsx.writeBuffer());
   assert.equal(ok(await ada.file(`${S}/upload/check`, filled)).ok, true);
 });

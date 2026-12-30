@@ -7,7 +7,6 @@ const { renderPdf } = require('../../shared/printouts');
 const { notFound } = require('../../shared/errors');
 const service = require('./members.service');
 
-const NOT_SENT = 'Not sent by payroll';
 const TITLES = { contribution: 'STATEMENT OF CONTRIBUTIONS', loan: 'STATEMENT OF LOAN ACCOUNT', other: 'STATEMENT OF ACCOUNT' };
 const blank = (amount) => (amount === '0.00' ? '' : amount);
 const sided = (decimal) => money.sided(money.parse(decimal));
@@ -22,7 +21,7 @@ async function printStatement(rawId, query, user) {
     fund: a.fund, title: TITLES[a.type], ref: m.serviceNumber, generatedBy: user.fullName, subtitle: range(meta.from, meta.to),
     facts: [
       { label: 'Name', value: m.name }, { label: 'Service Number', value: m.serviceNumber }, { label: 'Rank', value: m.rank }, { label: 'Class', value: m.class },
-      { label: 'Account', value: a.code }, { label: 'Paid Through', value: m.notSent.includes('paidThrough') ? NOT_SENT : '' },
+      { label: 'Account', value: a.code },
     ],
     summary: [
       { label: 'Brought Forward', value: sided(meta.opening) }, { label: 'Debit', value: money.format(money.parse(meta.debit)) }, { label: 'Credit', value: money.format(money.parse(meta.credit)) },

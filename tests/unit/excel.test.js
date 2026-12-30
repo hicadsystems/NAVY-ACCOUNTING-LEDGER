@@ -29,7 +29,7 @@ test('a template marks what is required and is read by those headers', async () 
   const buffer = await excel.buildTemplateWorkbook('Upload', columns, [['Amount', 'Naira and kobo']]);
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buffer);
-  assert.equal(wb.worksheets[0].getCell('A1').value, 'Service Number *');
+  assert.equal(wb.worksheets[0].getCell('A4').value, 'Service Number *');
   assert.deepEqual(await excel.readUpload(buffer, columns), { headerErrors: [], rows: [] });
 });
 
@@ -56,17 +56,19 @@ test('a designed template: the band, the widths, text columns, a list to choose 
   const wb = await open(buffer);
   assert.deepEqual(wb.worksheets.map((w) => w.name), ['Claims', 'Guidance', 'Lists']);
   const [sheet, guide, lists] = wb.worksheets;
-  assert.deepEqual(sheet.getRow(1).values.slice(1), ['Service Number *', 'Kind *', 'Amount', 'Claim Date']);
-  for (const cell of ['A1', 'D1']) assert.equal(sheet.getCell(cell).fill.fgColor.argb, BAND);
-  assert.equal(sheet.views[0].ySplit, 1);
+  assert.deepEqual(sheet.getRow(4).values.slice(1), ['Service Number *', 'Kind *', 'Amount', 'Claim Date']);
+  assert.deepEqual(['A1', 'A2'].map((c) => sheet.getCell(c).value), ['NIGERIAN NAVY, DIRECTORATE OF NON-PROFIT FUNDS', 'CLAIM UPLOAD, ALPHA FUND']);
+  assert.deepEqual(['A1', 'D1', 'A2', 'A4', 'D4'].map((c) => sheet.getCell(c).fill.fgColor.argb), [BAND, BAND, 'FFD9D9D9', 'FF2E5C8A', 'FF2E5C8A']);
+  assert.equal(sheet.getCell('D1').master.address, 'A1');
+  assert.equal(sheet.views[0].ySplit, 4);
   designed.forEach((c, i) => assert.ok(sheet.getColumn(i + 1).width >= c.header.length + 2, c.header));
   assert.deepEqual([1, 3, 4].map((n) => sheet.getColumn(n).numFmt), ['@', '@', '@']);
   assert.equal(sheet.getColumn(3).alignment.horizontal, 'right');
-  assert.equal(sheet.rowCount, 1, 'nothing is under the header');
+  assert.equal(sheet.rowCount, 4, 'nothing is under the header');
 
-  const rule = sheet.getCell('B2').dataValidation;
+  const rule = sheet.getCell('B5').dataValidation;
   assert.deepEqual([rule.type, rule.formulae, rule.showErrorMessage], ['list', ['Lists!$A$2:$A$3'], true]);
-  assert.ok(sheet.getCell('B5001').dataValidation && !sheet.getCell('A2').dataValidation);
+  assert.ok(sheet.getCell('B5004').dataValidation && !sheet.getCell('B4').dataValidation && !sheet.getCell('A5').dataValidation);
   assert.deepEqual(lists.getSheetValues().slice(1).map((r) => r.slice(1)), [['Kinds', 'Kinds: Name'], ['NAVIP', 'NAVIP claim'], ['DEP', 'Dependant Fund']]);
 
   const rows = guide.getSheetValues().filter(Boolean).map((r) => r.slice(1));
@@ -82,7 +84,7 @@ test('a designed template: the band, the widths, text columns, a list to choose 
 test('a filled template is read as it was typed, and one from before the design still is', async () => {
   const wb = await open(await excel.buildTemplateWorkbook('Claims', designed));
   wb.worksheets[0].addRow(['0042', 'DEP', '90000000000000000.01', '05/03/2027']);
-  assert.deepEqual((await excel.readUpload(await wb.xlsx.writeBuffer(), designed)).rows, [{ rowNumber: 2, data: { number: '0042', kind: 'DEP', amount: '90000000000000000.01', date: '05/03/2027' } }]);
+  assert.deepEqual((await excel.readUpload(await wb.xlsx.writeBuffer(), designed)).rows, [{ rowNumber: 5, data: { number: '0042', kind: 'DEP', amount: '90000000000000000.01', date: '05/03/2027' } }]);
 
   // a template as it was written before: the header on row 1, a Guidance sheet of two columns
   const old = new ExcelJS.Workbook();
@@ -111,11 +113,11 @@ test('an export: title, fund, filter, who and when, a frozen band, amounts on th
   await assert.rejects(excel.buildExportWorkbook('List', { title: 'No one', columns, rows: [] }), /who asked/);
 });
 
-test('an upload whose header is not on row 1 is refused in words', async () => {
+test('the header is found under a heading, and a sheet without the columns is refused in words', async () => {
   const buffer = await excel.buildExportWorkbook('List', { title: 'List', by: 'Ada', columns, rows: [{ number: 'NN/1', amount: '1.00' }] });
-  assert.deepEqual(await excel.readUpload(buffer, columns), { headerErrors: ['The header row is on row 5. It must be on row 1: delete the rows above it, or use the template.'], rows: [] });
+  assert.deepEqual(await excel.readUpload(buffer, columns), { headerErrors: [], rows: [{ rowNumber: 6, data: { number: 'NN/1', amount: '1.00' } }] });
   const other = await excel.buildListWorkbook('List', [{ key: 'x', header: 'Something Else' }], [{ x: '1' }]);
-  assert.match((await excel.readUpload(other, [{ key: 'amount', header: 'Amount' }])).headerErrors[0], /^Row 1 has none of the template/);
+  assert.match((await excel.readUpload(other, [{ key: 'amount', header: 'Amount' }])).headerErrors[0], /^The first sheet has none of the template/);
 });
 
 test('a date in a file is read day first, or as Excel had it, and never guessed', () => {

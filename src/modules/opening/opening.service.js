@@ -82,7 +82,7 @@ async function read(fund, file) {
   } catch (_) {
     throw validationError('The file could not be read. Save it as an Excel workbook (.xlsx) and upload it again.');
   }
-  if (sheet.headerErrors.length) return { rows: [], total: '0.00', errors: sheet.headerErrors.map((wrong) => ({ row: '1', account: '', wrong })) };
+  if (sheet.headerErrors.length) return { rows: [], total: '0.00', errors: sheet.headerErrors.map((wrong) => ({ row: '', account: '', wrong })) };
   if (!sheet.rows.length) return { rows: [], total: '0.00', errors: [{ row: '', account: '', wrong: 'The file has no rows.' }] };
   if (sheet.rows.length > MAX_ROWS) return { rows: [], total: '0.00', errors: [{ row: '', account: '', wrong: `The file has more than ${MAX_ROWS} rows.` }] };
 

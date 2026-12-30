@@ -35,6 +35,13 @@ const FONT = 'Calibri';
 const WIDEST = 60;
 const LIST_ROWS = 5000; // rows of a template that offer a list to choose from
 
+// The heading of a template, as NAVY-PAYROLL's templates have it: the navy's band, a grey band that says what the sheet is, a thin
+// gap, then the columns, white on blue and centred.
+const GREY_BAND = 'FFD9D9D9';
+const COLUMN_BAND = 'FF2E5C8A';
+const HEADING_FONT = 'Arial';
+const HEADER_ROW = 4;
+
 const solid = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
 const isText = (c) => c.text || c.kind === 'money' || c.kind === 'date';
 const isRight = (c) => c.kind === 'money' || c.kind === 'number';
@@ -90,6 +97,47 @@ function addSheet(wb, name, columns, rows = []) {
   sheet.columns = columns.map((c) => ({ header: c.header, key: c.key, width: widthOf(c, rows), style: styleOf(c) }));
   styleHeaderRow(sheet.getRow(1), columns);
   onPaper(sheet, 1);
+  return sheet;
+}
+
+const edges = (argb, sides) => Object.fromEntries(sides.map((side) => [side, { style: 'thin', color: { argb } }]));
+
+/** Rows 1 to 3 of a template's sheet: the two bands over `across` columns, and the gap. */
+function addBands(sheet, across, text) {
+  [[`${NAVY}, ${DIRECTORATE}`, BAND, ON_BAND, 13], [text, GREY_BAND, 'FF000000', 11]].forEach(([value, fill, ink, size], i) => {
+    const row = sheet.getRow(i + 1);
+    const cell = row.getCell(1);
+    if (across > 1) sheet.mergeCells(i + 1, 1, i + 1, across);
+    cell.value = value;
+    cell.numFmt = '@';
+    cell.font = { name: HEADING_FONT, size, bold: true, color: { argb: ink } };
+    cell.fill = solid(fill);
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    cell.border = edges('FF000000', ['bottom']);
+    // Excel does not grow the height of joined cells by itself: a narrow sheet gets the room for a second line
+    const width = Array.from({ length: across }, (_, at) => sheet.getColumn(at + 1).width || 9).reduce((a, b) => a + b, 0);
+    row.height = (i ? 18 : 22) * Math.ceil((String(value).length * size * 1.25) / (width * 11));
+  });
+  sheet.getRow(3).height = 5;
+}
+
+/** The sheet to fill: the bands, its columns on row 4, and nothing under them. */
+function addFormSheet(wb, name, columns, text) {
+  const sheet = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: HEADER_ROW }] });
+  sheet.columns = columns.map((c) => ({ key: c.key, width: widthOf(c), style: styleOf(c) }));
+  addBands(sheet, columns.length, text);
+  const row = sheet.getRow(HEADER_ROW);
+  row.height = 22;
+  columns.forEach((c, i) => {
+    const cell = row.getCell(i + 1);
+    cell.value = c.header;
+    cell.numFmt = '@';
+    cell.font = { name: HEADING_FONT, size: 10, bold: true, color: { argb: ON_BAND } };
+    cell.fill = solid(COLUMN_BAND);
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    cell.border = { ...edges('FF000000', ['top', 'bottom']), ...edges(ON_BAND, ['left', 'right']) };
+  });
+  onPaper(sheet, HEADER_ROW);
   return sheet;
 }
 
@@ -174,7 +222,7 @@ function buildCsv(columns, rows) {
 }
 
 /**
- * The upload template: the sheet to fill, whose header is on row 1; Guidance, which says what each column takes and
+ * The upload template: the sheet to fill, with the navy's heading over it and its columns on row 4; Guidance, which says what each column takes and
  * shows an example; and Lists, the values to choose from.
  *
  * Besides what every column has, a template's column says:
@@ -188,7 +236,8 @@ function buildCsv(columns, rows) {
  */
 async function buildTemplateWorkbook(sheetName, columns, notes = [], { title = sheetName, about = [], examples = null, lists = [] } = {}) {
   const wb = newWorkbook();
-  const sheet = addSheet(wb, sheetName, columns.map((c) => (c.required ? { ...c, header: `${c.header} *` } : c)));
+  const what = [title, ...about.map(([, value]) => value).filter(Boolean)].join(', ').toUpperCase();
+  const sheet = addFormSheet(wb, sheetName, columns.map((c) => (c.required ? { ...c, header: `${c.header} *` } : c)), what);
   const guide = wb.addWorksheet('Guidance');
   const chosen = columns.filter((c) => c.list);
   const shown = [...chosen.map((c) => c.list), ...lists].filter((l, i, every) => every.indexOf(l) === i);
@@ -196,7 +245,7 @@ async function buildTemplateWorkbook(sheetName, columns, notes = [], { title = s
 
   chosen.forEach((c) => {
     const letter = sheet.getColumn(c.key).letter;
-    sheet.dataValidations.add(`${letter}2:${letter}${LIST_ROWS + 1}`, {
+    sheet.dataValidations.add(`${letter}${HEADER_ROW + 1}:${letter}${HEADER_ROW + LIST_ROWS}`, {
       type: 'list', allowBlank: true, formulae: [places.get(c.list)], showErrorMessage: c.list.only !== false,
       errorStyle: 'stop', errorTitle: c.header.slice(0, 32), error: 'Choose a value from the list. All of them are on the sheet Lists.',
     });
@@ -242,9 +291,9 @@ function addGuidance(sheet, { title, about, columns, notes, examples, lists }) {
   // Excel does not grow the height of joined cells by itself
   const lines = (text, width) => 15 * Math.max(1, Math.ceil(String(text).length / width));
 
-  line(title, { size: 14, bold: true, color: { argb: BAND } }).height = 22;
+  addBands(sheet, least.length, `HOW TO FILL: ${title.toUpperCase()}`);
   about.filter(([, value]) => value).forEach(([label, value]) => line(`${label}: ${value}`, { size: 11 }));
-  line('Fill the first sheet, one row for each record, and leave its header row as it is. A column marked * must be there. Only the first sheet is read.', { size: 11 });
+  line('Fill the first sheet from row 5, one row for each record, and leave rows 1 to 4 as they are. A column marked * must be there. Only the first sheet is read.', { size: 11 });
   sheet.addRow([]);
   styleHeaderRow(sheet.addRow(['Column', 'Required', 'What Is Accepted', 'Example']));
   columns.forEach((c) => {
@@ -305,9 +354,9 @@ const headerKey = (label) => String(label || '')
   .replace(/[^a-z0-9]+/g, ' ')
   .trim();
 
-const LOOKED_AT = 20; // rows in which a header that is not on row 1 is looked for, to say where it is
+const LOOKED_AT = 20; // rows in which the header is looked for: row 4 of a template, row 1 of a plain table
 
-/** Reads the first sheet of an uploaded .xlsx against `columns`, its header on row 1; blank rows are skipped. */
+/** Reads the first sheet of an uploaded .xlsx against `columns`, from under its header; blank rows are skipped. */
 async function readUpload(buffer, columns) {
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buffer);
@@ -319,6 +368,7 @@ async function readUpload(buffer, columns) {
   const headings = (number) => {
     const at = new Map(); // column number -> key
     sheet.getRow(number).eachCell({ includeEmpty: false }, (cell, column) => {
+      if (cell.isMerged && cell.master !== cell) return; // a band over the table is one cell, not one for each column
       const key = names.get(headerKey(cellText(cell.value)));
       if (key && ![...at.values()].includes(key)) at.set(column, key);
     });
@@ -326,19 +376,20 @@ async function readUpload(buffer, columns) {
   };
   const missingIn = (at) => columns.filter((c) => c.required && ![...at.values()].includes(c.key)).map((c) => c.header);
 
-  const at = headings(1);
-  const missing = missingIn(at);
-  if (missing.length || !at.size) {
-    for (let r = 2; r <= Math.min(sheet.rowCount, LOOKED_AT); r += 1) {
-      const there = headings(r);
-      if (there.size && !missingIn(there).length) return { headerErrors: [`The header row is on row ${r}. It must be on row 1: delete the rows above it, or use the template.`], rows: [] };
-    }
-    const what = missing.length ? `Missing column(s) on row 1: ${missing.join(', ')}.` : 'Row 1 has none of the template’s columns.';
-    return { headerErrors: [`${what} Keep the template's header row.`], rows: [] };
+  // the first row with every required column; when there is none, the row that comes nearest says what is missing
+  let header = 0;
+  let at = new Map();
+  for (let r = 1; r <= Math.min(sheet.rowCount, LOOKED_AT); r += 1) {
+    const there = headings(r);
+    if (there.size > at.size) { header = r; at = there; }
+    if (there.size && !missingIn(there).length) { header = r; at = there; break; }
   }
+  if (!at.size) return { headerErrors: ['The first sheet has none of the template’s columns. Keep the template\'s header row.'], rows: [] };
+  const missing = missingIn(at);
+  if (missing.length) return { headerErrors: [`Missing column(s) on row ${header}: ${missing.join(', ')}. Keep the template's header row.`], rows: [] };
 
   const rows = [];
-  for (let r = 2; r <= sheet.rowCount; r += 1) {
+  for (let r = header + 1; r <= sheet.rowCount; r += 1) {
     const row = sheet.getRow(r);
     const data = {};
     for (const [number, key] of at.entries()) data[key] = cellText(row.getCell(number).value);

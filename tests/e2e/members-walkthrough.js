@@ -202,7 +202,8 @@ async function register() {
   await visible(main(page), 'Personal Details').waitFor();
   const id = (/#members\/(\d+)/.exec(page.url()) || [])[1];
   await visible(main(page), 'Not sent by payroll').waitFor(); // the tabs are drawn before what is under them
-  check(await main(page).getByText('Not sent by payroll').count() >= 2, 'record: what payroll does not send says so');
+  check(await main(page).getByText('Not sent by payroll').count() >= 1, 'record: what payroll does not send says so');
+  check(!(await main(page).getByText('Paid Through').count()), 'record: nobody is paid through one or the other');
   await tab(who, 'Family');
   await visible(main(page), 'Next of Kin').waitFor();
   await tab(who, 'Accounts');

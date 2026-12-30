@@ -3,7 +3,6 @@
  * Payroll holds the people: nothing here adds, changes or removes one. A member's accounts follow the member,
  * not the service number.
  */
-const sourcePill = (m) => (m.source === 'ippis' ? pill('IPPIS', 'info') : pill('Navy Payroll', 'neutral'));
 const memberState = (m) => (m.left ? pill('Left', 'neutral') : pill('Active', 'success'));
 const unsettled = (x) => x.status === 'open' || x.status === 'proposed';
 const toSettle = (m) => BOOK.refresh.settle.some((x) => x.member === m.id && unsettled(x));
@@ -17,18 +16,17 @@ function viewMembers() {
   const all = rowsOr(BOOK.members);
   const tab = tabNow('memberTab', [['active'], ['left'], ['all']]);
   const cls = state.ui.memberClass || '';
-  const source = state.ui.memberSource || '';
-  const rows = all.filter((m) => (tab === 'all' || (tab === 'left') === !!m.left) && (!cls || m.cls === Number(cls)) && (!source || m.source === source)
+  const rows = all.filter((m) => (tab === 'all' || (tab === 'left') === !!m.left) && (!cls || m.cls === Number(cls))
     && matches('members', m.svc, ...m.former.map((x) => x.svc), memberFull(m), rankName(m.rank)))
     .map((m) => ({ ...m, id: String(m.id), m })).sort((a, b2) => a.svc.localeCompare(b2.svc));
   return pageHeader('Personnel', 'One record for each person, whatever fund')
     + `<div class="-mt-2 mb-4">${refreshed()}</div>`
     + inTabs('memberTab', [['active', 'Active Personnel'], ['left', 'In-Active Personnel', all.filter((m) => m.left).length], ['all', 'All Personnel']])
-    + filterRow(picker('memberClass', [['', 'All Classes'], ...CLASSES.map((c) => [c.id, c.name])], cls, 'Class') + picker('memberSource', [['', 'All'], ['navy', 'Navy Payroll'], ['ippis', 'IPPIS']], source, 'Paid Through'))
+    + filterRow(picker('memberClass', [['', 'All Classes'], ...CLASSES.map((c) => [c.id, c.name])], cls, 'Class'))
     + toolbar('members', 'Search name or service number', rows.length, ['person', 'personnel'])
     + list('members', {
       rows, act: 'member-open', emptyIcon: 'users', emptyTitle: 'No Personnel Found', emptyText: all.length ? 'Change the search or the filters.' : 'Members arrive from payroll at the next refresh.',
-      columns: [['Service Number', (r) => `<span class="font-mono text-xs">${esc(r.svc)}</span>`], ['Full Name', (r) => `<span class="flex items-center gap-2">${memberFace(r.m, 'h-7 w-7 text-2xs', 'ring-0')}<span>${esc(memberFull(r.m))}</span></span>`], ['Rank', (r) => esc(rankName(r.rank))], ['Gender', (r) => esc(r.m.gender || 'N/A')], ['Account Number', (r) => mono(r.m.account || 'N/A')], ['Class', (r) => esc(className(r.cls))], ['Paid Through', (r) => sourcePill(r.m)], ['Status', (r) => `${memberState(r.m)}${toSettle(r.m) ? ` ${pill('Number to Settle', 'warning')}` : ''}`]],
+      columns: [['Service Number', (r) => `<span class="font-mono text-xs">${esc(r.svc)}</span>`], ['Full Name', (r) => `<span class="flex items-center gap-2">${memberFace(r.m, 'h-7 w-7 text-2xs', 'ring-0')}<span>${esc(memberFull(r.m))}</span></span>`], ['Rank', (r) => esc(rankName(r.rank))], ['Gender', (r) => esc(r.m.gender || 'N/A')], ['Account Number', (r) => mono(r.m.account || 'N/A')], ['Class', (r) => esc(className(r.cls))], ['Status', (r) => `${memberState(r.m)}${toSettle(r.m) ? ` ${pill('Number to Settle', 'warning')}` : ''}`]],
       card: (r) => ({ avatar: memberFace(r.m), title: memberName(r.m), subtitle: memberLine(r.m), aside: r.left ? memberState(r.m) : toSettle(r.m) ? pill('To Settle', 'warning') : '' }),
     });
 }
@@ -79,7 +77,7 @@ function linkedPanel(m) {
 function memberDetails(m) {
   return `${linkedPanel(m)}<div class="grid grid-cols-2 items-start gap-4 phone:grid-cols-1">
     ${panel('Personal Details', facts([['Service Number', m.svc], ['Rank', rankName(m.rank)], ['Date of Birth', dmy(m.born)], ['Surname', m.surname], ['First Name', m.first], ['Middle Name', m.other], ['Sex', m.gender], ['Address', m.address], ['Phone Number', m.phone], ['Email', m.email], ['Bank Name', m.bank], ['Account Number', m.account], ['Date Joined', dmy(m.joined)], ['Date Left', dmy(m.left)]]))}
-    ${panel('Other Details', facts([['Former Service Numbers', m.former.map((x) => `${x.svc} (until ${dmy(x.until)})`).join(', ')], ['Class', className(m.cls)], ['Paid Through', SOURCES[m.source]], ['Dependant Fund', m.dpf ? 'Contributes' : 'Does not contribute']]))}</div>`;
+    ${panel('Other Details', facts([['Former Service Numbers', m.former.map((x) => `${x.svc} (until ${dmy(x.until)})`).join(', ')], ['Class', className(m.cls)], ['Dependant Fund', m.dpf ? 'Contributes' : 'Does not contribute']]))}</div>`;
 }
 function memberFamily(m) {
   const spouse = isEmpty() ? null : m.spouse;

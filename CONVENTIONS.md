@@ -347,7 +347,7 @@ The owner's rule (29/12/2026): every upload has a designed `.xlsx` template and 
 `src/shared/excel.js`; a module never styles a workbook of its own.
 
 - **A template** is `buildTemplateWorkbook(sheetName, columns, notes, { title, about, examples })`, downloaded from the page that takes
-  the file. The sheet to fill has its header on row 1. Each column says `header`, `required`, `kind` (`money`, `number`, `date`) or
+  the file. The sheet to fill has NAVY-PAYROLL's heading (the owner, 30/12/2026): the navy's band, a grey band that says what it is, a gap, the columns on row 4, and rows to fill from row 5. Each column says `header`, `required`, `kind` (`money`, `number`, `date`) or
   `text`, `accepts` (what is accepted, in a sentence), `example` (made up, never a real person) and, where its values are fixed,
   `list: { title, values }`: a list to choose from in every row. The Guidance sheet, its example and the Lists sheet are made from that.
 - **An export** is `buildExportWorkbook(sheetName, { title, by, about, columns, rows, totals, notes })`: `about` has the fund first, then
@@ -355,8 +355,8 @@ The owner's rule (29/12/2026): every upload has a designed `.xlsx` template and 
 - **Amounts** are handed over as the database's text in a column of kind `money`; an export writes them as Excel numbers (`1,234.50`), so
   a column can be added up. Service numbers, codes and account numbers are `text`. A date a person
   types is kind `date`, which is text too, and is read with `parseTypedDate` (`src/shared/dates.js`).
-- **An upload** is read by `readUpload(buffer, columns)` with the template's own columns: header on row 1, anything else refused in
-  words. Every mistake is listed with its row before anything is saved.
+- **An upload** is read by `readUpload(buffer, columns)` with the template's own columns: the header is found
+  in the first 20 rows (row 4 of a template, row 1 of a plain table), and a missing column is refused in words. Every mistake is listed with its row before anything is saved.
 - `buildListWorkbook` is a bare table for tests and for a file that is read back; it is not an export.
 
 ## Checks

@@ -69,7 +69,7 @@ The registration number never changes. A member's own details come from payroll 
 
 1. Open [Student Records](#school/students) and press **New Student Upload**.
 2. Press **Download Template**. The sheet **Guidance** says what each column takes, and **Lists** has the schools and classes.
-3. Fill the first sheet, one student a row, and save it.
+3. Fill the first sheet from row 5, one student a row, and save it.
 4. Choose the file. Every row is checked and nothing is saved yet.
 5. If rows have mistakes, each is named with its row. Correct the file and press **Choose Another File**.
 6. When it says **No mistakes. Every row will be saved, or none.**, press the **Save** button.

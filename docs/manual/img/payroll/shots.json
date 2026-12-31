@@ -1,7 +1,7 @@
 {
   "payroll-code-form": {
     "spec": "0cf5312183b39358",
-    "source": "84fd04c12bb45125",
+    "source": "bce484f1d509b93f",
     "devices": [
       "desktop",
       "phone"
@@ -9,7 +9,7 @@
   },
   "payroll-codes-page": {
     "spec": "d54c49e18e243b62",
-    "source": "84fd04c12bb45125",
+    "source": "bce484f1d509b93f",
     "devices": [
       "desktop",
       "phone"
@@ -17,7 +17,7 @@
   },
   "payroll-month-changed": {
     "spec": "bdc1dede1986ee31",
-    "source": "7ebd1257d53a15b6",
+    "source": "8db6c24ca2434cc8",
     "devices": [
       "desktop",
       "phone"
@@ -25,7 +25,7 @@
   },
   "payroll-month-page": {
     "spec": "35c300b3c619c71b",
-    "source": "7ebd1257d53a15b6",
+    "source": "8db6c24ca2434cc8",
     "devices": [
       "desktop",
       "phone"
@@ -33,7 +33,7 @@
   },
   "payroll-month-waiting": {
     "spec": "14d409e8b7058e64",
-    "source": "7ebd1257d53a15b6",
+    "source": "8db6c24ca2434cc8",
     "devices": [
       "desktop",
       "phone"

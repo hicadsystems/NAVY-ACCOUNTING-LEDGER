@@ -44,4 +44,4 @@ The administrator explains these to the owner; until told otherwise the recommen
 ## The database script
 
 It came on 31/12/2026. What it says is in `docs/legacy/sql/what-the-procedures-say.md`; the owner's answers that followed (trustee account, claims, NAVIP) are in `docs/PLAN.md` section 10. For LN2 to LN4, LN16, C2 to C5 and A5
-the recommendation in the document of questions holds where the procedures do not say otherwise. S2 and S3 wait with Q12.
+the recommendation in the document of questions holds where the procedures do not say otherwise. S2 and S3 too, since the owner answered Q12 on 31/12/2026: the school posts.

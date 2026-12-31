@@ -149,7 +149,7 @@ by the owner), Static Tables, Reports, System Administration (users, roles, audi
 | WP6P | `payroll-one-month` | One payroll month for a class; the pay code's own Yes or No says IPPIS or Navy. Migration block `18` | WP6R |
 | WP6C | `contributions-yearly` | A fund is collected every month or once a year; once a year, in the month its money comes in. Migration block `19` | WP6P |
 | WP9A | `school-records` | Schools, classes, fees, parents, guardians, students, nominal roll: nothing that posts | WP3, WP5 |
-| WP9 | `school` | Terms, charges, payments, claims and their postings | WP9A; the database script |
+| WP9 | `school-payments` | Terms, charges, payments, claims and their postings. Migration block `22` | WP9A |
 | WP10A | `statements` | Balance sheet, surplus and deficit, the Reports page. Reads only | WP5 |
 | WP10 | `investments` | Investments. Close the Year follows when A5 is answered | WP10A |
 | WP10Y | `close-the-year` | Close the Year. Migration block `21` | WP10 |
@@ -195,7 +195,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP7 | Under way since 31/12/2026: `docs/waves/wave-7-loans.md` |
 | WP10Y | Under way since 31/12/2026: `docs/waves/wave-10y-close-the-year.md` |
 | WP8 | After WP7, which it takes loans from. Its questions are answered (section 10, 31/12/2026) |
-| WP9 | Waiting for Q12 |
+| WP9 | Under way since 31/12/2026: `docs/waves/wave-9-school-payments.md` |
 | WP11 to WP13 | Waiting |
 
 ## 10. Decisions
@@ -265,3 +265,6 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 31/12/2026 | In the old amounts table the NAVIP row is a contribution for each month, and the Dependant Fund row is what is paid for a dependant (`GetAmountPerDependent`), not a contribution. They are kept as two tables here (N1) | found in the old code, administrator |
 | 31/12/2026 | Loan interest is charged once on the whole amount, whatever the number of months: the old repayment list agrees with it (LN2) | found in the old records, administrator |
 | 31/12/2026 | The old backup's rows may be read, in confidence. Nothing of a person is written down here, and every restore is deleted after use | owner |
+| 31/12/2026 | School terms, payments and claims post to the ledger, though the old system never did (Q12) | owner |
+| 31/12/2026 | What the school posts is what the approved demo shows, a claim being a cost when it is granted; the fund and accounts are chosen on a screen (S2, S3) | administrator, from the owner's answer above |
+| 31/12/2026 | The old backup is taken as the latest copy. The old system stopped in 2024 because of its faults (the month is not known), was worked on until April 2025, and was to start again in May 2025 but never really did. So its entries of 2024 are the last real ones | owner |

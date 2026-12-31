@@ -378,9 +378,11 @@ async function contributions() {
   const who = await person('accountant');
   const { page } = who;
   await go(who, 'contributions/monthly');
-  await visible(main(page), 'NN/90001').waitFor();
+  // the fund is collected once a year: whoever is of a class December has not brought yet is not due, and not listed
+  await visible(main(page), 'NAVIP was collected in December 2026').waitFor();
+  await visible(main(page), 'Not collected yet in 2026:').waitFor();
   const data = [];
-  for (let p = 1; p <= 3; p += 1) data.push(...(await who.api(`/api/contributions?month=202612&page=${p}`)).data);
+  for (let p = 1, all = 1; data.length < all; p += 1) { const r = await who.api(`/api/contributions?month=202612&page=${p}`); all = r.meta.total; data.push(...r.data); }
   const kobo = (t) => BigInt((t || '0.00').replace('.', ''));
   const taken = data.filter((r) => r.status !== 'not-taken');
   const sum = (list, key) => list.reduce((t, r) => t + kobo(r[key]), 0n);
@@ -413,11 +415,11 @@ async function rates() {
   const fund = 'Dependant Fund';
   const [enter, approve] = await Promise.all([person('accountant', { fund, expected: ['400', '422'] }), person('approver', { fund, viewport: PHONE, theme: 'dark' })]);
   const { page } = enter;
-  // the demo's Dependant Fund is of those payroll sends, and it has sent nothing: nobody is due, and the pages say why
+  // the demo's Dependant Fund is collected once a year from those payroll sends, and it has sent nothing: nobody is due, and the pages say why
   for (const [who, address] of [[enter, 'contributions/monthly'], [approve, 'contributions/monthly'], [approve, 'contributions/discrepancies']]) {
     await go(who, address);
-    await visible(main(who.page), 'Nobody Is Due Yet').waitFor();
-    check(await visible(main(who.page), 'Due in this fund: those payroll sends').isVisible(), `rates: ${address} says who is due in the fund`);
+    await visible(main(who.page), 'Dependant Fund has not been collected in 2026. It usually comes from June.').waitFor();
+    check(await visible(main(who.page), 'Collected once a year. Due in this fund: those payroll sends').isVisible(), `rates: ${address} says who is due in the fund`);
   }
   await shot(approve, 'contributions-nobody');
   await go(enter, 'contributions/rates');

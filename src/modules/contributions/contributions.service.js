@@ -202,12 +202,12 @@ const countsOf = (t, yearly) => ({
   ...(yearly ? { twice: whole(t.twice), counted: whole(t.counted), alone: whole(t.alone) } : {}), ...(whole(t.arrears_members) ? { arrears: whole(t.arrears_members) } : {}),
 });
 
-/** Y4 as it is said: who of the month is collected from twice, and since when. */
-async function againOf(month, totals) {
+/** Y4 as it is said: who of the month is collected from twice, and since when. `posted`: the month stands already, so a later one did not come "already". */
+async function againOf(month, totals, posted = false) {
   const n = whole(totals.twice);
   const again = n ? (await repo.collectedFrom(month)).map((a) => ({ period: a.period, label: periods.label(a.period), members: a.members })) : [];
   const within = whole(totals.within);
-  return { members: n, within, months: again, text: rules.againText({ again, within }) };
+  return { members: n, within, months: again, text: rules.againText({ again, within, already: !posted || again.every((a) => a.period < month.period) }) };
 }
 
 /** The months of the fund's books, the newest first; and those of the year's collections, which may be of before the books began or not opened yet. */
@@ -239,7 +239,7 @@ async function monthList(fund, query, state, pageSize = PAGE_SIZE) {
       hasAmounts: !!month.setId, who: taker.who, how: yearly ? 'year' : 'month', anySent: month.sent.length > 0 || (yearly && month.year.length > 0), members: totals.members, taken: whole(totals.taken),
       counts: countsOf(totals, yearly), expected: totals.expected, expectedAll: totals.expected_all, received: totals.received, difference: totals.difference, came: totals.came, arrears: totals.arrears,
       withoutAmount: without.map((w) => ({ rank: w.rank_name, members: w.n })),
-      year: say ? { ...say, before: month.beforeYear, twice: await againOf(month, totals) } : null,
+      year: say ? { ...say, before: month.beforeYear, twice: await againOf(month, totals, true) } : null,
     },
   };
 }

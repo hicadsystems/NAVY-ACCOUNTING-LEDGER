@@ -15,6 +15,7 @@ const periodsRepo = require('../periods/periods.repo');
 const periodsService = require('../periods/periods.service');
 const openingRepo = require('../opening/opening.repo');
 const fundsRepo = require('../funds/funds.repo');
+const contributions = require('../contributions/contributions.service');
 const investments = require('../investments/investments.service');
 const { waitingCount: investmentsWaiting } = require('../investments/investments.repo');
 
@@ -81,7 +82,8 @@ async function figures(fund, user) {
 async function get(user) {
   const { fund } = user;
   if (!fund) return { fund: null };
-  const base = { fund: fund.name, year: fund.period.slice(0, 4), month: periods.label(fund.period), investments: can(user, INVESTMENTS, 'view') ? await investments.dueSoon(fund.id) : null };
+  const base = { fund: fund.name, year: fund.period.slice(0, 4), month: periods.label(fund.period), investments: can(user, INVESTMENTS, 'view') ? await investments.dueSoon(fund.id) : null,
+    notes: can(user, 'contributions.monthly', 'view') ? [await contributions.yearLine(fund.id)].filter(Boolean) : [] }; // a fund collected once a year that has had nothing yet
   if (!can(user, 'accounts.documents', 'view')) return { ...base, figures: null };
   return { ...base, figures: await figures(fund, user) };
 }

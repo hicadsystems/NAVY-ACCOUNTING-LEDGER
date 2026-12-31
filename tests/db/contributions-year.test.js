@@ -152,6 +152,7 @@ test('the code left Active: everybody comes again in July, and it is said first,
   const june = await rows('a', '202706');
   assert.deepEqual([june[1], june[6]], [[FIVE, FIVE, '10000.00', 'over'], [FIVE, FIVE, FIVE, 'matched']]);
   assert.deepEqual(Object.keys(await rows('a', '202706', { status: 'twice' })), ['1', '2', '3', '4', '5']);
+  assert.equal((await page('a', '202706')).meta.year.twice.text, '5 members were collected from in July 2027 too.');
   // on the list of what is different they stand before the others
   await takeIn('a', '6', '202707', all([8, 9, 10]));
   const list = (await service.discrepancies(fundOf('a'), { month: '202707' }, 100)).rows.map((r) => [r.memberId, r.status]);

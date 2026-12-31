@@ -67,7 +67,7 @@ export async function mountFunds(outlet, { info, intent = null }) {
     const dlg = openDialog({
       title: f.name, size: 'lg',
       body: h('div', { className: 'space-y-4' }, [
-        facts([['Code', f.code], ['Description', f.name], ['Start Date', formatDisplayDate(f.started)], ['Processing Month', monthOf(f)], ['Processing Year', yearOf(f)], ...f.accounts.map((a) => [a.label, a.text]), ...(f.whoText ? [['Who Is Due', f.whoText]] : [])]),
+        facts([['Code', f.code], ['Description', f.name], ['Start Date', formatDisplayDate(f.started)], ['Processing Month', monthOf(f)], ['Processing Year', yearOf(f)], ...f.accounts.map((a) => [a.label, a.text]), ...(f.whoText ? [['Who Is Due', f.whoText]] : []), ...(f.collection ? [['Contributions Are Collected', [f.collection.text, ...f.collection.later].join('. ')]] : [])]),
         h('div', { className: 'flex flex-wrap items-center gap-2' }, [h('h3', { className: 'flex-1 text-sm font-semibold text-brand', text: 'Interest Rates' }), edits ? button({ label: 'Add Rate', icon: 'plus', variant: 'ghost', onClick: () => { dlg.close(); rateForm(f); } }) : null]),
         f.rates.length
           ? lineTable({ columns: [{ label: 'From', render: (r) => r.from }, { label: 'Interest', render: (r) => r.interest }, { label: 'Rate % a Year', num: true, render: (r) => r.rate }], rows: f.rates, phone: (r) => ({ title: r.interest, subtitle: `From ${r.from}`, amounts: [['Rate % a Year', r.rate]] }) })
@@ -87,13 +87,27 @@ export async function mountFunds(outlet, { info, intent = null }) {
     if (!c.mains.length || !c.accounts.length) { toast('Set up the main accounts and the accounts in the Chart of Account first.', 'info'); return; }
     const chosen = f ? Object.fromEntries(f.accounts.map((a) => [a.key, a.id])) : {};
     const options = (kind, key) => c[kind].filter((a) => a.active || a.id === chosen[key]).map((a) => ({ value: a.id, label: a.active ? a.text : `${a.text} (Inactive)` }));
+    const said = (f && f.collection) || { how: 'month', usual: null, from: f ? yearOf(f) : null, years: f ? [yearOf(f)] : [] };
+    const usualBox = h('div', {}, field({ label: 'Usually Expected From *', control: selectInput({ name: 'usual', options: c.usualMonths.map((m) => ({ value: String(m.id), label: m.text })), value: String(said.usual || c.usual), placeholder: null }), className: NO_CLEAR, hint: 'From this month on, a year with no collection yet says so.' }));
+    const yearBox = f ? h('div', {}, field({ label: 'From the Year *', control: selectInput({ name: 'fromYear', options: said.years.map((y) => ({ value: String(y), label: String(y) })), value: String(said.from), placeholder: null }), className: NO_CLEAR, hint: 'The years before it stay as they were.' })) : null;
     const form = h('form', { className: 'grid grid-cols-2 gap-4 phone:grid-cols-1', novalidate: true, autocomplete: 'off' }, [
       f ? facts([['Code', f.code]]) : field({ label: 'Code *', control: textInput({ name: 'code', maxlength: 3, className: 'uppercase' }), hint: 'Three letters. It never changes.' }),
       field({ label: 'Description *', control: textInput({ name: 'name', value: f ? f.name : '', maxlength: 100 }) }),
       f ? null : field({ label: 'Processing Month and Year *', control: selectInput({ name: 'start', options: monthOptions(c.months), value: c.thisMonth, placeholder: null }), className: NO_CLEAR, hint: 'It cannot be changed afterwards.' }),
       ...FIELDS.map(([key, label, kind]) => field({ label, control: selectInput({ name: key, options: options(kind, key), value: chosen[key] || '' }), hint: key === 'contribution' ? 'The members’ contribution account: give this one, or the loan account.' : '' })),
       field({ label: 'Who Is Due', control: selectInput({ name: 'who', options: c.who.map((w) => ({ value: w.id, label: w.text })), value: f ? f.who : 'everyone', placeholder: null }), className: NO_CLEAR, hint: 'For a fund that takes contributions. Those payroll sends are due from the first month it sends one for them.' }),
+      field({ label: 'Contributions Are Collected', control: selectInput({ name: 'how', options: c.how.map((w) => ({ value: w.id, label: w.text })), value: said.how, placeholder: null }), className: NO_CLEAR, hint: 'Once a year: in whichever month the money comes, and nobody is missing before it does.' }),
+      usualBox, yearBox,
     ]);
+    const often = form.querySelector('[name="how"]');
+    // the month only means something for a fund of once a year, and the year only when what stands is changed
+    const show = () => {
+      const year = often.value === 'year';
+      usualBox.classList.toggle('hidden', !year);
+      if (yearBox) yearBox.classList.toggle('hidden', !year && said.how === 'month');
+    };
+    form.addEventListener('change', show);
+    show();
     formDialog({
       title: f ? 'Edit Fund Type' : 'Create Fund Type', size: 'lg', form,
       save: async (values) => { const { data } = f ? await api.put(`${base}/${f.id}`, values) : await api.post(base, values); await reloadFunds(); return `${data.name} saved.`; },
@@ -118,7 +132,7 @@ export async function mountFunds(outlet, { info, intent = null }) {
     form.addEventListener('submit', (e) => { e.preventDefault(); submit(); });
     async function submit() {
       clearFieldErrors(form);
-      const names = ['code', 'name', 'start', 'from', 'interest', 'rate', 'who', ...FIELDS.map(([key]) => key)];
+      const names = ['code', 'name', 'start', 'from', 'interest', 'rate', 'who', 'how', 'usual', 'fromYear', ...FIELDS.map(([key]) => key)];
       const values = Object.fromEntries(names.map((n) => [n, form.querySelector(`[name="${n}"]`)]).filter(([, el]) => el).map(([n, el]) => [n, el.value]));
       const { done, error } = await attempt(go, () => save(values));
       if (error) { if (error.fields) setFieldErrors(form, error.fields); return; }

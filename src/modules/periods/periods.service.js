@@ -17,6 +17,7 @@ const { AppError, conflict } = require('../../shared/errors');
 const { paging, readReason } = require('../../shared/request');
 const ledger = require('../ledger/ledger.api');
 const opening = require('../opening/opening.repo');
+const contributions = require('../contributions/contributions.service');
 const repo = require('./periods.repo');
 
 const OWN_TEXT = 'You asked for this, so another person must approve it.';
@@ -50,8 +51,10 @@ async function checks(fundId, period, { rebuild = 'month' } = {}, conn = null) {
 
 async function monthEnd(fund, user) {
   const found = await checks(fund.id, fund.period);
-  const waiting = await repo.waitingRequest(fund.id);
+  const [waiting, year] = await Promise.all([repo.waitingRequest(fund.id), contributions.yearLine(fund.id)]);
   return {
+    // worth knowing, and never in the way: a fund collected once a year that has had nothing yet
+    notes: [year].filter(Boolean),
     fund: fund.name, period: fund.period, month: periods.label(fund.period), next: periods.label(periods.next(fund.period)),
     checks: found.list, blocking: found.blocking, begun: hasBegun(fund.period), ended: periods.lastDay(fund.period) < clock.today(), lastDay: periods.lastDay(fund.period),
     request: waiting ? { by: person(waiting, 'requested'), at: waiting.requested_at, own: waiting.requested_by === user.id } : null,

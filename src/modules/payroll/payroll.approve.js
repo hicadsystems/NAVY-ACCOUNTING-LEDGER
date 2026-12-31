@@ -164,8 +164,8 @@ async function post(tx, actor, m, funds, people, body, supplement = null) {
     await ledger.holdOpenPeriod(tx, f.fundId, f.open);
     const key = sourceKey({ fundCode: f.code, classCode: m.class_code, period: m.period, supplement: supplement ? supplement.number : 0 });
     const of = { fundId: f.fundId, period: m.period, classCode: m.class_code, sourceKey: key };
-    await seenTwice(tx, m, f, body);
     const rows = await repo.credits(m.id, f.fundId, {}, conn);
+    if (rows.some((r) => r.goes_to === 'contribution')) await seenTwice(tx, m, f, body);
     const parts = [];
     const given = rows.filter((r) => r.goes_to === 'contribution').map((r) => ({ memberId: r.member_id, amount: r.amount, arrears: r.arrears }));
     if (given.length) parts.push(await contributions.credits(tx, actor, { ...of, items: given }));

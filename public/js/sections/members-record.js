@@ -154,14 +154,22 @@ export async function mountMember(outlet, { params, intent = null }) {
     const out = h('div');
     const filter = filterRow([{ name: 'fund', label: 'Fund', options: funds.map((x) => ({ value: x.fundId, label: x.fund })), value: f.fundId }], (_name, value) => { f = funds.find((x) => String(x.fundId) === value); draw(); });
     const came = (r) => (r.received === null ? '-' : formatMoney(r.received, { symbol: false }));
+    const plain = (v) => (v === null ? '-' : formatMoney(v, { symbol: false }));
+    // a fund collected once a year: what came in a month, and what the months of the year come to, which is set against the amount
+    const often = () => (f.how !== 'year' ? `Each month, ${f.monthLabel}` : `Once a year. ${f.year.collected ? `Collected in ${f.year.collected}` : `Not collected yet in ${f.year.year}`}`);
+    const inYear = (r) => (r.expected === null && r.status === 'arrears' ? '-' : came(r));
+    const yearly = {
+      columns: [{ label: 'Month', render: (r) => r.monthLabel }, { label: 'Expected (₦)', num: true, render: (r) => plain(r.expected) }, { label: 'Came in It (₦)', num: true, render: (r) => plain(r.came) }, { label: 'In the Year (₦)', num: true, render: inYear }, { label: 'Difference (₦)', num: true, render: (r) => amount(r.difference) }, { label: 'What Is Known', render: (r) => h('span', { className: 'whitespace-normal', text: r.note }) }, { label: 'Status', render: (r) => monthPill(r.status) }],
+      phone: (r) => ({ title: r.monthLabel, subtitle: h('span', {}, [monthPill(r.status), r.note ? h('span', { className: 'mt-1 block', text: r.note }) : null]), amounts: [['Expected', plain(r.expected)], ['Came in It', plain(r.came)], ['In the Year', inYear(r)], ['Difference', amount(r.difference)]] }),
+    };
     function draw() {
       const unsent = f.who === 'sent' && !f.isDue;
       out.replaceChildren(
         twoTiles([
           statTile({ money: true, label: 'Contributed to Date', value: formatMoney(f.toDate), icon: 'database', tone: 'brand', sub: f.fund }),
-          statTile({ money: true, label: m.rank ? `Amount for ${m.rank}` : 'Amount for the Rank', value: unsent ? 'Not Due' : f.amount === null ? 'Not set' : formatMoney(f.amount), icon: 'sliders-horizontal', tone: 'primary', sub: unsent ? 'Payroll has sent nothing for this fund' : f.monthLabel ? `Each month, ${f.monthLabel}` : '' }),
+          statTile({ money: true, label: m.rank ? `Amount for ${m.rank}` : 'Amount for the Rank', value: unsent ? 'Not Due' : f.amount === null ? 'Not set' : formatMoney(f.amount), icon: 'sliders-horizontal', tone: 'primary', sub: unsent ? 'Payroll has sent nothing for this fund' : f.monthLabel ? often() : '' }),
         ]),
-        lineTable({
+        f.how === 'year' || f.months.some((r) => r.twice || r.expected === null) ? lineTable({ ...yearly, rows: f.months, none: 'Nothing has been collected of this member yet.' }) : lineTable({
           columns: [{ label: 'Month', render: (r) => r.monthLabel }, { label: 'Expected (₦)', num: true, render: (r) => formatMoney(r.expected, { symbol: false }) }, { label: 'Received (₦)', num: true, render: came }, { label: 'Difference (₦)', num: true, render: (r) => amount(r.difference) }, { label: 'Status', render: (r) => monthPill(r.status) }],
           rows: f.months, none: 'No contribution is expected of this member.',
           phone: (r) => ({ title: r.monthLabel, subtitle: monthPill(r.status), amounts: [['Expected', formatMoney(r.expected, { symbol: false })], ['Received', came(r)], ['Difference', amount(r.difference)]] }),

@@ -79,6 +79,10 @@ SELECT f.id, f.id, DATE_FORMAT(f.started_on, '%Y%m'), 'open'
  WHERE f.code IN ('NVP', 'DPF', 'WLF', 'CRF')
    AND NOT EXISTS (SELECT 1 FROM (SELECT fund_id FROM fund_periods) p WHERE p.fund_id = f.id);
 
+-- both are collected once a year, usually from June: which month it was is found from what comes
+INSERT IGNORE INTO fund_collections (fund_id, from_year, how, usual_month)
+SELECT id, 2026, 'year', 6 FROM funds WHERE code IN ('NVP', 'DPF');
+
 INSERT IGNORE INTO fund_rates (fund_id, from_period, interest, rate)
 SELECT f.id, d.from_period, 'Interest on deposits', d.rate
   FROM (SELECT '202601' AS from_period, 6.50 AS rate UNION ALL SELECT '202501', 6.00) d

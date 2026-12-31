@@ -31,6 +31,7 @@ let w;
 let app;
 let ada;
 let ben;
+let eve;
 const ids = {};
 const ok = (r, status = 200) => { assert.equal(r.status, status, JSON.stringify(r.body).slice(0, 600)); return r.body.data; };
 const no = (r, status, code) => { assert.deepEqual([r.status, r.body.error && r.body.error.code], [status, code], JSON.stringify(r.body).slice(0, 600)); return r.body.error.message; };
@@ -63,6 +64,7 @@ test.before(async () => {
   app = await start(h);
   ada = await app.person({ username: 'ada', fund: w.funds.a, may: EVERY });
   ben = await app.person({ username: 'ben', fund: w.funds.a, may: EVERY });
+  eve = await app.person({ username: 'eve', fund: w.funds.a, may: ['accounts.monthend:view'] });
   const [like] = await p.query("SELECT * FROM py_elementtype WHERE PaymentType = 'PR401'");
   for (const [code, name] of [['PR308', 'NAVIP'], ['PR317', 'NAVIP ARREARS'], ['PR305', 'DEPENDANT FUND'], ['PR315', 'DEPENDANT FUND ARRS']]) {
     await p.query('DELETE FROM py_elementtype WHERE PaymentType = ?', [code]);
@@ -128,6 +130,10 @@ test('Pay Codes: arrears are proposed from the name, and what a person says is a
 });
 
 test('one line of a class in March: the approver is told, and nobody else of the class is missing', async () => {
+  // July is open and nothing has come: one plain line on the dashboard and on Month End Processing, in the way of nothing, and only to whoever sees contributions
+  const line = 'Alpha Fund has not been collected in 2027. It usually comes from June.';
+  const dan = await app.person({ username: 'dan', fund: w.funds.a, may: ['accounts.documents:view', 'dashboard.home:view'] });
+  assert.deepEqual([ok(await ada.get('/api/dashboard')).notes, ok(await dan.get('/api/dashboard')).notes, ok(await eve.get('/api/periods/month-end')).notes], [[line], [], [line]]);
   ids.march = await take('4', MARCH);
   const c = await of(ids.march, w.funds.a);
   assert.deepEqual([c.how, c.year, c.collects, c.twice.members], ['year', 2027, false, 0]);
@@ -214,6 +220,7 @@ test('arrears in September are posted, and are no collection and nobody’s seco
   const [meta, states] = await received(SEPTEMBER);
   assert.deepEqual([states, meta.arrears, meta.year.notes[0].text], [{ 'TT/1002': 'arrears' }, '90.00', 'Alpha Fund was collected in June 2027 (Rate A). Only arrears came in September 2027.'.replace(' (Rate A)', '')]);
   assert.deepEqual((await ledger.check({})).problems, []);
+  assert.deepEqual([ok(await ada.get('/api/dashboard')).notes, ok(await eve.get('/api/periods/month-end')).notes], [[], []]);
 });
 
 test('reversed, June is no collection any more and July is; taken in again, it is the collection again and the approver is told of July', async () => {

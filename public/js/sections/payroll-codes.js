@@ -37,12 +37,12 @@ export async function mountPayrollCodes(outlet, { info }) {
   let inactive = false;
   let meta = null;
   const said = h('div');
-  const says = (m) => (m ? `${meta.goes[m.goesTo]}${m.fund ? `, ${m.fund}` : ''}` : 'Not Matched');
+  const says = (m) => (m ? `${meta.goes[m.goesTo]}${m.arrears ? ' (arrears)' : ''}${m.fund ? `, ${m.fund}` : ''}` : 'Not Matched');
   const word = (says) => (says ? 'Yes' : 'No');
   // the classes do not all say the same of some codes: then each class is named in the box
   const throughIppis = (c) => (c.byClass ? 'By Class' : word(c.byIppis));
   const everyClass = (c) => (c.byClass ? h('span', { className: 'block space-y-0.5' }, c.byClass.map((x) => h('span', { className: 'block', text: `${x.className}: ${word(x.says)}` }))) : word(c.byIppis));
-  const goes = ({ now, waiting, proposed }) => h('span', { className: 'block min-w-0' }, [now ? h('span', { text: says(now) }) : h('span', { className: 'font-semibold text-error', text: 'Not Matched' }), !now && !waiting && proposed ? h('span', { className: 'block text-xs text-muted-foreground', text: `Proposed: ${meta.goes[proposed]}` }) : null, waiting ? h('span', { className: 'mt-1 block' }, pill('Waiting for Approval', 'warning')) : null]);
+  const goes = ({ now, waiting, proposed, proposedArrears }) => h('span', { className: 'block min-w-0' }, [now ? h('span', { text: says(now) }) : h('span', { className: 'font-semibold text-error', text: 'Not Matched' }), !now && !waiting && proposed ? h('span', { className: 'block text-xs text-muted-foreground', text: `Proposed: ${meta.goes[proposed]}${proposedArrears ? ' (arrears)' : ''}` }) : null, waiting ? h('span', { className: 'mt-1 block' }, pill('Waiting for Approval', 'warning')) : null]);
   const unused = (c) => (c.active === false ? 'Inactive in payroll now' : null);
   const others = button({ label: 'Show Inactive Codes', icon: 'eye', variant: 'outline', onClick: () => { inactive = !inactive; showOthers(); lv.reload({ resetPage: true }); } });
   function showOthers() { others.lastChild.textContent = inactive ? 'Hide Inactive Codes' : 'Show Inactive Codes'; }
@@ -113,14 +113,17 @@ export async function mountPayrollCodes(outlet, { info }) {
     const months = [];
     for (let p = move(month, AHEAD); p >= from; p = move(p, -1)) months.push({ value: p, label: monthLabel(p) });
     const fundBox = h('div', {}, field({ label: 'Fund *', control: selectInput({ name: 'fundId', options: meta.funds.map((f) => ({ value: String(f.id), label: f.name })), value: now && now.fundId ? String(now.fundId) : '' }) }));
+    // said once here and approved with the match: nobody has to guess it from the name afterwards
+    const lateBox = h('div', {}, field({ label: 'Is It Arrears? *', className: NO_CLEAR, control: selectInput({ name: 'arrears', options: [{ value: '0', label: 'No, the contribution itself' }, { value: '1', label: 'Yes, arrears of earlier ones' }], value: (now && now.goesTo === 'contribution' ? now.arrears : c.proposedArrears) ? '1' : '0', placeholder: null }), hint: `${!now && c.proposedArrears ? 'Proposed because of its name. ' : ''}Arrears are posted and shown. They are not set against the amount due, and are never the month a fund was collected in.` }));
     const el = h('form', { className: 'grid gap-4', novalidate: true, autocomplete: 'off' }, [
       h('p', { className: 'text-sm', text: `${c.description || c.code}. It takes effect once a second person approves it. Months already posted do not change.` }),
       field({ label: 'What Is It? *', control: selectInput({ name: 'goesTo', options: Object.entries(meta.goes).map(([value, text]) => ({ value, label: text })), value: now ? now.goesTo : c.proposed || '' }), hint: !now && c.proposed ? `Proposed because the code begins with ${c.code.slice(0, 2)}. Choose another when it is something else.` : undefined }),
       fundBox,
+      lateBox,
       field({ label: 'From the Payroll Month *', className: NO_CLEAR, control: selectInput({ name: 'from', options: months, value: c.unmatched.from || month, placeholder: null }), hint: 'Lines of this payroll month and later ones.' }),
     ]);
     const value = (name) => el.querySelector(`[name="${name}"]`).value;
-    const show = () => fundBox.classList.toggle('hidden', value('goesTo') === 'none');
+    const show = () => { fundBox.classList.toggle('hidden', value('goesTo') === 'none'); lateBox.classList.toggle('hidden', value('goesTo') !== 'contribution'); };
     el.addEventListener('change', show);
     const dlg = openDialog({ title: `Pay Code ${c.code}`, body: el });
     show();
@@ -130,7 +133,7 @@ export async function mountPayrollCodes(outlet, { info }) {
     async function submit() {
       clearFieldErrors(el);
       const none = value('goesTo') === 'none';
-      const { error } = await attempt(go, () => api.post('/api/payroll/codes', { codeId: c.id, goesTo: value('goesTo'), fundId: none ? null : value('fundId'), from: value('from') }));
+      const { error } = await attempt(go, () => api.post('/api/payroll/codes', { codeId: c.id, goesTo: value('goesTo'), fundId: none ? null : value('fundId'), arrears: value('goesTo') === 'contribution' && value('arrears') === '1', from: value('from') }));
       if (error) { if (error.fields) setFieldErrors(el, error.fields); return; }
       dlg.close();
       toast('Sent for approval. Nothing has changed yet.');

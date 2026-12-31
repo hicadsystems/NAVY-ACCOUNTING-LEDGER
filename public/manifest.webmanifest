@@ -2,7 +2,7 @@
   "name": "NAVY ACCOUNTING LEDGER",
   "short_name": "Navy Ledger",
   "description": "NAVY ACCOUNTING LEDGER: the fund accounting system of the Nigerian Navy.",
-  "id": "/app.html",
+  "id": "/navy-accounting-ledger",
   "start_url": "/app.html",
   "scope": "/",
   "display": "standalone",

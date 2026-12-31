@@ -37,14 +37,14 @@ const WIDTHS = { desktop: { width: 1440, height: 900 }, phone: { width: 390, hei
 const STATES = ['empty', 'loading', 'error', 'denied'];
 
 const batch = (pick) => BOOK.batches.find(pick).id;
-const december = (source, cls) => batch((x) => x.period === '202612' && x.source === source && x.cls === cls);
+const december = (cls) => batch((x) => x.period === '202612' && x.cls === cls);
 const BOOKS_ROUTES = [
   'dashboard',
   ...['documents', 'chart', 'history', 'trial-balance', 'opening', 'month-end', 'year-end', 'funds'].map((s) => `accounts/${s}`),
   'members', 'members/1', 'members/2', 'members/5', 'members/18', 'members/refresh', 'profile',
   ...['monthly', 'discrepancies', 'rates'].map((s) => `contributions/${s}`),
   'payroll/months', 'payroll/codes',
-  `payroll/batch/${december('navy', 1)}`, `payroll/batch/${december('navy', 2)}`, `payroll/batch/${december('navy', 3)}`, `payroll/batch/${december('ippis', 3)}`,
+  `payroll/batch/${december(1)}`, `payroll/batch/${december(2)}`, `payroll/batch/${december(3)}`, `payroll/batch/${december(5)}`,
   `payroll/batch/${batch((x) => x.correction)}`, `payroll/batch/${batch((x) => x.withdrawn)}`,
   'tables/rank', 'tables/bank', 'tables/states',
   'admin/users', 'admin/roles', 'admin/password', 'admin/audit', 'admin/settings',
@@ -315,7 +315,7 @@ async function flows(browser) {
 
   // payroll: take a month in, give IPPIS its total, send, approve and post by a second person
   await go(tab, 'payroll/months', 'accountant');
-  await act(tab, 'batch-take', `[data-id="${december('navy', 1)}"]`);
+  await act(tab, 'batch-take', `[data-id="${december(1)}"]`);
   await act(tab, 'ask-go');
   await dialog(tab, /Reading [\s\S]*from payroll/, 'taking a month in shows that it is working');
   await page.waitForSelector('#view [data-act="batch-send"]');
@@ -325,7 +325,7 @@ async function flows(browser) {
   await act(tab, 'batch-send');
   if (await page.locator('#dialog [data-act="ask-go"]').isVisible()) await act(tab, 'ask-go');
   await view(tab, /another person must approve/i, 'the one who took it in cannot approve it');
-  await go(tab, `payroll/batch/${december('navy', 2)}`, 'approver');
+  await go(tab, `payroll/batch/${december(2)}`, 'approver');
   await act(tab, 'batch-approve');
   await confirmIt(tab);
   await view(tab, /Posted/, 'a second person approves and it posts');
@@ -384,7 +384,7 @@ async function flows(browser) {
     ['accounts/trial-balance', ['[data-act="trial-print"]'], /TRIAL BALANCE/i],
     ['accounts/history', ['[data-act="history-print"]'], /ACCOUNT HISTORY/i],
     ['members/2', ['[data-act="intab"][data-to="statement"]', '[data-act="statement-print"]'], /STATEMENT/i],
-    [`payroll/batch/${december('navy', 3)}`, ['[data-act="batch-print"]'], /PAYROLL POSTING SUMMARY/i],
+    [`payroll/batch/${december(3)}`, ['[data-act="batch-print"]'], /PAYROLL POSTING SUMMARY/i],
     ['contributions/discrepancies', ['[data-act="disc-print"]'], /DISCREPANCY/i],
     ['accounts/chart', ['[data-act="chart-print"]'], /CHART OF ACCOUNT/i],
     ['accounts/funds', ['[data-act="funds-print"]'], /FUND TYPE/i],

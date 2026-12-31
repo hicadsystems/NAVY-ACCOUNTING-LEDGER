@@ -180,7 +180,7 @@ in `members.md` section 7 are asked in section 4.
 | Size | What | Evidence | New system (plan section, or note) |
 |---|---|---|---|
 | S | Payroll class (six classes) as the unit of a monthly take | `P:vendor/navy-payslip-sync-0.1.4.tgz` `package/shared/manifest.js:33-46` | Plan 4 rule 4 source key: fund, source, class, period |
-| S | Navy payroll and IPPIS shown apart | `P:routes/user-dashboard/payslips/userpayslip.js:160` | Plan 5 |
+| S | Each payroll line says whether it is the Navy’s or IPPIS’s (one month for a class since 30/12/2026) | `P:routes/user-dashboard/payslips/userpayslip.js:160` | Plan 5 |
 | S | Pay code identified by the payroll code itself | `P:routes/refrence-tables/payelements.js:40` | Plan 5 mapping screen |
 
 #### Rename

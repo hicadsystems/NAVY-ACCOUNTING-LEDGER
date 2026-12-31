@@ -97,39 +97,39 @@
       {
         "date": "2026-07-23",
         "no": "PY20260001",
-        "details": "Navy Payroll deductions, Officers, July 2026",
+        "details": "Payroll deductions, Officers, July 2026",
         "dr": "",
         "cr": "4000.00",
         "balance": "80,000.00 Cr"
       },
       {
         "date": "2026-08-23",
-        "no": "PY20260010",
-        "details": "Navy Payroll deductions, Officers, August 2026",
+        "no": "PY20260007",
+        "details": "Payroll deductions, Officers, August 2026",
         "dr": "",
         "cr": "4000.00",
         "balance": "84,000.00 Cr"
       },
       {
         "date": "2026-09-23",
-        "no": "PY20260019",
-        "details": "Navy Payroll deductions, Officers, September 2026",
+        "no": "PY20260013",
+        "details": "Payroll deductions, Officers, September 2026",
         "dr": "",
         "cr": "4000.00",
         "balance": "88,000.00 Cr"
       },
       {
         "date": "2026-10-23",
-        "no": "PY20260028",
-        "details": "Navy Payroll deductions, Officers, October 2026",
+        "no": "PY20260019",
+        "details": "Payroll deductions, Officers, October 2026",
         "dr": "",
         "cr": "4000.00",
         "balance": "92,000.00 Cr"
       },
       {
         "date": "2026-11-23",
-        "no": "PY20260037",
-        "details": "Navy Payroll deductions, Officers, November 2026",
+        "no": "PY20260025",
+        "details": "Payroll deductions, Officers, November 2026",
         "dr": "",
         "cr": "4000.00",
         "balance": "96,000.00 Cr"

@@ -4,7 +4,7 @@
  */
 function samples(D, book) {
   const doc = (ref) => book.docs.find((d) => d.ref === ref && d.fund === 'NVP');
-  const rateA = book.batches.find((x) => x.period === '202612' && x.cls === 3 && x.source === 'navy');
+  const rateA = book.batches.find((x) => x.period === '202612' && x.cls === 3);
   const loan = book.loans.find((l) => l.status === 'paid' && l.type === 'EL');
   const claim = book.claims.find((c) => c.type === 'NVP' && c.status === 'waiting' && c.calc.deductions.length);
   const paid = book.claims.find((c) => c.status === 'paid');

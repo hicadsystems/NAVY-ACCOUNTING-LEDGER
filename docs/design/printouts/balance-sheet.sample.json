@@ -45,7 +45,7 @@
       "rows": [
         {
           "name": "Cash and Bank Balances",
-          "now": "5779199.25",
+          "now": "5782949.25",
           "before": "5324000.00"
         },
         {
@@ -56,7 +56,7 @@
       ],
       "totals": {
         "name": "Total Assets",
-        "now": "13279199.25",
+        "now": "13282949.25",
         "before": "11324000.00"
       },
       "empty": "Nothing."
@@ -87,13 +87,13 @@
       "rows": [
         {
           "name": "Members' Contributions",
-          "now": "5465250.00",
+          "now": "5469000.00",
           "before": "4178000.00"
         }
       ],
       "totals": {
         "name": "Total Liabilities",
-        "now": "5465250.00",
+        "now": "5469000.00",
         "before": "4178000.00"
       },
       "empty": "Nothing."
@@ -144,7 +144,7 @@
   "summary": [
     {
       "label": "Liabilities, Fund and Surplus, December 2026",
-      "value": "₦13,279,199.25"
+      "value": "₦13,282,949.25"
     },
     {
       "label": "Liabilities, Fund and Surplus, December 2025",

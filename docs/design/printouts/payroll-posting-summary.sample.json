@@ -3,12 +3,8 @@
   "generatedAt": "2026-12-28T09:30:00Z",
   "orientation": "portrait",
   "title": "PAYROLL POSTING SUMMARY",
-  "subtitle": "Navy Payroll  |  Rate A  |  December 2026",
+  "subtitle": "Rate A  |  December 2026",
   "facts": [
-    {
-      "label": "Source",
-      "value": "Navy Payroll"
-    },
     {
       "label": "Class",
       "value": "Rate A"
@@ -29,29 +25,147 @@
     {
       "label": "Status",
       "value": "Posted"
+    },
+    {
+      "label": "IPPIS Total",
+      "value": "35000.00",
+      "kind": "money",
+      "nowrap": true
+    },
+    {
+      "label": "Gap",
+      "value": "0.00",
+      "kind": "money",
+      "nowrap": true
     }
   ],
   "summary": [
     {
       "label": "Lines",
-      "value": "24"
+      "value": "29"
     },
     {
       "label": "Total in Payroll",
-      "value": "₦84,583.33"
+      "value": "₦91,958.33"
     },
     {
       "label": "Posted",
-      "value": "₦56,958.33"
+      "value": "₦62,583.33"
     },
     {
       "label": "Not Posted",
-      "value": "₦27,625.00"
+      "value": "₦29,375.00"
     }
   ],
+  "codes": {
+    "heading": "By Pay Code",
+    "empty": "No lines.",
+    "rows": [
+      {
+        "code": "PL501",
+        "description": "WELFARE LOAN",
+        "from": "Navy",
+        "to": "Welfare Loan Fund",
+        "lines": "4",
+        "amount": "33583.33"
+      },
+      {
+        "code": "PR401",
+        "description": "NAVIP CONTRIBUTION",
+        "from": "Navy",
+        "to": "NAVIP",
+        "lines": "12",
+        "amount": "22500.00"
+      },
+      {
+        "code": "PR409",
+        "description": "NAVIP ARREARS",
+        "from": "Navy",
+        "to": "Not matched",
+        "lines": "1",
+        "amount": "875.00"
+      },
+      {
+        "description": "Total from the Navy",
+        "lines": "17",
+        "amount": "56958.33",
+        "sum": true
+      },
+      {
+        "code": "PR301",
+        "description": "PENSION",
+        "from": "IPPIS",
+        "to": "Not for the ledger",
+        "lines": "2",
+        "amount": "25000.00"
+      },
+      {
+        "code": "PR401",
+        "description": "NAVIP CONTRIBUTION",
+        "from": "IPPIS",
+        "to": "Held out",
+        "lines": "1",
+        "amount": "1750.00"
+      },
+      {
+        "code": "PR402",
+        "description": "DEPENDANT FUND CONTR",
+        "from": "IPPIS",
+        "to": "Dependant Fund",
+        "lines": "9",
+        "amount": "8250.00"
+      },
+      {
+        "description": "Total from IPPIS",
+        "lines": "12",
+        "amount": "35000.00",
+        "sum": true
+      }
+    ],
+    "totals": {
+      "description": "Total",
+      "lines": "29",
+      "amount": "91958.33"
+    },
+    "columns": [
+      {
+        "label": "Pay Code",
+        "key": "code",
+        "kind": "code",
+        "w": "14%"
+      },
+      {
+        "label": "Description in Payroll",
+        "key": "description"
+      },
+      {
+        "label": "From",
+        "key": "from",
+        "w": "9%"
+      },
+      {
+        "label": "Goes To",
+        "key": "to",
+        "w": "24%"
+      },
+      {
+        "label": "Lines",
+        "key": "lines",
+        "kind": "num",
+        "w": "10%"
+      },
+      {
+        "label": "Amount",
+        "key": "amount",
+        "kind": "money",
+        "nowrap": true,
+        "w": "18%"
+      }
+    ]
+  },
   "funds": [
     {
-      "heading": "NAVIP, PY20260046",
+      "heading": "NAVIP, PY20260031",
       "columns": [
         {
           "label": "Account Code",
@@ -83,8 +197,8 @@
         {
           "code": "1020-0001",
           "name": "NHQ Trustee: NAVIP",
-          "memo": "Navy Payroll Rate A",
-          "dr": "17000.00",
+          "memo": "Payroll Rate A",
+          "dr": "20750.00",
           "cr": ""
         },
         {
@@ -97,6 +211,13 @@
         {
           "code": "2110-NN/9020",
           "name": "Ikpe Nkem",
+          "memo": "",
+          "dr": "",
+          "cr": "2000.00"
+        },
+        {
+          "code": "2110-NN/9021",
+          "name": "Jimoh Vera",
           "memo": "",
           "dr": "",
           "cr": "2000.00"
@@ -121,6 +242,13 @@
           "memo": "",
           "dr": "",
           "cr": "2000.00"
+        },
+        {
+          "code": "2110-NN/9026",
+          "name": "Nnadi Hauwa",
+          "memo": "",
+          "dr": "",
+          "cr": "1750.00"
         },
         {
           "code": "2110-NN/9027",
@@ -153,12 +281,12 @@
       ],
       "totals": {
         "name": "Total",
-        "dr": "17000.00",
-        "cr": "17000.00"
+        "dr": "20750.00",
+        "cr": "20750.00"
       }
     },
     {
-      "heading": "Dependant Fund, PY20260046",
+      "heading": "Dependant Fund, PY20260031",
       "columns": [
         {
           "label": "Account Code",
@@ -190,13 +318,20 @@
         {
           "code": "1020-0002",
           "name": "NHQ Trustee: Dependant Fund",
-          "memo": "Navy Payroll Rate A",
-          "dr": "6375.00",
+          "memo": "Payroll Rate A",
+          "dr": "8250.00",
           "cr": ""
         },
         {
           "code": "2120-NN/9019",
           "name": "Igwe Grace",
+          "memo": "",
+          "dr": "",
+          "cr": "1000.00"
+        },
+        {
+          "code": "2120-NN/9021",
+          "name": "Jimoh Vera",
           "memo": "",
           "dr": "",
           "cr": "1000.00"
@@ -218,6 +353,13 @@
         {
           "code": "2120-NN/9024",
           "name": "Madu Segun",
+          "memo": "",
+          "dr": "",
+          "cr": "875.00"
+        },
+        {
+          "code": "2120-NN/9026",
+          "name": "Nnadi Hauwa",
           "memo": "",
           "dr": "",
           "cr": "875.00"
@@ -246,8 +388,8 @@
       ],
       "totals": {
         "name": "Total",
-        "dr": "6375.00",
-        "cr": "6375.00"
+        "dr": "8250.00",
+        "cr": "8250.00"
       }
     },
     {
@@ -283,7 +425,7 @@
         {
           "code": "1020-0003",
           "name": "NHQ Trustee: Welfare Loan",
-          "memo": "Navy Payroll Rate A",
+          "memo": "Payroll Rate A",
           "dr": "33583.33",
           "cr": ""
         },
@@ -344,6 +486,11 @@
         "w": "10%"
       },
       {
+        "label": "From",
+        "key": "from",
+        "w": "9%"
+      },
+      {
         "label": "Why",
         "key": "why",
         "w": "26%"
@@ -361,6 +508,7 @@
         "svc": "NN/9019",
         "name": "Igwe Grace",
         "code": "PR301",
+        "from": "IPPIS",
         "why": "Not for the ledger",
         "amount": "12500.00"
       },
@@ -368,6 +516,7 @@
         "svc": "NN/9028",
         "name": "Obi Wuraola",
         "code": "PR301",
+        "from": "IPPIS",
         "why": "Not for the ledger",
         "amount": "12500.00"
       },
@@ -375,6 +524,7 @@
         "svc": "NN/9998",
         "name": "ADE TEST",
         "code": "PR401",
+        "from": "Navy",
         "why": "No member has this number",
         "amount": "1750.00"
       },
@@ -382,13 +532,22 @@
         "svc": "NN/9029",
         "name": "ODILI FEMI",
         "code": "PR409",
+        "from": "Navy",
         "why": "Pay code not matched",
         "amount": "875.00"
+      },
+      {
+        "svc": "NN/9023",
+        "name": "Lawal Kemi",
+        "code": "PR401",
+        "from": "IPPIS",
+        "why": "This code comes from the Navy, and the Navy has no line for this person",
+        "amount": "1750.00"
       }
     ],
     "totals": {
       "why": "Total",
-      "amount": "27625.00"
+      "amount": "29375.00"
     }
   },
   "signatures": [

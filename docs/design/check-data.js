@@ -69,7 +69,7 @@ book.members.forEach((m) => D.memberAccounts(book, m).forEach((a) => {
   if (a.type === 'loan') check(a.balance >= 0n, `${m.svc}: loan repaid more than lent`);
 }));
 
-// payroll: what is posted is what the matched lines say, once for each fund, class, source and month
+// payroll: what is posted is what the matched lines say, once for each fund, class and month, and the same deduction of a member never twice
 const keys = new Set();
 book.batches.filter((b) => b.status === 'posted').forEach((b) => {
   const posting = D.postingFor(book, b);
@@ -83,6 +83,10 @@ book.batches.filter((b) => b.status === 'posted').forEach((b) => {
     check(!keys.has(d.sourceKey), `batch ${b.id}: ${d.sourceKey} posted twice`);
     keys.add(d.sourceKey);
   });
+  // with Yes the IPPIS line counts and with No the Navy's: never both, and never one from where payroll says it does not come
+  const once = matched.map((l) => `${l.member.id} ${l.code}`);
+  check(new Set(once).size === once.length, `batch ${b.id}: a deduction of a member is posted twice`);
+  matched.forEach((l) => check(l.from === (D.throughIppis(book.payCodes.find((c) => c.code === l.code), b.cls) ? 'ippis' : 'navy'), `batch ${b.id}: ${l.code} of ${l.svc} comes from the wrong place`));
 });
 
 // contributions received and posted agree with the ledger, month by month

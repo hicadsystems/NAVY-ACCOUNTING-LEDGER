@@ -95,7 +95,7 @@ function contributionMonth(book, fund, p) {
   const code = (book.payCodes.find((c) => c.map && c.map !== 'ignore' && c.map.fund === fund && c.map.type === 'contribution') || {}).code;
   if (!code) return { rows: [], code: '', expected: 0n, received: 0n, previous: 0n };
   const takenFor = (m, month) => {
-    const b = book.batches.find((x) => x.period === month && x.cls === m.cls && x.source === m.source);
+    const b = book.batches.find((x) => x.period === month && x.cls === m.cls);
     if (!b || b.status === 'ready' || b.status === 'unpublished') return { b, taken: false, amount: 0n };
     const lines = classifyBatch(book, b).lines.filter((l) => l.state === 'matched' && l.code === code && l.member.id === m.id);
     return { b, taken: true, amount: sum(lines, (l) => l.amount) };

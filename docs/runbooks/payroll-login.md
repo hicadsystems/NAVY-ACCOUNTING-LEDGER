@@ -88,9 +88,10 @@ somebody who knows that class's payroll beside you, and **post nothing until eac
    is among them, stop: their net pay is not where we read it.
 8. **An amount by the year.** In the rehearsal, a deduction typed as a yearly amount grew every month (2,110.00, then 4,220.00). Take one member with such a
    deduction and lay two of their payslips beside each other before anything is posted (`docs/reports/WP6R.md`, for the owner).
-9. **The pay codes.** Two people match each code that is for a fund, for Navy and IPPIS separately. Ask payroll what each
+9. **The pay codes.** Two people match each code that is for a fund, once, whichever way its amounts come. Ask payroll what each
    one is; never go by its name alone.
-10. **IPPIS.** Ask where it is imported. If online, the next package may overwrite it. Compare its total with the schedule, and its number of people
+10. **IPPIS.** Read each fund's code on Pay Codes: **From IPPIS** is payroll's own Yes or No, class by class, and decides which amount is posted. Have payroll confirm it for
+    every code of a fund before anything is sent. Lines **missing where payroll says they come from** mean the Yes or No, or the import, is wrong. Then ask where IPPIS is imported. If online, the next package may overwrite it. Compare its total with the schedule, and its number of people
     with the file: the import leaves out whoever it does not find in the class and gives only their number.
 11. **Then** send it, have it approved by somebody else, look at the documents of each fund, and run `npm run ledger:check`.
 

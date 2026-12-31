@@ -1,10 +1,11 @@
 /*
  * The payroll link. Payroll publishes a month for each class; the ledger reads it (never writes to payroll),
  * matches each line to a member and a pay code to a fund, shows what does not agree and what it would post, and
- * posts when a second person approves. Navy payroll and IPPIS are kept apart.
+ * posts when a second person approves. A class has one month: each pay code comes from IPPIS or from the Navy, as payroll says,
+ * and a line of the other is held out and named.
  */
 const batchById = (id) => BOOK.batches.find((x) => x.id === Number(id));
-const batchFor = (p, cls, source) => BOOK.batches.find((x) => x.period === p && x.cls === cls && x.source === source);
+const batchFor = (p, cls) => BOOK.batches.find((x) => x.period === p && x.cls === cls);
 const BATCH = { unpublished: ['Not Published', 'neutral'], ready: ['Ready to Take In', 'info'], taken: ['Being Checked', 'warning'], waiting: ['Waiting for Approval', 'warning'], posted: ['Posted', 'success'] };
 function batchPill(x) {
   if (x.reversal) return pill('Reversal Waiting', 'warning');
@@ -12,24 +13,26 @@ function batchPill(x) {
   if (x.correction) return pill('Changed by Payroll', 'error');
   return pill(BATCH[x.status][0], BATCH[x.status][1]);
 }
-const sourceKey = (x, fund) => `${fund ? `${BOOK.fund(fund).name} · ` : ''}${SOURCES[x.source]} · ${className(x.cls)} · ${x.period}`;
+const monthName = (x) => `${className(x.cls)}, ${period.label(x.period)}`;
+const partsText = ({ navy, ippis }) => `Navy ${naira(navy)} · IPPIS ${naira(ippis)}`;
+const HELD = { elsewhere: 'Missing Where It Should Be', unsaid: 'Payroll Does Not Say Where From', ignored: 'Not for the Ledger', both: 'Has the Line That Counts Too' };
+const whyHeld = (l) => (l.state === 'both' ? `This code comes from ${l.says ? 'IPPIS' : 'the Navy'}, and this person has it there.` : l.state === 'elsewhere' ? `This code comes from ${l.says ? 'IPPIS, and IPPIS' : 'the Navy, and the Navy'} has no line for this person.` : l.state === 'unsaid' ? 'Payroll does not say whether this code comes from IPPIS.' : '');
 const batchTotals = (x) => {
   const c = classifyBatch(BOOK, x);
   const of = (...s) => c.lines.filter((l) => s.includes(l.state));
-  return { ...c, all: c.lines, total: sum(c.lines, (l) => l.amount), matched: of('matched'), unmatched: of('member'), codes: of('code'), ignored: of('ignored'), matchedTotal: sum(of('matched'), (l) => l.amount), outTotal: sum(of('member', 'code', 'ignored'), (l) => l.amount), short: c.differences.filter((d) => d.state === 'short'), over: c.differences.filter((d) => d.state === 'over') };
+  return { ...c, all: c.lines, total: sum(c.lines, (l) => l.amount), matched: of('matched'), unmatched: of('member'), codes: of('code'), held: Object.keys(HELD).flatMap((s) => of(s)), elsewhere: of('elsewhere'), parts: partsOf(of('matched')), ippis: c.lines.filter((l) => l.from === 'ippis'), matchedTotal: sum(of('matched'), (l) => l.amount), outTotal: sum(c.lines.filter((l) => l.state !== 'matched'), (l) => l.amount), short: c.differences.filter((d) => d.state === 'short'), over: c.differences.filter((d) => d.state === 'over') };
 };
 
 // ---- the months -----------------------------------------------------------------------------------------
-function monthCell(p, c, source) {
-  const x = isEmpty() ? null : batchFor(p, c.id, source);
-  const name = `<span class="text-2xs font-semibold uppercase tracking-wider text-muted-foreground desk:sr-only">${SOURCES[source]}</span>`;
-  if (!x) return `<div class="rounded-ctl border border-dashed border-border px-3 py-2.5 text-sm text-muted-foreground">${name}<div>${BOOK.members.some((m) => m.cls === c.id && m.source === source) && !isEmpty() ? 'Not Published' : 'No One in This Class'}</div></div>`;
-  const t = x.status === 'unpublished' ? null : batchTotals(x);
-  const inner = `${name}<div class="flex flex-wrap items-center gap-2">${batchPill(x)}${x.source === 'ippis' && x.status === 'taken' && x.ippisTotal === null ? pill('Total Not Entered', 'neutral') : ''}</div>
-    <div class="mt-1 text-xs text-muted-foreground">${t ? `${plural(t.all.length, 'line')} · ${naira(t.total)}` : 'Payroll has not published this month.'}</div>`;
-  const cls = 'block w-full rounded-ctl border border-border/70 px-3 py-2.5 text-left';
-  if (x.status === 'unpublished') return `<div class="${cls}">${inner}</div>`;
-  if (x.status === 'ready') return `<button type="button" data-act="batch-take" data-id="${x.id}" class="${cls} hover:bg-subtle">${inner}<span class="mt-1.5 inline-flex items-center gap-1 text-sm font-semibold text-secondary">${ic('download')}${can('payroll.months', 'add') ? 'Take In' : 'Look'}</span></button>`;
+function monthBox(p, c) {
+  const x = batchFor(p, c.id);
+  const t = !x || x.status === 'unpublished' ? null : batchTotals(x);
+  const inner = `<span class="flex w-full flex-wrap items-center justify-between gap-2"><span class="text-sm font-semibold" role="heading" aria-level="3">${esc(c.name)}</span>${x ? batchPill(x) : pill('No One in This Class', 'neutral')}</span>
+    ${t ? `<span class="block break-words text-xl font-bold tabular-nums">${naira(t.matchedTotal)}</span><span class="block text-xs text-muted-foreground">${partsText(t.parts)}</span>${t.noIppis ? '<span class="block text-xs font-semibold text-warning">No IPPIS lines yet</span>' : ''}` : ''}
+    <span class="block text-xs text-muted-foreground">${t ? `${plural(t.all.length, 'line')} in payroll` : x ? 'Payroll has not published this month.' : ''}</span>`;
+  const cls = 'flex h-full w-full min-w-0 flex-col gap-1.5 rounded-card border border-border/70 bg-card px-4 py-3 text-left';
+  if (!t) return `<div class="${cls}">${inner}</div>`;
+  if (x.status === 'ready') return `<button type="button" data-act="batch-take" data-id="${x.id}" class="${cls} hover:bg-subtle">${inner}<span class="mt-auto inline-flex items-center gap-1 text-sm font-semibold text-secondary">${ic('download')}${can('payroll.months', 'add') ? 'Take In' : 'Look'}</span></button>`;
   return `<a href="#payroll/batch/${x.id}" class="${cls} hover:bg-subtle">${inner}</a>`;
 }
 function viewMonths() {
@@ -42,22 +45,25 @@ function viewMonths() {
     tile('Posted', String(n('posted')), { icon: 'check' }),
     tile('Not Published', String(n('unpublished')), { icon: 'history', tone: 'primary' }),
   ]) : '';
-  const head = `<div class="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,2fr)] gap-3 border-b border-border bg-subtle/70 px-4 py-2.5 phone:hidden">${['Class', 'Navy Payroll', 'IPPIS'].map((t) => `<div class="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">${t}</div>`).join('')}</div>`;
-  const rows = CLASSES.map((c) => `<div class="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,2fr)] items-stretch gap-3 border-t border-border px-4 py-3 first:border-t-0 phone:grid-cols-1 phone:gap-2"><h3 class="self-center text-sm font-semibold">${esc(c.name)}</h3>${monthCell(p, c, 'navy')}${monthCell(p, c, 'ippis')}</div>`).join('');
+  // before anybody has looked at payroll: said once, over quiet boxes
+  const boxes = isEmpty()
+    ? `<div class="${CARD} mb-4 flex flex-wrap items-center justify-between gap-3 p-4"><p class="min-w-0 text-sm">Payroll has not been looked at for ${period.label(p)} yet, so what it has is not known.</p>${bIf('payroll.months', 'add', 'Look at Payroll', 'primary', 'data-act="pay-look"', 'refresh-cw')}</div>
+      <div class="grid grid-cols-2 gap-3 xl:grid-cols-3 phone:grid-cols-1">${CLASSES.map((c) => `<div class="rounded-card border border-dashed border-border px-4 py-3 text-sm font-semibold text-muted-foreground">${esc(c.name)}</div>`).join('')}</div>`
+    : `<div class="grid grid-cols-2 gap-3 xl:grid-cols-3 phone:grid-cols-1">${CLASSES.map((c) => monthBox(p, c)).join('')}</div>`;
   return pageHeader('Payroll Months', `What payroll has published for ${period.label(p)}, and where each stands`)
     + filterRow(picker('payMonth', monthOptions([...MONTHS].reverse()), p, 'Month'))
-    + summary + `<div class="${CARD} overflow-hidden">${head}${rows}</div>
-    <div class="mt-4">${waitingLine('A month posts for every fund its lines belong to, once for each payroll source, class and month.')}</div>`;
+    + summary + `${boxes}
+    <div class="mt-4">${waitingLine('A month posts for every fund its lines belong to, once for each class and month.')}</div>`;
 }
 
 // taking a month in reads it from payroll: a moment of waiting, then the batch
 function takeIn(x) {
   const t = batchTotals(x);
   if (!can('payroll.months', 'add')) {
-    openDialog({ title: 'Ready to Take In', size: 'sm', body: facts([['Month', `${SOURCES[x.source]}, ${className(x.cls)}, ${period.label(x.period)}`], ['Published', dmy(x.published)], ['Lines', String(t.all.length)], ['Total', naira(t.total)]]), foot: cancel('Close') });
+    openDialog({ title: 'Ready to Take In', size: 'sm', body: facts([['Month', monthName(x)], ['Published', dmy(x.published)], ['Lines', String(t.all.length)], ['For the Ledger', naira(t.matchedTotal)], ['From the Navy', naira(t.parts.navy)], ['From IPPIS', t.noIppis ? 'No lines yet' : naira(t.parts.ippis)]]), foot: cancel('Close') });
     return;
   }
-  ask('Take In Payroll Month', `<p>Read ${esc(SOURCES[x.source])}, ${esc(className(x.cls))}, ${esc(period.label(x.period))} from payroll? Nothing is posted until it has been checked and approved.</p>${facts([['Published', dmy(x.published)], ['Package', x.package], ['Lines', String(t.all.length)]])}`, 'Take In', () => {
+  ask('Take In Payroll Month', `<p>Read ${esc(monthName(x))} from payroll? Nothing is posted until it has been checked and approved.</p>${t.noIppis ? warnLine(`No IPPIS lines for ${period.label(x.period)} yet. What comes from IPPIS is not in this month until they come. Wait for them, or take the month in now and add them later.`) : ''}${facts([['Published', dmy(x.published)], ['Package', x.package], ['Lines', String(t.all.length)]])}`, t.noIppis ? 'Take In Without IPPIS' : 'Take In', () => {
     openDialog({ title: 'Taking In', size: 'sm', body: `<div class="flex flex-col items-center gap-3 py-6 text-center" role="status">${ic('loader-circle', 'icon h-8 w-8 animate-spin text-brand')}<p class="text-sm">Reading ${plural(t.all.length, 'line')} from payroll and matching them.</p></div>` });
     setTimeout(() => {
       Object.assign(x, { status: 'taken', takenBy: ME.username, takenOn: TODAY });
@@ -70,13 +76,13 @@ function takeIn(x) {
 }
 
 // ---- one month taken in ---------------------------------------------------------------------------------
-const lineCols = () => [['Service Number', (l) => `<span class="font-mono text-xs">${esc(l.svc)}</span>${l.former ? ` ${pill('Former Number', 'info')}` : ''}`], ['Name in Payroll', (l) => `<span class="block max-w-[16rem] truncate">${esc(l.name)}</span>`], ['Pay Code', (l) => `<span class="font-mono text-xs">${l.code}</span> ${esc((BOOK.payCodes.find((c) => c.code === l.code) || {}).desc || '')}`], ['Amount (₦)', (l) => amount(l.amount), NUM]];
-const lineRows = (lines, x) => lines.filter((l) => matches('batch', l.svc, l.name, l.code, l.member ? memberFull(l.member) : '')).map((l) => ({ ...l, id: `${x.id}-${l.n}` }));
-const lineCard = (aside) => (l) => ({ title: `${l.svc} · ${l.name}`, subtitle: `${l.code} ${(BOOK.payCodes.find((c) => c.code === l.code) || {}).desc || ''} · ${amount(l.amount)}`, aside: aside ? aside(l) : '' });
+const lineCols = () => [['Service Number', (l) => `<span class="font-mono text-xs">${esc(l.svc)}</span>${l.former ? ` ${pill('Former Number', 'info')}` : ''}`], ['Name in Payroll', (l) => `<span class="block max-w-[16rem] truncate">${esc(l.name)}</span>`], ['Pay Code', (l) => `<span class="font-mono text-xs">${l.code}</span> ${esc((BOOK.payCodes.find((c) => c.code === l.code) || {}).desc || '')}`], ['From', (l) => FROM[l.from]], ['Amount (₦)', (l) => amount(l.amount), NUM]];
+const lineRows = (lines, x) => lines.filter((l) => !state.ui.lineFrom || l.from === state.ui.lineFrom).filter((l) => matches('batch', l.svc, l.name, l.code, l.member ? memberFull(l.member) : '')).map((l) => ({ ...l, id: `${x.id}-${l.n}` }));
+const lineCard = (aside) => (l) => ({ title: `${l.svc} · ${l.name}`, subtitle: `${l.code} ${(BOOK.payCodes.find((c) => c.code === l.code) || {}).desc || ''} · ${FROM[l.from]} · ${amount(l.amount)}`, aside: aside ? aside(l) : '' });
 
 function batchList(x, t, tab) {
   const open = x.status === 'taken' && can('payroll.months', 'add');
-  const tool = (rows) => toolbar('batch', 'Search number, name or code', rows.length, ['line', 'lines']);
+  const tool = (rows) => filterRow(picker('lineFrom', [['', 'Navy and IPPIS'], ['navy', 'Navy'], ['ippis', 'IPPIS']], state.ui.lineFrom || '', 'From')) + toolbar('batch', 'Search number, name or code', rows.length, ['line', 'lines']);
   if (tab === 'matched') {
     const rows = lineRows(t.matched, x);
     return tool(rows) + list('batch', { rows, act: 'line-open', emptyIcon: 'list', emptyTitle: 'No Matched Lines', columns: [...lineCols(), ['Fund', (l) => esc(BOOK.fund(l.map.fund).name)], ['', (l) => (l.former ? '' : l.manual ? pill('Matched by Hand', 'info') : ''), 'text-right']], card: lineCard((l) => (l.former ? pill('Former Number', 'info') : '')) });
@@ -100,9 +106,10 @@ function batchList(x, t, tab) {
       + `<div class="mt-3">${waitingLine('Waiting for an answer: whether an amount that is short or over is made good in a later month.')}</div>`;
   }
   if (tab === 'left') {
-    const rows = lineRows(t.ignored, x);
-    return `<p class="mb-3 text-sm text-muted-foreground">Lines with a pay code set as not for the ledger. They are shown so the totals can be checked.</p>${tool(rows)}`
-      + list('batch', { rows, act: 'line-open', emptyIcon: 'list', emptyTitle: 'Nothing Left Out', columns: lineCols(), card: lineCard() });
+    const rows = lineRows(t.held, x);
+    const tone = (l) => pill(HELD[l.state], l.state === 'ignored' || l.state === 'both' ? 'neutral' : 'warning');
+    return `<p class="mb-3 text-sm text-muted-foreground">Lines that are not posted, each with why.</p>${tool(rows)}`
+      + list('batch', { rows, act: 'line-open', emptyIcon: 'list', emptyTitle: 'Nothing Left Out', columns: [...lineCols(), ['Why', tone]], card: lineCard(tone) });
   }
   return postingView(x, t);
 }
@@ -117,12 +124,13 @@ function postingView(x, t) {
 }
 
 function ippisPanel(x, t) {
-  if (x.source !== 'ippis') return '';
-  const gap = x.ippisTotal === null ? null : x.ippisTotal - t.total;
+  if (!t.ippis.length) return ''; // no total is asked for when there is no IPPIS line
+  const ours = sum(t.ippis, (l) => l.amount);
+  const gap = x.ippisTotal === null ? null : x.ippisTotal - ours;
   const may = x.status === 'taken' && can('payroll.months', 'add');
   const figure = (k, v) => `<div class="min-w-0"><div class="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">${k}</div><div class="break-words text-xl font-bold tabular-nums">${v}</div></div>`;
-  return panel('IPPIS Total', `<div class="grid grid-cols-3 gap-4 phone:grid-cols-1">${figure('On the IPPIS Schedule', x.ippisTotal === null ? 'Not Entered' : naira(x.ippisTotal))}${figure('Total of the Lines', naira(t.total))}${figure('Gap', gap === null ? '-' : naira(gap < 0n ? -gap : gap))}</div>
-    <div class="mt-3">${gap === null ? warnLine('Enter the total on the IPPIS schedule, so it can be compared with the lines.') : gap === 0n ? warnLine('The total on the schedule agrees with the lines.', 'success') : warnLine(`The schedule is ${naira(gap < 0n ? -gap : gap)} ${gap > 0n ? 'more' : 'less'} than the lines. Find out why before approving.`, 'error')}</div>
+  return panel('IPPIS Total', `<div class="grid grid-cols-3 gap-4 phone:grid-cols-1">${figure('On the IPPIS Schedule', x.ippisTotal === null ? 'Not Entered' : naira(x.ippisTotal))}${figure('Total of the IPPIS Lines', naira(ours))}${figure('Gap', gap === null ? '-' : naira(gap < 0n ? -gap : gap))}</div>
+    <div class="mt-3">${gap === null ? warnLine('Enter the total on the IPPIS schedule, so it can be compared with the IPPIS lines.') : gap === 0n ? warnLine('The total on the schedule agrees with the IPPIS lines.', 'success') : warnLine(`The schedule is ${naira(gap < 0n ? -gap : gap)} ${gap > 0n ? 'more' : 'less'} than the IPPIS lines. Find out why before approving.`, 'error')}</div>
     ${gap !== null && gap !== 0n ? `<div class="mt-2">${waitingLine('Waiting for an answer: whether a gap stops the month from being posted.')}</div>` : ''}`,
   { cls: 'mb-4', actions: may ? b(x.ippisTotal === null ? 'Enter Total' : 'Change', 'ghost', `data-act="ippis-total" data-id="${x.id}"`, 'pencil') : '' });
 }
@@ -156,12 +164,11 @@ function viewBatch(id) {
     return pageHeader('Payroll Month') + `<div class="${CARD} overflow-hidden">${empty('download', 'Nothing Taken In', 'Take the month in from the list of payroll months.')}<div class="flex justify-center pb-8"><a href="#payroll/months" class="${btn.primary}">Payroll Months</a></div></div>`;
   }
   const t = batchTotals(x);
-  const tabs = [['matched', 'Matched', t.matched.length], ['unmatched', 'Unmatched', t.unmatched.length], ['short', 'Short', t.short.length], ['over', 'Over', t.over.length], ['codes', 'Unknown Codes', t.codes.length], ['left', 'Left Out', t.ignored.length], ['posting', 'Posting', 0]];
+  const tabs = [['matched', 'Matched', t.matched.length], ['unmatched', 'Unmatched', t.unmatched.length], ['short', 'Short', t.short.length], ['over', 'Over', t.over.length], ['codes', 'Unknown Codes', t.codes.length], ['left', 'Left Out', t.held.length], ['posting', 'Posting', 0]];
   const tab = tabNow('batchTab', tabs);
   let actions = '';
   if (x.status === 'taken' && can('payroll.months', 'add')) {
-    const need = x.source === 'ippis' && x.ippisTotal === null;
-    actions = `<button type="button" data-act="batch-discard" data-id="${x.id}" class="${btn.outline}">${ic('x')}Discard</button>` + b('Send for Approval', 'primary', `data-act="batch-send" data-id="${x.id}" ${need || !t.matched.length ? 'disabled' : ''}${need ? ' title="Enter the IPPIS total first."' : ''}`, 'check');
+    actions = `<button type="button" data-act="batch-discard" data-id="${x.id}" class="${btn.outline}">${ic('x')}Discard</button>` + b('Send for Approval', 'primary', `data-act="batch-send" data-id="${x.id}" ${t.matched.length ? '' : 'disabled'}`, 'check');
   } else if (x.status === 'waiting') {
     actions = ownEntry({ enteredBy: x.takenBy }) ? b('Approve and Post', 'primary', `disabled title="${OWN_TEXT}"`, 'shield-check')
       : can('payroll.months', 'approve') ? `<button type="button" data-act="batch-reject" data-id="${x.id}" class="${btn.outline} text-destructive">${ic('x')}Reject</button>${b('Approve and Post', 'primary', `data-act="batch-approve" data-id="${x.id}"`, 'shield-check')}` : '';
@@ -169,14 +176,17 @@ function viewBatch(id) {
   actions += b('Print Summary', 'blue', `data-act="batch-print" data-id="${x.id}"`, 'printer');
   const banner = x.status === 'waiting' && x.takenBy === ME.username ? `<div class="mb-4">${ownNote('this month')}</div>`
     : x.status === 'taken' && x.rejected ? `<div class="mb-4">${warnLine(`Rejected by ${userName(x.rejected.by)}: ${x.rejected.reason}`, 'error')}</div>` : '';
-  const info = panel('From Payroll', `<div class="grid grid-cols-2 gap-x-6 phone:grid-cols-1">${facts([['Posting Key', sourceKey(x)], ['Published', dmy(x.published)], ['Package', x.package]])}${facts([['Taken In By', signedAt(x.takenBy, x.takenOn)], ['Sent for Approval', dmy(x.sentOn)], ['Approved and Posted By', x.status === 'posted' ? signedAt(x.approvedBy, x.approvedOn) : '']])}</div>`, { cls: 'mb-4' });
+  const info = panel('From Payroll', `<div class="grid grid-cols-2 gap-x-6 phone:grid-cols-1">${facts([['Published', dmy(x.published)], ['Package', x.package], ['From the Navy', `${plural(t.all.length - t.ippis.length, 'line')}`], ['From IPPIS', plural(t.ippis.length, 'line')]])}${facts([['Taken In By', signedAt(x.takenBy, x.takenOn)], ['Sent for Approval', dmy(x.sentOn)], ['Approved and Posted By', x.status === 'posted' ? signedAt(x.approvedBy, x.approvedOn) : '']])}</div>`, { cls: 'mb-4' });
   return `<a href="#payroll/months" class="mb-2 inline-flex items-center gap-1 text-sm font-medium text-secondary hover:underline phone:h-tap">${ic('arrow-left')}Payroll Months</a>`
-    + pageHeader(`${SOURCES[x.source]}, ${className(x.cls)}, ${period.label(x.period)}`, '', actions)
-    + `<div class="-mt-2 mb-4">${batchPill(x)}</div>` + banner + changePanel(x)
+    + pageHeader(monthName(x), '', actions)
+    + `<div class="-mt-2 mb-4">${batchPill(x)}</div>` + banner
+    + (t.noIppis ? `<div class="mb-4">${warnLine(`This month was taken in before payroll had any IPPIS lines for ${period.label(x.period)}. When they come, the new lines are taken in and posted as a supplement.`)}</div>` : '')
+    + (t.elsewhere.length ? `<div class="mb-4">${warnLine(`${plural(t.elsewhere.length, 'line is', 'lines are')} missing where payroll says the code comes from. Nothing is posted for ${t.elsewhere.length === 1 ? 'it' : 'them'}: see Left Out.`)}</div>` : '')
+    + changePanel(x)
     + tiles([
-      tile('Lines', String(t.all.length), { icon: 'list', tone: 'blue', sub: naira(t.total) }),
-      tile(x.status === 'posted' ? 'Posted' : 'To Be Posted', naira(t.matchedTotal), { icon: 'check', sub: plural(t.matched.length, 'matched line') }),
-      tile('Not Posted', naira(t.outTotal), { icon: 'triangle-alert', tone: 'red', sub: plural(t.unmatched.length + t.codes.length + t.ignored.length, 'line') }),
+      tile('Lines', String(t.all.length), { icon: 'list', tone: 'blue', sub: `${t.all.length - t.ippis.length} from the Navy, ${t.ippis.length} from IPPIS` }),
+      tile(x.status === 'posted' ? 'Posted' : 'To Be Posted', naira(t.matchedTotal), { icon: 'check', sub: partsText(t.parts) }),
+      tile('Not Posted', naira(t.outTotal), { icon: 'triangle-alert', tone: 'red', sub: plural(t.all.length - t.matched.length, 'line') }),
       tile('Short and Over', String(t.short.length + t.over.length), { icon: 'sliders-horizontal', tone: 'primary', sub: `${t.short.length} short, ${t.over.length} over` }),
     ])
     + ippisPanel(x, t) + info + inTabs('batchTab', tabs) + batchList(x, t, tab);
@@ -188,8 +198,9 @@ function lineDialog(x, l) {
   const goes = l.state === 'matched' ? `${BOOK.fund(l.map.fund).name}, ${l.map.type === 'loan' ? 'loan repayment' : 'contribution'}` : l.state === 'ignored' ? 'Not for the ledger' : 'Not posted';
   openDialog({
     title: 'Payroll Line', size: 'md',
-    body: `<div class="space-y-4">${facts([['Service Number in Payroll', l.svc], ['Name in Payroll', l.name], ['Pay Code', `${l.code} ${code.desc || ''}`], ['Amount', naira(l.amount)], ['Personnel', l.member ? `${l.member.svc} · ${memberName(l.member)}` : ''], ['Goes To', goes]])}
+    body: `<div class="space-y-4">${facts([['Service Number in Payroll', l.svc], ['Name in Payroll', l.name], ['Pay Code', `${l.code} ${code.desc || ''}`], ['Amount', naira(l.amount)], ['From', FROM[l.from]], ['Personnel', l.member ? `${l.member.svc} · ${memberName(l.member)}` : ''], ['Goes To', goes]])}
       ${l.former ? warnLine(`Payroll used a former number. It matched ${l.member.svc}.`, 'success') : ''}
+      ${whyHeld(l) ? warnLine(whyHeld(l)) : ''}
       ${l.manual ? `<p class="text-sm text-muted-foreground">Matched by hand by ${esc(userName(l.manual.by))}.</p>` : ''}
       ${open && l.state === 'member' ? field('Match to Personnel', searchSelect('line-member', 'member', ''), { hint: 'This line only. To change the number for good, use Change Number on the member.' }) : ''}</div>`,
     foot: open ? (l.manual ? cancel('Close') + b('Undo the Match', 'primary', `data-act="line-unmatch" data-id="${x.id}" data-n="${l.n}"`, 'rotate-ccw') : cancel() + b('Match', 'primary', `data-act="line-match" data-id="${x.id}" data-n="${l.n}"`, 'check')) : cancel('Close'),
@@ -197,6 +208,9 @@ function lineDialog(x, l) {
 }
 
 // ---- pay codes ------------------------------------------------------------------------------------------
+const says = (v) => (v === null || v === undefined ? 'Payroll Does Not Say' : v ? 'Yes' : 'No');
+const codeSays = (c) => (c.ippisIn ? 'By Class' : says(c.ippis));
+const codeSaysAll = (c) => (c.ippisIn ? { html: CLASSES.map((k) => `${esc(k.name)}: ${says(throughIppis(c, k.id))}`).join('<br>') } : says(c.ippis));
 const codeTarget = (c) => (c.map === 'ignore' ? 'Not for the ledger' : c.map ? `${BOOK.fund(c.map.fund).name}: ${c.map.type === 'loan' ? 'Loan Repayment' : 'Contribution'}` : 'Not Matched');
 function viewCodes() {
   const inMonth = (code) => BOOK.batches.filter((x) => x.period === '202612' && x.status !== 'unpublished').flatMap((x) => x.lines).filter((l) => l.code === code);
@@ -209,17 +223,18 @@ function viewCodes() {
     + toolbar('codes', 'Search code or description', rows.length, ['pay code', 'pay codes'])
     + list('codes', {
       rows, act: 'code-open', emptyIcon: 'list', emptyTitle: 'No Pay Codes', emptyText: 'Codes appear here once payroll publishes a month that has them.',
-      columns: [['Code', (c) => `<span class="font-mono text-xs">${c.code}</span>`], ['Description in Payroll', (c) => esc(c.desc)], ['Goes To', (c) => (c.map ? esc(codeTarget(c)) : `<span class="font-semibold text-error">Not Matched</span>`)], ['Lines, December', (c) => String(c.lines.length), NUM], ['Amount, December (₦)', (c) => amount(sum(c.lines, (l) => l.amount)) || '0.00', NUM], ['Status', pillFor]],
-      card: (c) => ({ title: `${c.code} · ${c.desc}`, subtitle: `${codeTarget(c)} · ${plural(c.lines.length, 'line')} in December`, aside: pillFor(c) }),
+      columns: [['Code', (c) => `<span class="font-mono text-xs">${c.code}</span>`], ['Description in Payroll', (c) => esc(c.desc)], ['Belongs To', (c) => (c.map ? esc(codeTarget(c)) : `<span class="font-semibold text-error">Not Matched</span>`)], ['From IPPIS', codeSays], ['Lines, December', (c) => String(c.lines.length), NUM], ['Amount, December (₦)', (c) => amount(sum(c.lines, (l) => l.amount)) || '0.00', NUM], ['Status', pillFor]],
+      card: (c) => ({ title: `${c.code} · ${c.desc}`, subtitle: `${codeTarget(c)} · From IPPIS: ${codeSays(c)} · ${plural(c.lines.length, 'line')} in December`, aside: pillFor(c) }),
     });
 }
 function codeDialog(c, error = '') {
   const may = can('payroll.codes', 'edit');
-  if (!may) { openDialog({ title: `Pay Code ${c.code}`, size: 'sm', body: facts([['Description', c.desc], ['Goes To', codeTarget(c)]]), foot: cancel('Close') }); return; }
+  if (!may) { openDialog({ title: `Pay Code ${c.code}`, size: 'sm', body: facts([['Description', c.desc], ['Belongs To', codeTarget(c)], ['From IPPIS', codeSaysAll(c)]]), foot: cancel('Close') }); return; }
   const kind = c.map === 'ignore' ? 'ignore' : c.map ? c.map.type : '';
   openDialog({
     title: `Pay Code ${c.code}`,
     body: `<form class="grid gap-4" novalidate>${error ? warnLine(error, 'error') : ''}<p class="text-sm">${esc(c.desc)}. Posted months keep what they were posted with.</p>
+      ${facts([['From IPPIS', codeSaysAll(c)]])}<p class="text-xs text-muted-foreground">Payroll says Yes or No to IPPIS for each pay code. With Yes the amount is taken from IPPIS, with No from the Navy. It is changed in payroll, not here.</p>
       ${field('What Is It? *', optionsSelect('kind', [['contribution', 'A Contribution'], ['loan', 'A Loan Repayment'], ['ignore', 'Not for the Ledger']], kind))}
       ${field('Fund', optionsSelect('codefund', BOOK.funds.map((f) => [f.id, f.name]), c.map && c.map.fund ? c.map.fund : ''), { hint: 'Needed unless it is not for the ledger.' })}</form>`,
     foot: (c.map ? `<button type="button" data-act="code-clear" data-id="${c.code}" class="${btn.outline} desk:mr-auto">${ic('rotate-ccw')}Unmatch</button>` : '') + cancel() + b('Save', 'primary', `data-act="code-save" data-id="${c.code}"`, 'check'),
@@ -242,6 +257,7 @@ const reverseBatch = (x) => {
 };
 
 Object.assign(PART_ACT, {
+  'pay-look': () => toast('Payroll has published nothing yet.', 'info'),
   'batch-take': (el) => takeIn(batchById(el.dataset.id)),
   'line-open': (el) => {
     const [id, n] = el.dataset.id.split('-').map(Number);
@@ -258,7 +274,7 @@ Object.assign(PART_ACT, {
   'line-unmatch': (el) => { const x = batchById(el.dataset.id); delete x.matched[el.dataset.n]; changed('Match undone.'); },
   'ippis-total': (el) => {
     const x = batchById(el.dataset.id);
-    openDialog({ title: 'IPPIS Total', size: 'sm', body: `<form class="grid gap-3" novalidate><p id="ippis-error" class="hidden text-xs font-medium text-error" role="alert">Enter an amount with at most two decimals.</p>${field('Total on the IPPIS Schedule (₦) *', input('ippis', x.ippisTotal === null ? '' : money.toDecimal(x.ippisTotal), 'inputmode="decimal"'), { hint: `${SOURCES[x.source]}, ${className(x.cls)}, ${period.label(x.period)}` })}</form>`, foot: cancel() + b('Save', 'primary', `data-act="ippis-save" data-id="${x.id}"`, 'check') });
+    openDialog({ title: 'IPPIS Total', size: 'sm', body: `<form class="grid gap-3" novalidate><p id="ippis-error" class="hidden text-xs font-medium text-error" role="alert">Enter an amount with at most two decimals.</p>${field('Total on the IPPIS Schedule (₦) *', input('ippis', x.ippisTotal === null ? '' : money.toDecimal(x.ippisTotal), 'inputmode="decimal"'), { hint: `${monthName(x)}` })}</form>`, foot: cancel() + b('Save', 'primary', `data-act="ippis-save" data-id="${x.id}"`, 'check') });
   },
   'ippis-save': (el) => {
     const x = batchById(el.dataset.id);
@@ -282,7 +298,7 @@ Object.assign(PART_ACT, {
   'batch-approve': (el) => {
     const x = batchById(el.dataset.id);
     const posting = postingFor(BOOK, x);
-    confirmIdentity(`Approve and post ${SOURCES[x.source]}, ${className(x.cls)}, ${period.label(x.period)}: ${naira(sum(posting, (p) => p.total))} into ${plural(posting.length, 'fund')}. All of it posts, or none.`, 'Approve and Post', () => {
+    confirmIdentity(`Approve and post ${monthName(x)}: ${naira(sum(posting, (p) => p.total))} into ${plural(posting.length, 'fund')}. All of it posts, or none.`, 'Approve and Post', () => {
       postBatch(BOOK, x, ME.username, TODAY);
       state.ui.batchTab = 'posting';
       changed('Posted.');
@@ -290,8 +306,8 @@ Object.assign(PART_ACT, {
   },
   'batch-reverse': (el) => {
     const x = batchById(el.dataset.id);
-    askReason('Reverse Payroll Month', `Every posting of ${SOURCES[x.source]}, ${className(x.cls)}, ${period.label(x.period)} is reversed in ${openMonth(fundNow())}, the open month, once a second person approves.`, 'Send for Approval', (reason) => {
-      confirmIdentity(`Ask for ${SOURCES[x.source]}, ${className(x.cls)}, ${period.label(x.period)} to be reversed.`, 'Send Reversal', () => {
+    askReason('Reverse Payroll Month', `Every posting of ${monthName(x)} is reversed in ${openMonth(fundNow())}, the open month, once a second person approves.`, 'Send for Approval', (reason) => {
+      confirmIdentity(`Ask for ${monthName(x)} to be reversed.`, 'Send Reversal', () => {
         x.reversal = { enteredBy: ME.username, on: TODAY, reason };
         changed('Reversal sent for approval.');
       });
@@ -299,7 +315,7 @@ Object.assign(PART_ACT, {
   },
   'batch-rev-approve': (el) => {
     const x = batchById(el.dataset.id);
-    confirmIdentity(`Reverse ${SOURCES[x.source]}, ${className(x.cls)}, ${period.label(x.period)}. The reversal posts into the open month.`, 'Approve Reversal', () => {
+    confirmIdentity(`Reverse ${monthName(x)}. The reversal posts into the open month.`, 'Approve Reversal', () => {
       reverseBatch(x);
       state.ui.payMonth = x.period; // the list opens on the month just reversed
       location.hash = '#payroll/months';

@@ -341,10 +341,13 @@ async function removeOpenLines(monthId, conn) {
   return new Set(kept.map((r) => `${r.source}|${r.number_key}|${r.code_id}`));
 }
 
+// a difference whose own line is posted. A posted line is always a matched one, so the lines are found by number; by their code alone MySQL reads every line of the code each time
+const IS_POSTED = `EXISTS (SELECT 1 FROM payroll_lines l FORCE INDEX (idx_payroll_lines_list) WHERE l.month_id = d.month_id AND l.state = 'matched' AND l.number_key = d.number_key AND l.code_id = d.code_id AND l.posting_id IS NOT NULL)`;
+
 /** posted: of ours, those with a line that is posted. While there is none, what came can be taken in without reversing. */
 async function differenceCounts(monthId) {
   const [r] = await q(
-    `SELECT COALESCE(SUM(d.ours), 0) AS ours, COUNT(*) AS n, COALESCE(SUM(d.ours AND EXISTS (SELECT 1 FROM payroll_lines l WHERE l.month_id = d.month_id AND l.number_key = d.number_key AND l.code_id = d.code_id AND l.posting_id IS NOT NULL)), 0) AS posted
+    `SELECT COALESCE(SUM(d.ours), 0) AS ours, COUNT(*) AS n, COALESCE(SUM(d.ours AND ${IS_POSTED}), 0) AS posted
        FROM payroll_differences d WHERE d.month_id = ?`, [monthId]
   );
   return { ours: Number.parseInt(r.ours, 10), others: r.n - Number.parseInt(r.ours, 10), posted: Number.parseInt(r.posted, 10) };
@@ -353,7 +356,7 @@ async function differenceCounts(monthId) {
 async function differences(monthId, { ours }, { limit, offset }) {
   return q(
     `SELECT d.*, c.code, c.description, COALESCE(m.full_name, o.full_name) AS full_name,
-            EXISTS (SELECT 1 FROM payroll_lines l WHERE l.month_id = d.month_id AND l.number_key = d.number_key AND l.code_id = d.code_id AND l.posting_id IS NOT NULL) AS posted
+            ${IS_POSTED} AS posted
        FROM (SELECT * FROM payroll_differences WHERE month_id = ? AND ours = ? ORDER BY number_key, id LIMIT ? OFFSET ?) d
        JOIN payroll_codes c ON c.id = d.code_id LEFT JOIN members m ON m.number_key = d.number_key
        LEFT JOIN members o ON m.id IS NULL AND o.id = (SELECT MIN(n.member_id) FROM member_numbers n WHERE n.number_key = d.number_key)

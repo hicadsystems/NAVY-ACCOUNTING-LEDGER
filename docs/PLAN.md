@@ -97,8 +97,9 @@ Binding on every package. A change to any of them needs the owner.
 
 - The ledger runs online, on the server the online payroll uses, with **its own database** and a **read-only** login to
   payroll's six class databases. It never writes there.
-- Two sources, kept apart on every credit: **Navy payroll** and **IPPIS**. Both store a service number, a period, a pay
-  code and an amount.
+- Payroll keeps deductions in two places, its own and those imported from **IPPIS**. Each has a service number, a period, a pay
+  code and an amount. A class has **one month**, and payroll's Yes or No for IPPIS on each pay code says which of the two amounts counts. The
+  other is held out and named, never posted and never dropped (the owner, 30/12/2026).
 - **Pay codes are set up on a screen,** not in code: accounts staff match each payroll code to a fund and to a
   contribution or a loan type. A code with no match is shown, never silently dropped.
 - Only months payroll has **published** are taken, never a half-loaded one.

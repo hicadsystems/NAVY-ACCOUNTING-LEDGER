@@ -5,7 +5,8 @@
  * say which loan a deduction was for; this does, and the loan's page and Loan Repayment show it.
  *
  *   1  a repayment given for a loan goes to that loan
- *   2  what a pay code brought goes to the loans of the type that names the code (Loan Type, Pay Codes); a code no type names is for any
+ *   2  what a pay code brought goes to the loans of the type that names the code (Loan Type, Pay Codes); a code no type names is for any.
+ *      A code that took money back among them leaves the whole sum without a name
  *   3  the oldest loan first, each up to its instalment of the month; then what is left goes to the oldest still owed
  *   4  what is above everything owed stands in credit on the member's loan account. A loan paid out later takes it up
  *
@@ -61,7 +62,7 @@ function divide(loans, receipts) {
       left = r.amount - named.reduce((t, l) => t + give(r, l, least(r.amount, owed.get(l.id))), 0n);
     } else {
       const byType = new Map();
-      for (const c of r.codes && r.codes.length ? r.codes : [{ typeId: null, amount: r.amount }]) byType.set(c.typeId || null, (byType.get(c.typeId || null) || 0n) + c.amount);
+      for (const c of r.codes && r.codes.length && r.codes.every((c) => c.amount > 0n) ? r.codes : [{ typeId: null, amount: r.amount }]) byType.set(c.typeId || null, (byType.get(c.typeId || null) || 0n) + c.amount);
       const groups = [...byType].sort(([a], [b]) => (a === null) - (b === null) || a - b);
       for (const [typeId, amount] of groups) left += spread(r, typeId === null ? loans : loans.filter((l) => l.typeId === typeId), amount);
     }

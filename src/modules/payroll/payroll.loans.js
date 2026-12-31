@@ -1,23 +1,33 @@
 'use strict';
 
 /*
- * The one place the loans join in (WP7). Until `ready` is true every line whose code is a loan repayment is listed as
- * "Waiting for loans" and is not posted. To join:
+ * The one place the loans join in (WP7). A line whose code is a loan repayment is matched like a contribution, in months being checked and,
+ * by Match Again, in months posted before the loans had joined: those go as a supplement.
  *
- *   1. set `ready` to true: such a line is then matched like a contribution, in months being checked and, by Match Again,
- *      in months posted before (they go as a supplement);
- *   2. give `credits` the work contributions.credits.js does for contributions. It is called inside the posting's
- *      transaction, once for each fund, with one row a member (the amounts of all their loan codes of the fund added up,
- *      above zero; `codes` says what each code brought), and answers the lines that credit them:
+ *   credits(tx, actor, { fundId, period, classCode, sourceKey, items: [{ memberId, amount, codes: [{ code, amount }] }] }) -> { lines, total }
+ *       called inside the posting's transaction, once for each fund, one row a member. What was really deducted is credited to the member's
+ *       loan account, whatever was due (loans.rules.js, LN9)
+ *   aboveOwed(fundId, items, conn)   who of these is deducted more than they owe: it is posted all the same and stands in credit on the
+ *       member's loan account. The person who approves has to have seen the sum, so it comes back with the approval
+ *   reversed(tx, sourceKey)          a posting was reversed: what it brought counts no more
  *
- *        credits(tx, actor, { fundId, period, classCode, sourceKey, items: [{ memberId, amount, codes: [{ code, amount }] }] })
- *          -> { lines: [{ accountId, debit: '0.00', credit, memo }], total }
- *
- *      A repayment counts while the ledger holds `sourceKey` (ledger.standingKeys): a reversed month frees it.
- *
- * The trustee line, the document, the source key, the preview and the reversal are payroll's and stay as they are.
+ * The trustee line, the document, the source key, the preview and the reversal are payroll's.
  */
-module.exports = {
-  ready: false,
-  async credits() { throw new Error('Loans have not joined the payroll link yet.'); },
-};
+const money = require('../../shared/money');
+const periods = require('../../shared/period');
+const { conflict } = require('../../shared/errors');
+const ledger = require('../ledger/ledger.api');
+const documents = require('../documents/documents.service');
+const { receive, giveBack, aboveOwed, hold } = require('../loans/loans.money');
+
+async function credits(tx, actor, { fundId, period, classCode, sourceKey, items }) {
+  if ((await ledger.standingKeys([sourceKey], tx.connection)).has(sourceKey)) throw conflict('These loan repayments are already taken in.', 'ALREADY_POSTED');
+  const accounts = await ledger.openMemberAccounts(tx, actor, { fundId, memberIds: items.map((i) => i.memberId), type: 'loan' });
+  await receive(tx, actor, { fundId, kind: 'payroll', period: periods.parse(period).code, receivedOn: await documents.dayInOpenMonth(fundId, tx.connection), classCode: String(classCode), sourceKey, items });
+  return {
+    lines: items.map((i) => ({ accountId: accounts.get(i.memberId), debit: '0.00', credit: i.amount, memo: 'Loan repayment' })),
+    total: money.toDecimal(items.reduce((t, i) => money.add(t, money.parse(i.amount)), 0n)),
+  };
+}
+
+module.exports = { ready: true, credits, aboveOwed, hold, reversed: giveBack };

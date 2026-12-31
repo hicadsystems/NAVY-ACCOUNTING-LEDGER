@@ -24,11 +24,12 @@
  *   XX/7777   PR401   700.00                                               nobody's number
  *   TT/1000   PR409    50.00                                               a code nobody has matched
  *   TT/1000   PR301 12,000.00                                              not for the ledger
- *   TT/1001   PL501 5,000.00                                               waiting for loans
+ *   TT/1001   PL501 5,000.00                                               Alpha, for a loan: they owe none, so it is above what is owed
  *
- * Alpha: 1,000.00 + 1,000.00 + 900.25 + 1,000.75 + 1,000.00 + 749.50 + 1,000.00 = 6,650.50, seven members
+ * Alpha: 1,000.00 + 1,000.00 + 900.25 + 1,000.75 + 1,000.00 + 749.50 + 1,000.00 = 6,650.50, seven members, and 5,000.00 of one of them for
+ *        a loan = 11,650.50
  * Beta:    500.00 +   499.99                                                    =   999.99, two members
- * All: 6,650.50 + 999.99 - 100.00 + 10.005 + 1,000.00 + 700.00 + 50.00 + 12,000.00 + 5,000.00 + 1,000.00 = 27,310.495
+ * All: 11,650.50 + 999.99 - 100.00 + 10.005 + 1,000.00 + 700.00 + 50.00 + 12,000.00 + 1,000.00 = 27,310.495
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -62,7 +63,7 @@ let cal; // approves too
 const ok = (r) => { assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body.data; };
 const no = (r, status, code) => assert.deepEqual([r.status, r.body.error && r.body.error.code], [status, code], JSON.stringify(r.body));
 const page = async (id, who = ada) => ok(await who.get(`/api/payroll/months/${id}`));
-const act = async (who, id, what, body = {}) => { const m = await page(id, who); return who.post(`/api/payroll/months/${id}/${what}`, { version: m.version, opens: m.opens, ...body }); };
+const act = async (who, id, what, body = {}) => { const m = await page(id, who); return who.post(`/api/payroll/months/${id}/${what}`, { version: m.version, opens: m.opens, over: m.over, ...body }); };
 const take = async (classCode, period = M) => ok(await ada.post('/api/payroll/months', { classCode, period }));
 const lines = async (id, query) => (await ada.get(`/api/payroll/months/${id}/lines?${query}`)).body.data.map((l) => [l.number, l.code, l.amount, l.why]);
 const codeId = async (code) => (await db.query('SELECT id FROM payroll_codes WHERE code = ?', [code]))[0].id;
@@ -151,13 +152,14 @@ test('taking in: every line and what becomes of it, the sums to the last kobo', 
   const m = await page(id);
   assert.deepEqual([m.status, m.lines, m.total, m.readFrom, m.packageId], ['checking', 19, '27310.495', 'history', '2026123']);
   assert.deepEqual([m.sums.toPost, m.sums.unmatched, m.sums.unknown, m.sums.loans, m.sums.notOurs], [
-    { lines: 11, amount: '7650.49' }, { lines: 1, amount: '700.00' }, { lines: 1, amount: '50.00' }, { lines: 1, amount: '5000.00' }, { lines: 1, amount: '12000.00' },
+    { lines: 12, amount: '12650.49' }, { lines: 1, amount: '700.00' }, { lines: 1, amount: '50.00' }, { lines: 0, amount: '0.00' }, { lines: 1, amount: '12000.00' },
   ]);
   assert.deepEqual([m.net, m.staff], [{ ours: '130000.00', published: '130000.00', same: true }, { ours: 13, published: 13, same: true }]);
-  assert.deepEqual(m.posting.map((f) => [f.fund, f.members, f.amount, f.open, f.otherMonth]), [['Alpha Fund', 7, '6650.50', M, false], ['Beta Fund', 2, '999.99', '202701', true]]);
+  assert.deepEqual(m.posting.map((f) => [f.fund, f.members, f.amount, f.open, f.otherMonth]), [['Alpha Fund', 7, '11650.50', M, false], ['Beta Fund', 2, '999.99', '202701', true]]);
+  assert.deepEqual([m.over, m.aboveOwed.map((f) => [f.fund, f.members, f.amount, f.rows])], [{ [w.funds.a]: '5000.00' }, [['Alpha Fund', 1, '5000.00', [{ serviceNumber: 'TT/1001', name: 'MEMBER2 Test', amount: '5000.00', owed: '0.00', over: '5000.00' }]]]]);
   assert.match(m.posting[1].narration, /^Payroll deductions of December 2026, Rate A, posted in January 2027$/);
   assert.deepEqual(await lines(id, 'list=left-out'), [
-    ['TT/1000', 'PR301', '12000.00', 'Not for the ledger'],  ['TT/1001', 'PL501', '5000.00', 'Waiting for loans'], ['OLD/9', 'PR401', '1000.00', 'The same deduction again'],
+    ['TT/1000', 'PR301', '12000.00', 'Not for the ledger'],  ['OLD/9', 'PR401', '1000.00', 'The same deduction again'],
     ['TT/1007', 'PR401', '-100.00', 'The member’s lines do not add up to more than zero'], ['TT/1008', 'PR401', '10.005', 'More than two decimals'],
     ['TT/1004', 'PR401', '1000.00', 'Payroll paid this person nothing in this month'],
   ]);
@@ -185,10 +187,10 @@ test('short, over and missing are contributions’ own reckoning, with this mont
 test('a member put right in Personnel is matched again before it is sent', async () => {
   await db.query("INSERT INTO members (id, service_number, number_key, full_name, surname, other_names, rank_id, class_code) VALUES (15, 'XX/7777', 'XX7777', 'NEWCOMER Test', 'NEWCOMER', 'Test', 1, '3')");
   no(await act(ada, id, 'send'), 409, 'MATCH_AGAIN'); // what is sent is what was seen
-  assert.deepEqual(ok(await act(ada, id, 'match')), { id, changed: true, before: 11, toPost: 12 });
+  assert.deepEqual(ok(await act(ada, id, 'match')), { id, changed: true, before: 12, toPost: 13 });
   // and back, so that the figures above stand and the line is there for the supplement
   await db.query("UPDATE members SET number_key = 'ZZ1', service_number = 'ZZ/1' WHERE id = 15");
-  assert.equal(ok(await act(ada, id, 'match')).toPost, 11);
+  assert.equal(ok(await act(ada, id, 'match')).toPost, 12);
 });
 
 test('sent, then approved by a second person: refused to whoever took it in or sent it, to the wrong version, and to a page that showed another month', async () => {
@@ -198,6 +200,8 @@ test('sent, then approved by a second person: refused to whoever took it in or s
   no(await ben.post(`/api/payroll/months/${id}/approve`, { version: 1, opens: {} }), 409, 'STATUS_CHANGED');
   no(await act(ben, id, 'approve', { opens: { [w.funds.a]: M, [w.funds.b]: M } }), 409, 'WHAT_IS_POSTED_CHANGED');
   no(await act(ben, id, 'approve', { opens: { [w.funds.a]: M } }), 409, 'WHAT_IS_POSTED_CHANGED');
+  no(await act(ben, id, 'approve', { over: {} }), 409, 'ABOVE_OWED');
+  no(await act(ben, id, 'approve', { over: { [w.funds.a]: '4999.99' } }), 409, 'ABOVE_OWED');
   no(await act(ben, id, 'reject'), 422, 'VALIDATION_ERROR');
   ok(await act(ben, id, 'reject', { reason: 'Look at the loans first' }));
   assert.equal((await page(id)).rejectReason, 'Look at the loans first');
@@ -222,20 +226,24 @@ test('killed half way: nothing is posted', async () => {
 test('approved by two people at once, and twice by one: posted once, one document a fund, in its open month', async () => {
   const dee = await app.person({ username: 'dee', fund: w.funds.a, may: EVERY });
   const m = await page(id, cal);
-  const body = { version: m.version, opens: m.opens };
+  const body = { version: m.version, opens: m.opens, over: m.over };
   const answers = await Promise.all([cal, dee, cal, dee, cal, dee].map((x) => x.post(`/api/payroll/months/${id}/approve`, body)));
   assert.deepEqual(answers.map((r) => r.status).sort(), [200, 409, 409, 409, 409, 409], JSON.stringify(answers.map((r) => r.body)));
   // cal is TT/1000, whose own line is in the month: that stops nobody (PLAN section 10)
-  assert.deepEqual([await trustee('a'), await trustee('b')], ['6650.50', '999.99']);
+  assert.deepEqual([await trustee('a'), await trustee('b')], ['11650.50', '999.99']);
   assert.deepEqual([await ledger.balance({ fundId: w.funds.a, accountId: w.acc.bankA }), await ledger.balance({ fundId: w.funds.b, accountId: w.acc.bankB })], ['0.00', '0.00'], 'the bank does not move');
   assert.deepEqual([await given(1), await given(2), await given(3), await given(7), await given(10), await given(8)], ['-1000.00', '-1000.00', '-900.25', '-749.50', '-1000.00', null]);
   assert.deepEqual([await given(1, 'b'), await given(2, 'b')], ['-500.00', '-499.99']);
   const docs = await db.query("SELECT f.code, d.document_date, d.period, d.total_debit, d.narration, d.entered_by, d.kind FROM documents d JOIN funds f ON f.id = d.fund_id ORDER BY d.id");
-  assert.deepEqual(docs.map((d) => [d.code, d.document_date, d.period, d.total_debit, d.kind, d.entered_by]), [['ALP', '2026-12-28', M, '6650.50', 'payroll', ben.userId], ['BET', '2027-01-01', '202701', '999.99', 'payroll', ben.userId]]);
+  assert.deepEqual(docs.map((d) => [d.code, d.document_date, d.period, d.total_debit, d.kind, d.entered_by]), [['ALP', '2026-12-28', M, '11650.50', 'payroll', ben.userId], ['BET', '2027-01-01', '202701', '999.99', 'payroll', ben.userId]]);
   const keys = await db.query('SELECT source_key FROM payroll_postings ORDER BY id');
   assert.deepEqual(keys.map((k) => k.source_key), ['payroll:ALP:3:202612', 'payroll:BET:3:202612']);
   const after = await page(id);
-  assert.deepEqual([after.status, after.sums.posted, after.sums.toPost.lines], ['posted', { lines: 11, amount: '7650.49' }, 0]);
+  assert.deepEqual([after.status, after.sums.posted, after.sums.toPost.lines], ['posted', { lines: 12, amount: '12650.49' }, 0]);
+  // what was above what is owed is on the member's loan account, in credit
+  const loan = await ledger.findMemberAccount({ fundId: w.funds.a, memberId: 2, type: 'loan' });
+  assert.equal(await ledger.balance({ fundId: w.funds.a, accountId: loan }), '-5000.00');
+  assert.deepEqual((await db.query('SELECT member_id, in_credit FROM loan_standings WHERE in_credit > 0')).map((x) => [x.member_id, x.in_credit]), [[2, '5000.00']]);
   const credits = (await ada.get(`/api/payroll/months/${id}/credits?posting=${after.postings[0].id}`)).body;
   assert.deepEqual([credits.meta.total, credits.data.find((c) => c.serviceNumber === 'TT/1001').amount], [7, '1000.00']);
 });
@@ -256,7 +264,7 @@ test('a transfer: the same member and code in another class’s month is held ou
   ok(await act(ada, other.id, 'send'));
   ok(await act(ben, other.id, 'approve'));
   assert.equal(await given(1), '-1000.00');
-  assert.equal(await trustee('a'), '7650.50');
+  assert.equal(await trustee('a'), '12650.50');
 });
 
 test('left out before, right now: a supplement with a key of its own, sent and approved by two people', async () => {
@@ -276,7 +284,7 @@ test('left out before, right now: a supplement with a key of its own, sent and a
   const at = await page(id, ben);
   const both = await Promise.all([ben, cal].map((x) => x.post(`/api/payroll/months/${id}/supplement/approve`, { version: at.version, opens: at.opens })));
   assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
-  assert.deepEqual([await given(15), await trustee('a')], ['-700.00', '8350.50']);
+  assert.deepEqual([await given(15), await trustee('a')], ['-700.00', '13350.50']);
   assert.deepEqual((await db.query("SELECT source_key FROM payroll_postings WHERE supplement_id IS NOT NULL")).map((k) => k.source_key), ['payroll:ALP:3:202612:s2']);
   assert.deepEqual((await page(id)).supplements.map((s) => [s.number, s.status, s.reason]), [[1, 'rejected', 'Not yet'], [2, 'posted', null]]);
 });
@@ -378,11 +386,11 @@ test('reversed whole, every fund and supplement or none, by a second person; the
   const again = await take('3');
   assert.ok(again.id !== id && !again.repeated);
   const n = await page(again.id);
-  // 6,650.50 + 99.75 (TT/1002) - 1,000.75 (TT/1003) + 1,000.00 (TT/1004) + 700.00 (a member now) - 1,000.00: TT/1000 is in class 4? No: held there, so it stays here
-  assert.deepEqual(n.posting.map((f) => [f.fund, f.amount]), [['Alpha Fund', '7449.50'], ['Beta Fund', '999.99']]);
+  // 11,650.50 + 99.75 (TT/1002) - 1,000.75 (TT/1003) + 1,000.00 (TT/1004) + 700.00 (a member now) - 1,000.00: TT/1000 is in class 4? No: held there, so it stays here
+  assert.deepEqual(n.posting.map((f) => [f.fund, f.amount]), [['Alpha Fund', '12449.50'], ['Beta Fund', '999.99']]);
   ok(await act(ada, again.id, 'send'));
   ok(await act(ben, again.id, 'approve'));
-  assert.deepEqual([await trustee('a'), await trustee('b')], ['9449.50', '999.99']);
+  assert.deepEqual([await trustee('a'), await trustee('b')], ['14449.50', '999.99']);
   assert.deepEqual((await db.query("SELECT source_key, reversal_document_id IS NULL AS stands FROM payroll_postings WHERE source_key = 'payroll:ALP:3:202612' ORDER BY id")).map((x) => x.stands), [0, 1]);
   id = again.id;
 });

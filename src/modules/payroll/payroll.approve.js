@@ -154,6 +154,18 @@ async function seenTwice(tx, m, f, body) {
   throw conflict(`${n} of these ${n === 1 ? 'members has' : 'members have'} been collected from already for ${f.fund} in ${periods.parse(m.period).year}. Load the page again and look at them first.`, 'COLLECTED_ALREADY');
 }
 
+/**
+ * What is deducted for loans above everything the member owes is never held out either: it is posted and stands in credit on the member's loan account.
+ * The person who approves has to have seen the sum, so it comes back with the approval, and it is asked again with the loans held.
+ */
+async function seenOver(tx, f, items, body) {
+  await loans.hold(tx, f.fundId, items.map((i) => i.memberId));
+  const over = (await loans.aboveOwed(f.fundId, items, tx.connection)).reduce((t, r) => money.add(t, money.parse(r.over)), 0n);
+  const shown = (body && body.over) || {};
+  if (over === 0n || shown[f.fundId] === money.toDecimal(over)) return;
+  throw conflict(`${money.format(over)} deducted for loans of ${f.fund} is above what the members owe. Load the page again and look at them first.`, 'ABOVE_OWED');
+}
+
 /** Debits the fund's NHQ trustee account, as the old system did, and credits the members. Posts what is matched and not posted yet: [{ fund, number, amount }]. `people` entered it; `actor` approves. */
 async function post(tx, actor, m, funds, people, body, supplement = null) {
   const conn = tx.connection;
@@ -171,8 +183,10 @@ async function post(tx, actor, m, funds, people, body, supplement = null) {
     if (given.length) parts.push(await contributions.credits(tx, actor, { ...of, items: given }));
     const paid = rows.filter((r) => r.goes_to === 'loan').map((r) => ({ memberId: r.member_id, amount: r.amount }));
     if (paid.length) {
-      const codes = await repo.byCode(m.id, f.fundId, 'loan', conn);
-      parts.push(await loans.credits(tx, actor, { ...of, items: paid.map((i) => ({ ...i, codes: codes.filter((c) => c.member_id === i.memberId).map(({ code, amount }) => ({ code, amount })) })) }));
+      await seenOver(tx, f, paid, body);
+      const codes = new Map(paid.map((i) => [i.memberId, []]));
+      for (const c of await repo.byCode(m.id, f.fundId, 'loan', conn)) codes.get(c.member_id).push({ code: c.code, amount: c.amount });
+      parts.push(await loans.credits(tx, actor, { ...of, items: paid.map((i) => ({ ...i, codes: codes.get(i.memberId) })) }));
     }
     const amount = money.toDecimal(parts.reduce((t, p) => money.add(t, money.parse(p.total)), 0n));
     if (amount !== f.amount) throw new Error(`The credits of ${key} come to ${amount}, and its lines to ${f.amount}.`);
@@ -199,7 +213,7 @@ async function neverTwice(work) {
 
 const postedChanges = (done) => done.map((d) => ({ field: 'posted', from: null, to: `${d.fund}: ${d.amount} by ${d.number}` }));
 
-/** body: { version, opens: { fund id: its open month }, twice: { fund id: how many are collected from a second time } }. Answers what was posted. */
+/** body: { version, opens: { fund id: its open month }, twice: { fund id: how many are collected from a second time }, over: { fund id: what is above what is owed on loans } }. Answers what was posted. */
 async function approve(rawId, body, actor) {
   return neverTwice(() => ledger.transaction(async (tx) => {
     const m = await hold(tx, rawId, body, ['waiting']);
@@ -301,6 +315,7 @@ async function approveReversal(rawId, body, actor) {
       const made = await documents.createReversal(tx, actor, {
         fundId: p.fund_id, documentId: p.document_id, date: await documents.dayInOpenMonth(p.fund_id, tx.connection), reason: m.reversal_reason, enteredBy: m.reversal_by, enteredAt: m.reversal_at,
       });
+      await loans.reversed(tx, p.source_key);
       await repo.markReversed(p.id, made.id, tx.connection);
       done.push({ fund: p.fund_name, number: made.number, amount: p.amount });
     }

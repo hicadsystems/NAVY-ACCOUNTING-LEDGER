@@ -276,6 +276,15 @@ async function byCode(monthId, fundId, goesTo, conn) {
   );
 }
 
+/** The loan repayments of a fund not posted yet, a row a member: [{ member_id, amount, service_number, full_name }]. */
+async function loanItems(monthId, fundId, conn = null) {
+  return q(
+    `SELECT x.member_id, x.amount, m.service_number, m.full_name FROM (SELECT l.member_id, CAST(SUM(l.amount) AS DECIMAL(19,2)) AS amount FROM payroll_lines l JOIN payroll_code_matches k ON k.id = l.match_id
+        WHERE l.month_id = ? AND l.state = 'matched' AND l.fund_id = ? AND l.posting_id IS NULL AND k.goes_to = 'loan' GROUP BY l.member_id) x JOIN members m ON m.id = x.member_id ORDER BY m.number_key, m.id`,
+    [monthId, fundId], conn
+  );
+}
+
 /** Keeps what a fund's document posted: its lines are its own from now on, and stand once for each member and code. */
 async function addPosting({ monthId, supplementId = null, fundId, sourceKey, documentId, members, amount, by }, { period }, conn) {
   const { insertId } = await q('INSERT INTO payroll_postings (month_id, supplement_id, fund_id, source_key, document_id, member_count, amount, created_by) VALUES (?)', [[monthId, supplementId, fundId, sourceKey, documentId, members, amount, by]], conn);
@@ -422,6 +431,6 @@ async function giveLines(fromId, toId, conn) {
 
 module.exports = {
   NOW, saveSeen, saveClassCodes, saveInUse, meetCodes, seenForLedger, fromIppis, forLedger, standsElsewhere, takePlace, saveMonthCodes, codeFlags, lineTotals, removeOpenLines, addClasses, saveCodes, codeIds, seen, seenPeriods, classes, className, months, month, lock, live, standingMonths, insertMonth, insertLines, update, remove,
-  countLines, lines, monthCodes, toPost, credits, forContributions, arrearsOf, fundsOf, byCode, addPosting, postings, accountsOf, monthOfDocument, markReversed, supplements, insertSupplement, decideSupplement,
+  countLines, lines, monthCodes, toPost, credits, forContributions, arrearsOf, fundsOf, byCode, loanItems, addPosting, postings, accountsOf, monthOfDocument, markReversed, supplements, insertSupplement, decideSupplement,
   saveDifferences, taken, inOtherClasses, differenceCounts, differences, giveLines,
 };

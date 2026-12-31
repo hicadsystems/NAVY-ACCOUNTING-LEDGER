@@ -20,6 +20,7 @@ const { person } = require('../../shared/person');
 const { AppError, conflict, forbidden, notFound, validationError } = require('../../shared/errors');
 const { toId, searchText, paging, readReason, readMonth, MOST_PRINTED, throwIfTooMany } = require('../../shared/request');
 const ledger = require('../ledger/ledger.api');
+const loans = require('../loans/loans.documents');
 const repo = require('./documents.repo');
 
 const KINDS = Object.freeze({ receipt: 'Receipt', payment: 'Payment', journal: 'Journal', opening: 'Opening Balances', payroll: 'Payroll', investment: 'Investment' });
@@ -104,7 +105,7 @@ async function get(fund, rawId, user) {
     aboutMe: user.memberId ? await repo.touchesMember(id, user.memberId) : false,
     canSend: d.status === 'draft' && !difference && !bankMissing && money.parse(d.total_debit) > 0n,
     canEdit,
-    canReverse: d.status === 'posted' && !d.reverses_id && !reversal && ENTERED.includes(d.kind),
+    canReverse: d.status === 'posted' && !d.reverses_id && !reversal && ENTERED.includes(d.kind) && !(await loans.ofDocument(id)),
     lineCount: await repo.countLines(id),
     lines: lines.map(lineShape),
   };
@@ -358,6 +359,7 @@ async function reverse(fund, rawId, body, actor) {
       const d = await take(tx, fund, rawId, ['posted'], body);
       if (d.reverses_id) throw conflict('A reversal is not itself reversed. Enter a new document instead.', 'IS_A_REVERSAL');
       if (!ENTERED.includes(d.kind)) throw conflict(`${KINDS[d.kind]} are not reversed from here.`, 'NOT_FROM_HERE');
+      if (await loans.ofDocument(d.id, tx.connection)) throw conflict('This came from loans, so it is reversed there: Batch Approval for what was paid out, the loan’s own page for a repayment.', 'NOT_FROM_HERE');
       if (date.value < d.document_date) throw validationError('A reversal is not dated before the document it reverses.', { date: 'Not before the date of the document.' });
       await ledger.holdOpenPeriod(tx, fund.id, fund.period);
       const number = await ledger.nextNumber(tx, { fundId: fund.id, kind: 'journal', date: date.value });

@@ -95,6 +95,21 @@ const runsIn = (firstPeriod, paused, period) => !!firstPeriod && period >= first
 /** What is due in a month before which `owed` was owed. */
 const dueIn = (l, owed, period) => (owed > 0n && runsIn(l.firstPeriod, l.paused, period) ? instalment(l, owed) : 0n);
 
+/** How many instalments were asked by the end of a month, stopped months left out, never more than the loan has. */
+function monthsDue({ firstPeriod, paused, months }, through) {
+  let n = 0;
+  for (let p = firstPeriod; p && p <= through && n < months; p = periods.next(p)) if (!isPaused(paused, p)) n += 1;
+  return n;
+}
+/** How many whole instalments what was repaid covers; all of them once nothing is owed. l in kobo. */
+function monthsPaid({ total, monthly, months, owed }) {
+  if (owed <= 0n) return months;
+  const n = (total - owed) / monthly;
+  return n < 0n ? 0 : n >= BigInt(months) ? months - 1 : Number.parseInt(n.toString(), 10);
+}
+/** What was to be repaid after so many months. */
+const expected = ({ total, monthly, months }, n) => (n >= months ? total : monthly * BigInt(n) < total ? monthly * BigInt(n) : total);
+
 /**
  * The repayment plan: a row a month, [{ n, period, before, principal, interest, deducted, after }] in kobo. Months it is stopped in
  * are passed over; those after a stop with no end have no month yet.
@@ -144,5 +159,5 @@ const rateOn = (rates, date) => rates.filter((r) => r.from_date <= date).sort((a
 const applicationNumber = (serviceNumber, code, date) => `${serviceNumber.replace(/[^A-Za-z0-9]/g, '')}${code}${periodOf(date)}`;
 
 module.exports = {
-  MOST, MOST_MONTHS, STATUSES, standing, rateText, over, terms, instalment, figures, pauses, isPaused, runsIn, dueIn, schedule, dmy, periodOf, postingDate, narration, monthsBetween, rateOn, applicationNumber,
+  MOST, MOST_MONTHS, STATUSES, standing, rateText, over, terms, instalment, figures, pauses, isPaused, runsIn, dueIn, monthsDue, monthsPaid, expected, schedule, dmy, periodOf, postingDate, narration, monthsBetween, rateOn, applicationNumber,
 };

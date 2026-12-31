@@ -31,6 +31,7 @@ CREATE TABLE loans (
   paid_on            DATE              NULL,
   first_period       CHAR(6)           NULL COMMENT 'the month of the first deduction, the one after it was paid',
   brought_owed       DECIMAL(19,2)     NULL COMMENT 'what was owed when it was brought in',
+  brought_period     CHAR(6)           NULL COMMENT 'the fund\'s open month then: what is due is shown from it on',
   receipts_before    INT UNSIGNED      NULL COMMENT 'the newest receipt there was when it was paid out: only a credit that stood already can bring it money of before',
   owed               DECIMAL(19,2)     NOT NULL DEFAULT 0.00,
   repaid_on          DATE              NULL COMMENT 'the day of the money that brought it to nothing',
@@ -53,7 +54,7 @@ CREATE TABLE loans (
   CONSTRAINT ck_loans_sums CHECK (amount > 0 AND interest >= 0 AND total = amount + interest AND monthly > 0 AND months > 0),
   CONSTRAINT ck_loans_owed CHECK (owed >= 0 AND (owed > 0) = (status = 'paid')),
   CONSTRAINT ck_loans_paid CHECK (status NOT IN ('paid', 'repaid') OR (paid_on IS NOT NULL AND first_period IS NOT NULL)),
-  CONSTRAINT ck_loans_brought CHECK ((origin = 'brought') = (brought_owed IS NOT NULL)),
+  CONSTRAINT ck_loans_brought CHECK ((origin = 'brought') = (brought_owed IS NOT NULL) AND (origin = 'brought') = (brought_period IS NOT NULL)),
   CONSTRAINT ck_loans_two CHECK (origin = 'brought' OR status NOT IN ('approved', 'paying', 'paid', 'repaid', 'reversed') OR decided_by <> entered_by)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='The Loan Register.';
 

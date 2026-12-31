@@ -100,7 +100,7 @@ export async function mountDashboard(outlet, { info } = {}) {
       ], w))
       : emptyState({ icon: 'circle-check', title: 'Nothing Is Waiting' }), f.waitingCount > f.waiting.length ? f.waitingIn.map((p) => [one ? 'All' : p.name, `#${p.href}`]) : []);
     const monthEnd = f.monthEnd ? panel(`Month End Processing, ${d.month}`, h('div', { className: 'p-4 text-sm' }, [
-      h('p', { text: f.monthEnd.blocking ? `${plural(f.monthEnd.blocking, 'check still stops', 'checks still stop')} the month from being closed.` : 'Nothing here stops the month from being closed. Month End Processing works out its balances again.' }),
+      h('p', { text: f.monthEnd.blocking ? `${plural(f.monthEnd.blocking, 'check still stops', 'checks still stop')} the month from being closed.` : f.monthEnd.withYear ? 'Nothing here stops December from being closed. It closes with the year, on Year End Processing.' : 'Nothing here stops the month from being closed. Month End Processing works out its balances again.' }),
       h('ul', { className: 'mt-2 space-y-1.5' }, f.monthEnd.checks.map((c) => h('li', { className: 'flex items-start gap-2' }, [icon('circle-alert', 'icon mt-0.5 flex-none text-warning'), h('span', { text: c })]))),
       nightly(f.monthEnd.lastCheck),
     ]), [['Open', '#accounts/month-end']]) : null;

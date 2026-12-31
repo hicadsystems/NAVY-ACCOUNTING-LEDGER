@@ -82,6 +82,7 @@ recovery codes, and the places they are signed in.
 | `npm run demo:members` | After `demo:books`: made-up members and payroll months read from a made-up payroll, contributions and beneficiaries (development only; needs the `PAYROLL_DB_` lines `npm run payroll:made-up` prints in `.env`) |
 | `npm run demo:investments` | After `demo:books` (and `demo:members`): a made-up Investment Register that agrees with those books (development only) |
 | `npm run demo:school` | After `demo:members`: made-up students, parents, guardians, fees and an amount that waits (development only) |
+| `npm run demo:year-end` | Last of them, after `demo:books`: a made-up Sports Fund whose 2025 is closed and whose 2026 is ready to be closed (development only) |
 | `npm run payroll:made-up` | A payroll of invented people to refresh from (development only); `-- --later` moves it on some weeks |
 | `npm run payroll:grants` | Prints the SQL of the read-only payroll login; `--classes` names the class databases |
 | `npm run check` | The code rules (`CONVENTIONS.md`, Checks) |

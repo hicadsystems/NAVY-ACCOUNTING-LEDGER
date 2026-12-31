@@ -40,6 +40,18 @@ async function history(fund, query) {
   return { rows: rows.map((r) => ({ ...r, documentId: behind.get(r.entryId) || null })), page, pageSize, total, totalPages, meta: rest };
 }
 
+/**
+ * The months of the trial balance: a December whose year is closed is there twice, as it stands and as it was before the year was closed
+ * (202612-before): { period, before }.
+ */
+const BEFORE = '-before';
+async function trialMonths(fund) {
+  const closed = new Set((await ledger.yearsClosed([fund.id])).filter((y) => y.number).map((y) => y.period));
+  return (await months(fund)).flatMap((m) => (closed.has(m.code) ? [m, { code: `${m.code}${BEFORE}`, label: beforeLabel(m.code), open: false }] : [m]));
+}
+const beforeLabel = (period) => `${periods.label(period)}, before Closing`;
+const atLabel = (t) => (t.before ? beforeLabel(t.upTo) : periods.label(t.upTo));
+
 const range = (from, to) => (from === to ? periods.label(from) : `${periods.label(from)} to ${periods.label(to)}`);
 
 async function printHistory(fund, query, generatedBy) {
@@ -81,14 +93,15 @@ async function readTrial(fund, query, paged) {
     main = query.main ? mains.find((m) => m.id === toId(query.main)) : mains.find((m) => control && m.code === control.code);
     if (!main) throw validationError('Choose the main account.', { main: 'Choose the main account.' });
   }
-  const upTo = readMonth(query.upTo, fund.period, 'upTo');
-  const t = await ledger.trialBalance({ fundId: fund.id, upTo, mode, mainId: main ? main.id : null, ...(paged ? { page: pageNumber(query.page) } : { pageSize: EVERYTHING }) });
-  return { ...t, upTo, mode, main, mains, rows: t.rows.map((r) => ({ ...r, debit: blank(r.debit), credit: blank(r.credit) })) };
+  const before = String(query.upTo || '').endsWith(BEFORE);
+  const upTo = readMonth(before ? query.upTo.slice(0, -BEFORE.length) : query.upTo, fund.period, 'upTo');
+  const t = await ledger.trialBalance({ fundId: fund.id, upTo, beforeClosing: before, mode, mainId: main ? main.id : null, ...(paged ? { page: pageNumber(query.page) } : { pageSize: EVERYTHING }) });
+  return { ...t, upTo, before, mode, main, mains, rows: t.rows.map((r) => ({ ...r, debit: blank(r.debit), credit: blank(r.credit) })) };
 }
 
 async function trialBalance(fund, query) {
   const { rows, page, pageSize, total, totalPages, ...rest } = await readTrial(fund, query, true);
-  return { rows, page, pageSize, total, totalPages, meta: { ...rest, months: await months(fund) } };
+  return { rows, page, pageSize, total, totalPages, meta: { ...rest, upTo: `${rest.upTo}${rest.before ? BEFORE : ''}`, months: await trialMonths(fund) } };
 }
 
 const indicator = (t) => (t.mode === 'one' ? `${MODES.one} ${t.main.code}` : MODES[t.mode]);
@@ -97,7 +110,7 @@ async function printTrial(fund, query, generatedBy) {
   const t = await readTrial(fund, query, false);
   const buffer = await renderPdf('trial-balance', {
     fund: fund.name, title: t.mode === 'main' ? 'MAIN TRIAL BALANCE' : 'TRIAL BALANCE', generatedBy, subtitle: `Printed ${today()}`,
-    facts: [{ label: 'Fund', value: fund.name }, { label: 'At the End Of', value: periods.label(t.upTo) }, { label: 'Indicator', value: indicator(t) }],
+    facts: [{ label: 'Fund', value: fund.name }, { label: 'At the End Of', value: atLabel(t) }, { label: 'Indicator', value: indicator(t) }],
     table: {
       columns: [
         { label: 'Code', key: 'code', kind: 'code', w: '18%' }, { label: 'Description', key: 'name', kind: 'name' },
@@ -108,7 +121,7 @@ async function printTrial(fund, query, generatedBy) {
     },
     note: t.mode === 'one' ? ONE_ONLY : '',
   });
-  return { buffer, fileName: `NAVY-LEDGER_${fund.code}_trial-balance_${t.upTo}.pdf` };
+  return { buffer, fileName: `NAVY-LEDGER_${fund.code}_trial-balance_${t.upTo}${t.before ? BEFORE : ''}.pdf` };
 }
 
 async function trialExcel(fund, query, by) {
@@ -116,7 +129,7 @@ async function trialExcel(fund, query, by) {
   // amounts go over as the text the database gives: a spreadsheet's own numbers lose kobo from sixteen digits on
   const buffer = await excel.buildExportWorkbook('Trial Balance', {
     title: t.mode === 'main' ? 'Main Trial Balance' : 'Trial Balance', by,
-    about: [['Fund', fund.name], ['At the end of', periods.label(t.upTo)], ['Indicator', indicator(t)]],
+    about: [['Fund', fund.name], ['At the end of', atLabel(t)], ['Indicator', indicator(t)]],
     columns: [
       { key: 'code', header: 'Code', width: 16, text: true }, { key: 'name', header: 'Description', width: 40 },
       { key: 'debit', header: 'Debit Balance (NGN)', width: 22, kind: 'money' }, { key: 'credit', header: 'Credit Balance (NGN)', width: 22, kind: 'money' },
@@ -124,7 +137,7 @@ async function trialExcel(fund, query, by) {
     rows: t.rows, totals: { name: 'Total', debit: t.debit, credit: t.credit },
     notes: t.mode === 'one' ? [ONE_ONLY] : [],
   });
-  return { buffer, fileName: `NAVY-LEDGER_${fund.code}_trial-balance_${t.upTo}.xlsx` };
+  return { buffer, fileName: `NAVY-LEDGER_${fund.code}_trial-balance_${t.upTo}${t.before ? BEFORE : ''}.xlsx` };
 }
 
 module.exports = { months, history, printHistory, trialBalance, printTrial, trialExcel };

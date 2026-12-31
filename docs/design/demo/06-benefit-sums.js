@@ -457,9 +457,9 @@ function navipSchedule(book, rec) {
 const byHead = (all) => Object.entries(all).reduce((out, [a, v]) => { const k = /[~#]/.test(a) ? a.slice(0, 4) : a; out[k] = (out[k] || 0n) + v; return out; }, {});
 const fundsFor = (book, fund) => (fund === 'ALL' ? book.funds.map((f) => f.id) : [fund]);
 /** Balances at the end of a month: this year from the journal, the year before from the old books' figures. */
-function headsAt(book, fund, p) {
+function headsAt(book, fund, p, { withoutClosing = false } = {}) {
   return fundsFor(book, fund).reduce((out, f) => {
-    const mine = p >= FIRST_PERIOD ? byHead(balances(book, f, p)) : (book.prior[f] || {})[p] || {};
+    const mine = p >= FIRST_PERIOD ? byHead(balances(withoutClosing ? { ...book, docs: book.docs.filter((d) => d.kind !== 'closing') } : book, f, p)) : (book.prior[f] || {})[p] || {};
     Object.entries(mine).forEach(([k, v]) => { out[k] = (out[k] || 0n) + v; });
     return out;
   }, {});
@@ -490,9 +490,11 @@ function balanceSheet(book, fund, p) {
 /** Income and expenses of a month ('month') or of the year to that month ('year'), with the same a year before. */
 function surplusStatement(book, fund, p, mode) {
   const column = (at) => {
-    const now = headsAt(book, fund, at);
-    if (mode !== 'month' || at.slice(4) === '01') return now;
-    const before = headsAt(book, fund, period.previous(at));
+    // a closed year still shows what it earned and spent: what closed it is left out
+    const now = headsAt(book, fund, at, { withoutClosing: true });
+    const start = mode === 'month' ? period.previous(at) : `${+at.slice(0, 4) - 1}12`;
+    if (start < FIRST_PERIOD) return now;
+    const before = headsAt(book, fund, start, { withoutClosing: true });
     return [...new Set([...Object.keys(now), ...Object.keys(before)])].reduce((o, k) => ({ ...o, [k]: (now[k] || 0n) - (before[k] || 0n) }), {});
   };
   const columns = [column(p), column(yearBefore(p))];

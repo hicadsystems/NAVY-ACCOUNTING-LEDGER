@@ -15,7 +15,8 @@
  * Lanes, side by side, each in a fund or on rows of its own:
  *   documents    enter, send, approve, reverse, reject, discard; the figures after each (desktop light and phone dark)
  *   box          the account box's list while the form is still moving, and a slow press on a match
- *   opening      a file with mistakes, the right one, a second person; then the month is closed
+ *   opening      a file with mistakes, the right one, a second person; then the year is closed with nothing to post
+ *   year         a year with a surplus: shown, sent, rejected, approved; the paper; the reports and trial balance after it
  *   chart        lines, main accounts and accounts: add, edit, in use, delete; a new fund; its rates
  *   books        account history and the trial balance, on screen, on paper and in Excel
  *   leaving      something typed and not saved: a link, Back, Search Screens and the browser's own question
@@ -354,26 +355,32 @@ async function opening() {
   // whether December has ended and January begun is the server's day in Nigeria, so the walk-through is right on any day
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(new Date());
   const early = today <= '2026-12-31';
-  const warning = 'December 2026 has not ended: its last day is 31/12/2026.';
-  const warned = async (scope) => (await scope.innerText()).includes(warning);
+  // December closes with its year, from the page of the year; this fund has no income and no expenses, so there is no document
   await go(enter, 'accounts/month-end');
-  await visible(main(page), 'Nothing stops December 2026 from being closed.').waitFor();
-  check((await warned(main(page))) === early, `month-end: the page ${early ? 'warns' : 'has no warning'} that the month has not ended`);
+  await visible(main(page), 'December 2026 closes with the year, on Year End Processing.').waitFor();
+  check(!(await main(page).getByRole('button', { name: /for Closing/ }).count()), 'month-end: December is not sent for closing by itself');
   await shot(enter, 'month-end');
-  await press(main(page), 'Send December 2026 for Closing');
-  check((await warned(dialog(page))) === early, 'month-end: and so does the confirmation before it is sent');
+  await press(main(page), 'Year End Processing');
+  const warned = async (scope) => (await scope.innerText()).includes('2026 has not ended: its last day is 31/12/2026.');
+  await visible(main(page), 'Nothing stops 2026 from being closed.').waitFor();
+  await visible(main(page), 'so the year closes with no document').waitFor();
+  check((await warned(main(page))) === early, `year-end: the page ${early ? 'warns' : 'has no warning'} that the year has not ended`);
+  await press(main(page), 'Update Year');
+  check((await warned(dialog(page))) === early, 'year-end: and so does the confirmation before it is sent');
   await press(dialog(page), 'Send');
-  await toast(page, 'Month-end sent for approval.');
-  check(await main(page).getByRole('button', { name: 'Approve and Close Month' }).isDisabled(), 'month-end: whoever asked cannot approve');
-  await go(approve, 'accounts/month-end');
-  await press(main(approve.page), 'Approve and Close Month');
+  await toast(page, 'Year-end sent for approval.');
+  check(await main(page).getByRole('button', { name: 'Approve and Close Year' }).isDisabled(), 'year-end: whoever asked cannot approve');
+  await go(approve, 'accounts/year-end');
+  await press(main(approve.page), 'Approve and Close Year');
   await dialog(approve.page).getByText('Confirm It Is You').waitFor();
-  check((await warned(dialog(approve.page))) === early, 'month-end: and the confirmation before it is closed');
-  await shot(approve, 'month-end-confirm');
+  check((await warned(dialog(approve.page))) === early, 'year-end: and the confirmation before it is closed');
+  await shot(approve, 'year-end-confirm');
   await confirmIdentity(approve.page);
-  await toast(approve.page, 'December 2026 is closed. January 2027 is now open.');
-  await approve.page.getByText('Month End Processing, January 2027').first().waitFor();
-  await shot(approve, 'month-closed');
+  await toast(approve.page, '2026 is closed. There was nothing to post. January 2027 is now open.');
+  await approve.page.getByText('Year End Processing, 2027').first().waitFor();
+  await shot(approve, 'year-closed-nil');
+  await go(enter, 'accounts/year-end'); // the page is loaded again, as a person does to see what the other has done
+  await visible(main(page), 'Year End Processing, 2027').waitFor();
   await go(enter, 'accounts/month-end');
   if (early) {
     await visible(main(page), 'January 2027 has not begun').waitFor();
@@ -387,6 +394,86 @@ async function opening() {
   check((await page.locator('#fund-box').innerText()).includes('January 2027'), 'month-end: the top bar shows the new open month');
   check((await enter.api('/api/documents/start')).data.month === 'January 2027', 'month-end: documents are now entered in January 2027');
   await Promise.all([enter.done('opening, accountant'), approve.done('opening, approver')]);
+}
+
+/** A year with income and expenses (demo:year-end), closed by two people; what it posted, and how the reports read after it. */
+async function yearEnd() {
+  const fund = 'Sports Fund';
+  const [enter, approve] = await Promise.all([person('accountant', { fund, expected: ['409'] }), person('approver', { fund, viewport: PHONE, theme: 'dark' })]);
+  const { page } = enter;
+  const money = (rows) => rows.map((l) => [l.code, l.debit, l.credit].join(' '));
+  // by hand: interest 25,400.25 + 26,100.00 = 51,500.25; ground 120,000.00; charges 2 x 1,250.75 = 2,501.50; programmes 61,000.00
+  // income 171,500.25 less expenses 63,501.50 = 107,998.75
+  const lines = ['4010-0001 51500.25 ', '4090-0001 120000.00 ', '5010-0001  2501.50', '5020-0001  61000.00', '3010-0001  107998.75'];
+  await go(enter, 'accounts/year-end');
+  await visible(main(page), 'Nothing stops 2026 from being closed.').waitFor();
+  const { data: before } = await enter.api('/api/periods/year-end');
+  same(JSON.stringify(money(before.closing.lines)), JSON.stringify(lines), 'year-end: the page shows what will be posted, account by account');
+  const said = await main(page).innerText();
+  check(['171,500.25', '63,501.50', '107,998.75', 'The surplus of ₦107,998.75 goes to 3010-0001'].every((t) => said.includes(t)), 'year-end: income, expenses and the surplus are on the page, and where it goes', said.slice(0, 400));
+  check(/2025\s+Deficit\s+12,500\.50/.test(said), 'year-end: 2025 is in the list of closed years with its deficit of 12,500.50');
+  check(await noSideScroll(page), 'year-end: nothing is wider than the screen');
+  await shot(enter, 'year-end');
+  const statement = async () => JSON.stringify((await enter.api('/api/reports/surplus?upTo=202612&mode=year')).data.sections);
+  const report = await statement();
+  await press(main(page), 'Update Year');
+  await press(dialog(page), 'Send');
+  await toast(page, 'Year-end sent for approval.');
+  check(await main(page).getByRole('button', { name: 'Approve and Close Year' }).isDisabled(), 'year-end: whoever sent it cannot approve it');
+
+  // rejected with a reason, sent again
+  await go(approve, 'accounts/year-end');
+  await shot(approve, 'year-end-waiting');
+  await press(main(approve.page), 'Reject');
+  await dialog(approve.page).locator('textarea').fill('Bank statement to follow');
+  await press(dialog(approve.page), 'Reject');
+  await toast(approve.page, 'Year-end rejected. The year stays open.');
+  await go(enter, 'accounts/year-end');
+  await press(main(page), 'Update Year');
+  await press(dialog(page), 'Send');
+  await toast(page, 'Year-end sent for approval.');
+
+  await go(approve, 'accounts/year-end');
+  await press(main(approve.page), 'Approve and Close Year');
+  await confirmIdentity(approve.page);
+  const number = (/J\d{8}/.exec(await toast(approve.page, '2026 is closed by')) || [])[0];
+  check(!!number, 'year-end: the closing document has its number', number);
+  await approve.page.getByText('Year End Processing, 2027').first().waitFor();
+  check(await noSideScroll(approve.page), 'year-end: on the phone nothing is wider than the screen');
+  await shot(approve, 'year-closed');
+
+  // the closed year, its printout and its document
+  await go(enter, 'accounts/year-end');
+  let dlg = await open(enter, '107,998.75');
+  await visible(dlg, number).waitFor();
+  await visible(dlg, '107,998.75').waitFor();
+  await shot(enter, 'closed-year');
+  await press(dlg, 'Print What Was Closed');
+  await pdfShown(enter, 'year-end: what was closed opens as a PDF');
+  await dialog(page).getByRole('button', { name: 'Open Document' }).click();
+  dlg = dialog(page);
+  await visible(dlg, 'It closed the year 2026').waitFor();
+  check(!(await dlg.getByRole('button', { name: /^(Edit|Document Reversal)$/ }).count()), 'year-end: the closing document cannot be edited or reversed');
+  await shot(enter, 'closing-document');
+
+  // after it: the report of the year is as it was; income and expenses are at nil; before closing is still to be had
+  same(await statement(), report, 'year-end: the Surplus and Deficit of 2026 is the same before and after the close');
+  const sheet = (await enter.api('/api/reports/balance-sheet?upTo=202612')).data;
+  check(sheet.balances === true, 'year-end: the balance sheet balances after it');
+  await go(enter, 'accounts/trial-balance');
+  await choose(page, main(page), 'upTo', /^December 2026$/);
+  await drawn(page);
+  const trial = async (upTo) => (await enter.api(`/api/books/trial-balance?mode=all&upTo=${upTo}`));
+  const after = await trial('202612');
+  check(after.data.every((r) => !/^[45]/.test(r.code)) && after.meta.agrees, 'trial balance: after closing no income or expense account has a balance');
+  // 800,000.00 - 12,500.50 + 107,998.75 = 895,498.25
+  same(after.data.find((r) => r.code === '3010-0001').credit, '895498.25', 'trial balance: the Surplus Account is 895,498.25');
+  await choose(page, main(page), 'upTo', 'December 2026, before Closing');
+  await visible(main(page), 'at the end of December 2026, before Closing').waitFor();
+  const earlier = await trial('202612-before');
+  same(earlier.data.find((r) => r.code === '4090-0001').credit, '120000.00', 'trial balance: before closing, the hire of the ground is still 120,000.00');
+  await shot(enter, 'trial-before-closing');
+  await Promise.all([enter.done('year-end, accountant'), approve.done('year-end, approver')]);
 }
 
 async function chart() {
@@ -722,7 +809,7 @@ async function pages(viewport, theme) {
 
 const LANES = {
   documents: () => Promise.all([documents(DESKTOP, 'light', 'Welfare Loan Fund', 'A'), documents(PHONE, 'dark', 'Dependant Fund', 'B')]),
-  box: movingForm, opening, chart, books, people,
+  box: movingForm, opening, year: yearEnd, chart, books, people,
   fund: () => Promise.all([changingFund(DESKTOP), changingFund(PHONE)]),
   leaving: () => Promise.all([leaving(DESKTOP), leaving(PHONE)]),
   pages: () => Promise.all([pages(DESKTOP, 'light'), pages(DESKTOP, 'dark'), pages(PHONE, 'light'), pages(PHONE, 'dark')]),
@@ -738,6 +825,7 @@ async function walk() {
     run(['migrate.js', 'up']);
     run(['migrate.js', 'seed']);
     run(['scripts/dev/demo-books.js']);
+    run(['scripts/dev/demo-year-end.js']);
     server = await serve();
     twoStep = require('../../scripts/dev/two-step');
     await twoStep.enrol('admin', 'accountant', 'approver', 'loans', 'auditor');

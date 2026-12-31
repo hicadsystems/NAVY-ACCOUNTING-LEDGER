@@ -23,7 +23,7 @@ const MAX_LINES = 65000;
 const SOURCE_KEY = /^[a-z][a-z0-9-]*(:[A-Za-z0-9][A-Za-z0-9/._-]*)+$/;
 const KIND = /^[a-z][a-z-]{1,19}$/;
 // the letters a document's number starts with. An opening balances document is numbered with the journals
-const PREFIX = Object.freeze({ receipt: 'R', payment: 'P', journal: 'J', opening: 'J', payroll: 'PY', investment: 'IV' });
+const PREFIX = Object.freeze({ receipt: 'R', payment: 'P', journal: 'J', opening: 'J', payroll: 'PY', investment: 'IV', closing: 'J' });
 
 const refuse = (code, message, fields) => new AppError(422, code, message, fields);
 
@@ -222,11 +222,24 @@ function readSpec(input) {
   };
 }
 
+/** What makes it impossible to close a fund's year twice. */
+const yearKey = (fundId, year) => `year-end:${fundId}:${year}`;
+
+/** The entry that closes a year is dated its last day and holds the year's own key: the statements know it by its kind alone. */
+function assertClosing(spec) {
+  const isKey = spec.sourceKey.startsWith('year-end:');
+  if (spec.kind !== 'closing' && !isKey) return;
+  if (spec.kind !== 'closing' || !spec.date.endsWith('-12-31') || spec.sourceKey !== yearKey(spec.fundId, spec.date.slice(0, 4))) {
+    throw new Error('A posting of kind "closing" is dated 31 December and posted for year-end:<fund>:<year>, and nothing else is.');
+  }
+}
+
 /** Posts one entry. See ledger.api.js. */
 async function post(tx, actor, input) {
   assertCaller(tx, actor);
   const spec = readSpec(input);
   if (spec.sourceKey.startsWith('reversal:')) throw new Error('Reverse an entry with reverse(), not with post().');
+  assertClosing(spec);
   return wholeOrNothing(tx, () => write(tx, actor, spec));
 }
 
@@ -243,7 +256,8 @@ async function reverse(tx, actor, input) {
   const lines = (await repo.entryLines(entryId, tx.connection)).map((l) => ({ accountId: l.account_id, debit: l.credit, credit: l.debit, memo: l.memo }));
   const spec = readSpec({
     ...input,
-    kind: input.kind || 'journal',
+    // what takes a year's closing back is left out of the statements as the closing is
+    kind: original.kind === 'closing' ? 'closing' : input.kind || 'journal',
     reference: input.reference || `Reversal of ${original.number}`,
     narration: input.narration || `Reversal of ${original.narration}`.slice(0, 200),
     sourceKey: `reversal:${entryId}`,
@@ -251,6 +265,9 @@ async function reverse(tx, actor, input) {
   });
   if (spec.date < original.entry_date) {
     throw validationError('A reversal is not dated before the entry it reverses.', { date: 'Not before the date of the entry it reverses.' });
+  }
+  if (original.kind === 'closing' && spec.period !== original.period) {
+    throw conflict(`${original.number} closed the year ${original.period.slice(0, 4)}: it is reversed in December ${original.period.slice(0, 4)} or not at all.`, 'CLOSED_A_YEAR');
   }
   return wholeOrNothing(tx, async () => {
     const done = await write(tx, actor, { ...spec, reason }, original);
@@ -437,18 +454,18 @@ const TRIAL_MODES = Object.freeze(['main', 'all', 'one']);
 /**
  * The trial balance at the end of a month. mode 'all': every account with a balance; 'main': the debit balances and
  * the credit balances under each main account added up apart, as the old system does; 'one': the accounts of one main
- * account. The totals are of the whole list, whatever the page.
+ * account. The totals are of the whole list, whatever the page. beforeClosing: of a December whose year is closed, as it was before.
  */
-async function trialBalance({ fundId, upTo, mode = 'main', mainId = null, page = 1, pageSize = 25 }) {
+async function trialBalance({ fundId, upTo, beforeClosing = false, mode = 'main', mainId = null, page = 1, pageSize = 25 }) {
   if (!TRIAL_MODES.includes(mode)) throw validationError('Choose what the trial balance shows.', { mode: 'Choose main, all or one.' });
   if (mode === 'one' && !mainId) throw validationError('Choose the main account.', { main: 'Choose the main account.' });
   const month = periods.parse(upTo).code;
   return atOneMoment(async (conn) => {
-    const totals = await repo.trialTotals(fundId, month, mode === 'one' ? mainId : null, conn);
+    const totals = await repo.trialTotals(fundId, month, { mainId: mode === 'one' ? mainId : null, beforeClosing }, conn);
     const total = mode === 'main' ? totals.mains : totals.accounts;
     const totalPages = Math.max(1, Math.ceil(total / pageSize));
     const at = Math.min(Math.max(1, page), totalPages);
-    const window = { limit: pageSize, offset: (at - 1) * pageSize };
+    const window = { beforeClosing, limit: pageSize, offset: (at - 1) * pageSize };
     const rows = mode === 'main'
       ? await repo.trialMains(fundId, month, window, conn)
       : await repo.trialAccounts(fundId, month, { ...window, mainId: mode === 'one' ? mainId : null }, conn);
@@ -462,7 +479,7 @@ async function trialBalance({ fundId, upTo, mode = 'main', mainId = null, page =
 
 /** Whether a fund's debit balances equal its credit balances at the end of a month: { agrees, difference }. */
 async function trialAgrees(fundId, upTo, conn = null) {
-  const difference = net(await repo.trialTotals(fundId, upTo, null, conn));
+  const difference = net(await repo.trialTotals(fundId, upTo, {}, conn));
   return { agrees: difference === 0n, difference: money.toDecimal(difference) };
 }
 
@@ -475,7 +492,7 @@ const balancesByFund = async (what, conn = null) => asMap(await repo.balancesByF
 
 /**
  * Income, expenses and the surplus of a range of months, with the accounts they are made of. Income is shown as the
- * credit it is, expenses as the debit.
+ * credit it is, expenses as the debit. What closed a year is left out, so a closed year still answers what it earned and spent.
  */
 async function incomeAndExpenses(fundId, from, to, conn = null) {
   const read = async (digit, sign) => (await repo.classMovement(fundId, digit, from, to, conn)).map((r) => {
@@ -495,17 +512,27 @@ async function incomeAndExpenses(fundId, from, to, conn = null) {
   };
 }
 
+// ---- closing a year ----
+
+/**
+ * What stands on the income and expense accounts at the end of a year, account by account: [{ id, class, code, name, active,
+ * balance, earlier }]. balance is debits less credits; earlier is the part from the years before it, when they were not closed.
+ */
+async function resultsAt({ fundId, year }, conn = null) {
+  return (await repo.resultsAt(fundId, `${year}01`, `${year}12`, conn)).map(({ main_code: main, ...r }) => ({ ...r, class: main[0], active: !!r.active }));
+}
+
 // ---- the statements ----
 
 /*
  * Movements over one or more ranges of months, for one fund or several added together: what the balance sheet and the
  * surplus are made of. A range is { from, to } (both months; from null is from the beginning), or null for a time there
- * is nothing to show for. Every row has nets: one per range, debits less credits as decimal text, and posted: whether
+ * is nothing to show for; its `except` names funds it leaves out. withoutClosings leaves out what closed a year. Every row has nets: one per range, debits less credits as decimal text, and posted: whether
  * anything was posted in it; a null range gives null for both. Read them inside one transaction, passed as conn.
  */
 const BEGINNING = '100001';
 function readRanges(ranges) {
-  const asked = ranges.map((r) => (r ? { from: r.from ? periods.parse(r.from).code : BEGINNING, to: periods.parse(r.to).code } : null));
+  const asked = ranges.map((r) => (r ? { from: r.from ? periods.parse(r.from).code : BEGINNING, to: periods.parse(r.to).code, except: r.except || [] } : null));
   const shown = asked.filter(Boolean);
   const at = asked.map((r) => (r ? shown.indexOf(r) : -1));
   return {
@@ -516,10 +543,10 @@ function readRanges(ranges) {
 }
 
 /** [{ mainId, nets, posted }], the main accounts anything was posted under. */
-async function movementsByMain({ fundIds, ranges }, conn) {
+async function movementsByMain({ fundIds, ranges, withoutClosings = false }, conn) {
   const r = readRanges(ranges);
   if (!r.shown.length || !fundIds.length) return [];
-  return (await repo.movedByMain(fundIds, r.shown, conn)).map((row) => ({ mainId: row.main_id, nets: r.nets(row), posted: r.posted(row) }));
+  return (await repo.movedByMain(fundIds, r.shown, withoutClosings, conn)).map((row) => ({ mainId: row.main_id, nets: r.nets(row), posted: r.posted(row) }));
 }
 
 /**
@@ -527,24 +554,24 @@ async function movementsByMain({ fundIds, ranges }, conn) {
  * nets, posted }]. The members' accounts of a main account are one row, with accountId and fundId null; accounts is how
  * many there are and live how many are not at nil.
  */
-async function movementsByAccount({ fundIds, mainIds, ranges }, conn) {
+async function movementsByAccount({ fundIds, mainIds, ranges, withoutClosings = false }, conn) {
   const r = readRanges(ranges);
   if (!r.shown.length || !fundIds.length || !mainIds.length) return [];
-  return (await repo.movedByAccount(fundIds, mainIds, r.shown, conn)).map((row) => ({
+  return (await repo.movedByAccount(fundIds, mainIds, r.shown, withoutClosings, conn)).map((row) => ({
     mainId: row.main_id, mainCode: row.main_code, mainName: row.main_name, accountId: row.account_id, fundId: row.fund_id,
     code: row.code, name: row.name, accounts: row.accounts, live: Number.parseInt(row.live, 10), nets: r.nets(row), posted: r.posted(row),
   }));
 }
 
 /** The members behind such a row, a page at a time in the order of their numbers: { rows, nets, nil, page, ... }. */
-async function movementsByMember({ fundIds, mainId, ranges, page = 1, pageSize = 25 }, conn) {
+async function movementsByMember({ fundIds, mainId, ranges, withoutClosings = false, page = 1, pageSize = 25 }, conn) {
   const r = readRanges(ranges);
   if (!r.shown.length || !fundIds.length) return { rows: [], nets: ranges.map(() => null), nil: 0, page: 1, pageSize, total: 0, totalPages: 1 };
-  const totals = await repo.movedMembersTotal(fundIds, mainId, r.shown, conn);
+  const totals = await repo.movedMembersTotal(fundIds, mainId, r.shown, withoutClosings, conn);
   const total = Number.parseInt(totals.live, 10);
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const at = Math.min(Math.max(1, page), totalPages);
-  const rows = (await repo.movedMembers(fundIds, mainId, r.shown, pageSize, (at - 1) * pageSize, conn))
+  const rows = (await repo.movedMembers(fundIds, mainId, r.shown, withoutClosings, pageSize, (at - 1) * pageSize, conn))
     .map((row) => ({ accountId: row.account_id, fundId: row.fund_id, code: row.code, name: row.name, nets: r.nets(row) }));
   return { rows, nets: r.nets(totals), nil: totals.accounts - total, page: at, pageSize, total, totalPages };
 }
@@ -553,7 +580,7 @@ module.exports = {
   transaction, post, reverse, nextNumber, holdOpenPeriod, openMemberAccount, openMemberAccounts, findMemberAccount,
   giveMemberAccounts, closeMemberAccount, standingKeys, openPeriod: repo.openPeriod, accountsOfMembers: repo.accountsOfMembers,
   balance, balances, mainBalances, balancesByFund, history, trialBalance, trialAgrees, incomeAndExpenses,
-  movementsByMain, movementsByAccount, movementsByMember,
+  movementsByMain, movementsByAccount, movementsByMember, resultsAt, yearsClosed: repo.yearsClosed, yearKey,
   debitedBy: repo.debitedBy, latestEntries: repo.latestEntries, hasEntries: repo.hasEntries, isPosted: repo.isPosted,
   TRIAL_MODES, ATTEMPTS,
 };

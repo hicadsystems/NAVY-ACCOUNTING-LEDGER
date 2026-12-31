@@ -6,6 +6,8 @@
  * one can be, and closing it opens the next. There is no way to open a closed month again, so a month that has not begun
  * is never closed; one that has begun and not ended can be, and the page says so.
  *
+ * December closes with its year, on Year End Processing (periods.year.js): it is refused here.
+ *
  * Working choice A4 (docs/legacy/differences.md 4.2; the database script answers it): closing posts nothing, and every check below stops it. Payroll's
  * checks join them with the payroll package.
  */
@@ -20,10 +22,12 @@ const opening = require('../opening/opening.repo');
 const contributions = require('../contributions/contributions.service');
 const repo = require('./periods.repo');
 
+const isDecember = (period) => period.endsWith('12');
 const OWN_TEXT = 'You asked for this, so another person must approve it.';
 
 const dmy = (iso) => iso.split('-').reverse().join('/');
 const hasBegun = (period) => periods.firstDay(period) <= clock.today();
+const withYear = (period) => `${periods.label(period)} closes with the year, on Year End Processing.`;
 const notBegun = (period) => `${periods.label(period)} has not begun`;
 
 /**
@@ -49,15 +53,22 @@ async function checks(fundId, period, { rebuild = 'month' } = {}, conn = null) {
   return { list, blocking: list.filter((c) => c.count > 0).length };
 }
 
+/** Who asked for the open month to be closed, as the pages say it: null when nobody has. */
+async function requestOf(fund, user, conn = null) {
+  const waiting = await repo.waitingRequest(fund.id, conn);
+  return waiting ? { by: person(waiting, 'requested'), at: waiting.requested_at, own: waiting.requested_by === user.id } : null;
+}
+
 async function monthEnd(fund, user) {
   const found = await checks(fund.id, fund.period);
-  const [waiting, year] = await Promise.all([repo.waitingRequest(fund.id), contributions.yearLine(fund.id)]);
+  const [request, year] = await Promise.all([requestOf(fund, user), contributions.yearLine(fund.id)]);
   return {
     // worth knowing, and never in the way: a fund collected once a year that has had nothing yet
     notes: [year].filter(Boolean),
     fund: fund.name, period: fund.period, month: periods.label(fund.period), next: periods.label(periods.next(fund.period)),
     checks: found.list, blocking: found.blocking, begun: hasBegun(fund.period), ended: periods.lastDay(fund.period) < clock.today(), lastDay: periods.lastDay(fund.period),
-    request: waiting ? { by: person(waiting, 'requested'), at: waiting.requested_at, own: waiting.requested_by === user.id } : null,
+    // December is sent and approved with its year: this page only shows how it stands
+    request, withYear: isDecember(fund.period) ? withYear(fund.period) : null,
   };
 }
 
@@ -66,7 +77,7 @@ async function closedMonths(fund, query) {
   return {
     ...p,
     rows: (await repo.closed(fund.id, p.pageSize, p.offset)).map((r) => ({
-      id: r.id, period: r.period, month: periods.label(r.period), closedBy: person(r, 'requested'), approvedBy: person(r, 'approved'), closedAt: r.closed_at,
+      id: r.id, period: r.period, month: periods.label(r.period), closedBy: person(r, 'requested'), approvedBy: person(r, 'approved'), closedAt: r.closed_at, withYear: !!r.year_end,
     })),
   };
 }
@@ -80,10 +91,22 @@ async function assertClosable(fund, period, conn) {
   throw conflict(`${periods.label(period)} cannot be closed yet: ${first.title.toLowerCase()} (${first.count})${blocking > 1 ? `, and ${blocking - 1} more` : ''}.`, 'MONTH_NOT_READY');
 }
 
-async function send(fund, actor) {
+/** December has a page of its own: throws when a month is asked for here and it is December, and the other way round. */
+function assertOn(period, year) {
+  if (isDecember(period) === year) return;
+  throw conflict(year ? `${periods.label(period)} is the open month: the year closes with December.` : withYear(period), year ? 'YEAR_NOT_READY' : 'CLOSES_WITH_YEAR');
+}
+
+/**
+ * Sends the open month for closing. `year` when it is December and its year; check(tx, open) is what more must be so, with the month
+ * locked.
+ */
+async function send(fund, actor, { year = false, check = null } = {}) {
   try {
     await ledger.transaction(async (tx) => {
       const open = await repo.lockOpen(fund.id, tx.connection);
+      assertOn(open.period, year);
+      if (check) await check(tx, open);
       await assertClosable(fund, open.period, tx.connection);
       await repo.insertRequest(fund.id, open.period, actor.userId, tx.connection);
       await audit.record(tx, actor, { action: 'INSERT', table: 'month_end_requests', recordId: `${fund.code} ${open.period}`, changes: [{ field: 'status', from: null, to: 'waiting' }] });
@@ -94,34 +117,45 @@ async function send(fund, actor) {
   }
 }
 
-async function takeRequest(tx, fund) {
+async function takeRequest(tx, fund, year) {
   const r = await repo.lockRequest(fund.id, tx.connection);
-  if (!r) throw conflict('No month is waiting to be closed. Load the page again.', 'STATUS_CHANGED');
+  if (!r) throw conflict(year ? 'No year is waiting to be closed. Load the page again.' : 'No month is waiting to be closed. Load the page again.', 'STATUS_CHANGED');
+  assertOn(r.period, year);
   return r;
 }
 
-async function approve(fund, actor) {
+/**
+ * Closes the month that was sent and opens the next: { closed, open }. finish(tx, open, request) is what is done with it, in the same
+ * transaction and before it is closed, and answers how it closed ({ yearEnd, documentId }, see periods.repo.js).
+ */
+async function approve(fund, actor, { year = false, finish = null } = {}) {
   return ledger.transaction(async (tx) => {
-    const request = await takeRequest(tx, fund);
+    const request = await takeRequest(tx, fund, year);
     if (request.requested_by === actor.userId) throw new AppError(403, 'SAME_PERSON', OWN_TEXT);
     // the lock every posting takes too: they are all before this, or refused after it
     const open = await repo.lockOpen(fund.id, tx.connection);
     if (!open || open.period !== request.period) throw conflict(`${periods.label(request.period)} is not the open month any more.`, 'STATUS_CHANGED');
-    await assertClosable(fund, open.period, tx.connection);
+    const how = finish ? await finish(tx, open, request) : {};
     const next = periods.next(open.period);
-    await repo.close(open.id, request.requested_by, actor.userId, tx.connection);
+    await repo.close(open.id, request.requested_by, actor.userId, how, tx.connection);
     await repo.open(fund.id, next, actor.userId, tx.connection);
     await repo.decide(request.id, 'approved', actor.userId, null, tx.connection);
-    await audit.record(tx, actor, { action: 'UPDATE', table: 'fund_periods', recordId: `${fund.code} ${open.period}`, changes: [{ field: 'status', from: 'open', to: 'closed' }] });
+    await audit.record(tx, actor, {
+      action: 'UPDATE', table: 'fund_periods', recordId: `${fund.code} ${open.period}`,
+      changes: [{ field: 'status', from: 'open', to: 'closed' }, ...(how.yearEnd ? [{ field: 'year_end', from: 0, to: 1 }, { field: 'closed_by', from: null, to: how.number || 'nothing to post' }] : [])],
+    });
     await audit.record(tx, actor, { action: 'INSERT', table: 'fund_periods', recordId: `${fund.code} ${next}`, changes: [{ field: 'status', from: null, to: 'open' }] });
     return { closed: periods.label(open.period), open: periods.label(next) };
   });
 }
 
-async function reject(fund, body, actor) {
+const sendMonth = (fund, actor) => send(fund, actor);
+const approveMonth = (fund, actor) => approve(fund, actor, { finish: async (tx, open) => { await assertClosable(fund, open.period, tx.connection); return {}; } });
+
+async function reject(fund, body, actor, { year = false } = {}) {
   const reason = readReason(body && body.reason);
   await ledger.transaction(async (tx) => {
-    const request = await takeRequest(tx, fund);
+    const request = await takeRequest(tx, fund, year);
     await repo.decide(request.id, 'rejected', actor.userId, reason, tx.connection);
     await audit.record(tx, actor, {
       action: 'UPDATE', table: 'month_end_requests', recordId: `${fund.code} ${request.period}`,
@@ -130,23 +164,4 @@ async function reject(fund, body, actor) {
   });
 }
 
-/**
- * The year of the open month: its income, expenses and surplus so far, and what still stands before its close. What
- * year-end posts is not known (question A5), so nothing here closes a year and there is no route that does.
- */
-async function yearEnd(fund) {
-  const year = fund.period.slice(0, 4);
-  const figures = await ledger.incomeAndExpenses(fund.id, `${year}01`, fund.period);
-  const docs = await repo.unposted(fund.id, null);
-  const closed = (await repo.months(fund.id)).filter((p) => p.status === 'closed' && p.period.startsWith(year)).length;
-  const unposted = Number.parseInt(docs.waiting, 10) + Number.parseInt(docs.unfinished, 10);
-  return {
-    fund: fund.name, year, hasPostings: await ledger.hasEntries(fund.id), ...figures,
-    checks: [
-      { key: 'months', title: `Months of ${year} still open`, count: 1, blocks: true, detail: `${periods.label(fund.period)} is still open (${closed} ${closed === 1 ? 'month' : 'months'} closed).`, href: 'accounts/month-end' },
-      { key: 'documents', title: 'Documents not yet posted', count: unposted, blocks: true, detail: 'Post or discard them.', href: 'accounts/documents' },
-    ],
-  };
-}
-
-module.exports = { checks, monthEnd, closedMonths, send, approve, reject, yearEnd };
+module.exports = { checks, monthEnd, closedMonths, sendMonth, approveMonth, reject, send, approve, requestOf, assertClosable, hasBegun, isDecember };

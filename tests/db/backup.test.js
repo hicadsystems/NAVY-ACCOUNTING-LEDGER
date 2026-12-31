@@ -17,6 +17,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const h = require('./harness').open('backup');
 const { start, EVERY } = require('./api');
+const clock = require('../../src/shared/clock');
 const excel = require('../../src/shared/excel');
 const backup = require('../../src/shared/backup');
 
@@ -69,17 +70,22 @@ test.before(async () => {
   const settle = async (d) => ok(await ben.post(`/api/documents/${d.id}/approve`, { version: d.version }));
   const state = async (d) => ok(await ada.get(`/api/documents/${d.id}`));
 
-  // Alpha: opening balances loaded, one payment reversed and one standing, a close refused and another waiting, a draft
+  // Alpha: opening balances loaded, one payment reversed and one standing, its year closed, January's close waiting, a draft
   ok(await ada.file('/api/opening', await opening('1010-0001')));
   ok(await ben.post('/api/opening/approve'));
   const paid = await enter('250.10');
   await settle(paid);
   await settle(ok(await ada.post(`/api/documents/${paid.id}/reverse`, { version: (await state(paid)).version, date: '2026-12-11', reason: 'Twice' })));
   await settle(await enter('75.05'));
+  // December closes with its year, and January's close is waiting: the document that closed it and what names it are in the backup too
+  const seen = async (who) => ({ stamp: ok(await who.get('/api/periods/year-end')).closing.stamp });
+  ok(await ada.post('/api/periods/year-end', await seen(ada)));
+  ok(await ben.post('/api/periods/year-end/reject', { reason: 'Not yet' }));
+  ok(await ada.post('/api/periods/year-end', await seen(ada)));
+  ok(await ben.post('/api/periods/year-end/approve', await seen(ben)));
+  clock.today = () => '2027-01-31';
   ok(await ada.post('/api/periods/month-end'));
-  ok(await ben.post('/api/periods/month-end/reject', { reason: 'Not yet' }));
-  ok(await ada.post('/api/periods/month-end'));
-  await enter('10.00', { send: false });
+  await enter('10.00', { send: false, date: '2027-01-10' });
   // Beta: one file of opening balances rejected, the next waiting
   ok(await bea.file('/api/opening', await opening('1010-0002')));
   ok(await bob.post('/api/opening/reject', { reason: 'The wrong file' }));

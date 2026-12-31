@@ -56,9 +56,10 @@ function history(book, fund, acct, from, to) {
   return { opening, rows, debit: sum(rows, (r) => r.dr), credit: sum(rows, (r) => r.cr), closing: running };
 }
 
-/** Income and expenses up to a month, and the surplus (income over expenses). */
+/** Income and expenses of the year up to a month, and the surplus (income over expenses). What closed the year is left out. */
 function surplus(book, fund, upTo) {
-  const all = balances(book, fund, upTo);
+  const all = {};
+  postedLines(book, fund, upTo).filter((l) => l.doc.period >= `${upTo.slice(0, 4)}01` && l.doc.kind !== 'closing').forEach((l) => { all[l.acct] = (all[l.acct] || 0n) + l.dr - l.cr; });
   const income = -totalUnder(all, '4');
   const expense = totalUnder(all, '5');
   return { income, expense, surplus: income - expense };
@@ -226,6 +227,17 @@ function monthEndChecks(book, fund) {
     { key: 'unmatched', title: 'Payroll lines not matched', count: unmatched.length, blocks: false, detail: 'They are not posted and stay listed on their payroll month.', href: 'payroll/months' },
   ];
   return { period: p, checks, blocking: checks.filter((c) => c.blocks && c.count > 0) };
+}
+
+/**
+ * What closing the year posts, account by account: every income and expense account to nil, and the difference on the fund's Surplus Account.
+ * { lines, moved }: moved is the surplus, a deficit below zero.
+ */
+function yearClosing(book, fund) {
+  const lines = Object.entries(balances(book, fund)).filter(([a, v]) => (a[0] === '4' || a[0] === '5') && v !== 0n).sort(([a], [b2]) => a.localeCompare(b2)).map(([acct, v]) => ({ acct, dr: v < 0n ? -v : 0n, cr: v > 0n ? v : 0n, memo: '' }));
+  const moved = sum(lines, (l) => l.dr - l.cr);
+  if (moved !== 0n) lines.push({ acct: book.fund(fund).surplus, dr: moved < 0n ? -moved : 0n, cr: moved > 0n ? moved : 0n, memo: `${moved > 0n ? 'Surplus' : 'Deficit'} of ${book.fund(fund).openPeriod.slice(0, 4)}` });
+  return { lines, moved };
 }
 
 // ---- the dashboard's figures, for one fund ---------------------------------------------------------------

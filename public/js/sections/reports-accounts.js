@@ -45,6 +45,7 @@ export function openAccounts({ kind, line, now }) {
     dlg.setBody(h('div', { className: 'space-y-3' }, [
       members ? h('button', { type: 'button', className: 'inline-flex items-center gap-1 text-sm font-medium text-secondary hover:underline phone:min-h-tap', onClick: () => show({ page: from }) }, [icon('arrow-left'), meta.name]) : null,
       h('p', { className: 'text-sm text-muted-foreground', text: `${meta.fund} · ${members ? 'the members who make the figure' : 'the accounts that make the figure'}` }),
+      meta.closing ? note(meta.closing, 'quiet') : null,
       accountTable(rows, meta, members, page),
       meta.totalPages > 1 ? pages : null,
       meta.nil ? h('p', { className: 'text-xs text-muted-foreground', text: `${plural(meta.nil, 'account that came back to nil is', 'accounts that came back to nil are')} not listed.` }) : null,

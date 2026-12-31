@@ -16,6 +16,7 @@ const VOUCHERS = {
   opening: ['journal-voucher', 'OPENING BALANCES VOUCHER'],
   payroll: ['journal-voucher', 'PAYROLL JOURNAL VOUCHER'],
   investment: ['journal-voucher', 'INVESTMENT JOURNAL VOUCHER'],
+  closing: ['journal-voucher', 'YEAR END JOURNAL VOUCHER'],
 };
 const STATUS = { draft: 'Draft', waiting: 'Waiting for Approval', rejected: 'Rejected', posted: 'Posted', reversed: 'Reversed' };
 const blank = (amount) => (amount === '0.00' ? '' : amount);

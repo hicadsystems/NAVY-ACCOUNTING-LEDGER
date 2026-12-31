@@ -127,7 +127,7 @@ NODE_PATH=$(npm root -g) node tests/e2e/<name>-walkthrough.js
 | `access-walkthrough.js` | Sign in, users, roles and privileges, the audit trail, the session lock, sign out |
 | `system-admin-walkthrough.js` | The System Administration screens and Change Password |
 | `static-tables-walkthrough.js` | The Static Tables |
-| `ledger-walkthrough.js` | The accounting pages: documents, opening balances, month-end, the books, funds and chart, who may do what. It makes its own database and server |
+| `ledger-walkthrough.js` | The accounting pages: documents, opening balances, a year closed with a surplus and one with nothing to post, the books, funds and chart, who may do what. It makes its own database and server |
 | `installable-walkthrough.js` | Installing the app, the offline page, the update message |
 | `members-walkthrough.js` | Personnel, the refresh and settling, beneficiaries, contributions, the account's member, Bank. It makes its own database, made-up payroll and server |
 | `statements-walkthrough.js` | Reports, the balance sheet, the surplus and deficit, the accounts behind a figure. It makes its own database and server |

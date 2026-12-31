@@ -23,7 +23,7 @@ const ledger = require('../ledger/ledger.api');
 const loans = require('../loans/loans.documents');
 const repo = require('./documents.repo');
 
-const KINDS = Object.freeze({ receipt: 'Receipt', payment: 'Payment', journal: 'Journal', opening: 'Opening Balances', payroll: 'Payroll', investment: 'Investment' });
+const KINDS = Object.freeze({ receipt: 'Receipt', payment: 'Payment', journal: 'Journal', opening: 'Opening Balances', payroll: 'Payroll', investment: 'Investment', closing: 'Year End' });
 const ENTERED = ['receipt', 'payment', 'journal']; // the kinds a person enters here
 const STATUSES = ['draft', 'waiting', 'rejected', 'posted', 'reversed'];
 const WITH_BANK = ['receipt', 'payment']; // the kinds that move money at the bank; anything else is a journal (A2)
@@ -360,6 +360,7 @@ async function reverse(fund, rawId, body, actor) {
     return await ledger.transaction(async (tx) => {
       const d = await take(tx, fund, rawId, ['posted'], body);
       if (d.reverses_id) throw conflict('A reversal is not itself reversed. Enter a new document instead.', 'IS_A_REVERSAL');
+      if (d.kind === 'closing') throw conflict(`${d.number} closed the year ${d.document_date.slice(0, 4)}, so it is not reversed. A correction goes to the open month.`, 'NOT_FROM_HERE');
       if (!ENTERED.includes(d.kind)) throw conflict(`${KINDS[d.kind]} are not reversed from here.`, 'NOT_FROM_HERE');
       if (await loans.ofDocument(d.id, tx.connection)) throw conflict('This came from loans, so it is reversed there: Batch Approval for what was paid out, the loan’s own page for a repayment.', 'NOT_FROM_HERE');
       if (date.value < d.document_date) throw validationError('A reversal is not dated before the document it reverses.', { date: 'Not before the date of the document.' });
@@ -384,7 +385,7 @@ async function reverse(fund, rawId, body, actor) {
 
 /**
  * Makes a document and posts it in the caller's transaction, for work a second person has just approved elsewhere
- * (opening balances, a payroll month): { id, number, entryId }. `actor` approves. Throws when the source key stands,
+ * (opening balances, a payroll month, a year's close): { id, number, entryId }. `actor` approves. Throws when the source key stands,
  * and for a receipt or payment without a bank account of the fund.
  */
 async function createPosted(tx, actor, d) {

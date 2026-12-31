@@ -6,7 +6,11 @@
  * figures come from the ledger's movements, added up in exact decimals by the database and in kobo here.
  *
  * A cell is { amount, words }: an amount as decimal text, on the side its section is read on, and words when there is
- * something to say instead ("Nothing"; "Not started" for a time before the books begin, when there is no amount at all).
+ * something to say instead ("Nothing"; "Not started" for a time before the books begin, when there is no amount at all; "Closed").
+ *
+ * A closed year (periods.year.js). Its closing entry took income and expenses to the Surplus Account. The surplus and deficit leaves
+ * that entry out, so a year reads the same before and after. The balance sheet has it in, as in every balance: at the end of a closed
+ * December the surplus is in the fund, and the line it had until then says so instead of counting it again.
  */
 const db = require('../../db');
 const money = require('../../shared/money');
@@ -20,6 +24,7 @@ const rules = require('./reports.rules');
 const atOneMoment = (work) => db.transaction((tx) => work(tx.connection));
 const NOTHING = 'Nothing';
 const NOT_STARTED = 'Not started';
+const CLOSED = 'Closed';
 const list = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 // ---- which funds, which months ----
@@ -54,6 +59,22 @@ function columnsOf(scope, upTo, from, label) {
     const started = scope.funds.some((f) => f.first && f.first <= p);
     return { period: p, label: label(p), started, range: started ? { from: from(p), to: p } : null };
   });
+}
+
+/** For each column, the funds whose year was closed in that month: the December itself, not the months after it. */
+const closedIn = (columns, closed) => columns.map((c) => closed.filter((y) => y.period === c.period));
+
+/** What a closed year did with its surplus, in words. */
+function closedNotes(scope, columns, shut) {
+  const names = new Map(scope.funds.map((f) => [f.id, f.name]));
+  const went = (y) => { const k = kobo(y.moved); return k === 0n ? 'nothing' : `${k > 0n ? 'a surplus' : 'a deficit'} of ${money.format(k > 0n ? k : -k)}`; };
+  return columns.map((c, i) => {
+    if (!shut[i].length) return null;
+    const year = c.period.slice(0, 4);
+    if (scope.all) return `${year} is closed, so its surplus is in the Surplus Account and not on a line of its own: ${list(shut[i].map((y) => `${names.get(y.fund_id)} (${went(y)})`))}.`;
+    const [y] = shut[i];
+    return y.number ? `${year} is closed: ${y.number} took ${went(y)} to the Surplus Account, so it is counted there and not on a line of its own.` : `${year} is closed: there was no income and no expense to take to the Surplus Account.`;
+  }).filter(Boolean).map((text) => ({ kind: 'info', text }));
 }
 
 /** What has to be said about the funds and months behind the figures. */
@@ -97,8 +118,8 @@ function sumOf(mains, moved, columns, sign) {
 }
 
 /** For each set of ranges (one range per column), the movements by main account: read together, in one question. */
-async function movedOver(scope, sets, conn) {
-  const rows = await ledger.movementsByMain({ fundIds: scope.funds.map((f) => f.id), ranges: sets.flat() }, conn);
+async function movedOver(scope, sets, conn, { withoutClosings = false } = {}) {
+  const rows = await ledger.movementsByMain({ fundIds: scope.funds.map((f) => f.id), ranges: sets.flat(), withoutClosings }, conn);
   let from = 0;
   return sets.map((set) => {
     const [a, b] = [from, from += set.length];
@@ -123,8 +144,10 @@ const empty = (scope) => ({ ...head(scope, null, []), empty: true, sections: [],
  */
 const LINE = /^(assets|liabilities|funds)-(\d{1,9}|none)$/;
 const sheetColumns = (scope, upTo) => columnsOf(scope, upTo, () => null, plainLabel);
-const thisYear = (columns) => columns.map((c) => (c.range ? { from: rules.yearStart(c.period), to: c.period } : null));
-const earlierYears = (columns) => columns.map((c) => (c.range ? { from: null, to: periods.previous(rules.yearStart(c.period)) } : null));
+// the surplus lines leave out a fund whose year is closed in that very month: what it had on them is in its Surplus Account by then
+const fundsOf = (years) => years.map((y) => y.fund_id);
+const thisYear = (columns, shut) => columns.map((c, i) => (c.range ? { from: rules.yearStart(c.period), to: c.period, except: fundsOf(shut[i]) } : null));
+const earlierYears = (columns, shut) => columns.map((c, i) => (c.range ? { from: null, to: periods.previous(rules.yearStart(c.period)), except: fundsOf(shut[i]) } : null));
 
 async function readSheet(fund, query, conn) {
   const scope = await readScope(fund, query, conn);
@@ -132,7 +155,10 @@ async function readSheet(fund, query, conn) {
   if (!upTo) return empty(scope);
   const columns = sheetColumns(scope, upTo);
   const chart = await repo.mains(conn);
-  const [balances, results, earlier] = await movedOver(scope, [columns.map((c) => c.range), thisYear(columns), earlierYears(columns)], conn);
+  const shut = closedIn(columns, await ledger.yearsClosed(scope.funds.map((f) => f.id), conn));
+  // closed for every fund of the column: there is no surplus left to show on the line
+  const allShut = columns.map((c, i) => c.started && scope.funds.filter((f) => f.first && f.first <= c.period).length === shut[i].length);
+  const [balances, results, earlier] = await movedOver(scope, [columns.map((c) => c.range), thisYear(columns, shut), earlierYears(columns, shut)], conn);
   const incomeAndExpenses = chart.filter(classIn(RESULT_CLASSES));
   const lineless = [];
   const sections = rules.SHEET.map((s) => {
@@ -155,7 +181,7 @@ async function readSheet(fund, query, conn) {
   const assets = sections[0].total;
   const funded = sections.slice(1).reduce((t, s) => plus(t, s.total), none(columns));
   const difference = minus(assets, funded);
-  const notes = notesOf(scope, columns, true);
+  const notes = [...notesOf(scope, columns, true), ...closedNotes(scope, columns, shut)];
   if (lineless.length) notes.push({ kind: 'warning', text: `No balance sheet line is set for ${list(lineless.map((m) => `${m.code} ${m.name}`))}: set one in Chart of Account.` });
   const bare = await repo.emptyLines(conn);
   if (bare.length) notes.push({ kind: 'info', text: `No main account is under ${list(bare.map((l) => `${l.code} ${l.name}`))}, so there is nothing to show for ${bare.length === 1 ? 'it' : 'them'}.` });
@@ -163,7 +189,7 @@ async function readSheet(fund, query, conn) {
     ...head(scope, upTo, columns),
     sections: sections.map((s) => ({
       ...s, total: cells(s.total),
-      lines: s.lines.map(({ amounts, posted, ...l }) => ({ ...l, cells: cells(amounts, posted), opens: posted.some(Boolean) })),
+      lines: s.lines.map(({ amounts, posted, ...l }) => ({ ...l, cells: cells(amounts, posted).map((c, i) => (l.key === 'surplus' && allShut[i] ? { ...c, words: CLOSED } : c)), opens: posted.some(Boolean) })),
     })),
     funded: { name: rules.FUNDED, cells: cells(funded) },
     balances: difference.every((d) => d === null || d === 0n),
@@ -189,7 +215,7 @@ async function readSurplus(fund, query, conn) {
   if (!upTo) return { ...empty(scope), mode };
   const columns = surplusColumns(scope, upTo, mode);
   const chart = (await repo.mains(conn)).sort((a, b) => (a.code < b.code ? -1 : 1));
-  const [moved] = await movedOver(scope, [columns.map((c) => c.range)], conn);
+  const [moved] = await movedOver(scope, [columns.map((c) => c.range)], conn, { withoutClosings: true });
   const quiet = [];
   const sections = rules.RESULTS.map((s) => {
     const mains = chart.filter(classIn(s.classes));
@@ -217,12 +243,12 @@ async function readSurplus(fund, query, conn) {
 const noSuchLine = () => notFound('That figure is not on the statement any more. Load the page again.');
 
 /** Which main accounts a line of the sheet is made of, over which months, and on which side it is read. */
-async function behindSheet(key, columns, conn) {
+async function behindSheet(key, columns, conn, shut) {
   const chart = await repo.mains(conn);
   if (key === 'surplus' || key === 'earlier') {
     return {
       name: key === 'surplus' ? rules.SURPLUS_LINE : rules.EARLIER_LINE, sign: rules.SHEET.find((s) => s.surplus).sign,
-      mains: chart.filter(classIn(RESULT_CLASSES)), ranges: key === 'surplus' ? thisYear(columns) : earlierYears(columns),
+      mains: chart.filter(classIn(RESULT_CLASSES)), ranges: key === 'surplus' ? thisYear(columns, shut) : earlierYears(columns, shut),
     };
   }
   const [, section, line] = LINE.exec(key) || [];
@@ -236,7 +262,7 @@ async function behindSurplus(key, columns, conn) {
   const main = (await repo.mains(conn)).find((m) => String(m.id) === key);
   const s = main && rules.RESULTS.find((x) => classIn(x.classes)(main));
   if (!s) throw noSuchLine();
-  return { name: main.name, sign: s.sign, mains: [main], ranges: columns.map((c) => c.range) };
+  return { name: main.name, sign: s.sign, mains: [main], ranges: columns.map((c) => c.range), withoutClosings: true };
 }
 
 /** What a history opened from a figure covers: the months of the later column, from the start of the books at the earliest. */
@@ -257,16 +283,20 @@ async function accounts(fund, query, statement) {
     const key = String(query.line ?? '');
     if (!upTo) throw noSuchLine();
     const columns = statement === 'sheet' ? sheetColumns(scope, upTo) : surplusColumns(scope, upTo, readMode(query));
-    const line = await (statement === 'sheet' ? behindSheet : behindSurplus)(key, columns, conn);
     const fundIds = scope.funds.map((f) => f.id);
+    const shut = closedIn(columns, await ledger.yearsClosed(fundIds, conn));
+    const line = await (statement === 'sheet' ? behindSheet : behindSurplus)(key, columns, conn, shut);
+    const { withoutClosings = false } = line;
     const fundName = new Map(scope.funds.map((f) => [f.id, f.name]));
     const inCells = (nets, posted = null) => cells(signed(nets, line.sign), posted);
-    const meta = { line: key, name: line.name, fund: scope.name, all: scope.all, columns: columns.map((c) => c.label), history: historyRange(scope, columns, line.ranges) };
+    const meta = { line: key, name: line.name, fund: scope.name, all: scope.all, columns: columns.map((c) => c.label), history: historyRange(scope, columns, line.ranges),
+      // an account's history is of everything posted to it, so it shows what this figure leaves out
+      closing: withoutClosings && shut[0].some((y) => y.number) ? `The figure leaves out what closed the year (${list(shut[0].filter((y) => y.number).map((y) => y.number))}). The history of an account shows it.` : null };
 
     if (query.members) {
       const main = line.mains.find((m) => m.id === toId(query.members));
       if (!main) throw noSuchLine();
-      const r = await ledger.movementsByMember({ fundIds, mainId: main.id, ranges: line.ranges, page: pageNumber(query.page) }, conn);
+      const r = await ledger.movementsByMember({ fundIds, mainId: main.id, ranges: line.ranges, withoutClosings, page: pageNumber(query.page) }, conn);
       const { rows, nets, nil, ...page } = r;
       return {
         ...page,
@@ -275,7 +305,7 @@ async function accounts(fund, query, statement) {
       };
     }
 
-    const every = await ledger.movementsByAccount({ fundIds, mainIds: line.mains.map((m) => m.id), ranges: line.ranges }, conn);
+    const every = await ledger.movementsByAccount({ fundIds, mainIds: line.mains.map((m) => m.id), ranges: line.ranges, withoutClosings }, conn);
     const shown = every.filter((a) => a.live > 0);
     const at = paging(shown.length, query.page);
     return {

@@ -383,6 +383,23 @@ async function flows(browser) {
   await view(tab, /Blocks Closing/, 'month-end says what blocks closing');
   check(await page.locator('[data-act="month-send"]:not([disabled])').count() === 0, 'a blocked month cannot be sent for closing');
 
+  // December closes with its year: what will be posted is shown first, one person sends it, another approves
+  await view(tab, /closes with the year, on Year End Processing/, 'December is closed with its year');
+  await go(tab, 'accounts/year-end', 'accountant');
+  await view(tab, /2026 cannot be closed yet/, 'the year says what stops it');
+  await go(tab, 'accounts/year-end', 'accountant', '&fund=SCH');
+  await view(tab, /What Will Be Posted[\s\S]*(Surplus|Deficit) of 2026/, 'what closing the year posts is shown before it is sent');
+  await act(tab, 'year-send');
+  await act(tab, 'ask-go');
+  await view(tab, /another person must approve/i, 'whoever sent the year cannot approve it');
+  await signInAgain(tab, 'approver', 'accounts/year-end');
+  await act(tab, 'year-approve');
+  await confirmIt(tab);
+  await view(tab, /Year End Processing, 2027[\s\S]*Closed Years[\s\S]*2026/, 'the year is closed and the next one open');
+  await act(tab, 'year-open');
+  await dialog(tab, /Document No[\s\S]*J2026/, 'a closed year opens with the document that closed it');
+  await looksRight(tab, 'a closed year');
+
   // opening balances are checked before anything is loaded
   await go(tab, 'accounts/opening', 'accountant', '&fund=CRF');
   await act(tab, 'opening-upload');

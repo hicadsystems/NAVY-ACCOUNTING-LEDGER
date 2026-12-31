@@ -532,11 +532,11 @@ async function people() {
   check(true, 'people: Search Screens finds the old names');
   await auditor.done('people, auditor');
 
-  const officer = await person('loans', { viewport: PHONE });
-  await go(officer, 'dashboard');
-  await main(officer.page).locator('[data-lending]').waitFor();
-  check(/Loans to Members/i.test(await main(officer.page).innerText()), 'people: whoever works in loans alone has their figures on the Dashboard');
-  await officer.done('people, loans');
+  const clerk = await person('loans', { viewport: PHONE });
+  await go(clerk, 'dashboard');
+  await main(clerk.page).locator('[data-lending]').waitFor();
+  check(/Loans to Members/i.test(await main(clerk.page).innerText()), 'people: whoever works in loans alone has their figures on the Dashboard');
+  await clerk.done('people, loans');
   const approve = await person('approver');
   await go(approve, 'dashboard');
   await visible(main(approve.page), 'Loan Application').waitFor();

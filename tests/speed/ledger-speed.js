@@ -80,6 +80,7 @@ async function main() {
       ['Documents, the open month', '/api/documents?month=202612'], ['Documents, all months', '/api/documents?month=all'], ['Documents, all months, last page', '/api/documents?month=all&page=4000'],
       ['Documents, search in all months', '/api/documents?month=all&q=number 9999'], ['Documents, search by account', '/api/documents?month=all&q=5010-0777'],
       ['Chart of Accounts', '/api/chart/accounts'], ['Dashboard', '/api/dashboard'], ['Month-End, with its checks', '/api/periods/month-end'],
+      ['Year-End, with what it would post', '/api/periods/year-end'],
     ];
     // every statement each page runs, by the page, for the plans
     const plans = new Map();

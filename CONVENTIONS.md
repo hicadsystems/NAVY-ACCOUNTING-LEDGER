@@ -117,6 +117,9 @@ await ledger.transaction(async (tx) => {
 - **A member's account** is `ledger.openMemberAccount(tx, actor, { fundId, memberId, type })`.
 - **Read** balances, history and the trial balance through the same file. A balance is debits less credits.
 - **The fund** of a request is `req.fund`, set by `requireFund` from the session. Never take a fund from the browser.
+- **Closing a year** (`periods.year.js`) posts the one document of kind `closing`, and so does what reverses one; nothing else is of that kind. Anything that
+  sums what a year earned or spent leaves that kind out (`withoutClosings`, `resultsAt`, `incomeAndExpenses`); a balance has it in. Income and expense are the accounts whose
+  **main account's** code begins with 4 or 5 (`RESULT_CLASSES`). December is closed only with its year.
 - **Test it** with `tests/db/harness.js` (a database of its own) against figures worked out by hand, and end with
   `ledger.check()` finding no difference.
 

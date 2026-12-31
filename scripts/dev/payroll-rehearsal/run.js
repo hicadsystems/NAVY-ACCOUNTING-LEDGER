@@ -17,7 +17,7 @@ const publish = require('./publish');
 const steps = require('./steps');
 
 const { FIRST, SECOND, text } = steps;
-const MATCHES = [['PR401', 'navy', 'contribution', 'a'], ['PR409', 'navy', 'contribution', 'a'], ['PR402', 'ippis', 'contribution', 'b'], ['PL501', 'navy', 'loan', 'a'], ['BP300', 'navy', 'none'], ['BT350', 'navy', 'none'], ['PT330', 'navy', 'none'], ['PR301', 'navy', 'none'], ['BP300', 'ippis', 'none']];
+const MATCHES = [['PR401', 'contribution', 'a'], ['PR409', 'contribution', 'a'], ['PR402', 'contribution', 'b'], ['PL501', 'loan', 'a'], ['BP300', 'none'], ['BT350', 'none'], ['PT330', 'none'], ['PR301', 'none']];
 const kobo = (t) => { const [n, d = ''] = String(t).replace('-', '').split('.'); return (BigInt(n) * 100n + BigInt(d.slice(0, 2).padEnd(2, '0'))) * (String(t).startsWith('-') ? -1n : 1n); };
 const naira = (k) => `${k < 0n ? '-' : ''}${(k < 0n ? -k : k) / 100n}.${String((k < 0n ? -k : k) % 100n).padStart(2, '0')}`;
 const plus = (list) => list.reduce((t, x) => t + kobo(x), 0n);
@@ -31,7 +31,7 @@ async function run(say) {
   const payroll = await databases.connect(sites.online);
   const ask = async (sql, params) => (await payroll.query(sql, params))[0];
   let b;
-  /** The deductions of a class as payroll's own tables have them: net pay not nought, the two Navy codes, and IPPIS's. */
+  /** The deductions of a class as payroll's own tables have them: the two codes payroll says No to IPPIS of, from its own table, net pay not nought; the one it says Yes of, from the IPPIS table. */
   async function standing(classCode, period, from) {
     const { database } = CLASSES.find((c) => c.code === classCode);
     const m = Number(period.slice(4));
@@ -45,26 +45,29 @@ async function run(say) {
   const given = new Map(); // `fund number` -> kobo of every month so far: what each member's balance must be
   const ids = {};
 
-  /** Takes a month in for every class and both sources, posts it, and compares payroll, the lines, the postings and the balances. */
+  /** Takes the month of every class in, posts it, and compares payroll, the lines, the postings and the balances. */
   async function takeAll(period, table) {
     for (const c of CLASSES) {
       const has = await standing(c.code, period, 'working');
-      for (const source of ['navy', 'ippis']) {
-        const taken = await b.takeIn(c.code, source, period);
-        if (taken.refused) { check(`${c.name} ${source} ${period} is taken in`, false, taken.refused); continue; }
-        const m = await b.post(taken.id);
-        ids[`${c.code} ${source} ${period}`] = m.id;
-        const lines = (await b.lines(m.id)).filter((l) => !l.why);
-        const key = (l) => `${l.number} ${l.code} ${naira(kobo(l.amount))}`;
-        same(`${c.name} ${source} ${period}: the lines posted are payroll's own deductions`, lines.map(key).sort(), has[source].map(key).sort());
-        const posted = m.postings.map((p) => p.amount);
-        same(`${c.name} ${source} ${period}: the postings add up to them`, naira(plus(posted)), naira(plus(has[source].map((l) => l.amount))));
-        if (source === 'navy') {
-          same(`${c.name} ${period}: staff and net pay are what payroll published, and what its tables have`, [m.staff.ours, m.staff.published, m.net.ours, m.net.published], [has.pay.staff, has.pay.staff, has.pay.net, has.pay.net].map((x, i) => (i < 2 ? Number(x) : naira(kobo(x)))));
-        }
-        for (const l of has[source]) { const k = `${source === 'navy' ? 'a' : 'b'} ${l.number}`; given.set(k, (given.get(k) || 0n) + kobo(l.amount)); }
-        table.push([c.name, source, period, m.lines, has[source].length, naira(plus(has[source].map((l) => l.amount))), naira(plus(posted)), m.staff.published, m.net.published, m.net.ours]);
+      const taken = await b.takeIn(c.code, period);
+      if (taken.refused) { check(`${c.name} ${period} is taken in`, false, taken.refused); continue; }
+      const m = await b.post(taken.id);
+      ids[`${c.code} ${period}`] = m.id;
+      const lines = (await b.lines(m.id)).filter((l) => !l.why);
+      const key = (l) => `${l.number} ${l.code} ${naira(kobo(l.amount))}`;
+      for (const from of ['navy', 'ippis']) {
+        same(`${c.name} ${period}: the lines posted from ${from === 'navy' ? 'the Navy' : 'IPPIS'} are payroll's own deductions`, lines.filter((l) => l.from === from).map(key).sort(), has[from].map(key).sort());
+        same(`${c.name} ${period}: the postings say how much of them came from ${from === 'navy' ? 'the Navy' : 'IPPIS'}`, naira(plus(m.postings.map((p) => p[from]))), naira(plus(has[from].map((l) => l.amount))));
       }
+      // PR401 is payroll's No for IPPIS, and the IPPIS file has it for two people: neither is posted, and each says why
+      same(`${c.name} ${period}: what IPPIS has of a code that comes from the Navy is held out and named`, (await b.lines(m.id)).filter((l) => l.code === 'PR401' && l.from === 'ippis').map((l) => [l.number, naira(kobo(l.amount)), l.why, l.posted]).sort(),
+        [[number(c.code, 1), '1111.00', 'This code comes from the Navy, and this person has it there', false], [number(c.code, 8), '888.00', 'This code comes from the Navy, and the Navy has no line for this person', false]]);
+      const all = [...has.navy, ...has.ippis];
+      const posted = m.postings.map((p) => p.amount);
+      same(`${c.name} ${period}: the postings add up to both`, naira(plus(posted)), naira(plus(all.map((l) => l.amount))));
+      same(`${c.name} ${period}: staff and net pay are what payroll published, and what its tables have`, [m.staff.ours, m.staff.published, m.net.ours, m.net.published], [has.pay.staff, has.pay.staff, has.pay.net, has.pay.net].map((x, i) => (i < 2 ? Number(x) : naira(kobo(x)))));
+      for (const l of all) { const k = `${l.code === 'PR402' ? 'b' : 'a'} ${l.number}`; given.set(k, (given.get(k) || 0n) + kobo(l.amount)); }
+      table.push([c.name, period, m.lines, all.length, naira(plus(has.navy.map((l) => l.amount))), naira(plus(has.ippis.map((l) => l.amount))), naira(plus(posted)), m.staff.published, m.net.published, m.net.ours]);
     }
   }
   async function balances(label) {
@@ -98,12 +101,12 @@ async function run(say) {
     same('Refresh From Payroll brings everybody', [first.status, first.people, first.added], ['done', 60, 60]);
     say('not sent, and to be looked at', { missing: first.missing, notices: first.notices.list.map((n) => n.text) });
     const seen = await b.look(text(FIRST));
-    say('Look at Payroll', seen.rows.map((r) => `${r.className}: ${r.cells.map((c) => `${c.state} ${c.lines} ${c.total}`).join(' | ')}`));
+    say('Look at Payroll', seen.rows.map((r) => `${r.className}: ${r.state} ${r.lines} ${r.total}, Navy ${r.navy}, IPPIS ${r.ippis}`));
     await b.matchCodes(MATCHES);
     const table = [];
     await takeAll(text(FIRST), table);
     await balances('November');
-    const held = await b.lines(ids[`1 navy ${text(FIRST)}`]);
+    const held = await b.lines(ids[`1 ${text(FIRST)}`]);
     say('left out of class 1, November', held.filter((l) => l.why && !/Not for/.test(l.why)).map((l) => [l.number, l.code, l.amount, l.why]));
 
     // ---- between, and the second month ----
@@ -116,7 +119,7 @@ async function run(say) {
     const second = await b.goOn(asks);
     same('it goes on once a person says so: six left, seven records changed, one of them in class', [second.status, second.has_left, second.changed, (await b.db.query('SELECT class_code FROM members WHERE service_number = ?', [number('3', 7)]))[0].class_code], ['done', 6, 7, '2']);
     const quiet = await b.compare();
-    same('November is what it was, though payroll moved somebody and carried old lines into history', [quiet.months, quiet.changed, quiet.withdrawn, quiet.unknown], [12, 0, 0, 0]);
+    same('November is what it was, though payroll moved somebody and carried old lines into history', [quiet.months, quiet.changed, quiet.withdrawn, quiet.unknown], [6, 0, 0, 0]);
     await takeAll(text(SECOND), table);
     const rows = await balances('December');
     say('table', table);
@@ -124,8 +127,8 @@ async function run(say) {
 
     // ---- what goes wrong in life ----
     const other = text(steps.next(SECOND));
-    say('a class with nothing published', (await b.takeIn('1', 'navy', other)).refused);
-    check('it is refused in plain words', /has not published/.test((await b.takeIn('1', 'navy', other)).refused));
+    say('a class with nothing published', (await b.takeIn('1', other)).refused);
+    check('it is refused in plain words', /has not published/.test((await b.takeIn('1', other)).refused));
 
     // payroll takes a published month back, gives one person of class 1 a new deduction, works it and publishes it again
     const who = await signIn(office, operator('1'), '1');
@@ -137,7 +140,7 @@ async function run(say) {
     // the ledger reads all the while, as fast as it can
     const answers = new Map();
     let reading = true;
-    const DEC1 = ids[`1 navy ${text(SECOND)}`];
+    const DEC1 = ids[`1 ${text(SECOND)}`];
     const loop = (async () => {
       while (reading) {
         const r = await b.ada.post(`/api/payroll/months/${DEC1}/compare`);
@@ -155,7 +158,7 @@ async function run(say) {
     const notLive = await b.page(DEC1);
     same('prepared and not live: the month is not called changed', notLive.payrollNow.state, 'same');
     const nets = await b.look(text(SECOND));
-    say('Look at Payroll meanwhile', nets.refused || nets.rows[0].cells.map((c) => `${c.state} ${c.reason}`));
+    say('Look at Payroll meanwhile', nets.refused || [nets.rows[0].state, nets.rows[0].reason]);
     await publish.goLive(online, text(SECOND));
     reading = false;
     await loop;
@@ -163,29 +166,29 @@ async function run(say) {
     check('every answer was a whole one or a plain refusal', ![...answers.keys()].some((k) => /unexpected|server error/i.test(k)), [...answers.keys()]);
 
     const after = await b.compare();
-    same('published again: one month changed, the other 23 not', [after.months, after.changed, after.unknown], [24, 1, 0]);
+    same('published again: one month changed, the other 11 not', [after.months, after.changed, after.unknown], [12, 1, 0]);
     const differences = (await b.differences(DEC1)).map((d) => [d.number, d.code, d.was, d.now]);
     same('and the difference is the new deduction', differences, [[number('1', 2), 'PR409', null, '100.00']]);
     for (const l of (await standing('1', text(SECOND), 'working')).navy) if (l.code === 'PR409' && l.number === number('1', 2)) given.set(`a ${l.number}`, given.get(`a ${l.number}`) + kobo(l.amount));
     await b.reverse(DEC1, 'Payroll published it again');
-    const again = await b.takeIn('1', 'navy', text(SECOND));
-    ids[`1 navy ${text(SECOND)}`] = (await b.post(again.id)).id;
+    const again = await b.takeIn('1', text(SECOND));
+    ids[`1 ${text(SECOND)}`] = (await b.post(again.id)).id;
     await balances('December taken again');
 
     // withdrawn, and put back
     await publish.withdraw(online, CLASSES[3].key, text(SECOND));
     const gone = await b.compare();
-    same('withdrawn: the two months of that class are marked, and stay in the books', [gone.withdrawn, (await b.page(ids[`4 navy ${text(SECOND)}`])).status], [2, 'posted']);
-    check('and it cannot be taken in', /has not published/.test((await b.takeIn('4', 'navy', text(SECOND))).refused || '') || (await b.page(ids[`4 navy ${text(SECOND)}`])).status === 'posted');
+    same('withdrawn: the month of that class is marked, and stays in the books', [gone.withdrawn, (await b.page(ids[`4 ${text(SECOND)}`])).status], [1, 'posted']);
+    check('and it cannot be taken in', /has not published/.test((await b.takeIn('4', text(SECOND))).refused || '') || (await b.page(ids[`4 ${text(SECOND)}`])).status === 'posted');
 
     // the second month is closed, and everything is published again whole: the same months, now out of history
     await steps.closeAll(office);
     await steps.publishAll(office, online, SECOND, 'full');
     const closed = await b.compare();
-    same('December closed and published whole: read from history now, and nothing is different', [closed.months, closed.changed, closed.withdrawn, closed.unknown], [24, 0, 0, 0]);
+    same('December closed and published whole: read from history now, and nothing is different', [closed.months, closed.changed, closed.withdrawn, closed.unknown], [12, 0, 0, 0]);
     for (const c of CLASSES) {
       const key = (l) => `${l.number} ${l.code} ${naira(kobo(l.amount))}`;
-      const [work, hist] = [(await b.lines(ids[`${c.code} navy ${text(SECOND)}`])).filter((l) => !l.why), (await standing(c.code, text(SECOND), 'history')).navy];
+      const [work, hist] = [(await b.lines(ids[`${c.code} ${text(SECOND)}`])).filter((l) => !l.why && l.from === 'navy'), (await standing(c.code, text(SECOND), 'history')).navy];
       same(`${c.name}: history has what was posted`, hist.map(key).sort(), work.map(key).sort());
     }
 

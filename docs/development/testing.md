@@ -52,6 +52,8 @@ database user must be allowed to create databases. The figures are worked out by
   a class database in 45 characters, so keep `DB_NAME` and the names given to `open()` short.
 - `payroll-read.test.js`: a month read from made-up class databases with the granted login: published, withdrawn, being applied,
   republished during the read, a table or column missing, payroll slow or away.
+- `payroll-ippis-or-navy.test.js`: payroll's Yes or No for a code deciding which amount counts, in every case, with figures by hand.
+- `payroll-old-months.test.js`: the migrations to one month for a class, up, down and up again on a database with rows, posted ones among them.
 - `payroll.test.js`: pay codes, matching, posting, supplements, changes and reversals, with figures by hand; two approvals at
   once; the connection cut half way through an approval.
 - `investments.test.js`: placing, interest, maturity and dividends with figures by hand, each reversed; two approvals at once; a
@@ -69,7 +71,8 @@ when either takes over a minute or a page over a second.
 ## The payroll rehearsal
 
 `npm run payroll:rehearsal -- run` runs the payroll app itself with made-up people through two months in six classes, publishes them with its own exporter, joins
-the ledger to it, and tries what goes wrong in life. It takes well under a minute, prints every check and fails when one does not hold. `setup` only makes the two payrolls; `drop` takes
+the ledger to it, and tries what goes wrong in life. The IPPIS file
+also holds a pay code payroll says comes from the Navy, so that a deduction in both places, and one only in the wrong place, are seen to be held out. It takes well under a minute, prints every check and fails when one does not hold. `setup` only makes the two payrolls; `drop` takes
 databases, logins, keys and packages away again.
 
 It needs, all on this machine:
@@ -77,7 +80,8 @@ It needs, all on this machine:
 - a clone of the payroll app beside this repository (`../hicadsystems/navy-payroll`) and of its exporter (`../navy-payslip-sync`), each after `npm install`;
   `REHEARSAL_PAYROLL` and `REHEARSAL_EXPORTER` name other folders;
 - **two** MySQL 8 servers, since the office and the online payroll have databases of the same names: `REHEARSAL_OFFICE` (127.0.0.1:3307) and `REHEARSAL_ONLINE`
-  (127.0.0.1:3306), with a login that may make databases (`REHEARSAL_DB_USER`, `REHEARSAL_DB_PASSWORD`; root without a password);
+  (127.0.0.1:3306), with a login that may make databases (`REHEARSAL_DB_USER`, `REHEARSAL_DB_PASSWORD`; root without a password). The office's one must take
+  table names in any case, as MySQL on Windows does (`--lower-case-table-names=1` when it is first made): the payroll app writes some of them two ways;
 - `.env` of this repository for the ledger's own database server.
 
 It refuses a server that is not on this machine, and one that holds a payroll it did not make. No mail or SMS setting is given to the app.

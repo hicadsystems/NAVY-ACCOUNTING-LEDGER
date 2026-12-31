@@ -1,5 +1,5 @@
 /*
- * Pay Per-Rank (#contributions/rates): what each rank gives the fund in view a month, and from which month. New
+ * Pay Per-Rank (#contributions/rates): what each rank gives the fund in view a month, or a year in a fund collected once a year, and from which month. New
  * amounts wait for a second person; approved ones are never changed, so a past month keeps its amount.
  */
 import { api } from '../core/api.js';
@@ -49,20 +49,21 @@ export async function mountRates(outlet, { info, intent = null }) {
     r = (await api.get('/api/contributions/rates')).data;
     if (!r) { noContributions(outlet, info.title); return; }
     const now = r.inForce;
+    const each = r.how === 'year' ? 'Each Year' : 'Each Month';
     const print = (s, variant = 'blue') => button({ label: 'Print', icon: 'printer', variant, onClick: () => openPdfPreview({ url: `/api/contributions/rates/${s.id}/print`, title: `Pay Per-Rank from ${s.fromLabel}`, filename: `NAVY-LEDGER_${fund.code}_pay-per-rank_${s.from}.pdf` }) });
     outlet.replaceChildren(
       pageHeader({
-        title: info.title, subtitle: `${fund.name}: the monthly amount of each rank`,
+        title: info.title, subtitle: `${fund.name}: the ${r.how === 'year' ? 'yearly' : 'monthly'} amount of each rank`,
         actions: [!r.waiting && can(SCREEN, 'add') ? button({ label: 'Create Pay Per-Rank', icon: 'plus', variant: 'primary', onClick: () => form() }) : null, now ? print(now) : null].filter(Boolean),
       }),
-      whoLine(r.who),
+      whoLine(r.who, r.how),
       r.waiting ? waitingCard(r.waiting) : h('div'),
       h('div', { className: 'grid grid-cols-5 items-start gap-4 phone:grid-cols-1' }, [
         h('div', { className: 'col-span-3 min-w-0 phone:col-span-1', dataset: { inForce: '' } }, card({
           title: now ? `In Force from ${now.fromLabel}` : 'In Force',
           body: lineTable({
-            columns: [{ label: 'Rank', render: (a) => a.rank }, { label: 'Code', render: (a) => mono(a.code) }, { label: 'Each Month (₦)', num: true, render: (a) => (a.amount === null ? h('span', { className: 'text-muted-foreground', text: 'None due' }) : plain(a.amount)) }],
-            rows: now ? now.amounts : [], none: `No amounts are in force in ${monthLabel(r.period)}.`, phone: (a) => ({ title: a.rank, amounts: [['Each Month', a.amount === null ? 'None due' : formatMoney(a.amount)]] }),
+            columns: [{ label: 'Rank', render: (a) => a.rank }, { label: 'Code', render: (a) => mono(a.code) }, { label: `${each} (₦)`, num: true, render: (a) => (a.amount === null ? h('span', { className: 'text-muted-foreground', text: 'None due' }) : plain(a.amount)) }],
+            rows: now ? now.amounts : [], none: `No amounts are in force in ${monthLabel(r.period)}.`, phone: (a) => ({ title: a.rank, amounts: [[each, a.amount === null ? 'None due' : formatMoney(a.amount)]] }),
           }),
         })),
         h('div', { className: 'col-span-2 min-w-0 phone:col-span-1' }, [
@@ -122,7 +123,7 @@ export async function mountRates(outlet, { info, intent = null }) {
     const was = (id) => { const a = now && now.amounts.find((x) => x.rankId === id); return a && a.amount !== null ? a.amount : ''; };
     if (!r.ranks.length) { toast('The Rank table is empty. Fill it on Static Table first.', 'info'); return; }
     const el = h('form', { className: 'space-y-4', novalidate: true, autocomplete: 'off' }, [
-      h('p', { className: 'text-sm', text: 'The amounts take effect from the month chosen, once a second person approves them. An optional one left blank means none is due.' }),
+      h('p', { className: 'text-sm', text: `The amounts take effect from the month chosen, once a second person approves them.${r.how === 'year' ? ` ${fund.name} is collected once a year: each amount is for the whole year, and those in force in the month it is collected in apply.` : ''} An optional one left blank means none is due.` }),
       h('div', { className: 'grid grid-cols-2 gap-3 phone:grid-cols-1' }, [
         field({ label: 'Fund Type', control: textInput({ name: 'fund', value: fund.name, disabled: true }) }),
         field({ label: 'Takes Effect From *', className: NO_CLEAR, control: selectInput({ name: 'from', options: monthsFrom(r.period), value: r.period, placeholder: null }) }),

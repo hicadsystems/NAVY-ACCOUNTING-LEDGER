@@ -61,8 +61,8 @@ function portrait(n, female) {
 function buildBook() {
   // ---- funds ------------------------------------------------------------------------------------------
   const funds = [
-    { id: 'NVP', name: 'NAVIP', started: '2026-07-01', openPeriod: '202612', contribution: '2110', loan: '', trustee: '1020-0001', bank: '1010-0001', income: '4010-0001', interest: '4020-0001', surplus: '3010-0001', active: true },
-    { id: 'DPF', name: 'Dependant Fund', started: '2026-07-01', openPeriod: '202612', contribution: '2120', loan: '', trustee: '1020-0002', bank: '1010-0002', income: '4010-0001', interest: '4020-0001', surplus: '3010-0001', active: true },
+    { id: 'NVP', name: 'NAVIP', started: '2026-07-01', openPeriod: '202612', contribution: '2110', loan: '', trustee: '1020-0001', bank: '1010-0001', income: '4010-0001', interest: '4020-0001', surplus: '3010-0001', active: true, how: 'year', usual: 6 },
+    { id: 'DPF', name: 'Dependant Fund', started: '2026-07-01', openPeriod: '202612', contribution: '2120', loan: '', trustee: '1020-0002', bank: '1010-0002', income: '4010-0001', interest: '4020-0001', surplus: '3010-0001', active: true, how: 'year', usual: 6 },
     { id: 'WLF', name: 'Welfare Loan Fund', started: '2026-07-01', openPeriod: '202612', contribution: '', loan: '1310', trustee: '1020-0003', bank: '1010-0003', income: '4020-0001', interest: '4020-0001', surplus: '3010-0001', active: true },
     { id: 'CRF', name: 'Car Refurbishing Loan Fund', started: '2026-12-01', openPeriod: '202612', contribution: '', loan: '1320', trustee: '1020-0004', bank: '1010-0004', income: '4020-0001', interest: '4020-0001', surplus: '3010-0001', active: true },
     // no old code names the School's fund or accounts: these are made up until Q12 is answered
@@ -290,27 +290,36 @@ function buildBook() {
 
   // ---- what each payroll month carries --------------------------------------------------------------------
   const active = (m, p) => m.joined <= lastDay(p) && (!m.left || m.left >= dayOf(p, 1));
-  // what a member should have deducted in a month: { code: kobo }
+  // what a member gives a contribution fund, by the rank, in a month they are active in: each month, or once in the year
+  const dueOf = (fund, m, p) => (active(m, p) && (fund !== 'DPF' || m.dpf) ? rateFor(fund, m.rank, p) || 0n : 0n);
+  // what a member should have deducted in every month: { code: kobo }. A fund collected once a year is worked out for the year (05-books.js)
   function expectedFor(m, p) {
     const out = {};
     if (!active(m, p)) return out;
-    const nvp = rateFor('NVP', m.rank, p);
-    if (nvp !== null) out.PR401 = nvp;
-    const dpf = m.dpf ? rateFor('DPF', m.rank, p) : null;
-    if (dpf !== null) out.PR402 = dpf;
+    payCodes.filter((c) => c.map && c.map.type === 'contribution' && !c.map.arrears && funds.find((f) => f.id === c.map.fund).how !== 'year').forEach((c) => { const due = dueOf(c.map.fund, m, p); if (due) out[c.code] = due; });
     loans.filter((l) => l.member === m.id && loanDue(l, p)).forEach((l) => { const code = l.type === 'CR' ? 'PL502' : 'PL501'; out[code] = (out[code] || 0n) + l.monthly; });
     return out;
   }
   // the made-up differences: [period, member index, code, what payroll took ('' = no line)]
-  const ODD = [['202608', 7, 'PR401', '2000'], ['202609', 22, 'PL501', '5000'], ['202610', 34, 'PR401', ''], ['202611', 24, 'PR401', '1500'], ['202611', 4, 'PR401', '6000'],
-    ['202612', 6, 'PR401', '5000'], ['202612', 13, 'PL501', '10000'], ['202612', 31, 'PR402', '2000'], ['202612', 8, 'PR401', ''], ['202612', 19, 'PL501', '7500'], ['202612', 3, 'PR402', '2000'], ['202612', 15, 'PR401', '2000'], ['202612', 35, 'PR401', '2000'], ['202612', 22, 'PR401', '']];
+  const ODD = [['202609', 22, 'PL501', '5000'], ['202611', 24, 'PR401', '1500'], ['202611', 21, 'PR401', ''], ['202611', 35, 'PR401', '2000'], ['202611', 31, 'PR402', '2000'], ['202611', 22, 'PR401', ''],
+    ['202612', 6, 'PR401', '5000'], ['202612', 13, 'PL501', '10000'], ['202612', 8, 'PR401', ''], ['202612', 19, 'PL501', '7500'], ['202612', 3, 'PR402', '2000'], ['202612', 15, 'PR401', '2000'],];
+  // both contributions are collected once a year, each class in the month its money came in: three in November, the others in December.
+  // Payroll left the codes active in two classes, so a few came a second time; and one it had left out in November came in December
+  const COLLECTED = { 3: '202611', 4: '202611', 6: '202611', 1: '202612', 2: '202612', 5: '202612' };
+  const AGAIN = [20, 30, 33, 36];
+  const LATE = [21, 'PR401'];
+  const contributionsOf = (m, p) => {
+    const both = { PR401: dueOf('NVP', m, p), PR402: dueOf('DPF', m, p) };
+    const mine = (code) => both[code] && (COLLECTED[m.cls] === p || (p === '202612' && (AGAIN.includes(m.id - 1) || (LATE[0] === m.id - 1 && LATE[1] === code))));
+    return Object.fromEntries(Object.entries(both).filter(([code]) => mine(code)));
+  };
   function linesFor(p, cls) {
     const lines = [];
     const comesFrom = (code) => (throughIppis(payCodes.find((c) => c.code === code), cls) ? 'ippis' : 'navy');
     const push = (svc, name, code, amount, from = comesFrom(code)) => lines.push({ n: lines.length + 1, svc, name, code, amount, from });
     members.filter((m) => m.cls === cls).forEach((m) => {
       const i = m.id - 1;
-      const expected = expectedFor(m, p);
+      const expected = { ...contributionsOf(m, p), ...expectedFor(m, p) };
       // until payroll learns a new number it can send the old one
       const svc = p === '202612' && i === 2 ? m.former[0].svc : m.svc;
       const name = `${m.surname} ${m.first}`;
@@ -319,7 +328,7 @@ function buildBook() {
         if (odd && odd[3] === '') return;
         push(svc, name, code, odd ? K(odd[3]) : amount);
       });
-      if (active(m, p) && i % 9 === 0) push(svc, name, 'PR301', K('12500.00'));
+      if (active(m, p) && (i % 9 === 0 || i === 38)) push(svc, name, 'PR301', K('12500.00'));
     });
     if (p === '202612') {
       if (cls === 1) push('NN/9999', 'UNKNOWN PERSON', 'PR401', K('5000.00'));
@@ -382,6 +391,7 @@ function buildBook() {
   book.classOf = (a) => ['Assets', 'Liabilities', 'Capital and Reserves', 'Income', 'Expenses'][Number(a[0]) - 1];
   book.rateFor = rateFor;
   book.expectedFor = expectedFor;
+  book.dueOf = dueOf;
   book.active = active;
   book.nextNo = (fund, kind) => nextNo(fund, PREFIX[kind]);
   book.peekNo = (fund, kind) => `${PREFIX[kind]}${YEAR}${String((counters[`${fund}-${PREFIX[kind]}`] || 0) + 1).padStart(4, '0')}`;
@@ -497,9 +507,9 @@ function refreshFromPayroll(book, at) {
 }
 
 // ---- payroll: what a month's lines are, and what posting it would write ----------------------------------
-function classifyBatch(book, b) {
-  if (b.snapshot) return b.snapshot;
-  const lines = b.lines.map((l) => {
+function matchLines(book, b) {
+  if (b.snapshot) return b.snapshot.lines;
+  return b.lines.map((l) => {
     const code = book.payCodes.find((c) => c.code === l.code);
     const manual = b.matched[l.n];
     const member = manual ? book.member(manual.member) : book.memberBySvc(l.svc);
@@ -512,13 +522,25 @@ function classifyBatch(book, b) {
     else if (!member) state = 'member';
     return { ...l, says, state, member: member || null, map: code && code.map && code.map !== 'ignore' ? code.map : null, former: !!member && !manual && member.svc !== l.svc, manual: manual || null };
   });
+}
+function classifyBatch(book, b) {
+  if (b.snapshot) return b.snapshot;
+  const lines = matchLines(book, b);
   // short and over: what each member should have had, against what this month carries for them
   const differences = [];
   const noIppis = !b.lines.some((l) => l.from === 'ippis'); // then what comes from IPPIS is still to come, and nobody is short of it
+  // a fund collected once a year: against the year, up to this month
+  const years = book.funds.filter((f) => f.contribution && f.how === 'year').map((f) => ({ fund: f.id, code: contributionCode(book, f.id), ...yearMonth(book, f.id, b.period, { upTo: b.period, also: b }) }));
+  const twice = [];
+  years.forEach((y) => y.rows.filter((r) => r.member.cls === b.cls).forEach((r) => {
+    if (r.twice) twice.push({ ...r, fund: y.fund, code: y.code });
+    if (['short', 'over', 'missing'].includes(r.status)) differences.push({ member: r.member, code: y.code, expected: r.expected, received: r.received, difference: r.difference, state: r.status === 'over' ? 'over' : 'short' });
+  }));
+  const ofYear = (code) => { const { map } = book.payCodes.find((c) => c.code === code); return map.type === 'contribution' && (map.arrears || book.fund(map.fund).how === 'year'); };
   book.members.filter((m) => m.cls === b.cls).forEach((m) => {
     const expected = book.expectedFor(m, b.period);
     const got = {};
-    lines.filter((l) => l.state === 'matched' && l.member.id === m.id).forEach((l) => { got[l.code] = (got[l.code] || 0n) + l.amount; });
+    lines.filter((l) => l.state === 'matched' && l.member.id === m.id && !ofYear(l.code)).forEach((l) => { got[l.code] = (got[l.code] || 0n) + l.amount; });
     [...new Set([...Object.keys(expected), ...Object.keys(got)])].forEach((code) => {
       if (noIppis && throughIppis(book.payCodes.find((c) => c.code === code), b.cls)) return;
       const e = expected[code] || 0n;
@@ -526,7 +548,7 @@ function classifyBatch(book, b) {
       if (e !== g) differences.push({ member: m, code, expected: e, received: g, difference: g - e, state: g < e ? 'short' : 'over' });
     });
   });
-  return { lines, differences, noIppis };
+  return { lines, differences, noIppis, twice };
 }
 /** What of some lines comes from the Navy and what from IPPIS. */
 const partsOf = (lines) => ({ navy: sum(lines.filter((l) => l.from === 'navy'), (l) => l.amount), ippis: sum(lines.filter((l) => l.from === 'ippis'), (l) => l.amount) });

@@ -101,7 +101,11 @@ const CODES = [['PR401', 'contribution', 'NVP'], ['PR402', 'contribution', 'DPF'
  */
 async function december(who, funds, payroll) {
   const { conn, database, months } = payroll;
-  const due = (await contributions.monthly(funds.NVP, { month: MONTH }, 1000)).rows;
+  // what everybody would give: nobody is due in a fund collected once a year before its collection comes
+  const set = (await contributions.rates(funds.NVP, who.accountant)).inForce;
+  const amounts = new Map(set.amounts.map((a) => [a.rankId, a.amount]));
+  const due = (await db.query("SELECT id, service_number, rank_id FROM members WHERE status = 'active' ORDER BY number_key, id"))
+    .map((m) => ({ memberId: m.id, serviceNumber: m.service_number, expected: amounts.get(m.rank_id) })).filter((r) => r.expected);
   const classOf = new Map((await db.query('SELECT id, class_code FROM members')).map((m) => [m.id, m.class_code]));
   const of = (classCode) => due.filter((r) => classOf.get(r.memberId) === classCode);
   const salary = (r) => ({ number: r.serviceNumber, code: 'BP101', amount: money.toDecimal(money.parse(r.expected) * 40n) });

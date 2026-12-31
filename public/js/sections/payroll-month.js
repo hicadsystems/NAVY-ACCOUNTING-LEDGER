@@ -39,6 +39,9 @@ const AGAINST = {
   short: ['Members payroll took less from than is due.', 'Short By (₦)', 'Nothing Is Short'], over: ['Members payroll took more from than is due.', 'Over By (₦)', 'Nothing Is Over'],
   missing: ['Members of this class with an amount due and nothing from the Navy or from IPPIS.', 'Not Received (₦)', 'Nobody Is Missing'],
 };
+// a fund collected once a year: whoever something came from in a month they are not due in
+const TWICE = { twice: ['Members something came from in this month and in another month of the year. Payroll deducted it, so it is posted; what is wrong is put right in payroll.', 'Nobody Is Collected Twice'], others: ['Members something came from in this month who are not due in it.', 'Nobody Here'] };
+const OTHERS = [['counted', 'Counts for the Year’s Collection'], ['alone', 'On Its Own, Not a Collection'], ['arrears', 'Arrears Alone']];
 const WHY = [['side-missing', 'Missing Where It Should Be'], ['not-paid', 'Not Paid in This Month'], ['loan', 'Waiting for Loans'], ['repeated', 'The Same Deduction Again'], ['not-above-zero', 'Not Above Zero'], ['fraction', 'More Than Two Decimals'], ['other-side', 'Has the Line That Counts Too'], ['not-ours', 'Not for the Ledger']];
 const SHORT_WHY = Object.fromEntries(WHY);
 const GOES = { contribution: 'Contribution', loan: 'Loan Repayment', none: 'Not for the Ledger' };
@@ -54,6 +57,7 @@ export async function mountPayrollMonth(outlet, { params }) {
   let tab = 'matched';
   let why = ''; // the reason Left Out is opened on
   let fundId = null; // whose short, over and missing are shown
+  let which = ''; // of those not due, which are shown
   try { d = (await api.get(base)).data; } catch (err) {
     if (err.status !== 404) throw err;
     outlet.replaceChildren(pageHeader({ title: 'Payroll Month' }), h('div', { className: `${CARD} overflow-hidden` }, [emptyState({ icon: 'download', title: 'Nothing Taken In', text: err.message }), h('div', { className: 'flex justify-center pb-8' }, button({ label: 'Payroll Months', variant: 'primary', href: '#payroll/months' }))]));
@@ -64,7 +68,12 @@ export async function mountPayrollMonth(outlet, { params }) {
   fundId = d.funds.length ? (d.funds.find((f) => getFund() && f.id === getFund().id) || d.funds[0]).id : null;
   const top = h('div');
   const below = h('div');
-  const tabs = inPageTabs({ tabs: TABS.map(([key, label]) => ({ key, label })), active: tab, onChange: (key) => { tab = key; drawTab(); } });
+  // what only a fund of once a year has, and whoever is collected from twice before everything else
+  const yearly = d.collections.some((c) => c.how === 'year');
+  const twice = d.collections.filter((c) => c.twice.members);
+  if (twice.length && !['posted', 'reversed'].includes(d.status)) { tab = 'twice'; if (!twice.some((c) => c.fundId === fundId)) fundId = twice[0].fundId; }
+  const shown = yearly ? [['twice', 'Collected Twice'], ...TABS.slice(0, 5), ['others', 'Not Due'], ...TABS.slice(5)] : TABS;
+  const tabs = inPageTabs({ tabs: shown.map(([key, label]) => ({ key, label })), active: tab, onChange: (key) => { tab = key; drawTab(); } });
   const off = statTile({ label: 'Short, Over and Missing', value: '...', icon: 'sliders-horizontal', tone: 'primary', sub: 'Being worked out' });
   outlet.replaceChildren(top, tabs.el, below);
   draw();
@@ -132,6 +141,7 @@ export async function mountPayrollMonth(outlet, { params }) {
   function notes() {
     const other = d.posting.filter((p) => p.otherMonth);
     return [
+      ...d.collections.flatMap(collection),
       d.status === 'checking' && d.rejectReason ? note(`Rejected by ${d.rejectedBy ? d.rejectedBy.name : 'someone'}: ${d.rejectReason}`, 'error') : null,
       d.status === 'waiting' && d.own ? ownNote('this month') : null,
       d.status === 'waiting' && !d.own && !may('approve') ? note('Waiting for someone who may approve.', 'quiet') : null,
@@ -146,6 +156,20 @@ export async function mountPayrollMonth(outlet, { params }) {
       d.status === 'reversed' ? note([`This month was reversed. Reason: ${d.reversal ? d.reversal.reason : ''} It can be taken in again from `, h('a', { href: `#payroll/months?month=${d.period}`, className: LINK, text: 'Payroll Months' }), '.'], 'info') : null,
     ].filter(Boolean);
   }
+
+  /** What is said of one fund's contributions, whoever is collected from twice first. */
+  function collection(c) {
+    const posted = d.status === 'posted';
+    const all = c.twice.members;
+    return [
+      all ? h('div', { dataset: { twice: String(all) } }, note([h('b', { text: `${c.fund}: ${c.twice.text} ` }), posted ? '' : 'It is not held out: payroll deducted it. ', seeTwice(c.fundId)], posted || c.twice.within === all ? 'warning' : 'error')) : null,
+      ...c.notes.map((n) => note(`${c.fund}: ${n.text}`, 'info')),
+      c.arrears ? note(`${c.fund}: ${sum(c.arrears.amount)} of arrears, ${plural(c.arrears.members, 'member')}. It is ${posted ? '' : 'to be '}posted with the rest and is not set against anybody’s amount.`, 'quiet') : null,
+    ];
+  }
+  function seeTwice(id) { return h('button', { type: 'button', className: LINK, text: 'See Them', onClick: () => { fundId = id; tabs.setActive('twice'); tab = 'twice'; drawTab(); countAgainst(); below.scrollIntoView({ block: 'start' }); } }); }
+  /** The same, for the dialog in which a person approves. */
+  function toldTwice() { return d.collections.filter((c) => c.twice.members).map((c) => `${c.fund}: ${c.twice.text} `).join(''); }
 
   /** Opens Left Out on one reason. */
   function see(state) { return h('button', { type: 'button', className: LINK, text: 'See Them', onClick: () => { why = state; tabs.setActive('left-out'); tab = 'left-out'; drawTab(); below.scrollIntoView({ block: 'start' }); } }); }
@@ -199,9 +223,9 @@ export async function mountPayrollMonth(outlet, { params }) {
   }
   function whatPosts() { return d.posting.map((p) => `${formatMoney(p.amount)} in ${p.fund}`).join(', '); }
   async function approve() {
-    const reason = d.posting.length ? `Approve ${d.label} and post ${whatPosts()}. A posted month cannot be edited.` : `Approve ${d.label}. It has nothing to post, so nothing is posted.`;
+    const reason = d.posting.length ? `${toldTwice()}Approve ${d.label} and post ${whatPosts()}. A posted month cannot be edited.` : `Approve ${d.label}. It has nothing to post, so nothing is posted.`;
     if (!(await confirmIdentity({ reason, confirmLabel: 'Approve and Post' }))) return;
-    await step('/approve', { opens: d.opens }, { title: 'Posting', text: 'Posting every fund of the month together. A large class takes up to a minute.', told: `${d.label} approved and posted.` });
+    await step('/approve', { opens: d.opens, twice: d.twice }, { title: 'Posting', text: 'Posting every fund of the month together. A large class takes up to a minute.', told: `${d.label} approved and posted.` });
   }
 
   // ---- lines matched after the month was posted ----
@@ -216,8 +240,8 @@ export async function mountPayrollMonth(outlet, { params }) {
       buttons.push(button({ label: 'Approve Supplement', icon: 'shield-check', variant: 'primary', disabled: waiting.own, onClick: approveIt }));
     } else if (!waiting && may('edit')) buttons.push(button({ label: 'Send Supplement for Approval', icon: 'check', variant: 'primary', disabled: !d.can.sendSupplement, onClick: () => step('/supplement', {}, { title: 'Sending', text: 'Sending the supplement for approval.', told: 'Supplement sent for approval.' }) }));
     async function approveIt() {
-      if (!(await confirmIdentity({ reason: `Approve supplement ${waiting.number} of ${d.label} and post ${whatPosts()}.`, confirmLabel: 'Approve and Post' }))) return;
-      await step('/supplement/approve', { opens: d.opens }, { title: 'Posting', text: 'Posting the supplement.', told: `Supplement ${waiting.number} approved and posted.` });
+      if (!(await confirmIdentity({ reason: `${toldTwice()}Approve supplement ${waiting.number} of ${d.label} and post ${whatPosts()}.`, confirmLabel: 'Approve and Post' }))) return;
+      await step('/supplement/approve', { opens: d.opens, twice: d.twice }, { title: 'Posting', text: 'Posting the supplement.', told: `Supplement ${waiting.number} approved and posted.` });
     }
     async function refuseIt() {
       if (await askReason({ title: 'Reject Supplement', text: 'The lines stay as they are and are not posted.', label: 'Reject', work: (reason) => api.post(`${base}/supplement/reject`, { version: d.version, reason }) })) toast('Supplement rejected.', 'info');
@@ -327,7 +351,7 @@ export async function mountPayrollMonth(outlet, { params }) {
 
   function drawTab() {
     const draws = { codes: byCode, totals: byCode, posting };
-    below.replaceChildren(h('div', { dataset: { list: tab } }, (draws[tab] || (AGAINST[tab] ? against : lines))()));
+    below.replaceChildren(h('div', { dataset: { list: tab } }, (draws[tab] || (AGAINST[tab] || TWICE[tab] ? against : lines))()));
   }
   function lead(text) { return h('p', { className: 'mb-3 text-sm text-muted-foreground', text }); }
   function paper(what, title, query = () => '') { return [
@@ -374,24 +398,31 @@ export async function mountPayrollMonth(outlet, { params }) {
   function fundPicker(onChange) { return (d.funds.length > 1 ? filterRow([{ name: 'fund', label: 'Fund', options: d.funds.map((f) => ({ value: String(f.id), label: f.name })), value: String(fundId), className: `w-72 ${NO_CLEAR}` }], (_n, v) => { fundId = Number.parseInt(v, 10); onChange(); }) : null); }
 
   function against() {
-    const [text, by, none] = AGAINST[tab];
-    const state = tab;
+    const [text, by, none] = AGAINST[tab] || [TWICE[tab][0], '', TWICE[tab][1]];
+    const c = d.collections.find((x) => x.fundId === fundId);
+    const year = c && c.how === 'year' ? c.year : null;
+    const state = tab === 'others' ? which || 'counted' : tab;
     if (!fundId) return h('div', { className: CARD }, emptyState({ icon: 'circle-check', title: 'Nothing to Compare', text: 'No line of this month is a contribution of any fund.' }));
     const said = h('div');
     const tb = toolbar({ search: { placeholder: 'Search name or number', name: 'q' }, noun: ['member', 'members'], onChange: () => lv.reload({ resetPage: true }), actions: paper('discrepancies', 'Discrepancy Report', () => `?${encode({ fund: fundId })}`) });
+    // a year's money is set against the amount, and what came in this month stands beside it
+    const money = (v) => (v === null || v === undefined ? '-' : bare(v));
+    const came = year ? [num('came', `Came in ${d.month.split(' ')[0]} (₦)`, (r) => money(r.came)), num('received', `In ${year} (₦)`, (r) => money(r.received))] : [num('received', 'Received (₦)', (r) => bare(r.received || '0.00'))];
+    const columns = TWICE[tab] ? [...came, ...(tab === 'others' ? [num('arrears', 'Arrears (₦)', (r) => (r.arrears === '0.00' ? '-' : money(r.arrears)))] : []), { key: 'note', label: 'What Is Known', render: (r) => h('span', { className: 'whitespace-normal', text: r.note }) }]
+      : [num('expected', 'Expected (₦)', (r) => bare(r.expected)), ...came, num('difference', by, (r) => bare(positive(r.difference)))];
     const lv = listView({
       rowKey: (r) => r.memberId,
-      columns: [{ key: 'serviceNumber', label: 'Service Number', render: (r) => mono(r.serviceNumber) }, { key: 'name', label: 'Name', render: (r) => h('span', { className: 'block max-w-[16rem] truncate', text: r.name }) }, { key: 'rankCode', label: 'Rank' }, num('expected', 'Expected (₦)', (r) => bare(r.expected)), num('received', 'Received (₦)', (r) => bare(r.received || '0.00')), num('difference', by, (r) => bare(positive(r.difference)))],
+      columns: [{ key: 'serviceNumber', label: 'Service Number', render: (r) => mono(r.serviceNumber) }, { key: 'name', label: 'Name', render: (r) => h('span', { className: 'block max-w-[16rem] truncate', text: r.name }) }, { key: 'rankCode', label: 'Rank' }, ...columns],
       load: ({ page }) => api.get(`${base}/against?${encode({ fund: fundId, state, q: tb.values().q, page })}`),
       onPick: can('members.register') ? (r) => navigate(`members/${r.memberId}`, { tab: 'contributions', fundId }) : null,
-      card: { title: (r) => r.name, subtitle: (r) => `${r.serviceNumber} · expected ${bare(r.expected)}, received ${bare(r.received || '0.00')}`, aside: (r) => h('span', { className: 'whitespace-nowrap text-sm font-semibold tabular-nums', text: bare(positive(r.difference)) }) },
-      empty: { icon: 'circle-check', title: none, text: 'Everyone in this class agrees with what is due.' },
+      card: { title: (r) => r.name, subtitle: (r) => `${r.serviceNumber} · ${r.expected === null ? '' : `expected ${bare(r.expected)}, `}${year ? `${bare(r.came)} in ${d.month}, ${bare(r.received || '0.00')} in ${year}` : `received ${bare(r.received || '0.00')}`}`, body: TWICE[tab] ? (r) => r.note : null, aside: (r) => (by ? h('span', { className: 'whitespace-nowrap text-sm font-semibold tabular-nums', text: bare(positive(r.difference)) }) : null) },
+      empty: { icon: 'circle-check', title: none, text: TWICE[tab] ? 'Nobody of this class.' : year && !c.collects ? `${d.month} is not the month this class was collected in, so nobody is due in it.` : 'Everyone in this class agrees with what is due.' },
       onLoaded: ({ meta }) => {
         tb.setCount(meta.total);
         said.replaceChildren(...[meta.hasAmounts === false ? note(`No amounts are in force for ${d.month}, so nothing is expected. They are entered on Pay Per-Rank.`) : null, meta.waits ? note('IPPIS lines are still to come for this class, so nobody is counted as short or missing yet.', 'info') : null].filter(Boolean).map((n) => h('div', { className: 'mb-3' }, n)));
       },
     });
-    return [lead(`${text} What was taken is what posts.`), fundPicker(() => { drawTab(); countAgainst(); }), said, tb.el, lv.el];
+    return [lead(`${text} What was taken is what posts.`), fundPicker(() => { drawTab(); countAgainst(); }), tab === 'others' ? filterRow([{ name: 'which', label: 'Show', options: OTHERS.map(([value, label]) => ({ value, label })), value: state, className: `w-72 ${NO_CLEAR}` }], (_n, v) => { which = v; drawTab(); }) : null, said, tb.el, lv.el];
   }
 
   /** The counts on the tabs are of the fund chosen; the tile adds up every fund. */
@@ -402,6 +433,8 @@ export async function mountPayrollMonth(outlet, { params }) {
     if (left || seen !== d) return;
     const total = { short: 0, over: 0, missing: 0 };
     (all || []).forEach((r) => Object.keys(total).forEach((k) => { total[k] += r.meta.counts[k]; if (r.meta.fundId === fundId) tabs.setCount(k, r.meta.counts[k]); }));
+    const own = (all || []).find((r) => r.meta.fundId === fundId);
+    if (yearly && own) { const n = (k) => own.meta.counts[k] || 0; tabs.setCount('twice', n('twice')); tabs.setCount('others', n('counted') + n('alone') + n('arrears')); }
     off.setValue(all ? String(total.short + total.over + total.missing) : '-');
     off.lastElementChild.textContent = all ? `${total.short} short, ${total.over} over, ${total.missing} missing` : 'Could not be worked out';
   }

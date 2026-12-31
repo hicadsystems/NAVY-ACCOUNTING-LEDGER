@@ -19,7 +19,7 @@ const { person } = require('../../shared/person');
 const { AppError, conflict, notFound, validationError } = require('../../shared/errors');
 const { toId, searchText, paging, readReason } = require('../../shared/request');
 const repo = require('./payroll.codes.repo');
-const { proposal } = require('./payroll.choices');
+const { proposal, proposedArrears } = require('./payroll.choices');
 const { plain } = require('./payroll.months');
 
 const GOES = Object.freeze({ contribution: 'A Contribution', loan: 'A Loan Repayment', none: 'Not for the Ledger' });
@@ -27,7 +27,7 @@ const OWN = 'You entered this, so another person must approve it.';
 const STATES = ['unmatched', 'waiting', 'contribution', 'loan', 'none'];
 
 const matchShape = (m, user) => ({
-  id: m.id, from: m.from_period, fromLabel: periods.label(m.from_period), goesTo: m.goes_to, fundId: m.fund_id, fund: m.fund_name, status: m.status,
+  id: m.id, from: m.from_period, fromLabel: periods.label(m.from_period), goesTo: m.goes_to, arrears: !!m.arrears, fundId: m.fund_id, fund: m.fund_name, status: m.status,
   enteredBy: person(m, 'entered_user'), enteredAt: m.entered_at, decidedBy: person(m, 'decided_user'), decidedAt: m.decided_at, reason: m.reason, own: m.entered_by === user.id,
 });
 
@@ -45,7 +45,7 @@ async function list(query, user) {
       const own = matches.filter((m) => m.code_id === c.id).map((m) => matchShape(m, user));
       const says = flags.filter((f) => f.code_id === c.id).map((f) => ({ className: f.class_name, says: f.by_ippis === 1 }));
       return {
-        id: c.id, code: c.code, description: c.description, active: c.active === null ? null : c.active === 1, ...ippisOf(c, says), proposed: proposal(c.code), now: own.find((m) => m.status === 'approved') || null, waiting: own.find((m) => m.status === 'waiting') || null,
+        id: c.id, code: c.code, description: c.description, active: c.active === null ? null : c.active === 1, ...ippisOf(c, says), proposed: proposal(c.code), proposedArrears: proposal(c.code) === 'contribution' && proposedArrears(c.description), now: own.find((m) => m.status === 'approved') || null, waiting: own.find((m) => m.status === 'waiting') || null,
         unmatched: { lines: Number.parseInt(c.unmatched_lines, 10), amount: plain(c.unmatched_amount), from: c.first_period }, history: own,
       };
     }),
@@ -76,12 +76,14 @@ async function read(body) {
     else if (b.goesTo === 'loan' && !fund.loans) errors.fundId = `${fund.name} gives no loans.`;
     else fundId = fund.id;
   }
+  // a contribution code says whether it is arrears: nobody has to guess it from the name later. Left out by a caller, it is not
+  const arrears = b.goesTo === 'contribution' && [true, 1, '1', 'yes'].includes(b.arrears);
   const [first] = Object.values(errors);
   if (first) throw validationError(first, errors);
-  return { code, goesTo: b.goesTo, from, fundId };
+  return { code, goesTo: b.goesTo, arrears, from, fundId };
 }
 
-const textOf = (m) => `${GOES[m.goes_to || m.goesTo]}${m.fund_name ? `, ${m.fund_name}` : ''}, from ${periods.label(m.from_period || m.from)}`;
+const textOf = (m) => `${GOES[m.goes_to || m.goesTo]}${m.arrears ? ' (arrears)' : ''}${m.fund_name ? `, ${m.fund_name}` : ''}, from ${periods.label(m.from_period || m.from)}`;
 
 async function enter(body, actor) {
   const m = await read(body);

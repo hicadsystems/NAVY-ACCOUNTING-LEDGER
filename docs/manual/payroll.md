@@ -73,6 +73,8 @@ Press a month to open it. The figures at the top say how many lines came, what w
 | **Matched** | Lines that belong to a member and to a fund |
 | **Unmatched** | Lines whose service number no member has |
 | **Short**, **Over**, **Missing** | Members who gave less, more or nothing, against [Pay Per-Rank](#contributions/rates) |
+| **Collected Twice** | In a fund collected once a year: members something came from in this month and in another month of the year |
+| **Not Due** | In a fund collected once a year: members something came from who are not due in this month, each with why |
 | **Unknown Codes** | Pay codes nobody has matched to a fund |
 | **Left Out** | Other lines that are not posted, each with why |
 | **By Pay Code** | What the lines of each pay code come to. **Print Summary** has it too |
@@ -91,6 +93,16 @@ Only matched lines are posted. The others stop nothing: they are shown, and they
 5. Open **Posting** and read what each fund will be posted.
 
 To start again, press **Discard**. Nothing was posted, and the month can be taken in again.
+
+### When members are collected from twice in a year {#payroll-collected-twice}
+
+NAVIP and the Dependant Fund are collected [once a year](#contributions-once-a-year). If payroll leaves the pay code active, the same members are deducted again the next month. The month then says so at its top, such as **1,204 members have been collected from already in June 2027**, and opens on **Collected Twice**.
+
+1. Read who they are, and the other month of each.
+2. Ask payroll whether the second deduction is right. If it is not, press **Discard** or **Reject**, and take the month in again when payroll has corrected it.
+3. If the money was really deducted, go on. It is not held out: it is posted to each member's account.
+
+The person who approves is told again before anything is posted.
 
 ### Enter the IPPIS total {#payroll-ippis-total needs="payroll.months add"}
 
@@ -174,7 +186,7 @@ Loan repayments are not posted yet. Their lines wait under **Left Out** as **Wai
 
 1. Open [Pay Codes](#payroll/codes) and press the code. To match one before the month it is collected in, press **Show Inactive Codes** first if it is not listed.
 2. Under **Belongs To**, press **Match**. To match it differently from a later month, press **Change**.
-3. Choose **What Is It?** and the **Fund**. For a code nobody has matched, one is proposed from its first two letters: a contribution for PR, a loan repayment for PL, not for the ledger for BP, BT, PT and FP. Choose another when it is something else: not every PR code belongs to a fund. Only a fund that takes contributions can be chosen for a contribution, and only one that gives loans for a loan repayment.
+3. Choose **What Is It?** and the **Fund**. For a code nobody has matched, one is proposed from its first two letters: a contribution for PR, a loan repayment for PL, not for the ledger for BP, BT, PT and FP. Choose another when it is something else: not every PR code belongs to a fund. For a contribution, say whether it is arrears. That is proposed from the name, such as **NAVIP ARREARS**. Only a fund that takes contributions can be chosen for a contribution, and only one that gives loans for a loan repayment.
 4. Choose the month it starts **From**, and press **Send for Approval**.
 
 ![Matching a pay code](shot:payroll-code-form)

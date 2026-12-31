@@ -6,8 +6,8 @@
  *   checking -> waiting -> posted -> reversed        rejected goes back to checking, to match again or to discard
  *
  * Approving posts it: one document for each fund its lines belong to, every fund or none, in the fund's open month. The
- * person approves what the page showed them: the month's version, and the open month of each fund, come back with the
- * approval, and the lines are matched once more to see that none has moved since.
+ * person approves what the page showed them: the month's version, the open month of each fund, and how many members of a fund of once a year
+ * are collected from a second time in the year, come back with the approval, and the lines are matched once more to see that none has moved since.
  *
  * Lines that were left out and are right now, or came after the month was posted (payroll.changes.js, takeNewLines), go as a supplement: sent,
  * and approved by another person, in the same way.
@@ -25,6 +25,7 @@ const { toId, readReason } = require('../../shared/request');
 const ledger = require('../ledger/ledger.api');
 const documents = require('../documents/documents.service');
 const contributions = require('../contributions/contributions.credits');
+const { twiceNow } = require('../contributions/contributions.service');
 const loans = require('./payroll.loans');
 const repo = require('./payroll.repo');
 const matching = require('./payroll.match.repo');
@@ -142,8 +143,19 @@ function sameMonths(funds, body) {
   if (moved || Object.keys(shown).length !== funds.length) throw conflict(moved && moved.open ? `${moved.fund} is posted in ${periods.label(moved.open)} now. Load the page again and look at it first.` : 'What this will post changed after you opened it. Load the page again.', 'WHAT_IS_POSTED_CHANGED');
 }
 
+/**
+ * Members who are collected from a second time in a year are never held out: payroll deducted it. The person who approves has to have seen how many
+ * there are (contributions.rules.js, Y4), so the number comes back with the approval, and it is asked again with the fund held.
+ */
+async function seenTwice(tx, m, f, body) {
+  const n = await twiceNow(tx, f.fundId, { period: m.period, classCode: m.class_code, ...await repo.forContributions(m.id, f.fundId, tx.connection) });
+  const shown = (body && body.twice) || {};
+  if (!n || shown[f.fundId] === n) return;
+  throw conflict(`${n} of these ${n === 1 ? 'members has' : 'members have'} been collected from already for ${f.fund} in ${periods.parse(m.period).year}. Load the page again and look at them first.`, 'COLLECTED_ALREADY');
+}
+
 /** Posts what is matched and not posted yet: [{ fund, number, amount }]. `people` entered it; `actor` approves. */
-async function post(tx, actor, m, funds, people, supplement = null) {
+async function post(tx, actor, m, funds, people, body, supplement = null) {
   const conn = tx.connection;
   const done = [];
   if (await repo.standsElsewhere(m, conn)) throw conflict('This class and month is posted already. Reverse that first.', 'POSTED_BEFORE');
@@ -153,8 +165,9 @@ async function post(tx, actor, m, funds, people, supplement = null) {
     const key = sourceKey({ fundCode: f.code, classCode: m.class_code, period: m.period, supplement: supplement ? supplement.number : 0 });
     const of = { fundId: f.fundId, period: m.period, classCode: m.class_code, sourceKey: key };
     const rows = await repo.credits(m.id, f.fundId, {}, conn);
+    if (rows.some((r) => r.goes_to === 'contribution')) await seenTwice(tx, m, f, body);
     const parts = [];
-    const given = rows.filter((r) => r.goes_to === 'contribution').map((r) => ({ memberId: r.member_id, amount: r.amount }));
+    const given = rows.filter((r) => r.goes_to === 'contribution').map((r) => ({ memberId: r.member_id, amount: r.amount, arrears: r.arrears }));
     if (given.length) parts.push(await contributions.credits(tx, actor, { ...of, items: given }));
     const paid = rows.filter((r) => r.goes_to === 'loan').map((r) => ({ memberId: r.member_id, amount: r.amount }));
     if (paid.length) {
@@ -186,7 +199,7 @@ async function neverTwice(work) {
 
 const postedChanges = (done) => done.map((d) => ({ field: 'posted', from: null, to: `${d.fund}: ${d.amount} by ${d.number}` }));
 
-/** body: { version, opens: { fund id: its open month } }. Answers what was posted. */
+/** body: { version, opens: { fund id: its open month }, twice: { fund id: how many are collected from a second time } }. Answers what was posted. */
 async function approve(rawId, body, actor) {
   return neverTwice(() => ledger.transaction(async (tx) => {
     const m = await hold(tx, rawId, body, ['waiting']);
@@ -195,7 +208,7 @@ async function approve(rawId, body, actor) {
     if (await rematch(m, tx.connection)) throw conflict(`${MATCH_AGAIN} Reject this month so that it can be.`, 'MATCH_AGAIN');
     const funds = await plan(m, 0, tx.connection);
     sameMonths(funds, body);
-    const done = await post(tx, actor, m, funds, { enteredBy: m.sent_by, enteredAt: m.sent_at, changedBy: m.taken_by });
+    const done = await post(tx, actor, m, funds, { enteredBy: m.sent_by, enteredAt: m.sent_at, changedBy: m.taken_by }, body);
     await repo.update(m.id, { status: 'posted', approved_by: actor.userId, approved_at: repo.NOW }, tx.connection);
     await change(tx, actor, m, [statusFrom('waiting', 'posted'), ...postedChanges(done)]);
     return { id: m.id, posted: done };
@@ -239,7 +252,7 @@ async function approveSupplement(rawId, body, actor) {
     if (await rematch(m, tx.connection)) throw conflict(`${MATCH_AGAIN} Reject this supplement so that it can be.`, 'MATCH_AGAIN');
     const funds = await plan(m, s.number, tx.connection);
     sameMonths(funds, body);
-    const done = await post(tx, actor, m, funds, { enteredBy: s.sent_by, enteredAt: s.sent_at, ...(m.added_by ? { changedBy: m.added_by } : {}) }, s);
+    const done = await post(tx, actor, m, funds, { enteredBy: s.sent_by, enteredAt: s.sent_at, ...(m.added_by ? { changedBy: m.added_by } : {}) }, body, s);
     await repo.decideSupplement(s.id, { status: 'posted', by: actor.userId }, tx.connection);
     await repo.update(m.id, {}, tx.connection);
     await change(tx, actor, m, [{ field: `supplement ${s.number}`, from: 'waiting', to: 'posted' }, ...postedChanges(done)]);

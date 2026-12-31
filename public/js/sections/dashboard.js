@@ -16,7 +16,7 @@ import { emptyState } from '../ui/empty-state.js';
 import { pageHeader } from '../ui/page-header.js';
 import { statTile } from '../ui/stat-tile.js';
 import { getUser } from '../shell/session.js';
-import { plural, tileRow } from './accounts-common.js';
+import { note, plural, tileRow } from './accounts-common.js';
 import { dueText, standingPill } from './investments-common.js';
 import { openDocument } from './accounts-document.js';
 import { stamp } from './admin-common.js';
@@ -56,7 +56,9 @@ export async function mountDashboard(outlet, { info } = {}) {
     const d = (await api.get('/api/dashboard')).data;
     if (!d.fund) { nothing('layout-dashboard', 'Nothing to Show Yet', 'Figures appear here once a fund is set up and the accounting modules are in use.'); return; }
     const due = d.investments && d.investments.total ? dueSoon(d.investments) : null;
-    if (!d.figures && due) { outlet.replaceChildren(pageHeader({ title, subtitle: `${d.fund} · open month ${d.month}` }), due); return; }
+    const said = d.notes.map((n) => h('div', { className: 'mb-4', dataset: { yearNote: '' } }, note(n, 'quiet')));
+    if (!d.figures && due) { outlet.replaceChildren(pageHeader({ title, subtitle: `${d.fund} · open month ${d.month}` }), ...said, due); return; }
+    if (!d.figures && said.length) { outlet.replaceChildren(pageHeader({ title, subtitle: `${d.fund} · open month ${d.month}` }), ...said); return; }
     if (!d.figures) { nothing('layout-dashboard', 'Nothing for Your Role Yet', 'The figures of your own module appear here when it is built.'); return; }
     const f = d.figures;
     const allow = (screen, href) => (can(screen) ? `#${href}` : '');
@@ -70,7 +72,7 @@ export async function mountDashboard(outlet, { info } = {}) {
       f.surplus === null ? null : statTile({ money: true, label: 'Surplus This Year', value: formatMoney(f.surplus), icon: 'sliders-horizontal', tone: 'primary', sub: `Income less expenses, ${d.year}`, href: allow('accounts.yearend', 'accounts/year-end') }),
       statTile({ money: true, label: 'Waiting for Approval', value: String(f.waitingCount), icon: 'shield-check', tone: 'destructive', sub: one ? 'Needs a second person' : 'Needs a second person, listed below', href: one ? `#${one.href}` : '' }),
     ].filter(Boolean);
-    const head = [pageHeader({ title, subtitle: `${d.fund} · open month ${d.month}` }), tileRow(tiles)];
+    const head = [pageHeader({ title, subtitle: `${d.fund} · open month ${d.month}` }), tileRow(tiles), ...said];
     if (!f.hasBooks && !f.openingLoaded) {
       outlet.replaceChildren(...head, card({
         padded: false,

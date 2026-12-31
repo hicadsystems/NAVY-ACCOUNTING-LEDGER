@@ -99,5 +99,7 @@ function wording({ className, period, open, supplement = 0 }) {
 const PROPOSED = Object.freeze({ PR: 'contribution', PL: 'loan', BP: 'none', BT: 'none', PT: 'none', FP: 'none' });
 const NOT_OURS = Object.keys(PROPOSED).filter((k) => PROPOSED[k] === 'none'); // of pay, not of deductions
 const proposal = (code) => PROPOSED[String(code).slice(0, 2).toUpperCase()] || null;
+/** Whether a contribution code is proposed as arrears, by its name: DEPENDANT FUND ARRS, NAVIP ARREARS. Another person approves it with the match. */
+const proposedArrears = (description) => /\bARR(EAR)?S?\b/i.test(String(description ?? ''));
 
-module.exports = { OWN_TEXT, ADDED_TEXT, proposal, NOT_OURS, mayNotApprove, mayNotApproveSupplement, comesFrom, FROM, noIppis, oldMonth, why, HELD, sourceKey, wording };
+module.exports = { OWN_TEXT, ADDED_TEXT, proposal, proposedArrears, NOT_OURS, mayNotApprove, mayNotApproveSupplement, comesFrom, FROM, noIppis, oldMonth, why, HELD, sourceKey, wording };

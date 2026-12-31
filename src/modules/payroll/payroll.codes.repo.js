@@ -57,8 +57,8 @@ const funds = () => db.query('SELECT id, name, contribution_main_id IS NOT NULL 
 /** Whether these codes come from IPPIS, by each class's own list: [{ code_id, class_name, by_ippis }]. */
 const flagsOf = async (codeIds) => (codeIds.length ? db.query('SELECT k.code_id, c.name AS class_name, k.by_ippis FROM payroll_class_codes k JOIN payroll_classes c ON c.code = k.class_code WHERE k.code_id IN (?) ORDER BY LENGTH(c.code), c.code', [codeIds]) : []);
 
-async function insert({ codeId, from, goesTo, fundId, by }, conn) {
-  return (await db.query("INSERT INTO payroll_code_matches (code_id, from_period, goes_to, fund_id, status, entered_by, waiting_code_id, created_by) VALUES (?, ?, ?, ?, 'waiting', ?, ?, ?)", [codeId, from, goesTo, fundId, by, codeId, by], conn)).insertId;
+async function insert({ codeId, from, goesTo, arrears = false, fundId, by }, conn) {
+  return (await db.query("INSERT INTO payroll_code_matches (code_id, from_period, goes_to, arrears, fund_id, status, entered_by, waiting_code_id, created_by) VALUES (?, ?, ?, ?, ?, 'waiting', ?, ?, ?)", [codeId, from, goesTo, arrears ? 1 : 0, fundId, by, codeId, by], conn)).insertId;
 }
 const lock = async (id, conn) => (await db.query('SELECT x.*, c.code, f.name AS fund_name FROM payroll_code_matches x JOIN payroll_codes c ON c.id = x.code_id LEFT JOIN funds f ON f.id = x.fund_id WHERE x.id = ? FOR UPDATE OF x', [id], conn))[0] || null;
 

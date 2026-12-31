@@ -127,19 +127,20 @@ function memberAccountsView(m) {
     phone: (a) => ({ title: `${BOOK.fund(a.fund).name}: ${a.type === 'loan' ? 'Loan' : 'Contribution'}`, subtitle: a.code, amounts: [['Balance', sided(a.balance)], ['', `<button type="button" data-act="member-statement" data-fund="${a.fund}" class="${btn.ghost}">Statement</button>`]] }),
   });
 }
-const monthStatus = { matched: ['Matched', 'success'], short: ['Short', 'warning'], over: ['Over', 'info'], missing: ['Missing', 'error'], 'not-taken': ['Not Taken Yet', 'neutral'] };
+const monthStatus = { twice: ['Collected Twice', 'error'], counted: ['Counts for the Year', 'info'], alone: ['On Its Own', 'warning'], matched: ['Matched', 'success'], short: ['Short', 'warning'], over: ['Over', 'info'], missing: ['Missing', 'error'], 'not-taken': ['Not Taken Yet', 'neutral'] };
 const monthPill = (s) => pill(monthStatus[s][0], monthStatus[s][1]);
 function memberContributions(m) {
   const funds = BOOK.funds.filter((f) => f.contribution && (f.id !== 'DPF' || m.dpf));
   const fund = funds.some((f) => f.id === state.ui.mcFund) ? state.ui.mcFund : funds[0].id;
   const rows = rowsOr([...MONTHS].reverse().map((p) => { const r = contributionMonth(BOOK, fund, p).rows.find((x) => x.member.id === m.id); return r ? { ...r, p } : null; }).filter(Boolean));
   const acct = BOOK.memberAcct(BOOK.fund(fund).contribution, m.id);
+  const year = BOOK.fund(fund).how === 'year';
   return filterRow(picker('mcFund', funds.map((f) => [f.id, f.name]), fund, 'Fund'))
-    + tiles([tile('Contributed to Date', naira(-balanceOf(BOOK, fund, acct)), { icon: 'database', sub: BOOK.fund(fund).name }), tile(`Amount for ${rankName(m.rank)}`, rateFor(fund, m), { icon: 'sliders-horizontal', tone: 'blue', sub: `Each month, ${openMonth(BOOK.fund(fund))}` })], 'grid-cols-2')
+    + tiles([tile('Contributed to Date', naira(-balanceOf(BOOK, fund, acct)), { icon: 'database', sub: BOOK.fund(fund).name }), tile(`Amount for ${rankName(m.rank)}`, rateFor(fund, m), { icon: 'sliders-horizontal', tone: 'blue', sub: year ? 'Once a year' : `Each month, ${openMonth(BOOK.fund(fund))}` })], 'grid-cols-2')
     + lineTable({
-      columns: [['Month', (r) => period.label(r.p)], ['Expected (₦)', (r) => amount(r.expected), 'num'], ['Received (₦)', (r) => (r.status === 'not-taken' ? '-' : amount(r.received) || '0.00'), 'num'], ['Difference (₦)', (r) => amount(r.difference), 'num'], ['Status', (r) => monthPill(r.status)]],
-      rows, none: 'No contribution is expected of this member.',
-      phone: (r) => ({ title: period.label(r.p), subtitle: monthStatus[r.status][0], amounts: [['Expected', amount(r.expected)], ['Received', r.status === 'not-taken' ? '' : amount(r.received) || '0.00'], ['Difference', amount(r.difference)]] }),
+      columns: [['Month', (r) => period.label(r.p)], ['Expected (₦)', (r) => amount(r.expected), 'num'], ...(year ? [['Came in It (₦)', (r) => amount(r.came) || '0.00', 'num']] : []), [year ? 'In the Year (₦)' : 'Received (₦)', (r) => (r.status === 'not-taken' ? '-' : amount(r.received) || '0.00'), 'num'], ['Difference (₦)', (r) => amount(r.difference), 'num'], ['Status', (r) => monthPill(r.status)]],
+      rows, none: year ? 'Nothing has been collected of this member yet.' : 'No contribution is expected of this member.',
+      phone: (r) => ({ title: period.label(r.p), subtitle: monthStatus[r.status][0], amounts: [['Expected', amount(r.expected)], ...(year ? [['Came in It', amount(r.came) || '0.00']] : []), [year ? 'In the Year' : 'Received', r.status === 'not-taken' ? '' : amount(r.received) || '0.00'], ['Difference', amount(r.difference)]] }),
     });
 }
 function rateFor(fund, m) {

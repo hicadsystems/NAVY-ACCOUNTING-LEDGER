@@ -19,6 +19,9 @@
  *   ippis      class 2, whose contributions come from IPPIS: the total on the schedule, the gap, sent back, and approved with the gap in view
  *   changed    class 4: payroll changes it after it was posted; the difference; a reversal refused, asked again, approved;
  *              taken in again. Then payroll withdraws class 5
+ *   year       class 3, whose fund is collected once a year: June comes after December was posted, so everybody in it is collected from a second
+ *              time. Whoever approves is told before anything is posted, and it is posted all the same; the year on Contribution Generated,
+ *              Discrepancy and a member's record; a month without a collection says so; how often on Fund Type
  *   away       class 6: payroll not finished, a table of it out of reach: nothing taken and why; no IPPIS lines yet, said before it is
  *              taken in; waited for, then taken in without them and posted; the IPPIS lines come, and are posted as a supplement
  *   people     who sees what; every address refused to others; Search Screens finds the old names
@@ -327,7 +330,7 @@ async function month() {
   await press(code, 'Match');
   code = dialog(page);
   await settle(code);
-  check((await code.locator('input[name="goesTo"]').inputValue()) === 'contribution' && /Proposed because the code begins with PR/.test(await code.innerText()), 'codes: a PR code nobody has matched is proposed as a contribution, and the fund is left to choose');
+  check((await code.locator('input[name="goesTo"]').inputValue()) === 'contribution' && /Proposed because the code begins with PR/.test(await code.innerText()) && (await code.locator('input[name="arrears"]').inputValue()) === '1' && /Proposed because of its name/.test(await code.innerText()), 'codes: a PR code nobody has matched is proposed as a contribution, as arrears because of its name, and the fund is left to choose');
   await press(code, 'Send for Approval');
   await code.locator('[data-field-error]:visible').first().waitFor();
   await choose(page, code, 'goesTo', 'A Contribution');
@@ -340,6 +343,7 @@ async function month() {
   await press(code, 'Close');
   await go(approve, 'payroll/codes');
   code = await open(approve, 'NAVIP ARREARS');
+  await visible(code, 'A Contribution (arrears), NAVIP').waitFor();
   await shot(approve, 'code-waiting');
   await press(code, 'Approve');
   await confirmIdentity(approve.page);
@@ -355,6 +359,8 @@ async function month() {
   await approve.page.locator('[data-supplement]').waitFor({ state: 'detached' });
   const after = (await enter.api(url)).data;
   same([after.postings.length, plus(after.postings) - plus(ours)].join(), '3,250000', 'month: the supplement posts the arrears alone: 2,500.00');
+  await visible(main(page), 'NAVIP: ₦2,500.00 of arrears, 1 member.').waitFor();
+  same((await enter.api('/api/contributions?month=202612')).meta.arrears, '2500.00', 'month: they are shown on Contribution Generated and not set against anybody’s amount');
   await Promise.all([enter.done('month, accountant'), approve.done('month, approver')]);
 }
 
@@ -454,6 +460,103 @@ async function changed() {
   check(true, 'changed: a month payroll withdrew says so on the list too');
   await shot(enter, 'withdrawn');
   await Promise.all([enter.done('changed, accountant'), approve.done('changed, approver')]);
+}
+
+async function year() {
+  const [enter, approve] = await Promise.all([person('accountant'), person('approver', { viewport: PHONE })]);
+  const { page } = enter;
+  // the fund says how often, and since when
+  await go(enter, 'accounts/funds');
+  let dlg = await open(enter, 'NAVIP');
+  await visible(dlg, 'Once a Year, usually from June').waitFor();
+  await shot(enter, 'fund-type');
+  await press(dlg, 'Close').catch(() => page.keyboard.press('Escape'));
+  // November: nothing came, and the page says when it was collected in place of an empty table
+  await go(enter, 'contributions/monthly?month=202611');
+  await visible(main(page), 'NAVIP was collected in December 2026. Nothing came in November 2026.').waitFor();
+  same(await main(page).locator('tbody tr').count(), 1, 'year: a month without a collection has nobody due and nobody missing');
+  await shot(enter, 'year-none');
+
+  // June comes now, for the people December was collected from already
+  const lines = await onServer(`SELECT his_empno AS number, CAST(amtthismth AS CHAR) AS amount FROM \`${dbOf('3')}\`.py_masterpayded WHERE his_type = 'PR401' AND amtthismth > 0`);
+  const { conn, database, months } = { conn: await mysql.createConnection({ host: process.env.DB_HOST || '127.0.0.1', port: Number.parseInt(process.env.DB_PORT || '3306', 10), user: process.env.DB_USER, password: process.env.DB_PASSWORD || '' }), database: PAYROLL, months: require('../../scripts/dev/made-up-payroll-months') }; // eslint-disable-line global-require
+  await months.history(conn, database, '3', '202606', lines.map((l) => ({ number: l.number, code: 'PR401', amount: l.amount })));
+  await months.ippis(conn, database, '3', '202606', [{ number: lines[0].number, code: 'PR301', amount: '100.00' }]); // IPPIS has the month too
+  await months.publish(conn, database, { classCode: '3', period: '202606' });
+  await conn.end();
+  await go(enter, 'payroll/months?month=202606');
+  await press(main(page), 'Look at Payroll');
+  await toast(page, 'ready in payroll for June 2026.');
+  await visible(boxOf(enter, '3'), 'Ready to Take In').waitFor();
+  await boxOf(enter, '3').click();
+  await press(dialog(page), 'Take In');
+  await page.waitForURL(/#payroll\/months\/\d+/);
+  await is(enter, 'checking');
+  const id = idOf(page);
+  const { data } = await enter.api(`/api/payroll/months/${id}`);
+  const n = data.collections[0].twice.members;
+  check(n > 1 && data.posting[0].amount === data.sums.toPost.amount, 'year: whoever is collected from again is counted, and nothing of theirs is held out', JSON.stringify(data.collections));
+  const told = `${n} members have been collected from already in December 2026.`;
+  await visible(main(page), told).waitFor();
+  same(await main(page).getByRole('tab', { selected: true }).first().innerText().then((t) => t.replace(/\s+/g, ' ').trim()), `Collected Twice ${n}`, 'year: the page opens on them, with how many');
+  await main(page).locator('tbody tr').first().waitFor();
+  check(/Collected from in December 2026 too/.test(await main(page).locator('tbody').innerText()), 'year: each with the month they were collected in');
+  await shot(enter, 'twice-checking');
+  await press(main(page), 'Print Summary');
+  await pdfShown(enter, 'year: the summary the approver may take on paper opens');
+  await press(main(page), 'Send for Approval');
+  await toast(page, 'sent for approval.');
+  await openMonth(approve, id, 'waiting');
+  await visible(main(approve.page), told).waitFor();
+  await approve.page.locator('[data-list="twice"] .desk\\:hidden b').first().waitFor();
+  await shot(approve, 'twice-waiting');
+  same((await H(approve).call('POST', `/api/payroll/months/${id}/approve`, { version: (await approve.api(`/api/payroll/months/${id}`)).data.version, opens: data.opens })).status !== 200, true, 'year: approved without being shown it, it is refused');
+  await press(main(approve.page), 'Approve and Post');
+  await visible(dialog(approve.page), told).waitFor();
+  await shot(approve, 'twice-confirm');
+  await confirmIdentity(approve.page);
+  await toast(approve.page, 'approved and posted.');
+  await is(approve, 'posted');
+
+  // June is the collection now, and December the second one
+  await go(enter, 'contributions/monthly?month=202612');
+  await visible(main(page), `${n} members have been collected from already in June 2026.`).waitFor();
+  await tab(enter, 'Collected Twice');
+  await main(page).locator('tbody tr').first().waitFor();
+  await shot(enter, 'year-december');
+  await choose(page, main(page), 'month', 'June 2026');
+  await visible(main(page), 'NAVIP was collected in June 2026').waitFor();
+  await visible(main(page), `${n} members were collected from in December 2026 too.`).waitFor();
+  await shot(enter, 'year-june');
+  await go(enter, 'contributions/discrepancies?month=202606');
+  check(/Collected from in December 2026 too/.test(await main(page).locator('tbody tr').first().innerText()), 'year: the discrepancies begin with whoever is collected from twice');
+  await shot(enter, 'year-discrepancies');
+  await press(main(page), 'Print List');
+  await pdfShown(enter, 'year: and print');
+  await main(page).locator('tbody tr').first().click();
+  await page.waitForURL(/#members\/\d+/);
+  await visible(main(page), 'Once a year. Collected in June 2026').waitFor();
+  await shot(enter, 'year-member');
+  await go(enter, 'contributions/rates');
+  await visible(main(page), 'Each Year').waitFor();
+
+  // Fund Type: what is chosen decides what is asked
+  const admin = await person('admin', { viewport: PHONE, theme: 'dark' });
+  await go(admin, 'accounts/funds');
+  dlg = await open(admin, 'NAVIP');
+  await press(dlg, 'Edit');
+  dlg = dialog(admin.page);
+  await dlg.locator('input[name="usual"]').waitFor({ state: 'attached' });
+  await settle(dlg);
+  const asked = async () => Promise.all(['Usually Expected From', 'From the Year'].map((t) => dlg.getByText(t).first().isVisible()));
+  same((await asked()).join(), 'true,true', 'year: Fund Type asks for the usual month and from which year');
+  await dlg.getByText('From the Year').first().scrollIntoViewIfNeeded();
+  await shot(admin, 'fund-form');
+  await choose(admin.page, dlg, 'how', 'Every Month');
+  same((await asked()).join(), 'false,true', 'year: and for the year alone when it goes back to every month');
+  await press(dlg, 'Cancel');
+  await admin.done('year, Fund Type');
+  await Promise.all([enter.done('year, accountant'), approve.done('year, approver')]);
 }
 
 async function away(before) {
@@ -586,7 +689,7 @@ async function pages(viewport, theme) {
 
 let monthDone = Promise.resolve();
 const LANES = {
-  month: () => { monthDone = month(); return monthDone; }, ippis, changed, away: () => away(monthDone.catch(() => {})), people,
+  month: () => { monthDone = month(); return monthDone; }, ippis, changed, year, away: () => away(monthDone.catch(() => {})), people,
   pages: () => Promise.all([pages(DESKTOP, 'light'), pages(DESKTOP, 'dark'), pages(PHONE, 'light'), pages(PHONE, 'dark')]),
 };
 

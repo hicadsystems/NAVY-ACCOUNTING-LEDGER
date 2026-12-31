@@ -325,6 +325,19 @@ async function flows(browser) {
   await act(tab, 'batch-send');
   if (await page.locator('#dialog [data-act="ask-go"]').isVisible()) await act(tab, 'ask-go');
   await view(tab, /another person must approve/i, 'the one who took it in cannot approve it');
+  // a fund collected once a year: whoever is collected from a second time comes first, and the person who approves is told before anything is posted
+  await go(tab, `payroll/batch/${december(4)}`, 'approver');
+  await view(tab, /NAVIP: 3 members have been collected from already in November 2026/, 'a month that collects from the same people again says so at its top');
+  await view(tab, /Collected Twice[\s\S]*NN\/9031[\s\S]*November 2026/, 'and opens on who they are, and when');
+  await act(tab, 'batch-approve');
+  await dialog(tab, /NAVIP: 3 members have been collected from already in November 2026/, 'the person who approves is told before it is posted');
+  await confirmIt(tab);
+  await view(tab, /Posted/, 'and it is not held out: payroll deducted it');
+  await go(tab, 'contributions/monthly', 'accountant', '&fund=NVP');
+  await view(tab, /NAVIP was collected in November 2026 \([\s\S]*and December 2026 \(/, 'the page says in which month each class was collected');
+  await chooseMonth(tab, 'conMonth', 'October 2026');
+  await view(tab, /NAVIP was collected in[\s\S]*Nothing came in October 2026/, 'a month without a collection says so in place of an empty table');
+  check(!/Missing\s*\d/.test(await page.locator('#view').innerText()), 'and nobody is missing in it');
   await go(tab, `payroll/batch/${december(2)}`, 'approver');
   await act(tab, 'batch-approve');
   await confirmIt(tab);
@@ -334,6 +347,9 @@ async function flows(browser) {
   await go(tab, 'payroll/codes', 'accountant');
   await view(tab, /HOUSING FUND LOAN\s*Inactive in payroll now/, 'a matched code that is not in use now is on the page, and says so');
   check(!/DEPENDANT FUND, JUNE/.test(await page.locator('#view').innerText()), 'a code that is not in use, with no match and no money, is not on the page');
+  await act(tab, 'code-open', '[data-id="PR409"]');
+  check(await page.locator('#dialog input[name="arrears"]').inputValue() === '1', 'NAVIP ARREARS is proposed as arrears because of its name');
+  await page.keyboard.press('Escape');
   await act(tab, 'codes-inactive');
   await view(tab, /DEPENDANT FUND, JUNE/, 'Show Inactive Codes brings it');
   // a month payroll changed after posting is reversed by two people

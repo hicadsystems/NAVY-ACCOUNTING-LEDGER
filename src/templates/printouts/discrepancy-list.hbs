@@ -6,6 +6,8 @@
 <body>
 {{> header}}
 {{> facts items=facts cols=3}}
+{{#each notes}}<p class="note">{{this}}</p>
+{{/each}}
 {{> datatable table}}
 </body>
 </html>

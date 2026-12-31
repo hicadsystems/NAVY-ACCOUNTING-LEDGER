@@ -114,13 +114,29 @@ async function plan(m, supplement = 0, conn = null) {
   }));
 }
 
+/**
+ * What is worth knowing of each fund's contributions in the month: [{ fundId, fund, how, year, collects, twice, notes, arrears }]. For a fund of once a
+ * year that is who has been collected from already, above all (contributions.rules.js, Y4).
+ */
+async function collections(m, funds, late) {
+  if (m.status === 'reversed') return [];
+  const posted = m.status === 'posted';
+  const all = await Promise.all(funds.map(async (f) => {
+    const own = late.filter((r) => r.fund_id === f.id);
+    const c = await contributions.ofPosting(f.id, { period: m.period, classCode: m.class_code, ...await repo.forContributions(m.id, f.id) }, { posted });
+    return c && { fundId: f.id, fund: f.name, ...c, arrears: own.length ? { members: own.reduce((n, r) => n + r.members, 0), amount: total(own.map((r) => r.amount)) } : null };
+  }));
+  return all.filter(Boolean);
+}
+
 async function get(rawId, user) {
   const m = await find(rawId);
-  const [rows, postings, supplements, differences, others] = await Promise.all([standing(m.id), repo.postings(m.id), repo.supplements(m.id), repo.differenceCounts(m.id), repo.fundsOf(m.id)]);
+  const [rows, postings, supplements, differences, others, late] = await Promise.all([standing(m.id), repo.postings(m.id), repo.supplements(m.id), repo.differenceCounts(m.id), repo.fundsOf(m.id), repo.arrearsOf(m.id)]);
   const waiting = supplements.find((s) => s.status === 'waiting') || null;
   const s = sums(rows);
   const next = waiting ? waiting.number : Math.max(0, ...supplements.map((x) => x.number)) + 1;
-  const posting = ['checking', 'waiting'].includes(m.status) ? await plan(m) : m.status === 'posted' && !m.source && s.toPost.lines ? await plan(m, next) : [];
+  const planned = ['checking', 'waiting'].includes(m.status) ? plan(m) : m.status === 'posted' && !m.source && s.toPost.lines ? plan(m, next) : [];
+  const [collected, posting] = await Promise.all([collections(m, others, late), planned]);
   const banks = await repo.accountsOf([...new Set([...posting.map((p) => p.fundId), ...postings.map((p) => p.fund_id)])]);
   const bankOf = (fundId) => { const b = banks.get(fundId); return b && b.bank_code ? { code: b.bank_code, name: b.bank_name } : null; };
   const problem = (posting.find((p) => p.problem) || {}).problem || null;
@@ -139,6 +155,7 @@ async function get(rawId, user) {
     reversal: m.reversal_by ? { by: person(m, 'reversal_user'), at: m.reversal_at, reason: m.reversal_reason, own: m.reversal_by === user.id, approvedBy: person(m, 'reversed_user'), approvedAt: m.reversed_at } : null,
     reversalRefused: m.reversal_refused ? { by: person(m, 'refused_user'), reason: m.reversal_refused } : null,
     posting: posting.map((p) => ({ ...p, bank: bankOf(p.fundId) })), problem, opens: Object.fromEntries(posting.map((p) => [p.fundId, p.open])),
+    collections: collected, twice: Object.fromEntries(collected.filter((c) => c.twice.members).map((c) => [c.fundId, c.twice.members])),
     postings: postings.map((p) => ({
       id: p.id, fundId: p.fund_id, fund: p.fund_name, documentId: p.document_id, number: p.number, date: p.document_date, month: periods.label(p.period), narration: p.narration, members: p.member_count, amount: p.amount, navy: total([p.amount, negative(p.ippis)]), ippis: p.ippis, supplement: p.supplement, bank: bankOf(p.fund_id),
       reversal: p.reversal_number ? { id: p.reversal_document_id, number: p.reversal_number } : null,
@@ -191,7 +208,7 @@ async function codes(rawId, query) {
   return { month: m, rows: rows.map((c) => ({ id: c.id, code: c.code, description: c.description, lines: c.line_count, amount: plain(c.amount), from: c.source, fromLabel: FROM[c.source], byIppis: c.by_ippis === null ? null : c.by_ippis === 1, active: c.active === null ? null : c.active === 1, counts: !!m.source || c.counts === 1, goesTo: c.goes_to || null, fund: c.fund_name })) };
 }
 
-const AGAINST = { short: 'short', over: 'over', missing: 'missing' };
+const AGAINST = { twice: 'twice', short: 'short', over: 'over', missing: 'missing', counted: 'counted', alone: 'alone', arrears: 'arrears' };
 
 /** Who gives less, more or nothing, in one fund: contributions' own reckoning, with this month counted. */
 async function against(rawId, query, pageSize = PAGE_SIZE) {
@@ -202,7 +219,7 @@ async function against(rawId, query, pageSize = PAGE_SIZE) {
   if (!fund || m.status === 'reversed') return none;
   // lines the class still has to bring: IPPIS lines that had not come, or the other month of before the two were one
   const waits = m.source ? ((await outstanding({ period: m.period })).get(m.period) || new Set()).has(m.class_code) : !!m.no_ippis;
-  const r = await contributions.ofTake(fund.id, { period: m.period, classCode: m.class_code, waits, ...repo.forContributions(m.id, fund.id) }, { state: AGAINST[query.state] || 'different', q: query.q, page: query.page, pageSize });
+  const r = await contributions.ofTake(fund.id, { period: m.period, classCode: m.class_code, waits, ...await repo.forContributions(m.id, fund.id) }, { state: AGAINST[query.state] || 'different', q: query.q, page: query.page, pageSize });
   return r ? { ...r, meta: { ...r.meta, funds, fundId: fund.id }, month: m, fund } : none;
 }
 
@@ -214,7 +231,7 @@ async function credits(rawId, query, pageSize = PAGE_SIZE) {
   const f = posting ? { fund_id: posting.fund_id, members: posting.member_count } : (await repo.toPost(m.id)).find((x) => x.fund_id === toId(query.fund));
   const p = paging(f ? f.members : 0, query.page, pageSize);
   const rows = f ? await repo.credits(m.id, f.fund_id, { limit: p.pageSize, offset: p.offset, postingId: posting ? posting.id : null }) : [];
-  return { ...p, rows: rows.map((r) => ({ memberId: r.member_id, serviceNumber: r.service_number, name: r.full_name, kind: r.goes_to, amount: r.amount })) };
+  return { ...p, rows: rows.map((r) => ({ memberId: r.member_id, serviceNumber: r.service_number, name: r.full_name, kind: r.goes_to, amount: r.amount, arrears: r.arrears })) };
 }
 
 async function differences(rawId, query, pageSize = PAGE_SIZE) {

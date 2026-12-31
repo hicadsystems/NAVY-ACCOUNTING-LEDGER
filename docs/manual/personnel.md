@@ -31,7 +31,7 @@ The record has a tab for each thing the system holds about the member:
 | **Personal Details** | What payroll says about the member, the former service numbers, and **Linked Records**, a way to each of the other tabs |
 | **Family** | Spouse, children and next of kin, from payroll |
 | **Accounts** | The member's accounts in every fund, with the balance of each |
-| **Contributions** | Month by month, what was expected and what came |
+| **Contributions** | Month by month, what was expected and what came. In a fund collected once a year, what the whole year comes to |
 | **Documents** | The documents with a line on the member's accounts |
 | **Statement** | One account between two months, with the balance after each posting |
 | **Beneficiaries** | Who receives what is due to the member |

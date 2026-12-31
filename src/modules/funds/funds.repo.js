@@ -116,6 +116,17 @@ async function insertRate(fundId, r, createdBy, conn) {
   return res.insertId;
 }
 
+/** How the fund collects its contributions, by the year each word of it applies from (contributions.rules.js, howIn). */
+async function collections(fundId, conn = null) {
+  return db.query('SELECT from_year, how, usual_month FROM fund_collections WHERE fund_id = ? ORDER BY from_year', [fundId], conn);
+}
+
+/** What is said from a year on takes the place of whatever was said of it and of later years. `row`: null when the years before say the same. */
+async function setCollection(fundId, fromYear, row, createdBy, conn) {
+  await db.query('DELETE FROM fund_collections WHERE fund_id = ? AND from_year >= ?', [fundId, fromYear], conn);
+  if (row) await db.query('INSERT INTO fund_collections (fund_id, from_year, how, usual_month, created_by) VALUES (?, ?, ?, ?, ?)', [fundId, fromYear, row.how, row.usual, createdBy], conn);
+}
+
 /** What the form's dropdowns offer: main accounts of the first two classes, and every ordinary active account. */
 async function choices(conn = null) {
   const mains = await db.query("SELECT id, code, name, is_active FROM main_accounts WHERE LEFT(code, 1) IN ('1', '2') ORDER BY code", [], conn);
@@ -125,5 +136,5 @@ async function choices(conn = null) {
 
 module.exports = {
   count, list, find, lock, raw, codeTaken, nameTaken, lockMains, withOrdinary, controlOwners, lockAccounts, hasMemberAccounts,
-  insert, update, openFirstPeriod, accountNames, rates, insertRate, choices,
+  insert, update, openFirstPeriod, accountNames, rates, insertRate, collections, setCollection, choices,
 };

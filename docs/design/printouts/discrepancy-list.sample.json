@@ -15,8 +15,12 @@
     },
     {
       "label": "Members Listed",
-      "value": "4"
+      "value": "6"
     }
+  ],
+  "notes": [
+    "4 members have been collected from already in November 2026.",
+    "NAVIP was collected in November 2026 (Rate A, Rate B and Trainees) and December 2026 (Warrant Officers and Rate C)."
   ],
   "table": {
     "columns": [
@@ -44,7 +48,7 @@
         "w": "10%"
       },
       {
-        "label": "Amount Received",
+        "label": "Received in 2026",
         "key": "received",
         "kind": "money",
         "nowrap": true,
@@ -63,8 +67,8 @@
         "w": "5%"
       },
       {
-        "label": "Last Month",
-        "key": "previous",
+        "label": "Came in the Month",
+        "key": "came",
         "kind": "money",
         "nowrap": true,
         "w": "10%"
@@ -77,44 +81,70 @@
     ],
     "rows": [
       {
+        "account": "2110-NN/9021",
+        "name": "Jimoh Vera",
+        "expected": "0.00",
+        "received": "4000.00",
+        "difference": "",
+        "rank": "PO",
+        "previous": "",
+        "came": "2000.00",
+        "what": "Collected in November 2026 too"
+      },
+      {
+        "account": "2110-NN/9031",
+        "name": "Ojo Tunde",
+        "expected": "0.00",
+        "received": "3500.00",
+        "difference": "",
+        "rank": "LS",
+        "previous": "",
+        "came": "1750.00",
+        "what": "Collected in November 2026 too"
+      },
+      {
+        "account": "2110-NN/9034",
+        "name": "Olatunji Peter",
+        "expected": "0.00",
+        "received": "3500.00",
+        "difference": "",
+        "rank": "LS",
+        "previous": "",
+        "came": "1750.00",
+        "what": "Collected in November 2026 too"
+      },
+      {
+        "account": "2110-NN/9037",
+        "name": "Otu Maryam",
+        "expected": "0.00",
+        "received": "3500.00",
+        "difference": "",
+        "rank": "LS",
+        "previous": "",
+        "came": "1750.00",
+        "what": "Collected in November 2026 too"
+      },
+      {
         "account": "2110-NN/9016",
         "name": "Garba Jide",
         "expected": "3000.00",
         "received": "2000.00",
         "difference": "-1000.00",
         "rank": "MWO",
-        "previous": "3000.00",
+        "previous": "",
+        "came": "2000.00",
         "what": "Less than the amount for the rank"
       },
       {
-        "account": "2110-NN/9023",
-        "name": "Lawal Kemi",
-        "expected": "1750.00",
-        "received": "0.00",
-        "difference": "-1750.00",
-        "rank": "LS",
-        "previous": "1750.00",
-        "what": "Nothing came from payroll"
-      },
-      {
-        "account": "2110-NN/9025",
-        "name": "Okeke Chinedu",
-        "expected": "2000.00",
-        "received": "2000.00",
+        "account": "2110-NN/9022",
+        "name": "Kalu Dayo",
+        "expected": "0.00",
+        "received": "1750.00",
         "difference": "",
-        "rank": "PO",
-        "previous": "1500.00",
-        "what": "Changed from last month by +500.00"
-      },
-      {
-        "account": "2110-NN/9036",
-        "name": "Oshodi Fatima",
-        "expected": "1500.00",
-        "received": "2000.00",
-        "difference": "500.00",
-        "rank": "AB",
-        "previous": "1500.00",
-        "what": "More than the amount for the rank"
+        "rank": "LS",
+        "previous": "",
+        "came": "1750.00",
+        "what": "Counts for the collection of the year"
       }
     ],
     "empty": "Nothing is different this month."

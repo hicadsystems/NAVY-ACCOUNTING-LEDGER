@@ -11,7 +11,7 @@ const side = (v) => sided(v).replace('₦', '');
 const printedOn = `${TODAY.slice(8)}/${TODAY.slice(5, 7)}/${TODAY.slice(0, 4)}`;
 const fact = (label, value, extra = {}) => ({ label, value: value === undefined || value === null ? '' : value, ...extra });
 
-const discNote = (r) => (r.status === 'missing' ? 'Nothing came from payroll' : r.status === 'short' ? 'Less than the amount for the rank' : r.status === 'over' ? 'More than the amount for the rank' : `Changed from last month by ${r.change > 0n ? '+' : ''}${money.format(r.change, { symbol: false })}`);
+const discNote = (r) => (r.twice ? `Collected in ${inWords(r.others.map((x) => period.label(x)))} too` : r.status === 'counted' ? 'Counts for the collection of the year' : r.status === 'alone' ? 'Not a collection of the class' : r.status === 'missing' ? 'Nothing came from payroll' : r.status === 'short' ? 'Less than the amount for the rank' : r.status === 'over' ? 'More than the amount for the rank' : `Changed from last month by ${r.change > 0n ? '+' : ''}${money.format(r.change, { symbol: false })}`);
 
 const ledgerColumns = () => [{ label: 'Account Code', key: 'code', kind: 'code', w: '17%' }, { label: 'Account Name', key: 'name', kind: 'name' }, { label: 'Debit Amount', key: 'dr', kind: 'money', nowrap: true, w: '15%' }, { label: 'Credit Amount', key: 'cr', kind: 'money', nowrap: true, w: '15%' }, { label: 'Remarks', key: 'memo', w: '22%' }];
 const ledgerRows = (book, lines) => lines.map((l) => ({ code: book.acctCode(l.acct), name: book.acctName(l.acct), memo: l.memo, dr: orBlank(l.dr), cr: orBlank(l.cr) }));
@@ -96,6 +96,7 @@ function payrollData(book, x) {
   return ['payroll-posting-summary', {
     title: 'PAYROLL POSTING SUMMARY', subtitle: `${className(x.cls)}  |  ${period.label(x.period)}`,
     facts,
+    notes: book.funds.map((f) => [f, c.twice.filter((d) => d.fund === f.id)]).filter(([, rows]) => rows.length).map(([f, rows]) => `${f.name}: ${twiceText(rows, x.period)}`),
     summary: [{ label: 'Lines', value: String(c.lines.length) }, { label: 'Total in Payroll', value: money.format(total) }, { label: posted ? 'Posted' : 'To Be Posted', value: money.format(matched) }, { label: 'Not Posted', value: money.format(total - matched) }],
     codes: {
       heading: 'By Pay Code', empty: 'No lines.', rows: [...codesFrom('navy'), ...codesFrom('ippis')], totals: { description: 'Total', lines: String(c.lines.length), amount: dec(total) },
@@ -114,13 +115,15 @@ function payrollData(book, x) {
 
 function discrepancyData(book, fund, p) {
   const rows = discrepancies(book, fund, p);
+  const year = book.fund(fund).how === 'year';
   return ['discrepancy-list', {
     title: 'CONTRIBUTION DISCREPANCY REPORT', subtitle: `${book.fund(fund).name}  |  ${period.label(p)}`, orientation: 'landscape',
     facts: [fact('Fund', book.fund(fund).name), fact('Month', period.label(p)), fact('Members Listed', String(rows.length))],
+    notes: year ? [twiceText(rows.filter((r) => r.twice), p), yearNotes(book, fund, p)[0]].filter(Boolean) : [],
     table: {
       // the old printouts' columns first: Account, Name, Amount, then the outside amount and the difference
-      columns: [{ label: 'No', kind: 'index', w: '4%' }, { label: 'Account', key: 'account', kind: 'code', w: '13%' }, { label: 'Name', key: 'name', kind: 'name' }, { label: 'Amount', key: 'expected', kind: 'money', nowrap: true, w: '10%' }, { label: 'Amount Received', key: 'received', kind: 'money', nowrap: true, w: '10%' }, { label: 'Difference', key: 'difference', kind: 'money', nowrap: true, w: '10%' }, { label: 'Rank', key: 'rank', w: '5%' }, { label: 'Last Month', key: 'previous', kind: 'money', nowrap: true, w: '10%' }, { label: 'What Is Different', key: 'what', w: '18%' }],
-      rows: rows.map((r) => ({ account: book.acctCode(book.memberAcct(book.fund(fund).contribution, r.member.id)), name: `${r.member.surname} ${r.member.first}`, expected: dec(r.expected), received: dec(r.received), difference: orBlank(r.difference), rank: r.member.rank, previous: dec(r.previous), what: discNote(r) })),
+      columns: [{ label: 'No', kind: 'index', w: '4%' }, { label: 'Account', key: 'account', kind: 'code', w: '13%' }, { label: 'Name', key: 'name', kind: 'name' }, { label: 'Amount', key: 'expected', kind: 'money', nowrap: true, w: '10%' }, { label: year ? `Received in ${p.slice(0, 4)}` : 'Amount Received', key: 'received', kind: 'money', nowrap: true, w: '10%' }, { label: 'Difference', key: 'difference', kind: 'money', nowrap: true, w: '10%' }, { label: 'Rank', key: 'rank', w: '5%' }, year ? { label: 'Came in the Month', key: 'came', kind: 'money', nowrap: true, w: '10%' } : { label: 'Last Month', key: 'previous', kind: 'money', nowrap: true, w: '10%' }, { label: 'What Is Different', key: 'what', w: '18%' }],
+      rows: rows.map((r) => ({ account: book.acctCode(book.memberAcct(book.fund(fund).contribution, r.member.id)), name: `${r.member.surname} ${r.member.first}`, expected: dec(r.expected), received: dec(r.received), difference: orBlank(r.difference), rank: r.member.rank, previous: year ? '' : dec(r.previous), came: year ? dec(r.came) : '', what: discNote(r) })),
       empty: 'Nothing is different this month.',
     },
   }];

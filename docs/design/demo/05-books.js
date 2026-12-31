@@ -91,9 +91,90 @@ function statement(book, fund, m, from, to) {
 }
 
 // ---- contributions: what was expected against what came from payroll ------------------------------------
+const contributionCode = (book, fund) => (book.payCodes.find((c) => c.map && c.map !== 'ignore' && c.map.fund === fund && c.map.type === 'contribution' && !c.map.arrears) || {}).code;
+const takenIn = (b) => b.status !== 'ready' && b.status !== 'unpublished';
+const isOf = (fund) => (l) => l.state === 'matched' && l.map.fund === fund && l.map.type === 'contribution' && !l.map.arrears;
+
+/*
+ * A fund collected once a year. The month is found, never set: a class is collected in the first month that brought something from at least two of
+ * it and one in ten of those due. Until then nobody of it is due. Then each member's months of the year are added up against the amount of the rank.
+ */
+function collections(book, fund, year, { upTo = `${year}12`, also = null } = {}) {
+  const came = {}; // member -> { month: kobo }
+  const people = {}; // class -> { month: Set of members }
+  let posted = 0n;
+  book.batches.filter((b) => b.period.startsWith(year) && b.period <= upTo && (takenIn(b) || b === also)).forEach((b) => matchLines(book, b).filter(isOf(fund)).forEach((l) => {
+    const mine = came[l.member.id] = came[l.member.id] || {};
+    mine[b.period] = (mine[b.period] || 0n) + l.amount;
+    const months = people[l.member.cls] = people[l.member.cls] || {};
+    (months[b.period] = months[b.period] || new Set()).add(l.member.id);
+    if (b.status === 'posted' && b.period === upTo) posted += l.amount;
+  }));
+  const collected = {};
+  CLASSES.forEach(({ id: cls }) => {
+    collected[cls] = Object.keys(people[cls] || {}).sort().find((p) => {
+      const due = book.members.filter((m) => m.cls === cls && book.dueOf(fund, m, p) > 0n).length;
+      const n = people[cls][p].size;
+      return n * 10 >= due && (n >= 2 || due <= 1);
+    }) || '';
+  });
+  return { came, collected, posted };
+}
+/** One month of a fund collected once a year: whoever is due in it on the whole year, and whoever else something came from in it. */
+function yearMonth(book, fund, p, more = {}) {
+  const { came, collected } = collections(book, fund, p.slice(0, 4), more);
+  const rows = [];
+  book.members.forEach((m) => {
+    const mine = came[m.id] || {};
+    const now = mine[p] || 0n;
+    const total = Object.values(mine).reduce((t, v) => t + v, 0n);
+    const others = Object.keys(mine).filter((x) => x !== p).sort();
+    const mainMonth = collected[m.cls] === p;
+    const expected = mainMonth ? book.dueOf(fund, m, p) : 0n;
+    if (mainMonth ? !expected && !total : !now) return;
+    const difference = mainMonth ? total - expected : 0n;
+    const twice = now > 0n && others.length > 0;
+    const status = !mainMonth ? (twice ? 'twice' : collected[m.cls] ? 'counted' : 'alone') : total === 0n ? 'missing' : difference < 0n ? 'short' : difference > 0n ? 'over' : 'matched';
+    rows.push({ member: m, expected, received: total, came: now, difference, previous: 0n, change: 0n, status, twice, others, mainMonth });
+  });
+  return { rows, collected };
+}
+const yearLine = (book, fund) => {
+  const f = book.fund(fund);
+  if (f.how !== 'year') return '';
+  const year = f.openPeriod.slice(0, 4);
+  return Number(f.openPeriod.slice(4)) < f.usual || Object.values(collections(book, fund, year).collected).some(Boolean) ? '' : `${f.name} has not been collected in ${year}. It usually comes from ${monthWord(f.usual)}.`;
+};
+const monthWord = (n) => period.label(`2026${String(n).padStart(2, '0')}`).split(' ')[0];
+const inWords = (list) => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}`);
+/** What is said of the year above the list of a month: when the fund was collected, and whether anything came in this month. */
+function yearNotes(book, fund, p) {
+  const f = book.fund(fund);
+  const year = p.slice(0, 4);
+  const { came, collected } = collections(book, fund, year);
+  const months = [...new Set(Object.values(collected).filter(Boolean))].sort();
+  if (!months.length) return [`${f.name} has not been collected in ${year}. It usually comes from ${monthWord(f.usual)}.`];
+  const of = (x) => CLASSES.filter((c) => collected[c.id] === x).map((c) => c.name);
+  const when = inWords(months.map((x) => `${period.label(x)}${months.length > 1 ? ` (${inWords(of(x))})` : ''}`));
+  const waiting = of('');
+  return [`${f.name} was collected in ${when}.${Object.values(came).some((x) => x[p]) ? '' : ` Nothing came in ${period.label(p)}.`}`, waiting.length ? `Not collected yet in ${year}: ${inWords(waiting)}.` : ''].filter(Boolean);
+}
+/** Whoever was collected from in more than one month: "3 members have been collected from already in November 2026." */
+function twiceText(rows, p) {
+  if (!rows.length) return '';
+  const months = [...new Set(rows.map((r) => r.others[0]))].sort();
+  const many = rows.length > 1;
+  const where = inWords(months.map((x) => period.label(x)));
+  return `${rows.length} ${rows.every((r) => r.others[0] < p) ? `${many ? 'members have' : 'member has'} been collected from already in ${where}` : `${many ? 'members were' : 'member was'} collected from in ${where} too`}.`;
+}
+
 function contributionMonth(book, fund, p) {
-  const code = (book.payCodes.find((c) => c.map && c.map !== 'ignore' && c.map.fund === fund && c.map.type === 'contribution') || {}).code;
-  if (!code) return { rows: [], code: '', expected: 0n, received: 0n, previous: 0n };
+  const code = contributionCode(book, fund);
+  if (!code) return { rows: [], code: '', expected: 0n, received: 0n, previous: 0n, posted: 0n };
+  if (book.fund(fund).how === 'year') {
+    const { rows } = yearMonth(book, fund, p);
+    return { code, year: p.slice(0, 4), rows, expected: sum(rows, (r) => r.expected), received: sum(rows.filter((r) => r.mainMonth), (r) => r.received), came: sum(rows, (r) => r.came), previous: 0n, posted: collections(book, fund, p.slice(0, 4), { upTo: p }).posted };
+  }
   const takenFor = (m, month) => {
     const b = book.batches.find((x) => x.period === month && x.cls === m.cls);
     if (!b || b.status === 'ready' || b.status === 'unpublished') return { b, taken: false, amount: 0n };
@@ -121,7 +202,7 @@ function contributionMonth(book, fund, p) {
     posted: sum(rows.filter((r) => r.batch && r.batch.status === 'posted'), (r) => r.received),
   };
 }
-const discrepancies = (book, fund, p) => contributionMonth(book, fund, p).rows.filter((r) => r.status === 'short' || r.status === 'over' || r.status === 'missing' || (r.status === 'matched' && r.change !== 0n));
+const discrepancies = (book, fund, p) => contributionMonth(book, fund, p).rows.filter((r) => r.status === 'short' || r.status === 'over' || r.status === 'missing' || r.twice || r.status === 'counted' || r.status === 'alone' || (r.status === 'matched' && r.change !== 0n)).sort((a, b) => Number(!!b.twice) - Number(!!a.twice));
 
 // ---- month-end: what has to be looked at before the open month is closed ----------------------------------
 function monthEndChecks(book, fund) {

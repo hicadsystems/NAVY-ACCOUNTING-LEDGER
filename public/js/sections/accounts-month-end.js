@@ -64,6 +64,7 @@ export async function mountMonthEnd(outlet) {
       pageHeader({ title: `Month End Processing, ${m.month}`, subtitle: `${m.fund}: close the open month and move to ${m.next}`, actions: buttons }),
       h('div', { className: 'space-y-4' }, [
         ...banners,
+        ...m.notes.map((n) => note(n, 'quiet')),
         card({ title: 'Before the Month Is Closed', padded: false, body: m.checks.map(checkRow) }),
         note('Closing posts nothing. Once a month is closed nothing more can be posted to it, and it is not opened again.', 'quiet'),
       ])

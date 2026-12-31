@@ -31,7 +31,7 @@ export const REPORTS = [
     reports: [
       report('Personnel', 'The register and each member’s statement', 'members', { tab: 'active' }),
       report('Contribution Generated', 'What each member gave against what was expected', 'contributions/monthly'),
-      report('Discrepancy', 'Short, over and missing contributions', 'contributions/discrepancies'),
+      report('Discrepancy', 'Short, over, missing and collected twice', 'contributions/discrepancies'),
       report('Pay Per-Rank', 'The amount of each rank', 'contributions/rates'),
       report('Payroll Posting Summary', 'What each payroll month posted', 'payroll/months'),
     ],

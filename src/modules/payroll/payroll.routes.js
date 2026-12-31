@@ -12,6 +12,7 @@
  *   GET  /months/:id/lines       ?list=matched|unmatched|left-out&from=navy|ippis&state=&fund=&q=&page=                (view)
  *   GET  /months/:id/codes       ?unmatched=1   the lines and the sum of each pay code                                  (view)
  *   GET  /months/:id/against     ?fund=&state=short|over|missing&q=&page=   contributions' reckoning of the class       (view)
+ *                                state in a fund collected once a year also twice|counted|alone|arrears
  *   GET  /months/:id/credits     ?fund= (to be posted) or ?posting= (posted) &page=   what each member is credited      (view)
  *   GET  /months/:id/differences ?others=1&page=   what payroll changed since                                           (view)
  *   GET  /months/:id/summary|unmatched|discrepancies/print    and    /excel                                             (view)
@@ -21,13 +22,15 @@
  *   POST /months/:id/new-lines   { version }            what came after it was posted, for a supplement                  (add)
  *   POST /months/:id/discard     { version }                                                                            (add)
  *   POST /months/:id/send        { version }     POST /months/:id/supplement  { version }                               (edit)
- *   POST /months/:id/approve     { version, opens }   Confirm It Is You         /reject { version, reason }             (approve)
+ *   POST /months/:id/approve     { version, opens, twice }   Confirm It Is You  /reject { version, reason }             (approve)
+ *                                twice: { fundId: members }, as GET /months/:id gave it. 409 COLLECTED_ALREADY when members are collected from a
+ *                                second time in the year and the count is not the one sent
  *   POST /months/:id/supplement/approve               the same                  /supplement/reject                      (approve)
  *   POST /months/:id/reversal    { version, reason }    asks for the whole month to be reversed                         (edit)
  *   POST /months/:id/reversal/approve                 Confirm It Is You         /reversal/reject                        (approve)
  *
  *   GET  /codes                  ?state=&q=&page=                                                                       (payroll.codes view)
- *   POST /codes                  { codeId, goesTo, fundId, from }                                                       (edit)
+ *   POST /codes                  { codeId, goesTo, fundId, arrears, from }                                                       (edit)
  *   POST /codes/:id/approve      Confirm It Is You      POST /codes/:id/reject { reason }                               (approve)
  */
 const express = require('express');

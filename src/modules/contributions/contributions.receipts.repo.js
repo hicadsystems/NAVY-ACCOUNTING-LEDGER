@@ -8,8 +8,9 @@ const db = require('../../db');
 
 const CHUNK = 1000;
 
-async function batchByKey(sourceKey, conn) {
-  return (await db.query('SELECT id, fund_id, period, class_code FROM contribution_batches WHERE source_key = ? FOR UPDATE', [sourceKey], conn))[0] || null;
+/** What a posting brought: its batch, and one of its arrears when it had any. */
+async function batchesByKey(sourceKey, conn) {
+  return db.query('SELECT id, arrears FROM contribution_batches WHERE source_key = ? FOR UPDATE', [sourceKey], conn);
 }
 
 /** A batch whose entry was reversed, taken in again: what it said goes. */
@@ -18,8 +19,8 @@ async function removeBatch(id, conn) {
   await db.query('DELETE FROM contribution_batches WHERE id = ?', [id], conn);
 }
 
-async function insertBatch({ fundId, period, classCode, sourceKey, by }, conn) {
-  return (await db.query('INSERT INTO contribution_batches (fund_id, period, class_code, source_key, created_by) VALUES (?, ?, ?, ?, ?)', [fundId, period, classCode, sourceKey, by], conn)).insertId;
+async function insertBatch({ fundId, period, classCode, sourceKey, by, arrears = false }, conn) {
+  return (await db.query('INSERT INTO contribution_batches (fund_id, period, class_code, arrears, source_key, created_by) VALUES (?, ?, ?, ?, ?, ?)', [fundId, period, classCode, arrears ? 1 : 0, sourceKey, by], conn)).insertId;
 }
 
 /** rows: [[member id, amount]] */
@@ -29,13 +30,13 @@ async function insertReceipts(batchId, rows, conn) {
   }
 }
 
-/** The batches of a fund, or of every fund, of all months or up to and with one: [{ id, fund_id, period, class_code, source_key }]. */
+/** The batches of a fund, or of every fund, of all months or up to and with one: [{ id, fund_id, period, class_code, arrears, source_key }]. */
 async function batches({ fundId = null, upTo = null }, conn = null) {
   const where = [];
   const params = [];
   if (fundId) { where.push('fund_id = ?'); params.push(fundId); }
   if (upTo) { where.push('period <= ?'); params.push(upTo); }
-  return db.query(`SELECT id, fund_id, period, class_code, source_key FROM contribution_batches ${where.length ? `WHERE ${where.join(' AND ')}` : ''}`, params, conn);
+  return db.query(`SELECT id, fund_id, period, class_code, arrears, source_key FROM contribution_batches ${where.length ? `WHERE ${where.join(' AND ')}` : ''}`, params, conn);
 }
 
 /** Whether one of these batches has something for the member. */
@@ -55,4 +56,4 @@ async function giveReceipts(fromId, toId, conn) {
   await db.query('DELETE FROM contribution_receipts WHERE member_id = ?', [fromId], conn);
 }
 
-module.exports = { batchByKey, removeBatch, insertBatch, insertReceipts, batches, sentIn, giveReceipts };
+module.exports = { batchesByKey, removeBatch, insertBatch, insertReceipts, batches, sentIn, giveReceipts };

@@ -55,6 +55,8 @@ database user must be allowed to create databases. The figures are worked out by
 - `payroll-ippis-or-navy.test.js`: whether payroll says Yes to IPPIS for a code deciding which amount counts, in every case, with figures by hand.
 - `payroll-codes-in-use.test.js`: codes payroll has switched off. Which are on Pay Codes, and that money collected before counts whatever the code says now.
 - `payroll-old-months.test.js`: the migrations to one month for a class, up, down and up again on a database with rows, posted ones among them.
+- `contributions-year.test.js` (in `tests/unit` and `tests/db`), `payroll-year.test.js`, `collections-migration.test.js`: a fund collected once a year. Which month was the collection, the year added up
+  against the amount, a second collection before it is approved, arrears, a stray line, and the migration with rows in the tables; figures by hand.
 - `payroll.test.js`: pay codes, matching, posting, supplements, changes and reversals, with figures by hand; two approvals at
   once; the connection cut half way through an approval.
 - `investments.test.js`: placing, interest, maturity and dividends with figures by hand, each reversed; two approvals at once; a
@@ -66,6 +68,7 @@ database user must be allowed to create databases. The figures are worked out by
 takes over a second. `npm run test:speed:members` does the same with 30,000 members (a refresh over a minute fails it).
 `npm run test:speed:payroll` takes in and approves one month of 30,000 members and 200,000 lines (about two minutes in all) and fails
 when either takes over a minute or a page over a second.
+`node tests/speed/payroll-speed.js --yearly` does it in two funds of once a year whose year was collected already, so that all 30,000 are collected from twice.
 `npm run test:speed:investments` asks every page of the register with 5,000 investments and 16,000 events, and fails when one takes over a second.
 `npm run test:speed -- --plans` also prints how MySQL answers each query.
 

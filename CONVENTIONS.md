@@ -166,7 +166,7 @@ await ledger.transaction(async (tx) => {
 - **A posted month is put right only by reversing it whole**, never from the Documents page. Lines that count late go as a supplement.
 - **A deduction is posted once**: `payroll_posted` holds the member, the payroll month and the code, whichever table the line was in.
 - **Months of before 30/12/2026** were one for the Navy and one for IPPIS (`payroll_months.source`). Those posted stand and can be reversed; nothing new has a source.
-- **Loans join in `payroll.loans.js`** and nowhere else. Until then their lines are listed as waiting.
+- **Loans join in `payroll.loans.js`** and nowhere else. Lines matched before they joined are listed as waiting until the month is matched again.
 - **Reading payroll is never inside a ledger transaction**, and what payroll does not have or does not allow is said, never read as nothing.
 
 ## Investments
@@ -181,6 +181,20 @@ await ledger.transaction(async (tx) => {
 - **The register agrees with the ledger** (`investments:check`, and on the page). So those accounts are for the register: a journal typed
   on one of them shows as a difference.
 - **Deposits already in the opening balances** come in through `bringIn` of `investments.work.js`, which posts nothing.
+
+## Loans
+
+- **What is owed is the ledger's balance** of the member's loan account. The register divides that balance between the member's loans; it never keeps a
+  balance of its own that the ledger does not have (`loans:check`, and on the page).
+- **Interest is charged once on the whole amount**, at the rate in force on the effective date, and stays for the life of the loan. The instalment is the
+  total over the months, to the kobo; the last month takes the rest. All of it is in `loans.rules.js`.
+- **Approving an application posts nothing. Approving its payment does**, in the same transaction: the member's loan account is debited with the amount
+  and the interest, the bank and the fund's interest account are credited. The source keys are `loan-payment:<id>` and `loan-repayment:<id>`.
+- **What came is posted whole**, whatever was due. It goes to the oldest loan first, or to the type its pay code names (`loans.divide.js`). What is above
+  what is owed stays in credit on the account and is taken up by the next loan. The person who approves has seen it.
+- **The order of the locks**: the fund's waiting payments, the payment, the members' standing in the order of their ids, the loans, the ledger.
+- **A mistake is reversed whole**, a payment only while nothing is repaid on its loans; never from the Documents page.
+- **Other modules use `loans.api.js` alone**: `owes`, `settle` and `unsettle` for claims, `bringIn` for old loans, which posts nothing.
 
 ## Backend layering
 
@@ -374,7 +388,7 @@ The owner's rule (29/12/2026): every upload has a designed `.xlsx` template and 
 ## Checks
 
 - `npm test`: unit tests (Node's runner, `tests/unit/`). `npm run test:db`: the engine and its routes against a real
-  MySQL, in databases of their own. `npm run test:speed`: the books with 200,000 lines; `test:speed:members`: 30,000 members; `test:speed:statements`: the statements over both; `test:speed:payroll`: a payroll month of 30,000 members and 200,000 lines; `test:speed:investments`: 5,000 investments. Every money rule has a test.
+  MySQL, in databases of their own. `npm run test:speed`: the books with 200,000 lines; `test:speed:members`: 30,000 members; `test:speed:statements`: the statements over both; `test:speed:payroll`: a payroll month of 30,000 members and 200,000 lines; `test:speed:investments`: 5,000 investments; `test:speed:loans`: 5,000 loans. Every money rule has a test.
 - `npm run ledger:check`: every balance worked out again from the journal; also every night.
 - `npm run check` (`scripts/check.js`) fails on a stored procedure, function, trigger or view; a generated column; `parseFloat`,
   `Number(` or `toFixed` in money code, or `decimalNumbers: true`; a hex or literal white colour in `public/`; an inline

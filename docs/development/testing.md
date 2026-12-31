@@ -11,6 +11,8 @@
 | `npm run test:speed:statements` | How fast the balance sheet and the surplus and deficit answer with 200,000 lines and 30,000 members' accounts |
 | `npm run test:speed:investments` | How fast the Investment Register answers with 5,000 investments |
 | `npm run investments:check` | The Investment Register against the ledger's investment accounts, in the database of `.env` |
+| `npm run test:speed:loans` | How fast Loan Processing answers with 5,000 loans and 15,000 deductions |
+| `npm run loans:check` | The loan register against the members' loan accounts, in the database of `.env` |
 | `npm run test:speed:school` | How fast the School answers with 5,000 students beside 30,000 members, an upload of 5,000 rows, the whole roll on paper and in Excel |
 | `npm run guide:check` | The User Guide's chapters and pictures |
 | `node tests/e2e/<name>-walkthrough.js` | A walkthrough of the running app in a browser |
@@ -61,6 +63,8 @@ database user must be allowed to create databases. The figures are worked out by
   once; the connection cut half way through an approval.
 - `investments.test.js`: placing, interest, maturity and dividends with figures by hand, each reversed; two approvals at once; a
   closed month; the check against the ledger.
+- `loans.test.js`, `loans-payroll.test.js`, `loans-reports.test.js`, `loans-migration.test.js`: applying, paying, repaying and reversing with figures by hand; what payroll
+  deducts, short, over and for two loans; claims; the reports; the check against the ledger; the migrations up, down and up on a database with rows.
 - `members-guard.test.js`: every route of the app that is not a GET is called, and none changes a member.
 - `guards.test.js`: every route refuses without the privilege, for the wrong fund and for a locked session.
 
@@ -70,6 +74,7 @@ takes over a second. `npm run test:speed:members` does the same with 30,000 memb
 when either takes over a minute or a page over a second.
 `node tests/speed/payroll-speed.js --yearly` does it in two funds of once a year whose year was collected already, so that all 30,000 are collected from twice.
 `npm run test:speed:investments` asks every page of the register with 5,000 investments and 16,000 events, and fails when one takes over a second.
+`npm run test:speed:loans` asks every page of loans with 5,000 loans and 15,000 deductions, approves a payroll month of 2,500 of them, and fails when a page takes over a second.
 `npm run test:speed -- --plans` also prints how MySQL answers each query.
 
 ## The payroll rehearsal
@@ -133,6 +138,7 @@ NODE_PATH=$(npm root -g) node tests/e2e/<name>-walkthrough.js
 | `statements-walkthrough.js` | Reports, the balance sheet, the surplus and deficit, the accounts behind a figure. It makes its own database and server |
 | `payroll-walkthrough.js` | Payroll months from taking in to reversing, IPPIS, months changed or withdrawn, pay codes, who may do what. It makes its own database, made-up payroll and server |
 | `investments-walkthrough.js` | The Investment Register from placing to reversing, shares, a fund's accounts, printouts, who may do what. It makes its own database and server |
+| `loans-walkthrough.js` | Loan Processing from the application to the last repayment: payments, payroll, the counter, stops, types and limits, uploads, reports, who may do what. It makes its own database, made-up payroll and server |
 | `school-walkthrough.js` | The School's records: students, linking parents, the upload, schools, fees and amounts, the reports, who may do what. It makes its own database, made-up payroll and server |
 | `demo-walkthrough.js` | A quick pass through the whole app on the demo data |
 | `security-walkthrough.js` | Two-step sign-in, lockout, Reset 2FA, the request header, start-up refusals, the daily run, backup and restore. It starts its own servers |

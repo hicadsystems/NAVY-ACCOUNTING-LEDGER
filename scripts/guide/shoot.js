@@ -12,7 +12,7 @@
  *
  * Needs the app running on a fresh database with the demo seed and the demo books (npm run migrate:fresh, npm run
  * demo:books, npm run demo:members, npm run demo:investments,
- * npm run demo:school, npm run demo:year-end, npm start) and the
+ * npm run demo:loans, npm run demo:school, npm run demo:year-end, npm start) and the
  * machine's Playwright (NODE_PATH=$(npm root -g) when it is installed globally); it installs nothing. It reads .env for
  * that database and its encryption key, and turns two-step sign-in on for the demo accounts with a secret of this run.
  *
@@ -37,7 +37,7 @@ const twoStep = require('../dev/two-step');
 const DEMO_PASSWORD = 'Ledger@123';
 const ACCOUNTS = Object.fromEntries(['admin', 'accountant', 'approver', 'loans', 'school', 'auditor'].map((name) => [name, [name, DEMO_PASSWORD]]));
 
-/* The fund every picture works in: the one with the most in its books (npm run demo:books). */
+/* The fund a picture works in unless its spec names another (`fund:`): the one with the most in its books (npm run demo:books). */
 const FUND = 'NAVIP';
 
 const SIZES = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
@@ -89,7 +89,7 @@ function wanted(opts) {
 
 /* ---------- signing in: once per account, through the API ---------- */
 
-async function login(origin, account) {
+async function login(origin, account, fundName = FUND) {
   const [username, password] = ACCOUNTS[account];
   const post = (url, body, cookie) => fetch(`${origin}${url}`, {
     method: 'POST',
@@ -103,7 +103,8 @@ async function login(origin, account) {
     body: JSON.stringify(body),
   });
   const funds = (await (await fetch(`${origin}/api/auth/funds`)).json()).data;
-  const fund = funds.find((f) => f.name === FUND);
+  const fund = funds.find((f) => f.name === fundName);
+  if (!fund && fundName !== FUND) throw new Error(`there is no fund named ${fundName}: is the demo loaded?`);
   const first = await post('/api/auth/login', { username, password, fundId: fund ? fund.id : undefined });
   if (!first.ok) throw new Error(`${account} could not sign in (${first.status}): is the app running on a fresh seeded database?`);
   const ticket = first.headers.getSetCookie().map((c) => c.split(';')[0]).find((c) => /^navy_ledger_signin=./.test(c));
@@ -119,10 +120,11 @@ async function login(origin, account) {
 const sessions = new Map();
 let queue = Promise.resolve();
 const oneByOne = (work) => { const run = queue.then(work, work); queue = run.catch(() => {}); return run; };
-/** The account's session, signed in the first time it is asked for and shared by every picture after. */
-function signIn(origin, account) {
-  if (!sessions.has(account)) sessions.set(account, oneByOne(() => login(origin, account)));
-  return sessions.get(account);
+/** The account's session in a fund, signed in the first time it is asked for and shared by every picture after. */
+function signIn(origin, account, fundName = FUND) {
+  const key = `${account} ${fundName}`;
+  if (!sessions.has(key)) sessions.set(key, oneByOne(() => login(origin, account, fundName)));
+  return sessions.get(key);
 }
 
 /* ---------- finding what a step names ---------- */
@@ -605,7 +607,7 @@ async function switchTheme(page, theme) {
 async function takeDevice(browser, origin, shot, device) {
   const { spec } = shot;
   // a picture that locks or ends the session (`session: own`) signs in on its own; the rest share their account's session
-  const session = spec.as === 'guest' ? null : spec.session === 'own' ? await oneByOne(() => login(origin, spec.as)) : await signIn(origin, spec.as);
+  const session = spec.as === 'guest' ? null : spec.session === 'own' ? await oneByOne(() => login(origin, spec.as, spec.fund)) : await signIn(origin, spec.as, spec.fund);
   const host = new URL(origin).hostname;
   const ctx = await browser.newContext({
     viewport: SIZES[device],

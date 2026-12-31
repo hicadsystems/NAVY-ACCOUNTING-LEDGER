@@ -75,6 +75,7 @@ marks:
 |---|---|
 | `open` | `#tables/states` (an app route), or `/` (a page, signed out, with `as: guest`) |
 | `as` | The demo account: `admin`, `accountant`, `approver`, `loans`, `school`, `auditor`, or `guest` (signed out). One table at the top of `scripts/guide/shoot.js` holds them, from the demo seed |
+| `fund` | The fund it is taken in, by its name (`fund: Welfare Loan Fund`). NAVIP when it is left out |
 | `device` | `both` (the default), `desktop` or `phone` |
 | `do` | Steps taken before the picture, one on each line under it: `click`, `fill`, `select`, `press`, `wait`, `scroll`. `phone ` or `desktop ` before a step runs it on that device only (`phone click: button "More"`) |
 | `marks` | Numbered marks drawn over their targets, one on each line: `1: button "Save" \| Saves the case`. The legend under the picture lists them |
@@ -89,7 +90,7 @@ reads them: `select: label "State" = Lagos`. A target is looked for in the open 
 
 ### Taking the pictures
 
-The app must be running on a fresh seeded database (`npm run migrate:fresh`, `npm run demo:books`, `npm run demo:members`, `npm run demo:investments`, `npm run demo:school`, `npm run demo:year-end`, `npm start`), and Playwright must be the machine's
+The app must be running on a fresh seeded database (`npm run migrate:fresh`, `npm run demo:books`, `npm run demo:members`, `npm run demo:investments`, `npm run demo:loans`, `npm run demo:school`, `npm run demo:year-end`, `npm start`), and Playwright must be the machine's
 own (`NODE_PATH=$(npm root -g)` when it is installed globally); the script installs nothing.
 
 ```

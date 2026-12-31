@@ -144,6 +144,7 @@ by the owner), Static Tables, Reports, System Administration (users, roles, audi
 | WP4B | `answers` | The owner's answers of 29/12/2026 put into what is built. Migration block `16` | WP6 |
 | WP6R | `payroll-rehearsal` | NAVY-PAYROLL itself run here with made-up people, joined to the ledger. Migration block `17` | WP6, WP4B |
 | WP6P | `payroll-one-month` | One payroll month for a class; the pay code's own Yes or No says IPPIS or Navy. Migration block `18` | WP6R |
+| WP6C | `contributions-yearly` | A fund says when it is collected: every month, or once a year in its month. Migration block `19` | WP6P |
 | WP9A | `school-records` | Schools, classes, fees, parents, guardians, students, nominal roll: nothing that posts | WP3, WP5 |
 | WP9 | `school` | Terms, charges, payments, claims and their postings | WP9A; the database script |
 | WP10A | `statements` | Balance sheet, surplus and deficit, the Reports page. Reads only | WP5 |
@@ -184,6 +185,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP4B | On `main`, 29/12/2026 |
 | WP6R | On `main`, 29/12/2026: two months of six classes of the real payroll app, every posting and balance equal to payroll's (docs/reports/WP6R.md). Months worked out by the old payroll may be posted; none by NAVY-PAYROLL until Q19 is closed |
 | WP6P | Started 30/12/2026 |
+| WP6C | Brief ready; starts when WP6P is on `main` |
 | WP9A | On `main`, 29/12/2026. The owner confirmed parental status from the payroll class and the session from September; uploaded students start as Day until told otherwise |
 | WP10 | On `main`, 29/12/2026, without Close the Year (A5). Nothing can be placed until a fund's four investment accounts are chosen and approved; old deposits and shares come in with WP11 (`bringIn`) |
 | WP7, WP8, WP9 | Waiting for the database script |
@@ -242,3 +244,4 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 30/12/2026 | Nobody is "paid through" the navy or IPPIS. A person has whatever pay codes they have that month, and payroll's Yes or No for IPPIS on each code says where its amount comes from. Paid Through is gone from the member's record, the statement and the demo | owner |
 | 30/12/2026 | Upload templates have the heading of NAVY-PAYROLL's templates; the rows to fill stay as they were | owner |
 | 30/12/2026 | A class has one payroll month, not one from the navy and one from IPPIS. Payroll's Yes or No for IPPIS on the pay code decides which of payroll's amounts counts; the other is held out and named. Each code is matched once | owner |
+| 31/12/2026 | NAVIP and Dependant Fund are collected once a year, in June (seen back to 2021), so nobody is missing in another month | owner |

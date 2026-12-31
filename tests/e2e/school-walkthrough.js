@@ -346,7 +346,7 @@ async function fileLane() {
 async function setupLane() {
   const [enter, approve] = await Promise.all([person('school', { fund: null, expected: ['409', '422'] }), person('approver', { fund: null })]);
   const { page } = enter;
-  await go(enter, 'school/admin');
+  await go(enter, 'school/admin?tab=schools');
   await press(main(page), 'Add New School');
   let form = await opened(page, 'Add New School');
   await fillIn(form, { code: 'S01', name: 'NNSS Example', address: '1 Demo Road', city: 'Ojo' });
@@ -366,7 +366,7 @@ async function setupLane() {
   check(true, 'setup: a school added is used at once');
   await press(form, 'Cancel');
 
-  await go(enter, 'school/admin');
+  await go(enter, 'school/admin?tab=schools');
   await tab(enter, 'Class');
   await press(main(page), 'New Class');
   form = await opened(page, 'New Class');
@@ -397,7 +397,7 @@ async function setupLane() {
   await press(form, 'Send for Approval');
   await toast(page, 'New amounts sent for approval.');
   check(!(await main(page).getByRole('button', { name: 'Approve' }).count()), 'setup: who entered them has no button to approve');
-  await go(approve, 'school/admin');
+  await go(approve, 'school/admin?tab=schools');
   await tab(approve, 'Amounts');
   const waiting = (kind) => main(approve.page).locator(`[data-waiting="${kind}"]`);
   await waiting('claim').waitFor();
@@ -431,7 +431,7 @@ async function reports() {
   await press(main(page), 'Print List');
   await pdfShown(who, 'reports: the list of students opens as a PDF');
   check(!(await main(page).getByRole('button', { name: /^New/ }).count()), 'reports: an auditor adds nothing');
-  await go(who, 'school/admin');
+  await go(who, 'school/admin?tab=schools');
   await press(main(page), 'Export to PDF');
   await pdfShown(who, 'reports: the schools open as a PDF');
   await tab(who, 'School Fee');
@@ -496,7 +496,7 @@ async function people() {
 }
 
 const PAGES = [['school', 'School Overview'], ['school/students', 'Student Records'], ['school/admin', 'School Administration'], ['school/reports', 'School Reports']];
-const TABS = { 'school/students': ['Former Students', 'Parent', 'Guardian', 'To Link'], 'school/admin': ['Class', 'School Fee', 'Amounts'], 'school/reports': ['School Summary Reports'] };
+const TABS = { 'school/students': ['Former Students', 'Parent', 'Guardian', 'To Link'], 'school/admin': ['Class', 'School Fee', 'Amounts', 'Accounts'], 'school/reports': ['School Summary Reports'] };
 async function pages(viewport, theme) {
   const who = await person('admin', { viewport, theme, fund: null });
   const { page } = who;

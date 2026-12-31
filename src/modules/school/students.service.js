@@ -5,7 +5,8 @@
  * Nothing about a member is changed: a child payroll has keeps payroll's date of birth.
  *
  * A student has one parent, a member or a civilian. A guardian is recorded only while no parent is (S9). On Claim is set by
- * an approved claim alone (WP9), and nothing here gives it or takes it away.
+ * an approved claim alone (claims.service.js), and nothing here gives it: one who left and comes back with a claim that
+ * still stands is on claim again.
  */
 const audit = require('../../shared/audit');
 const clock = require('../../shared/clock');
@@ -19,13 +20,15 @@ const members = require('../members/members.repo');
 const rules = require('./school.rules');
 const repo = require('./students.repo');
 const setup = require('./setup.repo');
+const { desk } = require('./accounts.repo');
 const peopleRepo = require('./people.repo');
 const people = require('./people.service');
 
 const YOUNGEST = 2;
 const OLDEST = 30;
 const PROPOSALS = 6;
-const TABS = { current: { status: 'current' }, former: { status: 'left' }, link: { toLink: true } };
+const FOUND = 10;
+const TABS = { current: { status: 'current' }, former: { status: 'left' }, claim: { status: 'on_claim' }, link: { toLink: true } };
 const has = (map, key) => Object.prototype.hasOwnProperty.call(map, String(key));
 const shown = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 
@@ -58,6 +61,13 @@ function readFilter(query) {
   return { tab, f };
 }
 
+/** The box that finds a student for a payment, a claim or a report: { rows, more }. Whoever left is found too, and said to have. */
+async function find(query) {
+  const q = searchText(query.q);
+  const found = q ? await repo.list({ q }, { limit: FOUND + 1, offset: 0 }) : [];
+  return { more: found.length > FOUND, rows: found.slice(0, FOUND).map((r) => ({ id: r.id, regNumber: r.reg_number, name: r.full_name, school: r.school_name, class: r.class_name, status: rules.STUDENT_STATUS[r.status] })) };
+}
+
 async function list(query, pageSize = PAGE_SIZE) {
   const { tab, f } = readFilter(query);
   const [total, counts] = await Promise.all([repo.count(f), repo.counts()]);
@@ -69,7 +79,9 @@ async function list(query, pageSize = PAGE_SIZE) {
     const might = await proposalsFor(rows);
     rows.forEach((r, i) => { r.might = { count: might[i].length, first: might[i][0] || null }; });
   }
-  return { ...p, rows, meta: { counts } };
+  if (tab !== 'claim') return { ...p, rows, meta: { counts } };
+  const [held, left] = [await repo.claimsOf(rows.map((r) => r.id)), await repo.leftOnClaims(f)];
+  return { ...p, rows: rows.map((r) => ({ ...r, claim: (held.get(r.id) || {}).amount || null, claimLeft: (held.get(r.id) || {}).claim_left || null })), meta: { counts, claimLeft: left } };
 }
 
 async function get(rawId) {
@@ -261,9 +273,10 @@ async function update(rawId, body, { user, actor }) {
   });
 }
 
-/** Leaving, and coming back. A student on claim leaves too: what becomes of the claim is WP9's. */
+/** Leaving, and coming back. A student on claim leaves too: what is left of the claim stands, and coming back they are on claim again. */
 async function setStatus(rawId, body, { actor }) {
   return inTransaction(async (tx) => {
+    await desk(tx.connection); // a term, a claim and this change a student's standing one after the other
     const old = await held(tx, rawId, body && body.version);
     const today = clock.today();
     const errors = {};
@@ -283,7 +296,8 @@ async function setStatus(rawId, body, { actor }) {
     const on = readDay(body.on, 'on', 'Date taken back', errors, { today });
     if (on && on < old.left_on) errors.on = `The date cannot be before ${shown(old.left_on)}, when the student left.`;
     throwIf(errors);
-    return change(tx, actor, old, { status: 'active', left_on: null, left_reason: null }, { kind: 'returned', on, what: 'Status changed from Inactive to Active', reason: readReason(body.reason) });
+    const status = await repo.hasClaim(old.id, tx.connection) ? 'on_claim' : 'active';
+    return change(tx, actor, old, { status, left_on: null, left_reason: null }, { kind: 'returned', on, what: `Status changed from Inactive to ${rules.STUDENT_STATUS[status]}`, reason: readReason(body.reason) });
   });
 }
 
@@ -314,4 +328,4 @@ async function giveStudents(fromId, toId_, conn) {
   await repo.giveStudents(fromId, toId_, conn);
 }
 
-module.exports = { shape, list, get, ofMember, memberOptions, proposals, create, update, setStatus, linkParent, giveStudents, refused, inTransaction, readDay, YOUNGEST, OLDEST, FIELDS };
+module.exports = { shape, find, list, get, ofMember, memberOptions, proposals, create, update, setStatus, linkParent, giveStudents, refused, inTransaction, readDay, YOUNGEST, OLDEST, FIELDS };

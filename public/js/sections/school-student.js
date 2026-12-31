@@ -1,37 +1,53 @@
 /*
- * One student (#school/students/<id>): the details, the parent or guardian, and the history of every change. The payments
- * and the claim join it here later.
+ * One student (#school/students/<id>): the details, the parent or guardian, every charge with what was paid of it, the
+ * claim with what was paid from it, and the history of every change.
  */
 import { api } from '../core/api.js';
 import { can } from '../core/access.js';
 import { formatDisplayDate } from '../core/dates.js';
+import { formatMoney } from '../core/money.js';
 import { icon } from '../core/icons.js';
 import { fill, h } from '../ui/html.js';
 import { button } from '../ui/button.js';
 import { byline } from '../ui/byline.js';
 import { card } from '../ui/card.js';
+import { emptyState } from '../ui/empty-state.js';
 import { facts } from '../ui/facts.js';
+import { pill } from '../ui/pill.js';
 import { openDialog } from '../ui/dialog.js';
 import { inPageTabs } from '../ui/tabs.js';
 import { toast } from '../ui/toast.js';
 import { lineTable, note } from './accounts-common.js';
 import { date, loadOptions, read, readDate, select, send, statusPill, text } from './school-common.js';
 import { face, memberLink } from './members-common.js';
+import { claimTiles, paidTable } from './school-claims.js';
+import { naira, some, tabAsked } from './school-money.js';
 import { linkDialog } from './school-people.js';
 import { studentForm } from './school-student-form.js';
 
-export async function mountStudent(outlet, { params }) {
+const TABS = [['details', 'Details'], ['payments', 'Payments'], ['claim', 'Claim'], ['history', 'History']];
+/** Each term charged to a student, on the student's page and in Students Fin Record. */
+export const chargesTable = (m) => lineTable({
+  columns: [{ label: 'Term', render: (c) => c.termLabel }, { label: 'School', className: 'break-words', render: (c) => c.school }, { label: 'Charged (₦)', num: true, render: (c) => naira(c.amount) }, { label: 'Paid (₦)', num: true, render: (c) => some(c.paid) }, { label: 'Owed (₦)', num: true, render: (c) => some(c.owed) }, { label: 'Status', render: chargePill }],
+  rows: m.charges, none: 'No term has been charged to this student.', foot: m.charges.length ? ['Total', '', naira(m.totals.charged), naira(m.totals.paid), naira(m.totals.owed), ''] : null,
+  phone: (c) => ({ title: c.termLabel, subtitle: h('span', { className: 'inline-flex flex-wrap items-center gap-2' }, [c.school, chargePill(c)]), amounts: [['Charged', naira(c.amount)], ['Paid', some(c.paid)], ['Owed', some(c.owed)]] }),
+});
+const chargePill = (c) => pill(c.statusLabel, { paid: 'success', defaulter: 'error', due: 'warning' }[c.status] || 'neutral');
+
+export async function mountStudent(outlet, { params, query = {} }) {
   const options = await loadOptions();
-  let tab = 'details';
+  let tab = tabAsked(TABS, null, query, 'details');
   let s;
+  let money;
   await load();
 
   async function load() {
-    s = (await api.get(`/api/school/students/${encodeURIComponent(params.id)}`)).data;
+    const id = encodeURIComponent(params.id);
+    [s, money] = (await Promise.all([api.get(`/api/school/students/${id}`), api.get(`/api/school/reports/students/${id}`)])).map((r) => r.data);
     const may = can('school.students', 'edit');
     const body = h('div', { dataset: { studentTab: '' } });
-    const tabs = inPageTabs({ tabs: [{ key: 'details', label: 'Details' }, { key: 'history', label: 'History' }], active: tab, onChange: (key) => { tab = key; show(); } });
-    const show = () => body.replaceChildren(tab === 'history' ? history() : details(may));
+    const tabs = inPageTabs({ tabs: TABS.map(([key, label]) => ({ key, label })), active: tab, onChange: (key) => { tab = key; show(); } });
+    const show = () => body.replaceChildren({ history, payments: () => chargesTable(money), claim, details: () => details(may) }[tab]());
     fill(outlet, [
       h('a', { href: '#school/students', className: 'mb-2 inline-flex items-center gap-1 text-sm font-medium text-secondary hover:underline phone:hidden' }, [icon('arrow-left'), 'Student Records']),
       h('div', { className: 'mb-4 flex flex-wrap items-center gap-4 phone:gap-3' }, [
@@ -75,10 +91,22 @@ export async function mountStudent(outlet, { params }) {
     ]);
   }
 
-  const history = () => lineTable({
-    columns: [{ label: 'Date', render: (e) => formatDisplayDate(e.on) }, { label: 'What', render: (e) => h('span', { className: 'whitespace-pre-line', text: e.what.split('; ').join('\n') }) }, { label: 'Reason', render: (e) => e.reason || 'N/A' }, { label: 'By', render: (e) => (e.by ? byline(e.by) : 'N/A') }],
-    rows: s.history, phone: (e) => ({ title: e.what, subtitle: [formatDisplayDate(e.on), e.reason, e.by && e.by.name].filter(Boolean).join(' · ') }),
-  });
+  function claim() {
+    const c = money.claim;
+    const link = c ? h('a', { href: `#school/claims/${c.id}`, className: 'font-semibold underline underline-offset-2', text: c.number }) : null;
+    if (!c) return card({ body: emptyState({ icon: 'graduation-cap', title: 'No Claim', text: 'A claim is entered under Student Claims, Initiate Claim.' }) });
+    if (c.status !== 'granted') return note(['The claim ', can('school.claims') ? link : c.number, ` for ${formatMoney(c.amount)} waits for approval.`]);
+    return h('div', { className: 'space-y-4' }, [
+      s.status === 'left' ? note('The student has left. What is left of the claim stays until a person decides about it.', 'info') : null, claimTiles(c), paidTable(money.paid, c.paidOut), can('school.claims') ? h('p', { className: 'text-sm' }, ['Claim ', h('span', { className: 'text-secondary' }, link), ` was granted for ${c.basis.toLowerCase()}.`]) : null,
+    ]);
+  }
+
+  function history() {
+    return lineTable({
+      columns: [{ label: 'Date', render: (e) => formatDisplayDate(e.on) }, { label: 'What', render: (e) => h('span', { className: 'whitespace-pre-line', text: e.what.split('; ').join('\n') }) }, { label: 'Reason', render: (e) => e.reason || 'N/A' }, { label: 'By', render: (e) => (e.by ? byline(e.by) : 'N/A') }],
+      rows: s.history, phone: (e) => ({ title: e.what, subtitle: [formatDisplayDate(e.on), e.reason, e.by && e.by.name].filter(Boolean).join(' · ') }),
+    });
+  }
 
   function changeStatus() {
     const leaving = s.status !== 'left';

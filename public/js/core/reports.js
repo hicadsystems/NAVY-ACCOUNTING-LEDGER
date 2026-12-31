@@ -49,10 +49,13 @@ export const REPORTS = [
     title: 'School',
     reports: [
       report('Nominal Roll', 'Every student, by school, class, status and parent', 'school/reports', { tab: 'roll' }),
-      // Students Fin Record (school/reports)
+      report('Students Fin Record', 'One student’s claim and payment history', 'school/reports', { tab: 'record' }),
       report('School Summary Reports', 'Strength and students in the scheme', 'school/reports', { tab: 'summary' }),
-      // Print Payment Schedule, Print Discrepancy Report, Defaulter for the Year (school/payments), Claim Payment Proposal,
-      //   Claim Status (school/claims)
+      report('Print Payment Schedule', 'Who is charged for a term', 'school/payments', { tab: 'schedule' }),
+      report('Print Discrepancy Report', 'What a school paid against the schedule', 'school/payments', { tab: 'differences' }),
+      report('Defaulter for the Year', 'Who still owes, by session', 'school/payments', { tab: 'defaulters' }),
+      report('Claim Payment Proposal', 'Students on claim and what is left', 'school/claims', { tab: 'claims' }),
+      report('Claim Status', 'One student’s claim and what was paid from it', 'school/claims', { tab: 'status' }),
       report('School Fee', 'By session, term, category and type', 'school/admin', { tab: 'fees' }),
     ],
   },

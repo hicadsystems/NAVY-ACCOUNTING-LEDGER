@@ -34,7 +34,7 @@
  *                             the opposite entry, linked. Once per entry; a reversal cannot be reversed. The original's
  *                             source key is free from the same moment, so the thing can be posted again
  *   nextNumber(tx, { fundId, kind, date })    the document number: receipt, payment, journal, opening, payroll, investment,
- *                             closing
+ *                             closing, school
  *   holdOpenPeriod(tx, fundId, period)        keeps the month open to the end of the transaction, or throws
  *
  * Source keys: <module>:<what it is>, for example `document:41`, `payroll:NVP:3:202612`. A key is one for the

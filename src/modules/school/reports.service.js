@@ -2,8 +2,8 @@
 
 /*
  * What the school's records say, on the screen, on paper and in Excel: the overview, the Nominal Roll, the list of
- * students, the schools, the school fees and the School Summary. A figure that needs the terms, payments or claims (WP9)
- * is left out here, not shown as nought.
+ * students, the schools, the school fees and the School Summary. The figures of the terms, payments and claims, and their
+ * own printouts, are in money.reports.js.
  */
 const clock = require('../../shared/clock');
 const excel = require('../../shared/excel');
@@ -15,6 +15,8 @@ const repo = require('./students.repo');
 const setupRepo = require('./setup.repo');
 const students = require('./students.service');
 const setup = require('./setup.service');
+const accounts = require('./accounts.repo');
+const money = require('./money.reports');
 
 // one printout or workbook at most
 const MOST_PAPER = 8000;
@@ -30,16 +32,16 @@ const total = (rows, key) => rows.reduce((n, r) => n + (r[key] || 0), 0);
 // ---- the overview and the summary ----
 
 function schoolRow(r) {
-  return { id: r.id, code: r.code, school: r.name, level: r.level, levelLabel: rules.LEVELS[r.level], strength: r.strength, students: r.active_n + r.claim_n, day: r.day_n, boarding: r.boarding_n, left: r.left_n, active: !!r.is_active };
+  return { id: r.id, code: r.code, school: r.name, level: r.level, levelLabel: rules.LEVELS[r.level], strength: r.strength, students: r.active_n + r.claim_n, onClaim: r.claim_n, day: r.day_n, boarding: r.boarding_n, left: r.left_n, active: !!r.is_active };
 }
-async function overview() {
-  const [rows, counts, statuses, amounts] = await Promise.all([repo.bySchool(), repo.counts(), repo.byParentStatus(), setup.amounts({ id: 0 })]);
-  const schools = rows.map(schoolRow).filter((s) => s.active || s.students);
+async function overview(user) {
+  const [set, rows, counts, statuses, waiting, of] = await Promise.all([accounts.current(), repo.bySchool(), repo.counts(), repo.byParentStatus(), money.waiting(user), money.figures()]);
+  const nothing = { due: '0.00', received: '0.00', owed: '0.00' };
+  const schools = rows.map(schoolRow).map((s) => ({ ...s, ...(of.schools.get(s.id) || nothing) })).filter((s) => s.active || s.students);
   return {
-    schools, counts,
+    accountsSet: !!set, schools, counts: { ...counts, onClaim: total(schools, 'onClaim') }, waiting, money: { term: of.term, due: of.due, received: of.received, owed: of.owed, leftOfClaims: of.leftOfClaims, defaulters: of.defaulters },
     levels: Object.entries(rules.LEVELS).map(([level, label]) => ({ level, label, schools: schools.filter((s) => s.level === level).length, students: total(schools.filter((s) => s.level === level), 'students') })),
     parents: Object.entries(rules.PARENT_STATUSES).map(([status, label]) => ({ status, label, students: (statuses.find((s) => s.status === status) || { n: 0 }).n })),
-    waiting: amounts.waiting.map(({ id, kindLabel, fromLabel, enteredBy, enteredAt }) => ({ id, kindLabel, fromLabel, enteredBy, enteredAt })),
   };
 }
 /** The total of the strengths is there only when every school's is known: a part of it would read as the whole. */
@@ -47,7 +49,7 @@ async function summary() {
   const rows = (await repo.bySchool()).map(schoolRow).filter((s) => s.active || s.students || s.left);
   return { groups: [['secondary', 'NNSS (Secondary)'], ['primary', 'NNPS (Primary)']].map(([level, heading]) => {
     const of = rows.filter((r) => r.level === level);
-    return { level, heading, rows: of, totals: { ...Object.fromEntries(['students', 'day', 'boarding', 'left'].map((k) => [k, total(of, k)])), strength: of.every((s) => s.strength !== null) ? total(of, 'strength') : null } };
+    return { level, heading, rows: of, totals: { ...Object.fromEntries(['students', 'onClaim', 'day', 'boarding', 'left'].map((k) => [k, total(of, k)])), strength: of.every((s) => s.strength !== null) ? total(of, 'strength') : null } };
   }) };
 }
 
@@ -121,19 +123,21 @@ async function exportRoll(query, by) {
 
 /** Print List on Student Records: the list as the screen has it. */
 async function printStudents(query, generatedBy) {
-  const f = { status: query.tab === 'former' ? 'left' : 'current', schoolId: toId(query.schoolId), q: searchText(query.q) };
+  const f = { status: { former: 'left', claim: 'on_claim' }[query.tab] || 'current', schoolId: toId(query.schoolId), q: searchText(query.q) };
   const [rows, names] = await Promise.all([whole(f, 'name', MOST_PAPER, 'printout'), namesOf(f)]);
-  const former = f.status === 'left';
+  const [former, claim] = [f.status === 'left', f.status === 'on_claim'];
+  const held = claim ? await repo.claimsOf(rows.map((s) => s.id)) : new Map();
+  const last = former ? [{ label: 'Left', key: 'left', w: '16%' }] : claim ? [{ label: 'Claim', key: 'claim', kind: 'money', w: '11%' }, { label: 'Claim Left', key: 'claimLeft', kind: 'money', w: '11%' }] : [{ label: 'Phone', key: 'phone', w: '12%' }];
   const buffer = await renderPdf('student-list', { fund: rules.SCHEME_NAME,
-    title: former ? 'FORMER STUDENTS' : 'STUDENTS', generatedBy, subtitle: sub(count(rows.length, 'student')),
+    title: former ? 'FORMER STUDENTS' : claim ? 'STUDENTS ON CLAIM' : 'STUDENTS', generatedBy, subtitle: sub(count(rows.length, 'student')),
     facts: [{ label: 'School', value: names.school }, { label: 'Students', value: String(rows.length) }, ...(f.q ? [{ label: 'Search', value: f.q }] : [])],
     table: {
       dense: true,
       columns: [
         { label: 'Reg No', key: 'regNumber', kind: 'code', w: '11%' }, { label: 'Name', key: 'name', kind: 'name' }, { label: 'Parent Name', key: 'parent', w: '17%' }, { label: 'Gender', key: 'genderLabel', w: '7%' }, { label: 'Age', key: 'age', kind: 'num', w: '4%' },
-        { label: 'Class', key: 'class', w: '9%' }, { label: 'School', key: 'school', w: '17%' }, former ? { label: 'Left', key: 'left', w: '16%' } : { label: 'Phone', key: 'phone', w: '12%' },
+        { label: 'Class', key: 'class', w: '9%' }, { label: 'School', key: 'school', w: '17%' }, ...last,
       ],
-      rows: rows.map((s) => ({ ...s, age: ageText(s), parent: s.parentName || s.oldParentName, left: former ? `${s.leftReason} ${s.leftOn.split('-').reverse().join('/')}` : '' })), empty: 'No student is in this list.',
+      rows: rows.map((s) => ({ ...s, age: ageText(s), parent: s.parentName || s.oldParentName, left: former ? `${s.leftReason} ${s.leftOn.split('-').reverse().join('/')}` : '', ...(held.has(s.id) ? { claim: held.get(s.id).amount, claimLeft: held.get(s.id).claim_left } : {}) })), empty: 'No student is in this list.',
     },
   });
   return { buffer, fileName: `NAVY-LEDGER_students_${clock.today()}.pdf` };
@@ -149,9 +153,9 @@ async function printSummary(generatedBy) {
     facts: [{ label: 'Analysis Of', value: `Nigerian Navy ${rules.SCHEME_NAME}` }, { label: 'Academic Session', value: rules.sessionOf(clock.today()) }],
     groups: groups.map((g) => ({
       heading: g.heading,
-      columns: [{ label: 'SN', kind: 'index', w: '7%' }, { label: 'School', key: 'school', kind: 'name' }, { label: 'Strength', key: 'strength', kind: 'num', w: '14%' }, { label: 'Students in the Scheme', key: 'students', kind: 'num', w: '20%' }, { label: 'Day', key: 'day', kind: 'num', w: '11%' }, { label: 'Boarding', key: 'boarding', kind: 'num', w: '13%' }],
-      rows: g.rows.map((r) => ({ school: r.school, strength: text(r.strength), students: text(r.students), day: text(r.day), boarding: text(r.boarding) })),
-      totals: { school: 'Total', strength: text(g.totals.strength), students: text(g.totals.students), day: text(g.totals.day), boarding: text(g.totals.boarding) },
+      columns: [{ label: 'SN', kind: 'index', w: '7%' }, { label: 'School', key: 'school', kind: 'name' }, { label: 'Strength', key: 'strength', kind: 'num', w: '14%' }, { label: 'Students in the Scheme', key: 'students', kind: 'num', w: '18%' }, { label: 'On Claim', key: 'onClaim', kind: 'num', w: '11%' }, { label: 'Day', key: 'day', kind: 'num', w: '9%' }, { label: 'Boarding', key: 'boarding', kind: 'num', w: '13%' }],
+      rows: g.rows.map((r) => ({ school: r.school, strength: text(r.strength), students: text(r.students), onClaim: text(r.onClaim), day: text(r.day), boarding: text(r.boarding) })),
+      totals: { school: 'Total', strength: text(g.totals.strength), students: text(g.totals.students), onClaim: text(g.totals.onClaim), day: text(g.totals.day), boarding: text(g.totals.boarding) },
     })),
   });
   return { buffer, fileName: `NAVY-LEDGER_school-summary_${clock.today()}.pdf` };
@@ -160,7 +164,7 @@ async function exportSummary(by) {
   const { groups } = await summary();
   const buffer = await excel.buildExportWorkbook('School Summary', {
     title: 'School Summary', by, about: [SCHEME, ['Academic Session', rules.sessionOf(clock.today())]],
-    columns: [column('school', 'School', 30), number('strength', 'Strength', 12), number('students', 'Students in the Scheme', 24), number('day', 'Day', 10), number('boarding', 'Boarding', 12), number('left', 'Left', 10)],
+    columns: [column('school', 'School', 30), number('strength', 'Strength', 12), number('students', 'Students in the Scheme', 24), number('onClaim', 'On Claim', 12), number('day', 'Day', 10), number('boarding', 'Boarding', 12), number('left', 'Left', 10)],
     rows: groups.flatMap((g) => [{ school: g.heading, part: 'group' }, ...g.rows, { school: 'Total', ...g.totals, part: 'total' }]),
     notes: groups.some((g) => g.totals.strength === null) ? ['The strengths are added up only when every school of the level has one.'] : [],
   });

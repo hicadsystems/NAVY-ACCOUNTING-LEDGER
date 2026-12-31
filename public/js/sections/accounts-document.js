@@ -42,6 +42,9 @@ export async function openDocument(id, { onChange = () => {} } = {}) {
   // and an investment's says which investment: it is reversed there, so that the register and the ledger agree
   let investment = null;
   if (d.kind === 'investment' && can('investments.register')) { try { investment = (await api.get(`/api/investments/documents/${d.id}`)).data; } catch (_) { investment = null; } }
+  // and a document of the school's says which record it was posted for, when the person may see that record
+  let school = null;
+  if (d.kind === 'school') { try { school = (await api.get(`/api/school/documents/${d.id}`)).data; } catch (_) { school = null; } }
   const dlg = openDialog({ title: `${d.kindLabel} ${d.number}`, size: '2xl' });
   draw();
 
@@ -52,6 +55,7 @@ export async function openDocument(id, { onChange = () => {} } = {}) {
       from && note(['Posted from payroll: ', h('a', { href: `#payroll/months/${from.id}`, className: 'font-semibold underline underline-offset-2', text: from.label, onClick: () => dlg.close() }), '. It is reversed from there, as one payroll month.'], 'info'),
       investment && note(['Posted from the Investment Register: ', h('a', { href: `#investments/${investment.id}`, className: 'font-semibold underline underline-offset-2', text: investment.voucher, onClick: () => dlg.close() }), '. It is reversed from there.'], 'info'),
       d.kind === 'closing' && note(['It closed the year ', can('accounts.yearend') ? h('a', { href: '#accounts/year-end', className: 'font-semibold underline underline-offset-2', text: d.date.slice(0, 4), onClick: () => dlg.close() }) : d.date.slice(0, 4), ', taking income and expenses to the Surplus Account. It is never edited or reversed: a correction goes to the open month.'], 'info'),
+      school && note(['Posted from the School: ', h('a', { href: `#${school.href}`, className: 'font-semibold underline underline-offset-2', text: school.label, onClick: () => dlg.close() }), '. It is reversed from there.'], 'info'),
       d.status === 'rejected' && note(`Rejected: ${d.rejectReason}`, 'error'),
       d.reverses && note(['Reverses ', link(d.reverses), `. Reason: ${d.reverses.reason}`], 'info'),
       d.status === 'reversed' && d.reversal && note(['Reversed by ', link(d.reversal), '. Both stay in the books.'], 'info'),

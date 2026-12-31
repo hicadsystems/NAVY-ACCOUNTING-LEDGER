@@ -18,6 +18,7 @@ const fundsRepo = require('../funds/funds.repo');
 const contributions = require('../contributions/contributions.service');
 const investments = require('../investments/investments.service');
 const { waitingCount: investmentsWaiting } = require('../investments/investments.repo');
+const school = require('../school/money.reports');
 
 const WAITING_SHOWN = 8;
 const LATEST = 6;
@@ -54,6 +55,11 @@ async function figures(fund, user) {
   if (can(user, INVESTMENTS, 'view')) {
     items.push(...(await investments.waiting([fund.id], user, WAITING_SHOWN)).map((i) => ({ title: `${i.reversal ? `Reversal: ${i.event}` : i.event} ${i.voucher}`, text: i.name, amount: i.amount, by: i.by, href: `investments/${i.id}` })));
     places.push({ name: 'Investments', href: 'investments?tab=waiting', count: await investmentsWaiting([fund.id]) });
+  }
+  if (can(user, 'school.home', 'view')) {
+    const waits = await school.waitingOf(fund.id, user);
+    items.push(...waits.slice(0, WAITING_SHOWN).map(({ title, text, amount, by, href }) => ({ title, text, amount, by, href })));
+    places.push({ name: 'School', href: 'school', count: waits.length });
   }
 
   let monthEnd = null;

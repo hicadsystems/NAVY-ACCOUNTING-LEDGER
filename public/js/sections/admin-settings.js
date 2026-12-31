@@ -57,7 +57,7 @@ export async function mountAdminSettings(outlet, { info } = {}) {
       control: textInput({ name: i.key, value: i.value === null ? '' : String(i.value), inputmode: 'numeric', autocomplete: 'off' }),
     }));
     const form = h('form', { id: 'settings-form', className: 'space-y-3', novalidate: true, autocomplete: 'off' }, fields);
-    const dlg = openDialog({ title: `Edit ${g.label} Settings`, size: 'md', body: form });
+    const dlg = openDialog({ title: `Edit ${g.label} Settings`, size: 'md', body: form, initialFocus: 'input' });
     const save = button({ label: 'Save', icon: 'check', variant: 'primary', type: 'submit', attrs: { form: 'settings-form' } });
     dlg.setFooter([button({ label: 'Cancel', variant: 'outline', onClick: () => dlg.close() }), save]);
     form.addEventListener('submit', async (e) => {
@@ -94,6 +94,5 @@ export async function mountAdminSettings(outlet, { info } = {}) {
         else toast(err.message || 'Could not save the settings.', 'error');
       }
     });
-    setTimeout(() => { const first = form.querySelector('input'); if (first) first.focus(); }, 0);
   }
 }

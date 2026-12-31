@@ -14,7 +14,7 @@ import { pageHeader } from '../ui/page-header.js';
 import { inPageTabs } from '../ui/tabs.js';
 import { toolbar } from '../ui/toolbar.js';
 import { encode, filterRow, mono, num } from './accounts-common.js';
-import { ALL, BASE, dateFilter, excelButton, figure, fundFilter, openLoan, printButton, standingPill, two, wrap } from './loans-common.js';
+import { ALL, BASE, dateFilter, excelButton, figure, fundFilter, keepAddress, openLoan, printButton, standingPill, two, wrap } from './loans-common.js';
 
 const TABS = [['receivables', 'Receivable List'], ['summary', 'Loan Summary'], ['behind', 'Behind'], ['position', 'Loan Position'], ['register', 'Loan Register'], ['batch', 'Batch List']];
 const ABOUT = {
@@ -41,7 +41,7 @@ export async function mountLoanReports(outlet, { info, query = {}, intent = null
   outlet.replaceChildren(pageHeader({ title: info.title, subtitle: 'Receivable list, loan summary and position, batch list and register', actions: [excel] }), tabs.el, filters, said, body);
   await show();
 
-  function keep() { window.history.replaceState(window.history.state, '', `#loans/reports?${encode({ ...now, report: now.report === 'receivables' ? '' : now.report })}`.replace(/\?$/, '')); }
+  function keep() { keepAddress(outlet, 'loans/reports', { ...now, report: now.report === 'receivables' ? '' : now.report }); }
 
   async function show() {
     keep();

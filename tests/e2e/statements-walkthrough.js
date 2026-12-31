@@ -320,7 +320,8 @@ async function surplus() {
 }
 
 const STATEMENT_NAMES = ['Balance Sheet Report', 'Surplus & Deficit Report', 'Trial Balance', 'Audit Trail', 'Chart of Account', 'Document Enquiry'];
-const NAMES = [...STATEMENT_NAMES, 'Personnel', 'Contribution Generated', 'Discrepancy', 'Pay Per-Rank', 'Payroll Posting Summary', 'Investment Register', 'Stock List', 'Nominal Roll', 'School Summary Reports', 'School Fee', 'Static Table', 'System Audit Trail'];
+const LOAN_NAMES = ['Loan Register', 'Receivable List', 'Loan Summary', 'Loans Behind', 'Loan Position', 'Batch List', 'Loan Repayment', 'Loan Type and Loan Per Rank'];
+const NAMES = [...STATEMENT_NAMES, 'Personnel', 'Contribution Generated', 'Discrepancy', 'Pay Per-Rank', 'Payroll Posting Summary', ...LOAN_NAMES, 'Investment Register', 'Stock List', 'Nominal Roll', 'School Summary Reports', 'School Fee', 'Static Table', 'System Audit Trail'];
 const cards = (page) => main(page).locator('section a');
 const names = (page) => cards(page).locator('b').allInnerTexts();
 
@@ -334,7 +335,7 @@ async function list() {
     await onto(page, () => cards(page).nth(i).click());
     const heading = await main(page).locator('h1').first().innerText();
     const mode = { 'Trial Balance': 'Main Ledger' }[name];
-    const want = { 'Audit Trail': 'Account History', 'Payroll Posting Summary': 'Payroll Months', 'Nominal Roll': 'School Reports', 'School Summary Reports': 'School Reports', 'School Fee': 'School Administration', 'Static Table': 'Ranks', 'System Audit Trail': 'Audit Trail' }[name] || name;
+    const want = { 'Audit Trail': 'Account History', 'Payroll Posting Summary': 'Payroll Months', ...Object.fromEntries(LOAN_NAMES.map((n) => [n, { 'Loan Repayment': n, 'Loan Type and Loan Per Rank': 'Loan Type' }[n] || 'Loan Reports'])), 'Nominal Roll': 'School Reports', 'School Summary Reports': 'School Reports', 'School Fee': 'School Administration', 'Static Table': 'Ranks', 'System Audit Trail': 'Audit Trail' }[name] || name;
     const shown = mode ? await main(page).locator('.custom-dropdown-wrapper[name="mode"] input:not(.custom-dropdown-hidden)').first().inputValue() : undefined;
     same([heading, shown], [want, mode], `list: ${name} opens its page${mode ? ` on ${mode}` : ''}`);
   }

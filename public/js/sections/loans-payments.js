@@ -20,7 +20,7 @@ import { toast } from '../ui/toast.js';
 import { toolbar } from '../ui/toolbar.js';
 import { amount, attempt, encode, filterRow, mono, note, num, plural } from './accounts-common.js';
 import { bankAccountBox, date, text, valuesOf } from './investments-common.js';
-import { ALL, BASE, TWO, fundFilter, openLoan, standingPill } from './loans-common.js';
+import { ALL, BASE, TWO, fundFilter, keepAddress, openLoan, standingPill } from './loans-common.js';
 import { openPosted } from './loans-posted.js';
 
 const SCREEN = 'loans.payments';
@@ -63,7 +63,7 @@ export async function mountLoanPayments(outlet, { info, query = {}, intent = nul
     const fund = fundFilter({ mayAll, now, keep, load });
     filters.replaceChildren(filterRow([fund.control], (_, value) => fund.change(value)));
   }
-  function keep() { window.history.replaceState(window.history.state, '', `#loans/payments?${encode(now)}`.replace(/\?$/, '')); }
+  function keep() { keepAddress(outlet, 'loans/payments', now); }
   function again() { keep(); lv.reload({ resetPage: true }); }
 
   async function load() {

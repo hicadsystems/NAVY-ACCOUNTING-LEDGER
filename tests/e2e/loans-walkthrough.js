@@ -55,6 +55,7 @@ let twoStep;
 let browser;
 let failures = 0;
 let passes = 0;
+const refusals = []; // what the server refused, wanted or not: printed when a check fails, so that a lane that stops says why
 function check(ok, label, detail = '') {
   if (ok) passes += 1; else failures += 1;
   console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${label}${!ok && detail !== '' ? `: ${detail}` : ''}`);
@@ -92,6 +93,7 @@ async function person(username, { viewport = DESKTOP, theme = 'light', fund = 'W
   const errors = [];
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
+  page.on('response', async (r) => { if (r.status() >= 400) refusals.push(`${username} ${r.status()} ${new URL(r.url()).pathname} ${(await r.text().catch(() => '')).slice(0, 200)}`); });
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => {
     if (m.type() !== 'error') return;
@@ -636,6 +638,7 @@ async function walk() {
   }
   const seconds = (Date.now() - STARTED) / 1000;
   check(seconds <= 300, 'the walk-through runs within 5 minutes', `${seconds.toFixed(1)} s`);
+  if (failures) console.log(`\nThe server refused:\n  ${refusals.join('\n  ')}`);
   console.log(`\n${passes} passed, ${failures} failed\nTotal time: ${seconds.toFixed(1)} s`);
   process.exit(failures ? 1 : 0);
 }

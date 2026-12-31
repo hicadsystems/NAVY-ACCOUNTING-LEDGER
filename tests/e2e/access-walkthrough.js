@@ -32,6 +32,8 @@ const ACCOUNTING = { 'accounts.funds': ['view', 'add', 'edit'], 'accounts.chart'
 // the personnel and contribution screens, the same way
 const PERSONNEL = { 'members.register': ['view'], 'members.refresh': ['view', 'add', 'approve'], 'members.beneficiaries': ['view', 'add', 'edit', 'approve'], 'contributions.monthly': ['view'], 'contributions.rates': ['view', 'add', 'approve'],
   'payroll.months': ['view', 'add', 'edit', 'approve'], 'payroll.codes': ['view', 'edit', 'approve'], 'investments.register': ['view', 'add', 'edit', 'approve'] };
+// loans
+const LOANS = { 'loans.register': ['view', 'add', 'approve'], 'loans.payments': ['view', 'add', 'approve'], 'loans.repayments': ['view', 'add', 'approve'], 'loans.types': ['view', 'add', 'edit', 'approve'], 'loans.reports': ['view'] };
 // and the school's
 const SCHOOL = { 'school.home': ['view'], 'school.students': ['view', 'add', 'edit'], 'school.parents': ['view', 'add', 'edit'], 'school.setup': ['view', 'add', 'edit', 'approve'], 'school.reports': ['view'] };
 const ADMIN_TABS = ['users', 'roles', 'password', 'audit', 'settings'];
@@ -136,7 +138,7 @@ async function adminDesktop(browser, theme) {
   await page.waitForSelector('text=Open Balance Is Not Loaded');
   check(page.url().endsWith('#dashboard'), 'lands on the dashboard');
   const railItems = await page.locator('#rail nav a').count();
-  check(railItems === 11, 'the rail shows all 11 modules', `${railItems}`);
+  check(railItems === 12, 'the rail shows all 12 modules', `${railItems}`);
   check(await page.evaluate(() => document.documentElement.getAttribute('data-theme') || 'light') === theme, `the page is drawn ${theme}`);
   await shot(page, `admin-dashboard-${theme}`);
 
@@ -260,18 +262,18 @@ async function adminDesktop(browser, theme) {
   const flat = (privileges) => Object.entries(privileges).flatMap(([s, actions]) => actions.map((a) => `${s}:${a}`)).sort().join(' ');
   const everyTable = [...TABLES, 'bank'];
   const lookOnly = Object.fromEntries([['dashboard.home', ['view']], ...everyTable.map((t) => [`tables.${t}`, ['view']])]);
-  // of the accounting, personnel, contribution, payroll and school screens, the actions among `actions` that a screen has
-  const accounting = (actions, screens = { ...ACCOUNTING, ...PERSONNEL, ...SCHOOL }) => Object.fromEntries(Object.entries(screens).map(([s, all]) => [s, all.filter((a) => actions.includes(a))]));
+  // of the accounting, personnel, contribution, payroll, loan and school screens, the actions among `actions` that a screen has
+  const accounting = (actions, screens = { ...ACCOUNTING, ...PERSONNEL, ...LOANS, ...SCHOOL }) => Object.fromEntries(Object.entries(screens).map(([s, all]) => [s, all.filter((a) => actions.includes(a))]));
   const statements = { 'reports.statements': ['view'] };
   const approving = allRoles.find((r) => r.name === 'Approving Officer');
   check(approving && flat(approving.privileges) === flat({ ...lookOnly, ...accounting(['view', 'approve']), ...statements }), 'the Approving Officer role also views the accounts, personnel and statements and approves, and enters nothing', approving && flat(approving.privileges));
-  for (const [name, own, also] of [['Loans Officer', {}, ''], ['School Officer', accounting(['view', 'add', 'edit'], SCHOOL), ', enters the school’s records and approves nothing']]) {
+  for (const [name, own, also] of [['Loans Officer', accounting(['view', 'add', 'edit'], LOANS), ', enters loans and approves none'], ['School Officer', accounting(['view', 'add', 'edit'], SCHOOL), ', enters the school’s records and approves nothing']]) {
     const role = allRoles.find((r) => r.name === name);
     check(role && flat(role.privileges) === flat({ ...lookOnly, 'members.register': ['view'], ...own }), `the ${name} role views the dashboard, the static tables and the members only${also}`, role && flat(role.privileges));
   }
   const keeper = Object.fromEntries([['dashboard.home', ['view']], ...everyTable.map((t) => [`tables.${t}`, ['view', 'add', 'edit', 'delete']])]);
   const accountant = allRoles.find((r) => r.name === 'Accountant');
-  check(accountant && flat(accountant.privileges) === flat({ ...keeper, ...accounting(['view', 'add', 'edit', 'delete'], { ...ACCOUNTING, ...PERSONNEL }), ...statements }), 'the Accountant role also keeps the static tables, the accounts and personnel, views the statements, and approves nothing', accountant && flat(accountant.privileges));
+  check(accountant && flat(accountant.privileges) === flat({ ...keeper, ...accounting(['view', 'add', 'edit', 'delete'], { ...ACCOUNTING, ...PERSONNEL, ...LOANS }), ...statements }), 'the Accountant role also keeps the static tables, the accounts and personnel, views the statements, and approves nothing', accountant && flat(accountant.privileges));
   const auditor = allRoles.find((r) => r.name === 'Auditor');
   check(auditor && flat(auditor.privileges) === flat(Object.fromEntries(screens.map((s) => [s.screen, ['view']]))), 'the Auditor role views every screen and changes nothing', auditor && flat(auditor.privileges));
 
@@ -355,7 +357,7 @@ async function adminPhone(browser, theme) {
   await page.click('#bottom-bar button');
   await page.waitForSelector('#overlay-root [role="dialog"]');
   const tiles = await page.locator('#overlay-root [role="dialog"] a').count();
-  check(tiles === 11, 'More lists every module', `${tiles}`);
+  check(tiles === 12, 'More lists every module', `${tiles}`);
   await page.keyboard.press('Escape');
   await page.click('#phone-header button[aria-label="Account"]');
   await Promise.all([page.waitForURL(/index\.html/), page.getByRole('menuitem', { name: 'Sign Out' }).click()]);

@@ -21,7 +21,7 @@ import { toolbar } from '../ui/toolbar.js';
 import { getFund } from '../shell/fund.js';
 import { amount, attempt, encode, filterRow, mono, note, num, plural, tileRow } from './accounts-common.js';
 import { bankAccountBox, date, money, text, valuesOf } from './investments-common.js';
-import { ALL, BASE, TWO, excelButton, figure, fundFilter, openLoan, openUpload, printButton, standingPill, statePill, two } from './loans-common.js';
+import { ALL, BASE, TWO, excelButton, figure, fundFilter, keepAddress, openLoan, openUpload, printButton, standingPill, statePill, two } from './loans-common.js';
 import { openPosted } from './loans-posted.js';
 
 const SCREEN = 'loans.repayments';
@@ -71,7 +71,7 @@ export async function mountRepayments(outlet, { info, query = {}, intent = null 
   return () => { left = true; };
 
   function pickList() { lists.replaceChildren(now.tab === 'outside' ? outside.el : month.el); }
-  function keep() { window.history.replaceState(window.history.state, '', `#loans/repayments?${encode({ ...now, month: now.month === fund.period ? '' : now.month, tab: now.tab === 'all' ? '' : now.tab })}`.replace(/\?$/, '')); }
+  function keep() { keepAddress(outlet, 'loans/repayments', { ...now, month: now.month === fund.period ? '' : now.month, tab: now.tab === 'all' ? '' : now.tab }); }
   function again() { keep(); (now.tab === 'outside' ? outside : month).reload({ resetPage: true }); }
   function record() { openRepayment({ onSaved: load }); }
   function upload() { uploadRepayments(load); }

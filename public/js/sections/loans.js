@@ -17,7 +17,7 @@ import { statTile } from '../ui/stat-tile.js';
 import { inPageTabs } from '../ui/tabs.js';
 import { toolbar } from '../ui/toolbar.js';
 import { amount, encode, filterRow, mono, note, num, plural, tileRow } from './accounts-common.js';
-import { ALL, BASE, LINK, excelButton, figure, fundFilter, openLoan, printButton, standingPill, two, wrap } from './loans-common.js';
+import { ALL, BASE, LINK, excelButton, figure, fundFilter, keepAddress, openLoan, printButton, standingPill, two, wrap } from './loans-common.js';
 import { openApplication, uploadApplications } from './loans-forms.js';
 
 const SCREEN = 'loans.register';
@@ -68,7 +68,7 @@ export async function mountLoans(outlet, { info, query = {}, intent = null }) {
     await lv.reload();
   }
   function shown() { return encode(now); }
-  function keep() { window.history.replaceState(window.history.state, '', `#loans?${encode({ ...now, tab: now.tab === 'approve' ? '' : now.tab })}`.replace(/\?$/, '')); }
+  function keep() { keepAddress(outlet, 'loans', { ...now, tab: now.tab === 'approve' ? '' : now.tab }); }
   function again() { keep(); lv.reload({ resetPage: true }); }
   function apply() { openApplication({ onSaved: ({ id }) => openLoan({ id }) }); }
   function upload() { uploadApplications(load); }

@@ -5,6 +5,7 @@
 import { api, downloadFile } from '../core/api.js';
 import { formatDisplayDate, parseDisplayDate } from '../core/dates.js';
 import { icon } from '../core/icons.js';
+import { parseHash } from '../core/nav.js';
 import { navigate, redraw } from '../core/router.js';
 import { h } from '../ui/html.js';
 import { button } from '../ui/button.js';
@@ -38,6 +39,16 @@ export const figure = (v) => amount(v) || '0.00';
 export async function openLoan({ id, fundId }, tab = '') {
   if (fundId && fundId !== getFund().id) await changeFund(fundId, { stay: true });
   if (!fundId || fundId === getFund().id) navigate(`loans/${id}`, tab ? { tab } : null);
+}
+
+/**
+ * What a page shows, kept in its address, so that Back and a reload bring it back. A list still loading when the person has
+ * gone to another page must not write its own address over that page's.
+ */
+export function keepAddress(outlet, route, shown) {
+  if (!outlet.isConnected || parseHash(window.location.hash).path !== route) return;
+  const query = new URLSearchParams(Object.entries(shown).filter(([, v]) => v !== '' && v !== null && v !== undefined)).toString();
+  window.history.replaceState(window.history.state, '', `#${route}${query ? `?${query}` : ''}`);
 }
 
 /** The fund filter of a page, and what choosing in it does. now.funds is 'all' or ''. */

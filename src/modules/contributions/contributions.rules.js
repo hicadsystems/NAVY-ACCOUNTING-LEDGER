@@ -70,10 +70,10 @@ function due({ first, last, who, sent, pending = null }) {
   return { sql: `(${active('?', '?')} AND (${SENT}${pending ? ' OR c.member_id IS NOT NULL' : ''}))`, params: [last, first, first, orNone(sent)] };
 }
 
-/** The same for a year, over t too (what came from the member in the year, and the days of the month their class was collected in). sent: the batches of the years before. */
+/** The same for a year, over t too (the days of the month the member's class was collected in) and c (what came in the year). sent: the batches of the years before. */
 function dueInYear({ who, sent }) {
   const on = active('t.first_day', 't.last_day');
-  return who === 'sent' ? { sql: `(${on} AND (t.received > 0 OR ${SENT}))`, params: [orNone(sent)] } : { sql: `(${on})`, params: [] };
+  return who === 'sent' ? { sql: `(${on} AND (c.received > 0 OR ${SENT}))`, params: [orNone(sent)] } : { sql: `(${on})`, params: [] };
 }
 
 // ---- once a year ----

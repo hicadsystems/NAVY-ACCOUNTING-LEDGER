@@ -49,17 +49,6 @@ const classNames = async (conn = null) => new Map((await db.query('SELECT code, 
 /** The batches a member has something in: a Set of ids. */
 const batchesOf = async (memberId) => new Set((await db.query('SELECT batch_id FROM contribution_receipts WHERE member_id = ?', [memberId])).map((r) => r.batch_id));
 
-/** Of the people in `own` (batches) or `pending` (a query of member_id), those who have something in `others` too, by the first month of those: [{ period, members }]. */
-async function again({ own, others, pending = null }, conn = null) {
-  if (!others.length || (!own.length && !pending)) return [];
-  return db.query(
-    `SELECT o.period, COUNT(*) AS members FROM (
-        SELECT DISTINCT member_id FROM (SELECT member_id FROM contribution_receipts WHERE batch_id IN (?) ${pending ? `UNION ALL SELECT p.member_id FROM (${pending.sql}) p` : ''}) n) x
-       JOIN (SELECT r.member_id, MIN(b.period) AS period FROM contribution_batches b JOIN contribution_receipts r ON r.batch_id = b.id WHERE b.id IN (?) GROUP BY r.member_id) o ON o.member_id = x.member_id
-      GROUP BY o.period ORDER BY o.period`,
-    [orNone(own), ...(pending ? pending.params : []), others], conn
-  );
-}
 /** The word of the fund on how it collects, held so that two postings of a fund of once a year go one after the other, and how many batches there are of the year at this moment. */
 async function holdYear(fundId, year, conn) {
   await db.query('SELECT id FROM fund_collections WHERE fund_id = ? ORDER BY from_year FOR UPDATE', [fundId], conn);
@@ -72,11 +61,30 @@ async function holdYear(fundId, year, conn) {
  */
 const BY_BATCH = 'FORCE INDEX (idx_contribution_receipts_batch)';
 
-/** The months of some batches as numbers, the earliest the lowest, so that a year of receipts is compared by number: { place, params } the number of a receipt, { month, months } the month of a number again. */
+/** The months of some batches as numbers, the earliest the lowest, so that a year of receipts is compared by number: { place, params } the number of a receipt, { month, months } the month of a number again; of(batch id) and periodOf(number) the same here. */
 function placesOf(list) {
-  if (!list.length) return { place: 'NULL', params: [], month: (n) => `ELT(${n}, NULL)`, months: [], of: () => null };
+  if (!list.length) return { place: 'NULL', params: [], month: (n) => `ELT(${n}, NULL)`, months: [], of: () => null, periodOf: () => null };
   const sorted = [...list].sort((a, b) => a.period.localeCompare(b.period));
-  return { place: 'NULLIF(FIELD(batch_id, ?), 0)', params: [sorted.map((b) => b.id)], month: (n) => `ELT(${n}, ?)`, months: [sorted.map((b) => b.period)], of: (id) => sorted.findIndex((b) => b.id === id) + 1 };
+  return { place: 'NULLIF(FIELD(batch_id, ?), 0)', params: [sorted.map((b) => b.id)], month: (n) => `ELT(${n}, ?)`, months: [sorted.map((b) => b.period)], of: (id) => sorted.findIndex((b) => b.id === id) + 1, periodOf: (n) => sorted[n - 1].period };
+}
+
+/** Of the people in `own` (batch ids) or `pending` (a query of member_id), those who have something in `others` ({ id, period }) too, by the first month of those: [{ period, members }]. */
+async function again({ own, others, pending = null }, conn = null) {
+  if (!others.length || (!own.length && !pending)) return [];
+  const at = placesOf(others);
+  const mine = [
+    ...(own.length ? [{ sql: 'SELECT member_id FROM contribution_receipts WHERE batch_id IN (?)', params: [own] }] : []),
+    ...(pending ? [{ sql: `SELECT p.member_id FROM (${pending.sql}) p`, params: pending.params }] : []),
+  ];
+  const rows = await db.query(
+    `SELECT o.first_, COUNT(*) AS members FROM (SELECT DISTINCT member_id FROM (${mine.map((x) => x.sql).join(' UNION ALL ')}) n) x
+       JOIN (SELECT member_id, MIN(${at.place}) AS first_ FROM contribution_receipts ${BY_BATCH} WHERE batch_id IN (?) GROUP BY member_id) o ON o.member_id = x.member_id GROUP BY o.first_`,
+    [...mine.flatMap((x) => x.params), ...at.params, others.map((b) => b.id)], conn
+  );
+  // two batches of one month are one month
+  const byMonth = new Map();
+  for (const r of rows) byMonth.set(at.periodOf(r.first_), (byMonth.get(at.periodOf(r.first_)) || 0) + r.members);
+  return [...byMonth].map(([period, members]) => ({ period, members })).sort((a, b) => a.period.localeCompare(b.period));
 }
 
 /**
@@ -141,20 +149,21 @@ function yearSql(y, memberIds = null) {
       ), prior AS (
         SELECT member_id, SUM(amount) AS amount FROM contribution_receipts ${memberIds ? '' : BY_BATCH} WHERE batch_id IN (?) ${of} GROUP BY member_id
       ), people AS (
-        SELECT m.id, COALESCE(c.own_at, g.period) AS at_, c.came, c.received, c.again_from, a.amount AS arrears, t.set_id, t.first_day, t.last_day,
-               (SELECT r.rank_id FROM member_ranks r WHERE r.member_id = m.id AND r.from_date <= t.last_day ORDER BY r.from_date DESC LIMIT 1) AS rank_id
+        SELECT m.id, m.service_number, m.number_key, m.full_name, m.class_code, COALESCE(c.own_at, g.period) AS at_, COALESCE(c.came, 0) AS came, COALESCE(c.received, 0) AS received, c.again_from,
+               COALESCE(a.amount, 0) AS arrears, t.set_id, COALESCE(c.own_at, g.period) IS NOT NULL AND ${due.sql} AS due,
+               (SELECT r.rank_id FROM member_ranks r WHERE r.member_id = m.id AND r.from_date <= t.last_day ORDER BY r.member_id DESC, r.from_date DESC LIMIT 1) AS rank_id
           FROM members m LEFT JOIN came c ON c.member_id = m.id LEFT JOIN classes g ON g.class_code = m.class_code LEFT JOIN late a ON a.member_id = m.id
           JOIN times t ON t.period = COALESCE(c.own_at, g.period, ?)
          WHERE m.status <> 'joined' ${memberIds ? 'AND m.id IN (?)' : ''} ${only ? `AND (m.class_code = ? OR m.id IN (${only.sql}))` : ''} AND (c.came > 0 OR a.amount > 0 OR COALESCE(c.own_at, g.period) = ?)
       ), whole AS (
-        SELECT /*+ NO_MERGE(t) */ m.id, m.service_number, m.number_key, m.full_name, m.class_code, k.code AS rank_code, k.name AS rank_name, t.rank_id, t.at_, ? AS at_month,
-               IF(t.at_ IS NOT NULL AND ${due.sql}, COALESCE(s.amount, 0), 0) AS amount_due, COALESCE(t.came, 0) AS came, COALESCE(t.received, 0) AS received, COALESCE(t.arrears, 0) AS arrears,
-               IF(t.came > 0, t.again_from, NULL) AS again_from, (COALESCE(t.received, 0) > 0 OR m.class_code IN (?)) AS taken,
-               IF(b.amount IS NOT NULL OR m.class_code IN (?), COALESCE(b.amount, 0), NULL) AS earlier
-          FROM people t JOIN members m ON m.id = t.id
+        SELECT /*+ NO_MERGE(t) */ t.id, t.service_number, t.number_key, t.full_name, t.class_code, k.code AS rank_code, k.name AS rank_name, t.rank_id, t.at_, ? AS at_month,
+               IF(t.due, COALESCE(s.amount, 0), 0) AS amount_due, t.came, t.received, t.arrears,
+               IF(t.came > 0, t.again_from, NULL) AS again_from, (t.received > 0 OR t.class_code IN (?)) AS taken,
+               IF(b.amount IS NOT NULL OR t.class_code IN (?), COALESCE(b.amount, 0), NULL) AS earlier
+          FROM people t
           LEFT JOIN ref_rank k ON k.id = t.rank_id
           LEFT JOIN contribution_rates s ON s.set_id = t.set_id AND s.rank_id = t.rank_id
-          LEFT JOIN prior b ON b.member_id = m.id
+          LEFT JOIN prior b ON b.member_id = t.id
       ), stands AS (
         SELECT /*+ NO_MERGE(w) */ w.*, COALESCE(w.at_ = w.at_month AND (w.amount_due > 0 OR w.came > 0), 0) AS here FROM whole w WHERE w.came > 0 OR w.arrears > 0 OR w.amount_due > 0
       ), rows_ AS (
@@ -170,8 +179,8 @@ function yearSql(y, memberIds = null) {
     params: [
       ...classes.flatMap((c) => [c.classCode, c.period]), ...times.flatMap((t) => [t.period, t.setId || 0, t.first, t.last]), ...came.params,
       ...arrears.flatMap((a) => a.params), ...ofParams, orNone(before), ...ofParams,
-      period, ...ofParams, ...(only ? [only.classCode, ...only.params] : []), period,
-      period, ...due.params, orBlank(taken), orBlank(takenBefore),
+      ...due.params, period, ...ofParams, ...(only ? [only.classCode, ...only.params] : []), period,
+      period, orBlank(taken), orBlank(takenBefore),
     ],
   };
 }

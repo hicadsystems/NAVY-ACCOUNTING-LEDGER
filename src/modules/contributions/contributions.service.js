@@ -289,7 +289,7 @@ async function collectedTwice(f, { period, classCode, pending }, batches, conn =
   if (!rules.howIn(f.said, period).yearly) return [];
   const year = batches.filter((b) => !b.arrears && rules.yearOf(b.period) === rules.yearOf(period));
   const ids = (list) => list.map((b) => b.id);
-  return yearRepo.again({ own: ids(year.filter((b) => b.period === period && b.class_code === classCode)), others: ids(year.filter((b) => b.period !== period)), pending }, conn);
+  return yearRepo.again({ own: ids(year.filter((b) => b.period === period && b.class_code === classCode)), others: year.filter((b) => b.period !== period), pending }, conn);
 }
 
 /**

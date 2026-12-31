@@ -144,7 +144,7 @@ by the owner), Static Tables, Reports, System Administration (users, roles, audi
 | WP4B | `answers` | The owner's answers of 29/12/2026 put into what is built. Migration block `16` | WP6 |
 | WP6R | `payroll-rehearsal` | NAVY-PAYROLL itself run here with made-up people, joined to the ledger. Migration block `17` | WP6, WP4B |
 | WP6P | `payroll-one-month` | One payroll month for a class; the pay code's own Yes or No says IPPIS or Navy. Migration block `18` | WP6R |
-| WP6C | `contributions-yearly` | A fund says when it is collected: every month, or once a year in its month. Migration block `19` | WP6P |
+| WP6C | `contributions-yearly` | A fund is collected every month or once a year; once a year, in the month its money comes in. Migration block `19` | WP6P |
 | WP9A | `school-records` | Schools, classes, fees, parents, guardians, students, nominal roll: nothing that posts | WP3, WP5 |
 | WP9 | `school` | Terms, charges, payments, claims and their postings | WP9A; the database script |
 | WP10A | `statements` | Balance sheet, surplus and deficit, the Reports page. Reads only | WP5 |
@@ -244,4 +244,4 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 30/12/2026 | Nobody is "paid through" the navy or IPPIS. A person has whatever pay codes they have that month, and payroll's Yes or No for IPPIS on each code says where its amount comes from. Paid Through is gone from the member's record, the statement and the demo | owner |
 | 30/12/2026 | Upload templates have the heading of NAVY-PAYROLL's templates; the rows to fill stay as they were | owner |
 | 30/12/2026 | A class has one payroll month, not one from the navy and one from IPPIS. Payroll's Yes or No for IPPIS on the pay code decides which of payroll's amounts counts; the other is held out and named. Each code is matched once | owner |
-| 31/12/2026 | NAVIP and Dependant Fund are collected once a year, in June (seen back to 2021), so nobody is missing in another month | owner |
+| 31/12/2026 | NAVIP and Dependant Fund are collected once a year. The month is the one the money comes in, usually June (so back to 2021) and possibly another; both may come, or one. Nobody is missing in a month without a collection | owner |

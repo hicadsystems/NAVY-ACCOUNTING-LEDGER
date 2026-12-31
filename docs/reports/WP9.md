@@ -74,11 +74,47 @@ They add eleven tables and change no record. `documents.kind` and `school_studen
 fails while a school document or such an event exists, so nothing posted is lost by it. `migrate:up`, `down` and `up` again were run. The three new privileges reach the demo's roles by the seed; a live database gives them to its own roles in Manage Roles.
 
 **Changed in shared places:** the document kind and its number prefix in the ledger; the kind's name in Documents, where a School document says it is reversed from the School; the dashboard's waiting list; `accounts-common.js`,
-`nav.js`, `core/reports.js` and `old-names.js`, own lines only. **Tests rewritten:** `school-walkthrough.js` opens the School tab by name, since Initiate Term is now the first tab, and also reads the Accounts tab.
+`nav.js`, `core/reports.js` and `old-names.js`, own lines only. **Merged with Close the Year:** both add a kind of document, and each adds it to the kinds already there, so either may run first. **Tests rewritten:** the lists named under Checks; `school-walkthrough.js` opens the School tab by name, since Initiate Term is now the first tab, and also reads the Accounts tab.
 
 ## Checks run
 
-@@CHECKS@@
+On this machine (4 cores, MySQL 8.0.46), on the final code, after the merge of `main` (`eeec2a0`, with Close the Year):
+
+    npm test                 pass 125, fail 0
+    npm run test:db          tests 329, pass 326, fail 0, skipped 3   (backup tests that need a MariaDB client, not on this machine)
+    npm run check            1268 files, no problems
+    npm run guide:check      12 chapters, 54 sections, 151 tasks, 89 pictures, none to take again
+    school:check             no differences    (the demo's books: 17 schools, 5 claims)
+    ledger:check             57 entries, 157 lines, 123 balances: no differences
+    migrations               the five of this package down and up again
+
+The walk-throughs, three side by side, each on its own database and port, seconds with the start:
+
+    school-money   59 passed, 0 failed    46 s     (new)
+    school         59 passed, 0 failed    32 s
+    access        222 passed, 0 failed    87 s
+    demo           56 passed, 0 failed    54 s
+    installable    PASSED                 33 s
+    investments    65 passed, 0 failed    38 s
+    ledger        143 passed, 0 failed    56 s
+    members        86 passed, 0 failed    48 s
+    names         231 passed, 0 failed   159 s
+    payroll        85 passed, 1 failed    51 s     (see below)
+    profile       179 passed, 0 failed    56 s
+    security      259 passed, 0 failed   171 s
+    statements     93 passed, 0 failed    30 s
+    static-tables 863 passed, 0 failed    68 s
+    system-admin  326 passed, 0 failed    79 s
+
+**Payroll failed once here, and passes most times.** After the merge one lane waited for "approved and posted" and it never came. Run three more times side by side: two passed whole (88 checks), one failed at the same step in another lane.
+It is the fault `docs/reports/WP10Y.md` found and traced: two lanes of that walk-through post contributions of one fund at the same time, and the server rightly refuses the page that is out of date. I did not record the
+server's answer myself. Neither payroll nor its walk-through is this package's to change, so both were left alone.
+
+**Speed**, `npm run test:speed:school-money`, 5,000 students beside 30,000 members: a term charged and posted in 0.2 s, a new session in 0.4 s, every page under 0.05 s, the whole schedule 4.8 s on paper and 0.4 s in Excel.
+
+**Failures met and traced.** `access`, `system-admin`, `statements` and `demo` failed only where they list the privileges, screens, reports and pages with a dialog: the School's new ones are now named there exactly. In `demo` the three
+School pages are listed as opening no dialog on a fresh database (no term, no claim, and School Administration now opens on a form); the two school walk-throughs open those dialogs. `school-money` failed once
+because two of its lanes were offered the same next voucher number and the program refused the second: one lane now types its own.
 
 ## Not verified
 

@@ -129,6 +129,25 @@ test('Yes comes from IPPIS and No from the Navy; what is in the other table is h
   assert.deepEqual(ok(await ada.get(`/api/payroll/months/${id}/codes?unmatched=1`)).map((c) => [c.code, c.fromLabel, c.lines]), [['PR666', 'Navy', 1]]);
 });
 
+test('matched again, a line is held out for what is so now: when the line that counts goes, the other is missing it, and when it is back it is not', async () => {
+  const held = async () => (await lines(id, 'list=left-out')).filter(([, code]) => code === 'PR401').map(([number, , from, , why]) => `${number} ${from} ${/has it there/.test(why) ? 'has it' : 'missing'}`);
+  const again = async () => { ok(await act(ada, id, 'match')); return held(); };
+  const before = ['TT/1002 Navy missing', 'TT/1000 Navy has it', 'TT/1006 Navy has it', 'XX/9999 Navy has it'];
+  assert.deepEqual(await held(), before);
+  assert.deepEqual(await again(), before);
+  // the IPPIS lines of a member, of one under a former number and of nobody's number go
+  const gone = "month_id = ? AND source = 'ippis' AND number_key IN ('TT1000', 'OLD6', 'XX9999') AND code_id = (SELECT id FROM payroll_codes WHERE code = ?)";
+  const other = "(SELECT id FROM payroll_codes WHERE code = 'PR666')";
+  const kept = await db.query(`SELECT id, code_id FROM payroll_lines WHERE ${gone}`, [id, 'PR401']);
+  assert.equal(kept.length, 3);
+  await db.query('INSERT INTO payroll_month_codes (month_id, code_id, source, by_ippis, line_count, amount) SELECT ?, id, \'ippis\', 0, 3, 0 FROM payroll_codes WHERE code = \'PR666\'', [id]);
+  for (const l of kept) await db.query(`UPDATE payroll_lines SET code_id = ${other} WHERE id = ?`, [l.id]);
+  assert.deepEqual(await again(), ['TT/1000 Navy missing', 'TT/1002 Navy missing', 'TT/1006 Navy missing', 'XX/9999 Navy missing']);
+  for (const l of kept) await db.query('UPDATE payroll_lines SET code_id = ? WHERE id = ?', [l.code_id, l.id]);
+  await db.query(`DELETE FROM payroll_month_codes WHERE month_id = ? AND source = 'ippis' AND code_id = ${other}`, [id]);
+  assert.deepEqual(await again(), before);
+});
+
 test('posted: a member with a code from each is credited once, with the sum; the key names no table', async () => {
   ok(await act(ada, id, 'outside', { total: '3,000.00' })); // against the IPPIS lines alone: 1,000 + 900 + 55 + 70 + 6 + 7 + 12,000 + 500 + 300 - 30 + 10 = 14,818.00
   assert.deepEqual((await page(id)).outside, { total: '3000.00', gap: '-11818.00' });

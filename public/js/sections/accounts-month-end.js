@@ -1,6 +1,7 @@
 /*
  * Month End Processing (#accounts/month-end): what still stops the open month of the fund in view from being closed, who asked
- * for it to be closed, and the months closed already. One person asks, another approves; a closed month stays closed.
+ * for it to be closed, and the months closed already. One person asks, another approves; a closed month stays closed. December
+ * closes with its year, on Year End Processing: here it only shows its checks.
  */
 import { api } from '../core/api.js';
 import { can } from '../core/access.js';
@@ -16,6 +17,7 @@ import { listView } from '../ui/list-view.js';
 import { openDialog } from '../ui/dialog.js';
 import { confirmDialog } from '../ui/confirm.js';
 import { toast } from '../ui/toast.js';
+import { navigate } from '../core/router.js';
 import { reloadFunds } from '../shell/fund.js';
 import { askReason, attempt, checkRow, confirmAnd, note, ownNote, plural } from './accounts-common.js';
 
@@ -33,7 +35,7 @@ export async function mountMonthEnd(outlet) {
     onPick: (m) => {
       const dlg = openDialog({
         title: m.month, size: 'sm',
-        body: [facts([['Status', 'Closed'], ['Closed By', byline(m.closedBy)], ['Approved By', byline(m.approvedBy)], ['Closed On', formatDisplayDate(m.closedAt)]]), h('p', { className: 'mt-3 text-sm text-muted-foreground', text: 'Nothing can be posted to a closed month. A correction goes to the open month.' })],
+        body: [facts([['Status', m.withYear ? `Closed with the year ${m.period.slice(0, 4)}` : 'Closed'], ['Closed By', byline(m.closedBy)], ['Approved By', byline(m.approvedBy)], ['Closed On', formatDisplayDate(m.closedAt)]]), h('p', { className: 'mt-3 text-sm text-muted-foreground', text: 'Nothing can be posted to a closed month. A correction goes to the open month.' })],
       });
       dlg.setFooter([button({ label: 'Close', onClick: () => dlg.close() })]);
     },
@@ -47,7 +49,9 @@ export async function mountMonthEnd(outlet) {
     const m = (await api.get('/api/periods/month-end')).data;
     const buttons = [];
     const add = (o) => buttons.push(button(o));
-    if (m.request) {
+    if (m.withYear) {
+      if (can('accounts.yearend')) add({ label: 'Year End Processing', icon: 'lock', variant: 'primary', onClick: () => navigate('accounts/year-end') });
+    } else if (m.request) {
       if (can(SCREEN, 'approve') && !m.request.own) add({ label: 'Reject', icon: 'x', className: '!text-destructive', onClick: () => reject(m) });
       if (can(SCREEN, 'approve') || m.request.own) add({ label: 'Approve and Close Month', icon: 'shield-check', variant: 'primary', disabled: m.request.own, attrs: { title: m.request.own ? OWN : undefined }, onClick: () => approve(m) });
     } else if (can(SCREEN, 'add')) add({ label: `Send ${m.month} for Closing`, icon: 'check', variant: 'primary', disabled: m.blocking > 0, onClick: () => send(m) });
@@ -56,9 +60,10 @@ export async function mountMonthEnd(outlet) {
     const banners = [];
     // closing before the last day is allowed, and said twice: here and where it is confirmed
     const early = m.begun && !m.ended ? `${m.month} has not ended: its last day is ${formatDisplayDate(m.lastDay)}. Once it is closed, nothing more dated in it can be posted.` : '';
-    if (m.request) banners.push(m.request.own ? ownNote('this request') : note(`${m.request.by ? m.request.by.name : 'Someone'} asked for ${m.month} to be closed on ${formatDisplayDate(m.request.at)}.`));
+    if (m.withYear) banners.push(note(m.request ? `${m.withYear} It has been sent, and waits there.` : m.withYear, 'info'));
+    else if (m.request) banners.push(m.request.own ? ownNote('this request') : note(`${m.request.by ? m.request.by.name : 'Someone'} asked for ${m.month} to be closed on ${formatDisplayDate(m.request.at)}.`));
     if (m.blocking) banners.push(note(`${m.month} cannot be closed yet: ${stops}`, 'error'));
-    if (early) banners.push(note(early));
+    if (early && !m.withYear) banners.push(note(early));
     if (!m.blocking && !m.request) banners.push(note(`Nothing stops ${m.month} from being closed.`, 'success'));
     top.replaceChildren(
       pageHeader({ title: `Month End Processing, ${m.month}`, subtitle: `${m.fund}: close the open month and move to ${m.next}`, actions: buttons }),
@@ -66,7 +71,7 @@ export async function mountMonthEnd(outlet) {
         ...banners,
         ...m.notes.map((n) => note(n, 'quiet')),
         card({ title: 'Before the Month Is Closed', padded: false, body: m.checks.map(checkRow) }),
-        note('Closing posts nothing. Once a month is closed nothing more can be posted to it, and it is not opened again.', 'quiet'),
+        note(m.withYear ? 'Once December is closed nothing more can be posted to the year, and it is not opened again.' : 'Closing posts nothing. Once a month is closed nothing more can be posted to it, and it is not opened again.', 'quiet'),
       ])
     );
 

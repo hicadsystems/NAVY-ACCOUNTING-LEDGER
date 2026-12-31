@@ -21,10 +21,13 @@ const MODES = [{ value: 'main', label: 'Main Ledger' }, { value: 'all', label: '
 
 export async function mountTrial(outlet, { info, intent = null }) {
   const fund = getFund();
-  const months = (await api.get('/api/books/months')).data;
+  let months = (await api.get('/api/books/months')).data;
   // Search Screens: Trial Balance Report and Main Trial Balance Report open on their Indicator
   const now = { upTo: fund.period, mode: (intent && intent.mode) || 'main', main: '' };
   let mains = [];
+  // a December whose year is closed is in the list twice: as it stands, and before its closing (202612-before)
+  const at = () => { const m = months.find((x) => x.code === now.upTo); return m ? m.label : monthLabel(now.upTo); };
+  const month = () => now.upTo.slice(0, 6);
   const url = (path = '', extra = {}) => `/api/books/trial-balance${path}?${encode({ upTo: now.upTo, mode: now.mode, main: now.mode === 'one' ? now.main : '', ...extra })}`;
   const file = () => `NAVY-LEDGER_${fund.code}_trial-balance_${now.upTo}`;
 
@@ -40,7 +43,7 @@ export async function mountTrial(outlet, { info, intent = null }) {
   drawList();
 
   function drawFilters() {
-    header.replaceChildren(pageHeader({ title: info.title, subtitle: `${fund.name} at the end of ${monthLabel(now.upTo)}`, actions: [excel, print] }));
+    header.replaceChildren(pageHeader({ title: info.title, subtitle: `${fund.name} at the end of ${at()}`, actions: [excel, print] }));
     filters.replaceChildren(filterRow([
       { name: 'mode', label: 'Indicator', options: MODES, value: now.mode }, { name: 'upTo', label: 'Period', options: monthOptions(months), value: now.upTo, className: 'w-48' },
       ...(now.mode === 'one' && mains.length ? [{ name: 'main', label: 'Main Account', options: mains.map((m) => ({ value: m.id, label: `${m.code} ${m.name}` })), value: now.main, className: 'w-80' }] : []),
@@ -55,7 +58,7 @@ export async function mountTrial(outlet, { info, intent = null }) {
   function drawList() {
     const mode = now.mode;
     const open = (r) => {
-      if (mode === 'main') { now.mode = 'one'; now.main = r.id; drawFilters(); drawList(); } else navigate(`accounts/history?account=${r.id}&to=${now.upTo}`);
+      if (mode === 'main') { now.mode = 'one'; now.main = r.id; drawFilters(); drawList(); } else navigate(`accounts/history?account=${r.id}&to=${month()}`);
     };
     lv = listView({
       columns: [
@@ -65,7 +68,7 @@ export async function mountTrial(outlet, { info, intent = null }) {
       load: ({ page }) => api.get(url('', { page })),
       onPick: mode === 'main' || can('accounts.history') ? open : null,
       card: { title: (r) => r.name, subtitle: (r) => r.code, aside: (r) => h('span', { className: 'whitespace-nowrap text-right text-sm font-semibold tabular-nums' }, [amount(r.debit) && h('span', { className: 'block', text: `${amount(r.debit)} Dr` }), amount(r.credit) && h('span', { className: 'block', text: `${amount(r.credit)} Cr` })].filter(Boolean)) },
-      empty: { icon: 'sliders-horizontal', title: 'Nothing to Show', text: `No balances in ${fund.name} at the end of ${monthLabel(now.upTo)}.` },
+      empty: { icon: 'sliders-horizontal', title: 'Nothing to Show', text: `No balances in ${fund.name} at the end of ${at()}.` },
       onLoaded: ({ meta, error }) => {
         const some = !error && meta.total > 0;
         excel.disabled = !some;
@@ -73,7 +76,11 @@ export async function mountTrial(outlet, { info, intent = null }) {
         if (error) { totals.replaceChildren(); return; }
         const firstTime = !mains.length;
         mains = meta.mains;
-        if (mode === 'one' && meta.main && (firstTime || String(now.main) !== String(meta.main.id))) { now.main = meta.main.id; drawFilters(); }
+        const more = meta.months.length !== months.length;
+        months = meta.months;
+        const other = mode === 'one' && meta.main && (firstTime || String(now.main) !== String(meta.main.id));
+        if (other) now.main = meta.main.id;
+        if (other || more) drawFilters();
         const cell = (label, value) => h('div', { className: 'min-w-0' }, [h('div', { className: 'text-2xs font-semibold uppercase tracking-wider text-muted-foreground', text: label }), h('div', { className: 'break-words text-xl font-bold tabular-nums', text: formatMoney(value) })]);
         const verdict = mode === 'one' ? pill('One main account only', 'neutral') : meta.agrees ? pill('Debit and Credit Agree', 'success') : pill(`Differ by ${formatMoney(meta.difference)}`, 'error');
         totals.replaceChildren(...(some ? [h('div', { className: `${CARD} mb-4 grid grid-cols-3 gap-4 p-4 phone:grid-cols-1 phone:gap-2` }, [cell('Total Debit', meta.debit), cell('Total Credit', meta.credit), h('div', { className: 'flex items-center' }, verdict)])] : []));

@@ -62,7 +62,7 @@ async function figures(fund, user) {
     const found = await periodsService.checks(fund.id, fund.period, { rebuild: 'none' });
     const night = await ledger.lastCheck(fund.id);
     monthEnd = {
-      blocking: found.blocking,
+      blocking: found.blocking, withYear: periodsService.isDecember(fund.period),
       checks: found.list.filter((c) => c.count > 0).map((c) => c.says),
       lastCheck: night && { at: night.checked_at, differences: night.differences },
     };

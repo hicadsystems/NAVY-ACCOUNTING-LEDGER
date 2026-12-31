@@ -254,8 +254,8 @@ async function month() {
   await press(dialog(page), 'Close');
   await choose(page, main(page), 'state', 'Has the Line That Counts Too');
   await rows(page, 1);
-  await choose(page, main(page), 'state', 'Payroll Does Not Say Where From');
-  await main(page).locator('tbody tr').filter({ hasText: 'PL502' }).waitFor();
+  await choose(page, main(page), 'state', 'Waiting for Loans');
+  await main(page).locator('tbody tr').filter({ hasText: 'PL502' }).waitFor(); // payroll has neither Yes nor No for it: it is the Navy's, like PL501
   await choose(page, main(page), 'state', 'Not Above Zero');
   await main(page).locator('tbody tr').filter({ hasText: '-500.00' }).waitFor();
   same(await main(page).locator('tbody tr').count(), 1, 'month: a line below zero is held out and named');

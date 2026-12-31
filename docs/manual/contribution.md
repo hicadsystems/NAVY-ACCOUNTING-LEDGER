@@ -145,6 +145,8 @@ do:
   - desktop click: css #fund-box button
   - phone click: button "Change Fund"
   - click: text "Dependant Fund"
+  - wait: text "Now working in Dependant Fund"
+  - go: #contributions/rates
   - click: button "Create Pay Per-Rank"
   - wait: button "Send for Approval"
 crop: modal

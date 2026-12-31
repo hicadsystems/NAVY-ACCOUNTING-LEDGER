@@ -128,7 +128,11 @@ Each fund keeps its own books and its own open month. You work in one fund at a 
 
 1. On a desktop, press the fund's name in the top bar. On a phone, press the page title at the top.
 2. Press the fund you want. The one you are in is ticked.
-3. The page is drawn again for that fund.
+3. The page says **Changing to** the fund, then **Now working in** it, and the dashboard opens.
+
+If something on the page is not finished, you are told first: what you typed and did not save would be lost, something is still being saved, or a file is still being prepared. Press **Stay on This Page** to finish it, or **Change Fund Anyway**.
+
+A form over the page is not closed by accident either. If you typed in it, pressing beside it or **Esc** asks first. Press **Go On Typing** to keep it.
 
 If the page says **The Fund Has Changed**, you changed the fund in another tab. Press **Load the Page Again**. Nothing was saved from the old page.
 

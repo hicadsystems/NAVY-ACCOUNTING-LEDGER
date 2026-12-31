@@ -137,7 +137,7 @@ function parseTarget(text) {
   return q ? { kind, name: q[1] } : null;
 }
 
-const STEP = /^(?:(desktop|phone) )?(click|fill|select|press|wait|scroll):\s*(.+)$/;
+const STEP = /^(?:(desktop|phone) )?(click|fill|select|press|wait|scroll|go):\s*(.+)$/;
 
 function parseShot(id, lines, firstLine) {
   const problems = [];
@@ -151,11 +151,14 @@ function parseShot(id, lines, firstLine) {
       const body = item[1].trim();
       if (list === 'do') {
         const m = STEP.exec(body);
-        if (!m) { problems.push(`${at}: a step reads "click: <target>", "fill: <target> = <words>", "select: <target> = <option>", "press: <key>", "wait: <target>" or "scroll: <target>", after "phone " or "desktop " for one device`); return; }
+        if (!m) { problems.push(`${at}: a step reads "click: <target>", "fill: <target> = <words>", "select: <target> = <option>", "press: <key>", "wait: <target>", "scroll: <target>" or "go: #<address>", after "phone " or "desktop " for one device`); return; }
         const [, only, action, arg] = m;
         let step = null;
         if (action === 'press') step = { action, key: arg.trim() };
-        else if (action === 'fill' || action === 'select') {
+        else if (action === 'go') {
+          if (/^#[a-z]/.test(arg)) step = { action, address: arg.trim() };
+          else problems.push(`${at}: go reads "go: #<address>"`);
+        } else if (action === 'fill' || action === 'select') {
           const f = /^(.+?)\s+=\s+(.*)$/.exec(arg);
           const target = f && parseTarget(f[1]);
           if (!target) problems.push(`${at}: ${action} reads "${action}: <target> = <${action === 'fill' ? 'words' : 'option'}>"`);

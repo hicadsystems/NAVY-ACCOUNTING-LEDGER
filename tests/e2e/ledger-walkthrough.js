@@ -449,6 +449,7 @@ async function chart() {
   await visible(dialog(page), 'required').waitFor();
   check(true, 'funds: a fund without its accounts is refused, with each one named');
   await dialog(page).getByRole('button', { name: 'Close' }).first().click();
+  await press(dialog(page), 'Close Without Saving'); // it was typed in
   dlg = await open(admin, 'Welfare Loan Fund');
   await press(dlg, 'Add Rate');
   await dialog(page).locator('[name="interest"]').fill('Interest on loans');
@@ -538,14 +539,99 @@ async function people() {
   await drawn(second);
   await who.page.locator('#fund-box button').first().click();
   await who.page.locator('#fund-box [role="menu"]').getByText('Welfare Loan Fund').click();
-  await toast(who.page, 'Now working in Welfare Loan Fund.');
-  await visible(main(who.page), 'Receipts, payments and journals of Welfare Loan Fund').waitFor();
-  check(true, 'people: the top bar changes the fund and the page is drawn for it');
+  await visible(who.page, 'Changing to Welfare Loan Fund').waitFor();
+  check(await who.page.evaluate(() => document.querySelector('[data-shell]').closest('[inert]') !== null), 'people: nothing behind can be pressed while the fund changes');
+  await visible(who.page, 'Now working in Welfare Loan Fund').waitFor();
+  await who.page.locator('[data-changing-fund]').waitFor({ state: 'detached' });
+  check(/#dashboard$/.test(who.page.url()) && (await who.page.locator('#fund-box').innerText()).includes('Welfare Loan Fund'), 'people: the top bar changes the fund, says so, and opens the dashboard');
   await second.locator('#app-main input[type="search"]').first().fill('x');
   await second.locator('#app-main input[type="search"]').first().press('Enter');
   await visible(second.locator('#app-main'), 'Welfare Loan Fund').waitFor();
   check(true, 'people: another tab, drawn for the first fund, is loaded again for the new one');
   await who.context.close();
+}
+
+/** Changing the fund with something unfinished: what is typed or being saved is said first, and nothing is lost unasked. */
+async function changingFund(viewport) {
+  const who = await person('accountant', { viewport, fund: 'NAVIP', expected: ['500'] });
+  const { page } = who;
+  const where = who.phone ? 'phone' : 'desktop';
+  const choose = async (name) => {
+    await (who.phone ? page.getByRole('button', { name: 'Change Fund' }) : page.locator('#fund-box button')).first().click();
+    await page.getByRole('menuitemradio', { name }).click();
+  };
+  const fundNow = async () => (await who.api('/api/auth/me')).data.fund.name;
+  const gone = () => page.locator('[data-changing-fund]').waitFor({ state: 'detached' });
+
+  // typed on the page and not saved
+  await go(who, 'profile');
+  const phone = main(page).locator('input[name="phone"]');
+  const was = await phone.inputValue();
+  await phone.fill('08030000001');
+  await choose(/Dependant Fund/);
+  let dlg = dialog(page);
+  await visible(dlg, 'What you typed on this page is not saved. It will be lost.').waitFor();
+  await shot(who, 'fund-unfinished');
+  await dlg.getByRole('button', { name: 'Stay on This Page' }).click();
+  check((await phone.inputValue()) === '08030000001' && (await fundNow()) === 'NAVIP', `fund ${where}: staying keeps what was typed and the fund`);
+  // put back as it was, nothing is asked
+  await phone.fill(was);
+  await choose(/Dependant Fund/);
+  await visible(page, 'Changing to Dependant Fund').waitFor();
+  await shot(who, 'fund-changing');
+  await gone();
+  check((await fundNow()) === 'Dependant Fund' && /#dashboard$/.test(page.url()), `fund ${where}: with nothing unfinished it changes unasked and opens the dashboard`);
+
+  // still being saved: the answer is held back
+  await go(who, 'profile');
+  let letGo;
+  const held = new Promise((r) => { letGo = r; });
+  await page.route('**/api/profile/contact', async (route) => { await held; await route.continue(); });
+  await main(page).locator('input[name="phone"]').fill('08030000002');
+  await main(page).getByRole('button', { name: 'Save', exact: true }).click();
+  await choose(/NAVIP/);
+  dlg = dialog(page);
+  await visible(dlg, 'Something is still being saved or checked.').waitFor();
+  await dlg.getByRole('button', { name: 'Stay on This Page' }).click();
+  letGo();
+  await toast(page, 'Saved.');
+  await page.unroute('**/api/profile/contact');
+  await choose(/NAVIP/);
+  await visible(page, 'Now working in NAVIP').waitFor();
+  await gone();
+  check((await fundNow()) === 'NAVIP', `fund ${where}: a save in progress is said; once it is saved nothing is asked`);
+
+  // left anyway, and a change the server refuses
+  await go(who, 'profile');
+  await main(page).locator('input[name="phone"]').fill('08030000003');
+  await page.route('**/api/auth/fund', (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":{"code":"X","message":"Not now."}}' }));
+  await choose(/Dependant Fund/);
+  await dialog(page).getByRole('button', { name: 'Change Fund Anyway' }).click();
+  await toast(page, 'Not now.');
+  await gone();
+  check((await main(page).locator('input[name="phone"]').inputValue()) === '08030000003', `fund ${where}: a change that fails leaves the page and what was typed`);
+  await page.unroute('**/api/auth/fund');
+  await choose(/Dependant Fund/);
+  await dialog(page).getByRole('button', { name: 'Change Fund Anyway' }).click();
+  await gone();
+  check((await fundNow()) === 'Dependant Fund', `fund ${where}: and Change Fund Anyway changes it`);
+
+  // a dialog typed in is not closed unasked, by Esc or by a press beside it (on the fund, say)
+  await go(who, 'contributions/rates');
+  await main(page).getByRole('button', { name: 'Create Pay Per-Rank' }).click();
+  const form = page.locator('#overlay-root [role="dialog"]').first();
+  const box = form.locator('input[inputmode="decimal"]').first();
+  await box.fill('4321.00');
+  await page.keyboard.press('Escape');
+  await dialog(page).getByRole('button', { name: 'Go On Typing' }).click();
+  await page.mouse.click(who.phone ? 200 : 300, who.phone ? 10 : 20);
+  await visible(dialog(page), 'What you typed is not saved.').waitFor();
+  await dialog(page).getByRole('button', { name: 'Go On Typing' }).click();
+  check((await box.inputValue()) === '4321.00', `fund ${where}: Esc and a press beside a dialog keep what was typed`);
+  await page.keyboard.press('Escape');
+  await dialog(page).getByRole('button', { name: 'Close Without Saving' }).click();
+  await form.waitFor({ state: 'detached' });
+  await who.done(`fund ${where}`);
 }
 
 const PAGES = [
@@ -570,6 +656,7 @@ async function pages(viewport, theme) {
 const LANES = {
   documents: () => Promise.all([documents(DESKTOP, 'light', 'Welfare Loan Fund', 'A'), documents(PHONE, 'dark', 'Dependant Fund', 'B')]),
   box: movingForm, opening, chart, books, people,
+  fund: () => Promise.all([changingFund(DESKTOP), changingFund(PHONE)]),
   pages: () => Promise.all([pages(DESKTOP, 'light'), pages(DESKTOP, 'dark'), pages(PHONE, 'light'), pages(PHONE, 'dark')]),
 };
 

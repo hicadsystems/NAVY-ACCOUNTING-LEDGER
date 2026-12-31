@@ -10,6 +10,7 @@
 import '../core/pwa.js';
 import { api } from '../core/api.js';
 import { PAGES, describe } from '../core/nav.js';
+import { watchForms } from '../core/unfinished.js';
 import { setAccess, pageAllowed, homeHref } from '../core/access.js';
 import { openSearch, setSearchHandler } from '../core/search.js';
 import { bindThemeButton } from '../core/theme.js';
@@ -142,6 +143,7 @@ async function initAppShell() {
   });
 
   bindChrome();
+  watchForms();
   renderFund();
   // another fund in view: the header, the pill and the page are drawn again for it
   onFundChange(() => window.dispatchEvent(new HashChangeEvent('hashchange')));

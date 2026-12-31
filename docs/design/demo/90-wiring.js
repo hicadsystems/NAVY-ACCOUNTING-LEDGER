@@ -83,9 +83,19 @@ function fundSet(id) {
   ['histAcct', 'tbMain', 'docMonth', 'stFund', 'lnFund', 'ivFund'].forEach((k) => delete state.ui[k]);
   state.page = {};
   closeDialog();
-  if (/^payroll\/batch\//.test(route)) location.hash = '#payroll/months';
-  render();
-  toast(`Now working in ${fundNow().name}.`, 'info');
+  $('#fund-menu')?.classList.add('hidden');
+  // as the app: said over the whole page, then the dashboard
+  const said = document.createElement('div');
+  const show = (mark, tone, title, text) => { said.innerHTML = `<div class="flex w-full max-w-xs flex-col items-center gap-3 rounded-dialog bg-background px-6 py-8 text-center text-foreground shadow-pop"><span class="flex h-12 w-12 items-center justify-center rounded-full ${tone}">${mark}</span><p class="text-base font-semibold">${esc(title)}</p><p class="text-sm text-muted-foreground">${esc(text)}</p></div>`; };
+  said.className = 'fixed inset-0 z-[70] flex items-center justify-center bg-scrim p-6 backdrop-blur-sm';
+  said.setAttribute('role', 'status');
+  show(ic('loader-circle', 'icon h-6 w-6 animate-spin'), 'bg-brand/10 text-brand', `Changing to ${fundNow().name}`, 'Please wait.');
+  document.body.appendChild(said);
+  setTimeout(() => {
+    show(ic('check', 'icon h-6 w-6'), 'bg-success-soft text-success', `Now working in ${fundNow().name}`, `Open month: ${openMonth(fundNow())}`);
+    if (location.hash === '#dashboard') render(); else location.hash = '#dashboard';
+  }, 900);
+  setTimeout(() => said.remove(), 1700);
 }
 
 Object.assign(ACT, PART_ACT, {

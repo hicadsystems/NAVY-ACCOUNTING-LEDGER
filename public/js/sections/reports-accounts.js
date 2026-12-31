@@ -75,7 +75,7 @@ export function openAccounts({ kind, line, now }) {
 
   async function history(r, meta) {
     dlg.close();
-    if (r.fundId !== getFund().id) await changeFund(r.fundId);
+    if (r.fundId !== getFund().id) await changeFund(r.fundId, { stay: true });
     if (r.fundId === getFund().id) navigate(`accounts/history?${encode({ account: r.accountId, ...meta.history })}`);
   }
 }

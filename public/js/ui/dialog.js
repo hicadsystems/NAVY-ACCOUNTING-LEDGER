@@ -14,7 +14,7 @@
  *   dlg.closed       a promise of the result
  *   closeAllDialogs()   (the shell calls it on every page change)
  *
- * Esc and the scrim close the top one; Tab stays inside it; focus returns to
+ * Esc, the X and the scrim close the top one, and ask first when a form in it was typed in (ui/leave.js); close() never asks. Tab stays inside it; focus returns to
  * what was focused before. Dialogs stack (a confirm over an edit form).
  *
  * Phones: a sheet rising from the bottom with a grab handle, rounded top,
@@ -22,6 +22,7 @@
  */
 import { cx, fill, h } from './html.js';
 import { icon } from '../core/icons.js';
+import { typedIn } from '../core/unfinished.js';
 
 const SIZES = { sm: 'desk:max-w-md', md: 'desk:max-w-lg', lg: 'desk:max-w-2xl', xl: 'desk:max-w-3xl', '2xl': 'desk:max-w-5xl' };
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -52,7 +53,7 @@ function onKeydown(e) {
   if (e.key === 'Escape') {
     // a searchable dropdown closes its own list first
     if (e.defaultPrevented) return;
-    if (top.dismissible) { e.preventDefault(); top.close(); }
+    if (top.dismissible) { e.preventDefault(); top.dismiss(); }
   } else if (e.key === 'Tab') {
     const items = Array.from(top.panel.querySelectorAll(FOCUSABLE)).filter(visible);
     if (!items.length) return;
@@ -107,6 +108,7 @@ export function openDialog({ title = '', body = null, footer = null, size = 'md'
   let resolveClosed;
   const closed = new Promise((r) => { resolveClosed = r; });
   let done = false;
+  let asking = false;
 
   const handle = {
     panel,
@@ -118,6 +120,18 @@ export function openDialog({ title = '', body = null, footer = null, size = 'md'
     setBody(c) { fill(bodyEl, c); },
     setFooter(c) { fill(footEl, c); syncFooter(); },
     setDismissible(v) { handle.dismissible = !!v; closeBtn.disabled = !v; },
+    /** The person closes it: what was typed is not thrown away unasked. */
+    async dismiss() {
+      if (!handle.dismissible || done || asking) return;
+      if (typedIn(panel)) {
+        asking = true;
+        const { mayClose } = await import('./leave.js');
+        const go = await mayClose(panel);
+        asking = false;
+        if (!go) return;
+      }
+      handle.close();
+    },
     close(result) {
       if (done) return;
       done = true;
@@ -133,8 +147,8 @@ export function openDialog({ title = '', body = null, footer = null, size = 'md'
     },
   };
 
-  closeBtn.addEventListener('click', () => { if (handle.dismissible) handle.close(); });
-  scrim.addEventListener('click', () => { if (handle.dismissible) handle.close(); });
+  closeBtn.addEventListener('click', handle.dismiss);
+  scrim.addEventListener('click', handle.dismiss);
   // links inside (More sheet tiles, "Open Record") close it as they navigate
   panel.addEventListener('click', (e) => {
     const a = e.target.closest('a[href^="#"]');

@@ -31,7 +31,7 @@ export async function mountAdminAudit(outlet, { info } = {}) {
   let applied = {};
 
   const date = (name, label) => field({ label, control: wireDateField(textInput({ name, placeholder: 'dd/mm/yyyy', maxlength: 10, inputmode: 'numeric', autocomplete: 'off' })) });
-  const filters = h('form', { id: 'audit-filters', className: 'grid grid-cols-3 gap-3 phone:grid-cols-2 [&>*]:min-w-0', novalidate: true, autocomplete: 'off' }, [
+  const filters = h('form', { id: 'audit-filters', dataset: { lookup: '' }, className: 'grid grid-cols-3 gap-3 phone:grid-cols-2 [&>*]:min-w-0', novalidate: true, autocomplete: 'off' }, [
     field({ label: 'Action', control: selectInput({ name: 'action', options: options.actions, placeholder: 'All Actions' }) }),
     field({ label: 'Table', control: selectInput({ name: 'table', options: options.tables, placeholder: 'All Tables' }) }),
     field({ label: 'Performed By', control: textInput({ name: 'user', placeholder: 'User name', maxlength: 50 }) }),

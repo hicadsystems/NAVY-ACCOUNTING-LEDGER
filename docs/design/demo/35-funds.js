@@ -30,7 +30,7 @@ function fundDialog(f) {
   const rateTable = rates.length ? lineTable({ columns: [['From', (r) => period.label(r.period)], ['Interest', (r) => esc(r.interest)], ['Rate % a Year', (r) => r.rate, 'num']], rows: rates, phone: (r) => ({ title: r.interest, subtitle: `From ${period.label(r.period)}`, amounts: [['Rate % a Year', r.rate]] }) }) : `<p class="text-sm text-muted-foreground">No rate is recorded for this fund.</p>`;
   openDialog({
     title: f.name, size: 'lg',
-    body: `<div class="space-y-4">${facts([['Code', f.id], ['Description', f.name], ['Start Date', dmy(f.started)], ['Processing Month', processingMonth(f)], ['Processing Year', f.openPeriod.slice(0, 4)], ...fundAccounts().map(([k, label]) => [label, acctText(f[k])])])}
+    body: `<div class="space-y-4">${facts([['Code', f.id], ['Description', f.name], ['Start Date', dmy(f.started)], ['Processing Month', processingMonth(f)], ['Processing Year', f.openPeriod.slice(0, 4)], ...fundAccounts().map(([k, label]) => [label, acctText(f[k])]), ...(f.contribution ? [['Contributions Are Collected', f.how === 'year' ? `Once a year, usually from ${monthWord(f.usual)}` : 'Every month']] : [])])}
       <div class="flex flex-wrap items-center gap-2"><h3 class="flex-1 text-sm font-semibold text-brand">Interest Rates</h3>${bIf('accounts.funds', 'edit', 'Add Rate', 'ghost', `data-act="rate-add" data-id="${f.id}"`, 'plus')}</div>${rateTable}
       ${waitingLine('Waiting for an answer: what these rates are used for. They are kept here as the old system keeps them.')}</div>`,
     foot: (f.id === state.fund ? '' : b('Work in This Fund', 'outline', `data-act="fund-set" data-id="${f.id}"`)) + bIf('accounts.funds', 'edit', 'Edit', 'primary', `data-act="fund-edit" data-id="${f.id}"`, 'pencil') || cancel('Close'),
@@ -45,7 +45,9 @@ function fundForm(f, error = '') {
       ${f ? facts([['Code', f.id]]) : field('Code *', input('code', '', 'maxlength="3"'), { hint: 'Three letters.' })}
       ${field('Description *', input('name', f ? f.name : ''))}
       ${f ? '' : field('Processing Month and Year *', optionsSelect('start', monthOptions(['202612', '202701']), '202612', null))}
-      ${fundAccounts().map(([k, label, kind]) => field(`${label}${k === 'contribution' || k === 'loan' ? '' : ' *'}`, optionsSelect(k, kind === 'main' ? mains : accounts, f ? f[k] : ''), { hint: k === 'contribution' ? 'The members’ contribution account: give this one, or the loan account.' : '' })).join('')}</form>`,
+      ${fundAccounts().map(([k, label, kind]) => field(`${label}${k === 'contribution' || k === 'loan' ? '' : ' *'}`, optionsSelect(k, kind === 'main' ? mains : accounts, f ? f[k] : ''), { hint: k === 'contribution' ? 'The members’ contribution account: give this one, or the loan account.' : '' })).join('')}
+      ${field('Contributions Are Collected', optionsSelect('how', [['month', 'Every Month'], ['year', 'Once a Year']], f && f.how === 'year' ? 'year' : 'month', null), { hint: 'Once a year: in whichever month the money comes, and nobody is missing before it does.' })}
+      ${field('Usually Expected From', optionsSelect('usual', Array.from({ length: 12 }, (_, i) => [String(i + 1), monthWord(i + 1)]), String((f && f.usual) || 6), null), { hint: 'For once a year. From this month on, a year with no collection yet says so.' })}</form>`,
     foot: cancel() + b('Save', 'primary', `data-act="fund-save" data-id="${f ? f.id : ''}"`, 'check'),
   });
 }
@@ -56,7 +58,7 @@ Object.assign(PART_ACT, {
   'fund-edit': (el) => fundForm(BOOK.fund(el.dataset.id)),
   'fund-save': (el) => {
     const f = BOOK.fund(el.dataset.id);
-    const head = { name: dlgValue('name'), ...Object.fromEntries(FUND_ACCOUNTS.map(([k]) => [k, dlgValue(k)])) };
+    const head = { name: dlgValue('name'), ...Object.fromEntries(FUND_ACCOUNTS.map(([k]) => [k, dlgValue(k)])), how: dlgValue('how'), usual: Number(dlgValue('usual')) };
     const code = f ? f.id : dlgValue('code').toUpperCase();
     if (!code || !head.name || (!head.contribution && !head.loan && code !== SCHOOL_FUND) || FUND_ACCOUNTS.slice(2).some(([k]) => !head[k] && !(k === 'trustee' && code === SCHOOL_FUND))) { fundForm(f, 'Fill in every field marked *, and a contribution or loan account.'); return; }
     if (!f && BOOK.fund(code)) { fundForm(null, `${code} is already a fund.`); return; }

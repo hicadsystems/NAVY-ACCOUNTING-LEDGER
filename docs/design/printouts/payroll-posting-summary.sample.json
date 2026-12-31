@@ -28,7 +28,7 @@
     },
     {
       "label": "IPPIS Total",
-      "value": "35000.00",
+      "value": "27750.00",
       "kind": "money",
       "nowrap": true
     },
@@ -39,18 +39,22 @@
       "nowrap": true
     }
   ],
+  "notes": [
+    "NAVIP: 1 member has been collected from already in November 2026.",
+    "Dependant Fund: 1 member has been collected from already in November 2026."
+  ],
   "summary": [
     {
       "label": "Lines",
-      "value": "29"
+      "value": "12"
     },
     {
       "label": "Total in Payroll",
-      "value": "₦91,958.33"
+      "value": "₦67,708.33"
     },
     {
       "label": "Posted",
-      "value": "₦62,583.33"
+      "value": "₦38,333.33"
     },
     {
       "label": "Not Posted",
@@ -74,8 +78,8 @@
         "description": "NAVIP CONTRIBUTION",
         "from": "Navy",
         "to": "NAVIP",
-        "lines": "12",
-        "amount": "22500.00"
+        "lines": "3",
+        "amount": "5500.00"
       },
       {
         "code": "PR409",
@@ -87,8 +91,8 @@
       },
       {
         "description": "Total from the Navy",
-        "lines": "17",
-        "amount": "56958.33",
+        "lines": "8",
+        "amount": "39958.33",
         "sum": true
       },
       {
@@ -112,20 +116,20 @@
         "description": "DEPENDANT FUND CONTR",
         "from": "IPPIS",
         "to": "Dependant Fund",
-        "lines": "9",
-        "amount": "8250.00"
+        "lines": "1",
+        "amount": "1000.00"
       },
       {
         "description": "Total from IPPIS",
-        "lines": "12",
-        "amount": "35000.00",
+        "lines": "4",
+        "amount": "27750.00",
         "sum": true
       }
     ],
     "totals": {
       "description": "Total",
-      "lines": "29",
-      "amount": "91958.33"
+      "lines": "12",
+      "amount": "67708.33"
     },
     "columns": [
       {
@@ -165,7 +169,7 @@
   },
   "funds": [
     {
-      "heading": "NAVIP, PY20260031",
+      "heading": "NAVIP, PY20260004",
       "columns": [
         {
           "label": "Account Code",
@@ -198,22 +202,8 @@
           "code": "1020-0001",
           "name": "NHQ Trustee: NAVIP",
           "memo": "Payroll Rate A",
-          "dr": "20750.00",
+          "dr": "3750.00",
           "cr": ""
-        },
-        {
-          "code": "2110-NN/9019",
-          "name": "Igwe Grace",
-          "memo": "",
-          "dr": "",
-          "cr": "2000.00"
-        },
-        {
-          "code": "2110-NN/9020",
-          "name": "Ikpe Nkem",
-          "memo": "",
-          "dr": "",
-          "cr": "2000.00"
         },
         {
           "code": "2110-NN/9021",
@@ -228,65 +218,16 @@
           "memo": "",
           "dr": "",
           "cr": "1750.00"
-        },
-        {
-          "code": "2110-NN/9024",
-          "name": "Madu Segun",
-          "memo": "",
-          "dr": "",
-          "cr": "1750.00"
-        },
-        {
-          "code": "2110-NN/9025",
-          "name": "Okeke Chinedu",
-          "memo": "",
-          "dr": "",
-          "cr": "2000.00"
-        },
-        {
-          "code": "2110-NN/9026",
-          "name": "Nnadi Hauwa",
-          "memo": "",
-          "dr": "",
-          "cr": "1750.00"
-        },
-        {
-          "code": "2110-NN/9027",
-          "name": "Nwosu Ola",
-          "memo": "",
-          "dr": "",
-          "cr": "2000.00"
-        },
-        {
-          "code": "2110-NN/9028",
-          "name": "Obi Wuraola",
-          "memo": "",
-          "dr": "",
-          "cr": "1750.00"
-        },
-        {
-          "code": "2110-NN/9029",
-          "name": "Odili Emeka",
-          "memo": "",
-          "dr": "",
-          "cr": "1750.00"
-        },
-        {
-          "code": "2110-NN/9030",
-          "name": "Ogbu Lanre",
-          "memo": "",
-          "dr": "",
-          "cr": "2000.00"
         }
       ],
       "totals": {
         "name": "Total",
-        "dr": "20750.00",
-        "cr": "20750.00"
+        "dr": "3750.00",
+        "cr": "3750.00"
       }
     },
     {
-      "heading": "Dependant Fund, PY20260031",
+      "heading": "Dependant Fund, PY20260004",
       "columns": [
         {
           "label": "Account Code",
@@ -319,15 +260,8 @@
           "code": "1020-0002",
           "name": "NHQ Trustee: Dependant Fund",
           "memo": "Payroll Rate A",
-          "dr": "8250.00",
+          "dr": "1000.00",
           "cr": ""
-        },
-        {
-          "code": "2120-NN/9019",
-          "name": "Igwe Grace",
-          "memo": "",
-          "dr": "",
-          "cr": "1000.00"
         },
         {
           "code": "2120-NN/9021",
@@ -335,61 +269,12 @@
           "memo": "",
           "dr": "",
           "cr": "1000.00"
-        },
-        {
-          "code": "2120-NN/9022",
-          "name": "Kalu Dayo",
-          "memo": "",
-          "dr": "",
-          "cr": "875.00"
-        },
-        {
-          "code": "2120-NN/9023",
-          "name": "Lawal Kemi",
-          "memo": "",
-          "dr": "",
-          "cr": "875.00"
-        },
-        {
-          "code": "2120-NN/9024",
-          "name": "Madu Segun",
-          "memo": "",
-          "dr": "",
-          "cr": "875.00"
-        },
-        {
-          "code": "2120-NN/9026",
-          "name": "Nnadi Hauwa",
-          "memo": "",
-          "dr": "",
-          "cr": "875.00"
-        },
-        {
-          "code": "2120-NN/9027",
-          "name": "Nwosu Ola",
-          "memo": "",
-          "dr": "",
-          "cr": "1000.00"
-        },
-        {
-          "code": "2120-NN/9028",
-          "name": "Obi Wuraola",
-          "memo": "",
-          "dr": "",
-          "cr": "875.00"
-        },
-        {
-          "code": "2120-NN/9029",
-          "name": "Odili Emeka",
-          "memo": "",
-          "dr": "",
-          "cr": "875.00"
         }
       ],
       "totals": {
         "name": "Total",
-        "dr": "8250.00",
-        "cr": "8250.00"
+        "dr": "1000.00",
+        "cr": "1000.00"
       }
     },
     {

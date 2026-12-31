@@ -40,8 +40,9 @@ function viewDashboard() {
     tile('Surplus This Year', naira(fig.surplus), { icon: 'sliders-horizontal', tone: 'primary', sub: 'Income less expenses, 2026', href: 'accounts/year-end' }),
     tile('Waiting for Approval', String(waitingItems(f.id).length), { icon: 'shield-check', tone: 'red', sub: 'Needs a second person' }),
   ]);
+  const said = f.contribution && yearLine(BOOK, f.id) ? `<div class="mb-4">${warnLine(yearLine(BOOK, f.id), 'info')}</div>` : '';
   if (noBooks) {
-    return head + t + `<div class="${CARD} overflow-hidden">${empty('upload', 'Open Balance Is Not Loaded', `${f.name} has no balances yet. Load them before anything is posted.`)}<div class="flex justify-center pb-8"><a href="#accounts/opening" class="${btn.primary}">${ic('upload')}Opening Balances</a></div></div>`;
+    return head + t + said + `<div class="${CARD} overflow-hidden">${empty('upload', 'Open Balance Is Not Loaded', `${f.name} has no balances yet. Load them before anything is posted.`)}<div class="flex justify-center pb-8"><a href="#accounts/opening" class="${btn.primary}">${ic('upload')}Opening Balances</a></div></div>`;
   }
   const waiting = waitingItems(f.id);
   const waitingPanel = panel('Waiting for Approval', waiting.length
@@ -60,5 +61,5 @@ function viewDashboard() {
   const me = monthEndChecks(BOOK, f.id);
   const closePanel = panel(`Month End Processing, ${openMonth()}`, `<p class="text-sm">${me.blocking.length ? `${plural(me.blocking.length, 'check still stops', 'checks still stop')} the month from being closed.` : 'Nothing stops the month from being closed.'}</p>
     <ul class="mt-2 space-y-1.5 text-sm">${me.blocking.map((c) => `<li class="flex items-start gap-2">${ic('circle-alert', 'icon mt-0.5 flex-none text-warning')}<span>${esc(c.title)}: ${c.count}</span></li>`).join('')}</ul>`, { actions: can('accounts.monthend') ? `<a href="#accounts/month-end" class="${btn.ghost}">Open</a>` : '' });
-  return head + t + `<div class="grid grid-cols-2 items-start gap-4 phone:grid-cols-1"><div class="min-w-0 space-y-4">${waitingPanel}${closePanel}</div><div class="min-w-0 space-y-4">${f.id === SCHOOL_FUND ? schoolPanel : payrollPanel}${recentPanel}</div></div>`;
+  return head + t + said + `<div class="grid grid-cols-2 items-start gap-4 phone:grid-cols-1"><div class="min-w-0 space-y-4">${waitingPanel}${closePanel}</div><div class="min-w-0 space-y-4">${f.id === SCHOOL_FUND ? schoolPanel : payrollPanel}${recentPanel}</div></div>`;
 }

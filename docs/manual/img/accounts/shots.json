@@ -25,7 +25,7 @@
   },
   "accounts-fund-record": {
     "spec": "6d3e3e173a98d6a3",
-    "source": "fd72bd649ca21552",
+    "source": "510b2ba86781244f",
     "devices": [
       "desktop",
       "phone"
@@ -41,7 +41,7 @@
   },
   "accounts-month-end-page": {
     "spec": "c402637d66436534",
-    "source": "fa9065661d98cede",
+    "source": "ad6a48bb85e9465e",
     "devices": [
       "desktop",
       "phone"

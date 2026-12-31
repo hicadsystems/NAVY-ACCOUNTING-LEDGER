@@ -91,6 +91,12 @@ somebody who knows that class's payroll beside you, and **post nothing until eac
    deduction and lay two of their payslips beside each other before anything is posted (`docs/reports/WP6R.md`, for the owner).
 9. **The pay codes.** Two people match each code that is for a fund, once, whichever way its amounts come. Ask payroll what each
    one is; never go by its name alone. NAVIP and Dependant Fund may be Inactive in payroll until the month they are collected: press **Show Inactive Codes** to match them before it.
+   - **Once a year.** On Fund Type, two funds are changed by hand: **NAVIP** and the **Dependant Fund** to **Once a Year**, usually expected from **June**, from the year the ledger starts in.
+     Every other fund, and these until somebody changes them, stays Every Month: the migration guesses nothing. Do it before the first month with a contribution is sent.
+   - **Arrears.** PR317 (NAVIP) and PR315 (Dependant Fund) are matched as arrears of their fund. The form proposes it from the name, so look at it when payroll's name for the code does not say so.
+   - **The amounts.** On Pay Per-Rank, the amounts of these two funds are each for a whole year, and those of the month the money is collected in apply. Have them approved from that month or
+     an earlier one before it is closed: a set cannot begin in a closed month. Without them everybody collected from is shown as Over.
+   - **The first month after a collection**, look at the top of each class's month before sending it: "have been collected from already in" means the code was left Active in payroll.
 10. **IPPIS.** Read each fund's code on Pay Codes: **From IPPIS** is payroll's own word, class by class, and decides which amount is posted: IPPIS's when it says Yes, and the Navy's in every other case, an empty one too. Have payroll confirm it for
     every code of a fund before anything is sent. Lines **missing where payroll says they come from** mean the Yes or No, or the import, is wrong. Then ask where IPPIS is imported. If online, the next package may overwrite it. Compare its total with the schedule, and its number of people
     with the file: the import leaves out whoever it does not find in the class and gives only their number.

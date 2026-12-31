@@ -139,6 +139,10 @@ await ledger.transaction(async (tx) => {
 - **Contributions from payroll** are credited by `contributions.credits.js`, inside the posting's own transaction, with its source
   key. What was due is worked out from the amounts by rank; who is due is the fund's own rule (`funds.contributions_due`), and it and the
   other rules are together in `contributions.rules.js`.
+- **How often a fund is collected** is `fund_collections`: a row says every month or once a year, from a year on; no row is every month. Ask `howIn` of
+  `contributions.rules.js`, never assume a month. The month of a yearly collection is found from what the ledger holds and is never stored. Arrears stand in a
+  batch of their own beside the ordinary one (`contribution_batches.arrears`), with the same source key.
+- **A second collection in a year** is never held out. `twiceNow` counts it inside the approval's transaction, and an approval that did not send the count is refused (`COLLECTED_ALREADY`).
 - **The School** (`src/modules/school`) keeps records and posts nothing. Its unconfirmed rules are together in `school.rules.js`. A
   student has a member, a civilian parent, a guardian or nobody, never two of them; the parent's status is read from the member, never
   kept. An old parent name is text until a person links it. The charge and claim sum of a month come from `setup.repo.js` `amountFor`.

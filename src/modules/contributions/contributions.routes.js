@@ -4,6 +4,7 @@
  * /api/contributions, always the session's fund.
  *
  *   GET  /               ?month=&status=matched|short|over|missing|not-taken&q=&page=   (contributions.monthly view)
+ *                       in a fund collected once a year also twice|counted|alone|arrears, and meta.year: what is said of the year (contributions.rules.js)
  *   GET  /discrepancies  ?month=&q=&page=   short, over, missing, or changed since the month before     (the same)
  *   GET  /print   /discrepancies/print      the same lists on paper, every row of them                          (the same)
  *   GET  /rates          the amounts of each rank: in force, waiting and every other set  (contributions.rates view)

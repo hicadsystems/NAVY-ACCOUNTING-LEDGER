@@ -221,7 +221,18 @@ The fund's accounts must be in the Chart of Account first.
 3. Type the **Description** and choose the **Processing Month and Year**, the first open month. It cannot be changed afterwards.
 4. Choose the fund's accounts. Give the members' contribution account, or the members' loan account.
 5. For a fund that takes contributions, choose **Who Is Due**: **Every active member**, or **Those payroll sends**, each from the first month payroll sends a contribution for them.
-6. Press **Save**.
+6. Choose how its **Contributions Are Collected**: **Every Month** or **Once a Year**. For once a year, choose the month it is **Usually Expected From**.
+7. Press **Save**.
+
+### Say that a fund is collected once a year {#accounts-fund-yearly needs="accounts.funds edit"}
+
+1. Press the fund, then **Edit**.
+2. Under **Contributions Are Collected**, choose **Once a Year**.
+3. Choose the month it is **Usually Expected From**, such as June. It is not a fixed month: the fund is collected in whichever month the money comes in. From this month on, a year with no collection yet says so.
+4. Choose the year it starts **From the Year**. The years before it stay as they were.
+5. Press **Save**.
+
+See [A fund collected once a year](#contributions-once-a-year).
 
 ### Record an interest rate {#accounts-add-rate needs="accounts.funds edit"}
 

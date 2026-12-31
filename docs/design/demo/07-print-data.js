@@ -119,7 +119,7 @@ function discrepancyData(book, fund, p) {
   return ['discrepancy-list', {
     title: 'CONTRIBUTION DISCREPANCY REPORT', subtitle: `${book.fund(fund).name}  |  ${period.label(p)}`, orientation: 'landscape',
     facts: [fact('Fund', book.fund(fund).name), fact('Month', period.label(p)), fact('Members Listed', String(rows.length))],
-    notes: year ? [twiceText(rows.filter((r) => r.twice), p), ...yearNotes(book, fund, p)].filter(Boolean) : [],
+    notes: year ? [twiceText(rows.filter((r) => r.twice), p), yearNotes(book, fund, p)[0]].filter(Boolean) : [],
     table: {
       // the old printouts' columns first: Account, Name, Amount, then the outside amount and the difference
       columns: [{ label: 'No', kind: 'index', w: '4%' }, { label: 'Account', key: 'account', kind: 'code', w: '13%' }, { label: 'Name', key: 'name', kind: 'name' }, { label: 'Amount', key: 'expected', kind: 'money', nowrap: true, w: '10%' }, { label: year ? `Received in ${p.slice(0, 4)}` : 'Amount Received', key: 'received', kind: 'money', nowrap: true, w: '10%' }, { label: 'Difference', key: 'difference', kind: 'money', nowrap: true, w: '10%' }, { label: 'Rank', key: 'rank', w: '5%' }, year ? { label: 'Came in the Month', key: 'came', kind: 'money', nowrap: true, w: '10%' } : { label: 'Last Month', key: 'previous', kind: 'money', nowrap: true, w: '10%' }, { label: 'What Is Different', key: 'what', w: '18%' }],

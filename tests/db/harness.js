@@ -140,9 +140,9 @@ function open(name, { payroll = false, reader = null } = {}) {
     return { people, mains, acc, funds };
   }
 
-  /** The migrations that `create({ until })` left out. */
+  /** The migrations that `create({ until })` left out, or those of them before another name. */
   // eslint-disable-next-line global-require
-  const upgrade = () => require('../../src/db/migrator').migrateUp();
+  const upgrade = ({ until = null } = {}) => require('../../src/db/migrator').migrateUp({ until });
 
   return { db, create, upgrade, drop, world, actorOf, database, payroll: payrollDb };
 }

@@ -19,13 +19,13 @@ const { start, EVERY } = require('./api');
 const clock = require('../../src/shared/clock');
 const ledger = require('../../src/modules/ledger/ledger.api');
 const documents = require('../../src/modules/documents/documents.service');
-const contributions = require('../../src/modules/contributions/contributions.credits');
 const migrator = require('../../src/db/migrator');
 
 clock.today = () => '2026-12-28';
 const { db, payroll: p } = h;
 const M = '202612';
 const NEW = '20261230_18';
+const AFTER = '20261231'; // the migrations after those are taken before the app is started
 let w;
 let codes;
 const ids = {};
@@ -53,11 +53,19 @@ async function month(source, classCode, lines, status) {
   return id;
 }
 
+/** What contributions.credits.js kept then: one batch a posting, before arrears had one of their own (20261231_19). */
+async function oldCredits(tx, { fundId, period, classCode, sourceKey, items }) {
+  const accounts = await ledger.openMemberAccounts(tx, w.people.approve, { fundId, memberIds: items.map((i) => i.memberId), type: 'contribution' });
+  const { insertId } = await db.query('INSERT INTO contribution_batches (fund_id, period, class_code, source_key, created_by) VALUES (?, ?, ?, ?, ?)', [fundId, period, classCode, sourceKey, w.people.approve.userId], tx.connection);
+  await db.query('INSERT INTO contribution_receipts (batch_id, member_id, amount) VALUES ?', [items.map((i) => [insertId, i.memberId, i.amount])], tx.connection);
+  return { lines: items.map((i) => ({ accountId: accounts.get(i.memberId), debit: '0.00', credit: i.amount, memo: '' })), total: total(items) };
+}
+
 /** What the old way posted, under its own key. */
 async function post(monthId, source, classCode, lines, supplement = null) {
   const sourceKey = `payroll:ALP:${source}:${classCode}:${M}${supplement ? `:s${supplement.number}` : ''}`;
   await ledger.transaction(async (tx) => {
-    const { lines: credits, total: amount } = await contributions.credits(tx, w.people.approve, { fundId: w.funds.a, period: M, classCode, sourceKey, items: lines.map((l) => ({ memberId: l.memberId, amount: l.amount })) });
+    const { lines: credits, total: amount } = await oldCredits(tx, { fundId: w.funds.a, period: M, classCode, sourceKey, items: lines.map((l) => ({ memberId: l.memberId, amount: l.amount })) });
     const made = await documents.createPosted(tx, w.people.approve, {
       fundId: w.funds.a, kind: 'payroll', date: '2026-12-28', reference: `Old ${source} ${classCode}`, narration: 'Deductions of December 2026', sourceKey, enteredBy: w.people.enter.userId, enteredAt: new Date(),
       lines: [{ accountId: w.acc.bankA, debit: amount, credit: '0.00', memo: '' }, ...credits],
@@ -172,7 +180,7 @@ async function isForward() {
 }
 
 test('up: what was posted or reversed is kept to the letter; what was only a copy goes, and the trail says so', async () => {
-  const done = await h.upgrade();
+  const done = await h.upgrade({ until: AFTER });
   assert.deepEqual(done.applied.map((f) => f.slice(0, 15)), ['20261230_180000', '20261230_180100']);
   await isForward();
   const said = await db.query("SELECT action, record_id, changes FROM audit_trail WHERE username = 'SYSTEM' AND table_name = 'payroll_months' ORDER BY id");
@@ -206,7 +214,7 @@ test('down and up again: the old tables as they were, with the same rows, and fo
   assert.equal(await kept(), before);
   assert.deepEqual((await matches()).filter((m) => / (replaced|rejected)$/.test(m)), [], 'what was merged is back');
   assert.deepEqual((await db.query("SELECT source, class_code, state, line_count FROM payroll_seen WHERE class_code = '1' ORDER BY source")).map((r) => Object.values(r)), [['navy', '1', 'ready', 3], ['ippis', '1', 'none', 0]]);
-  await h.upgrade();
+  await h.upgrade({ until: AFTER });
   assert.deepEqual((await shape()).map((t) => t.split('\n').sort()), newShape.map((t) => t.split('\n').sort()));
   assert.deepEqual(await matches(), forward);
   await db.query("DELETE FROM payroll_seen WHERE class_code = '5' OR class_code = '3'"); // class 3's IPPIS was not ready, and going back made both of its rows so
@@ -228,6 +236,7 @@ const reversed = async (id) => { ok(await act(ada, id, 'reversal', { reason: 'Ta
 const history = (number, code, amount) => [{ number, code, amount }, { number, code: 'PY01', amount: '9000.00' }];
 
 test('while a month of before stands, its class’s month is not taken in, and nothing is added to it; it is read and printed as it was', async () => {
+  await h.upgrade();
   await p.make({ people: 20, awkward: false, classes: true });
   app = await start(h);
   ada = await app.person({ username: 'ada', fund: w.funds.a, may: EVERY });
@@ -311,7 +320,7 @@ test('reversed, one after the other, and taken in as one month: each deduction i
 test('down with a month that is one already posted, and up again: it comes back as it was', async () => {
   const all = async () => JSON.stringify([await db.query('SELECT * FROM payroll_months ORDER BY id'), await db.query('SELECT * FROM payroll_lines ORDER BY id'), await db.query('SELECT month_id, code_id, source, by_ippis, line_count, amount FROM payroll_month_codes ORDER BY 1, 2, 3'), await db.query('SELECT source, period, member_id, code_id, place, posting_id, amount FROM payroll_posted ORDER BY id'), await db.query('SELECT * FROM payroll_postings ORDER BY id')]);
   const was = await all();
-  await migrator.migrateDown(1);
+  await migrator.migrateDown(2); // the batch of the later ones, and this one
   assert.deepEqual((await db.query("SELECT class_code, source, live FROM payroll_months WHERE status = 'posted' ORDER BY id")).map((r) => Object.values(r)), [['1', 'navy', 1], ['2', 'ippis', 1], ['3', 'navy', 1], ['4', 'navy', 1]]);
   assert.deepEqual((await db.query('SELECT source FROM payroll_posted WHERE member_id IN (5, 6) ORDER BY member_id')).map((r) => r.source), ['navy', 'ippis'], 'what came from IPPIS stays posted as that, against the old way');
   await h.upgrade();

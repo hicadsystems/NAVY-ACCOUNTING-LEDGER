@@ -15,7 +15,8 @@
  */
 import { api, setLockedHandler } from '../core/api.js';
 import { icon } from '../core/icons.js';
-import { navigate } from '../core/router.js';
+import { redraw } from '../core/router.js';
+import { letGo } from '../core/unfinished.js';
 import { h } from '../ui/html.js';
 import { closeMenus } from '../ui/menu.js';
 import { avatar } from '../ui/avatar.js';
@@ -79,7 +80,7 @@ function build() {
     ]),
     h('div', { className: 'mt-6 flex flex-col gap-2' }, [submit, h('div', { className: 'my-2 h-px bg-border' }), out]),
   ]);
-  const form = h('form', { id: 'lock-form', novalidate: true, className: 'relative w-full max-w-sm' }, cardEl);
+  const form = h('form', { dataset: { lookup: '' }, id: 'lock-form', novalidate: true, className: 'relative w-full max-w-sm' }, cardEl);
   const root = h('div', {
     id: 'lock',
     role: 'dialog',
@@ -185,7 +186,7 @@ function unlocked({ announce = true } = {}) {
   // a page refused while locked draws again
   if (refused && started) {
     refused = false;
-    navigate(window.location.hash || '#dashboard');
+    redraw();
   }
 }
 
@@ -204,6 +205,7 @@ async function tryUnlock() {
   } catch (e) {
     if (e.status === 401) {
       // the session has ended (signed out elsewhere, or expired)
+      letGo();
       window.location.href = '/index.html';
       return;
     }
@@ -241,6 +243,7 @@ export function startLock(session = {}) {
     }, 1000);
     window.addEventListener('storage', (e) => {
       if (e.key === SIGNED_OUT_KEY && e.newValue) {
+        letGo();
         window.location.href = '/index.html';
         return;
       }

@@ -18,6 +18,7 @@
  *   opening      a file with mistakes, the right one, a second person; then the month is closed
  *   chart        lines, main accounts and accounts: add, edit, in use, delete; a new fund; its rates
  *   books        account history and the trial balance, on screen, on paper and in Excel
+ *   leaving      something typed and not saved: a link, Back, Search Screens and the browser's own question
  *   people       who sees what: no accounting, an auditor; the fund at sign-in, in the top bar and in two tabs
  *   pages        every page at 1440 and 390 px, light and dark: no browser error, nothing wider than the screen
  */
@@ -634,6 +635,72 @@ async function changingFund(viewport) {
   await who.done(`fund ${where}`);
 }
 
+/** Going to another page, back, or out of the tab with something typed: said first, and staying keeps it. */
+async function leaving(viewport) {
+  const who = await person('accountant', { viewport, fund: 'NAVIP' });
+  const { page } = who;
+  const where = who.phone ? 'phone' : 'desktop';
+  const phone = () => main(page).locator('input[name="phone"]');
+  const at = () => page.evaluate(() => window.location.hash);
+  const ask = () => visible(dialog(page), 'What you typed on this page is not saved. It will be lost.').waitFor();
+  const answer = (name) => dialog(page).getByRole('button', { name }).click();
+  const link = () => page.evaluate(() => { const a = [...document.querySelectorAll('a[href="#dashboard"]')].find((x) => x.offsetWidth); a.click(); });
+  await go(who, 'accounts/documents');
+  await go(who, 'profile');
+  await link();
+  await page.waitForFunction(() => window.location.hash === '#dashboard');
+  check(!(await page.locator('#overlay-root [role="dialog"]').count()), `leaving ${where}: nothing typed, nothing asked`);
+  await go(who, 'profile');
+  await phone().fill('08030000009');
+  await link();
+  await ask();
+  await shot(who, 'leave-unfinished');
+  await answer('Stay on This Page');
+  check((await at()) === '#profile' && (await phone().inputValue()) === '08030000009', `leaving ${where}: a menu link asks, and staying keeps the page and what was typed`);
+  await page.evaluate(() => window.history.back());
+  await ask();
+  check((await at()) === '#profile', `leaving ${where}: Back puts the address back while it asks`);
+  await answer('Stay on This Page');
+  check((await phone().inputValue()) === '08030000009', `leaving ${where}: and staying keeps what was typed`);
+  await page.evaluate(() => window.history.back());
+  await ask();
+  await answer('Leave This Page');
+  await page.waitForFunction(() => window.location.hash === '#dashboard');
+  check(true, `leaving ${where}: Leave This Page goes back where Back was going`);
+  if (!who.phone) {
+    await go(who, 'profile');
+    await phone().fill('08030000009');
+    await page.keyboard.press('Control+k');
+    await page.getByRole('combobox', { name: 'Search screens' }).fill('Main Trial Balance Report');
+    await page.locator('#palette-results [role="option"]').first().click();
+    await ask();
+    await answer('Leave This Page');
+    await page.waitForFunction(() => window.location.hash === '#accounts/trial-balance');
+    check(true, 'leaving desktop: Search Screens asks too, and finds the old name of the Trial Balance');
+  }
+  // the browser's own question
+  let asked = 0;
+  page.on('dialog', async (d) => { if (d.type() === 'beforeunload') asked += 1; await d.accept(); });
+  await go(who, 'profile');
+  await phone().click();
+  await page.reload();
+  await drawn(page);
+  check(asked === 0, `leaving ${where}: loading again asks nothing when nothing was typed`);
+  await phone().click();
+  await page.keyboard.type('1');
+  await page.reload();
+  await drawn(page);
+  check(asked === 1, `leaving ${where}: with something typed the browser asks before it closes or loads again`, String(asked));
+  // saved: nothing is asked
+  await phone().fill('08030000010');
+  await main(page).getByRole('button', { name: 'Save', exact: true }).click();
+  await toast(page, 'Saved.');
+  await link();
+  await page.waitForFunction(() => window.location.hash === '#dashboard');
+  check(!(await page.locator('#overlay-root [role="dialog"]').count()), `leaving ${where}: once saved nothing is asked`);
+  await who.done(`leaving ${where}`);
+}
+
 const PAGES = [
   ['dashboard', 'Dashboard'], ['accounts/documents', 'Document Enquiry'], ['accounts/chart', 'Chart of Account'], ['accounts/history', 'Account History'], ['accounts/trial-balance', 'Trial Balance'],
   ['accounts/opening', 'Open Balance'], ['accounts/month-end', 'Month End Processing'], ['accounts/year-end', 'Year End Processing'], ['accounts/funds', 'Fund Type'],
@@ -657,6 +724,7 @@ const LANES = {
   documents: () => Promise.all([documents(DESKTOP, 'light', 'Welfare Loan Fund', 'A'), documents(PHONE, 'dark', 'Dependant Fund', 'B')]),
   box: movingForm, opening, chart, books, people,
   fund: () => Promise.all([changingFund(DESKTOP), changingFund(PHONE)]),
+  leaving: () => Promise.all([leaving(DESKTOP), leaving(PHONE)]),
   pages: () => Promise.all([pages(DESKTOP, 'light'), pages(DESKTOP, 'dark'), pages(PHONE, 'light'), pages(PHONE, 'dark')]),
 };
 

@@ -1,5 +1,5 @@
 /*
- * leave: asks before what is unfinished is left (core/unfinished.js).
+ * leave: asks before what is unfinished is left (core/unfinished.js): the fund, the page (core/router.js), the session.
  *
  *   if (!(await mayLeave({ label }))) return;            the whole page: nothing is asked when nothing is unfinished
  *     label   what leaving is, on the button ('Change Fund Anyway')
@@ -17,14 +17,14 @@ const LINES = {
   file: 'A file is still being prepared. Wait for it if you need it.',
 };
 
-export async function mayLeave({ label = 'Leave Anyway' } = {}) {
+export async function mayLeave({ label = 'Leave Anyway', icon = 'refresh-cw' } = {}) {
   const now = unfinished();
   const lines = Object.keys(LINES).filter((k) => now[k]).map((k) => LINES[k]);
   if (!lines.length) return true;
   return confirmDialog({
     title: 'This Page Is Not Finished',
     message: h('div', { className: 'space-y-2 text-sm leading-relaxed', dataset: { unfinished: '' } }, lines.map((text) => h('p', { text }))),
-    confirmLabel: label, cancelLabel: 'Stay on This Page', danger: true, icon: 'refresh-cw',
+    confirmLabel: label, cancelLabel: 'Stay on This Page', danger: true, icon,
   });
 }
 

@@ -66,15 +66,16 @@ async function printDiscrepancies(fund, query, generatedBy) {
   return { buffer, fileName: `NAVY-LEDGER_${fund.code}_discrepancy_${meta.month}.pdf` };
 }
 
-/** One approved set of amounts. */
+/** One set of amounts: approved, or waiting for approval, which the paper then says. */
 async function printRates(fund, rawId, user) {
   const { sets } = await service.rates(fund, user);
   const s = sets.find((x) => x.id === toId(rawId));
   if (!s) throw notFound('Those amounts are not in this fund.');
-  if (!s.decidedBy || ['waiting', 'rejected'].includes(s.state)) throw conflict('Only approved amounts are printed.', 'STATUS_CHANGED');
+  if (s.state === 'rejected') throw conflict('Rejected amounts are not printed.', 'STATUS_CHANGED');
+  const waits = s.state === 'waiting';
   const buffer = await renderPdf('static-table-list', {
-    fund: fund.name, title: 'CONTRIBUTION PAYABLE AND ACCRUING', generatedBy: user.fullName, orientation: 'portrait', subtitle: `From ${s.fromLabel}`,
-    facts: [{ label: 'Fund', value: fund.name }, { label: 'Takes Effect', value: s.fromLabel }, { label: 'Approved By', value: s.decidedBy.name }],
+    fund: fund.name, title: 'CONTRIBUTION PAYABLE AND ACCRUING', generatedBy: user.fullName, orientation: 'portrait', subtitle: `From ${s.fromLabel}${waits ? '  |  NOT YET APPROVED' : ''}`,
+    facts: [{ label: 'Fund', value: fund.name }, { label: 'Takes Effect', value: s.fromLabel }, waits ? { label: 'Status', value: 'Waiting for Approval' } : { label: 'Approved By', value: s.decidedBy ? s.decidedBy.name : 'N/A' }],
     table: {
       columns: [{ label: 'No', kind: 'index', w: '6%' }, { label: 'Rank/Rate', key: 'rank', kind: 'name' }, { label: `${s.how === 'year' ? 'Yearly' : 'Monthly'} Contributor ${s.from.slice(0, 4)}`, key: 'amount', kind: 'money' }, { label: 'Code', key: 'code', kind: 'code' }],
       rows: s.amounts.map((a) => (a.amount === null ? { ...a, rank: `${a.rank}: none due`, amount: '' } : a)),

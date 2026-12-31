@@ -5,6 +5,7 @@
  * payroll's (tests/db/members-guard.test.js goes through every route of the app to prove it).
  *
  *   GET  /            ?tab=active|left|all&class=&q=&page=                                   (members.register view)
+ *   GET  /print       ?tab=&class=&q=   the whole list on paper                               (members.register view)
  *   GET  /options     ?q=&page=   ten at a time for the search select       (members.register, members.refresh or admin.users view)
  *   GET  /:id   /:id/family   /:id/accounts   /:id/contributions ?fund=                      (members.register view)
  *   GET  /:id/statement       ?account=&from=&to=&page=                                      (members.register view)
@@ -43,6 +44,7 @@ const router = express.Router();
 router.use(requireAuth);
 
 router.get('/', register, asyncHandler(async (req, res) => listAnswer(res, await service.list(req.query))));
+router.get('/print', register, asyncHandler(async (req, res) => sendPdf(res, await print.printList(req.query, req.user))));
 router.get('/options', requireAnyPrivilege([['members.register', 'view'], ['members.refresh', 'view'], ['admin.users', 'view']]), asyncHandler(async (req, res) => {
   const { rows, more } = await service.options(req.query);
   res.json({ data: rows, meta: { more } });

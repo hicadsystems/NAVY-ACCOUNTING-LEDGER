@@ -1,7 +1,7 @@
 {
   "members-add-beneficiary-form": {
     "spec": "51d633959b86df48",
-    "source": "9a8abb1320f3f6ee",
+    "source": "f7ac66e438401d1b",
     "devices": [
       "desktop",
       "phone"
@@ -9,7 +9,7 @@
   },
   "members-beneficiaries-tab": {
     "spec": "32701854aaac3797",
-    "source": "08d6d0d0bd979898",
+    "source": "0afbb17a3f916af6",
     "devices": [
       "desktop",
       "phone"
@@ -17,7 +17,7 @@
   },
   "members-list": {
     "spec": "7fd50948f0f12404",
-    "source": "ff0164bdba7ae8df",
+    "source": "1cad2c63aaf4b58e",
     "devices": [
       "desktop",
       "phone"
@@ -25,7 +25,7 @@
   },
   "members-record-details": {
     "spec": "b3dde4fc8ac4438a",
-    "source": "08d6d0d0bd979898",
+    "source": "0afbb17a3f916af6",
     "devices": [
       "desktop",
       "phone"
@@ -33,7 +33,7 @@
   },
   "members-record-statement": {
     "spec": "83a8fbc44b62a497",
-    "source": "08d6d0d0bd979898",
+    "source": "0afbb17a3f916af6",
     "devices": [
       "desktop",
       "phone"

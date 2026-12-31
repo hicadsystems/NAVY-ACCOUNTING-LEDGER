@@ -1,9 +1,10 @@
 'use strict';
 
-/* A member's statement on paper: one account, whatever fund, between two months. */
+/* Personnel, the list as the page has it; and a member's statement: one account, whatever fund, between two months. */
 const money = require('../../shared/money');
 const periods = require('../../shared/period');
-const { renderPdf } = require('../../shared/printouts');
+const { ALL_FUNDS } = require('../../shared/organisation');
+const { renderPdf, today } = require('../../shared/printouts');
 const { notFound } = require('../../shared/errors');
 const service = require('./members.service');
 
@@ -11,6 +12,25 @@ const TITLES = { contribution: 'STATEMENT OF CONTRIBUTIONS', loan: 'STATEMENT OF
 const blank = (amount) => (amount === '0.00' ? '' : amount);
 const sided = (decimal) => money.sided(money.parse(decimal));
 const range = (from, to) => (from === to ? periods.label(from) : `${periods.label(from)} to ${periods.label(to)}`);
+
+const LISTS = { active: 'ACTIVE PERSONNEL', left: 'IN-ACTIVE PERSONNEL', all: 'ALL PERSONNEL' };
+
+/** The list of the tab, class and search on the page, every row of it, in the page's columns. */
+async function printList(query, user) {
+  const l = await service.whole(query);
+  const buffer = await renderPdf('static-table-list', {
+    fund: ALL_FUNDS, title: LISTS[l.tab], generatedBy: user.fullName, orientation: 'landscape', subtitle: `${l.rows.length} ${l.rows.length === 1 ? 'person' : 'personnel'}  |  Printed ${today()}`,
+    facts: [{ label: 'Class', value: l.className || 'All Classes' }, ...(l.q ? [{ label: 'Search', value: l.q }] : [])],
+    table: {
+      columns: [
+        { label: 'S/N', kind: 'index', w: '5%' }, { label: 'Service Number', key: 'serviceNumber', kind: 'code', nowrap: true, w: '13%' }, { label: 'Full Name', key: 'name', kind: 'name' }, { label: 'Rank', key: 'rank', w: '17%' },
+        { label: 'Gender', key: 'gender', w: '8%' }, { label: 'Account Number', key: 'accountNumber', kind: 'code', nowrap: true, w: '13%' }, { label: 'Class', key: 'class', w: '14%' }, { label: 'Status', key: 'state', w: '9%' },
+      ],
+      rows: l.rows.map((m) => ({ ...m, state: m.status === 'left' ? 'Left' : 'Active' })), empty: 'No personnel in this list.',
+    },
+  });
+  return { buffer, fileName: `NAVY-LEDGER_personnel_${l.tab}.pdf` };
+}
 
 async function printStatement(rawId, query, user) {
   const m = await service.get(rawId, user);
@@ -42,4 +62,4 @@ async function printStatement(rawId, query, user) {
   return { buffer, fileName: `NAVY-LEDGER_${m.serviceNumber.replace(/[^A-Za-z0-9]+/g, '-')}_statement.pdf` };
 }
 
-module.exports = { printStatement };
+module.exports = { printList, printStatement };

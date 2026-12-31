@@ -445,6 +445,19 @@ test('the daily job looks and compares, and fails when payroll cannot be read', 
   await p.query('UPDATE sync_runs SET finished_at = NOW() WHERE finished_at IS NULL');
 });
 
+test('Payroll Months and Pay Codes on paper: what the two pages have', async () => {
+  const page = ok(await ada.get('/api/payroll/months'));
+  const months = await pdfText((await ada.get(`/api/payroll/months/print?month=${page.period}`)).body);
+  assert.ok(months.includes('PAYROLL MONTHS') && months.includes(page.label), months.slice(0, 300));
+  for (const c of page.rows) assert.ok(months.includes(c.className), c.className);
+  const listed = await ada.get('/api/payroll/codes');
+  const codes = await pdfText((await ada.get('/api/payroll/codes/print')).body);
+  assert.ok(codes.includes('PAY CODES'), codes.slice(0, 300));
+  for (const c of listed.body.data) assert.ok(codes.includes(c.code), c.code);
+  const none = await app.person({ username: 'noprintpay', fund: w.funds.a, may: ['dashboard.home:view'] });
+  for (const url of ['/api/payroll/months/print', '/api/payroll/codes/print']) assert.equal((await none.get(url)).status, 403, url);
+});
+
 test('on paper and in Excel, and the audit trail has every step', async () => {
   for (const what of ['summary', 'unmatched', 'discrepancies']) {
     const pdf = await ada.get(`/api/payroll/months/${id}/${what}/print`);

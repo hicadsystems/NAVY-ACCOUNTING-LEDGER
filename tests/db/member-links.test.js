@@ -5,6 +5,7 @@
  * the pickers, the member's money and documents in every fund, and opening balances by service number.
  */
 const test = require('node:test');
+const { pdfText } = require('./pdf');
 const assert = require('node:assert/strict');
 const h = require('./harness').open('links');
 const { start, EVERY } = require('./api');
@@ -33,7 +34,7 @@ test.before(async () => {
   ben = await app.person({ username: 'ben', fund: w.funds.a, may: EVERY });
   admin = await app.person({ username: 'root', fund: w.funds.a, administrator: true });
 });
-test.after(async () => { await app.stop(); await h.drop(); });
+test.after(async () => { await app.stop(); await require('../../src/shared/printouts').close(); await h.drop(); });
 
 test('opening balances: members by their number however it is written, all mistakes listed first', async () => {
   const bad = await file([
@@ -141,5 +142,11 @@ test('the register: active and left, by class, by rank, by any way of writing a 
   const pick = await ada.get('/api/members/options?q=member');
   assert.deepEqual([pick.body.data.length, pick.body.meta.more], [10, true]);
   assert.equal((await ada.get('/api/members/options?q=m')).body.data.length, 0);
+  const paper = await pdfText((await ada.get('/api/members/print?tab=all')).body);
+  assert.ok(paper.includes('ALL PERSONNEL') && paper.includes('40 personnel'), paper.slice(0, 300));
+  const nine = await pdfText((await ada.get('/api/members/print?tab=all&class=9')).body);
+  assert.ok(nine.includes('Nine') && nine.includes('Commander') && !nine.includes('TT/1006'), nine.slice(0, 400));
+  const none = await app.person({ username: 'noprintmem', fund: w.funds.a, may: ['dashboard.home:view'] });
+  assert.equal((await none.get('/api/members/print')).status, 403);
   no(await ada.get('/api/members/9999'), 404, 'NOT_FOUND');
 });

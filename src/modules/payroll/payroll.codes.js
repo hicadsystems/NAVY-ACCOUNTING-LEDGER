@@ -17,7 +17,7 @@ const db = require('../../db');
 const periods = require('../../shared/period');
 const { person } = require('../../shared/person');
 const { AppError, conflict, notFound, validationError } = require('../../shared/errors');
-const { toId, searchText, paging, readReason } = require('../../shared/request');
+const { toId, searchText, paging, readReason, MOST_PRINTED, throwIfTooMany } = require('../../shared/request');
 const repo = require('./payroll.codes.repo');
 const { proposal, proposedArrears } = require('./payroll.choices');
 const { plain } = require('./payroll.months');
@@ -31,24 +31,37 @@ const matchShape = (m, user) => ({
   enteredBy: person(m, 'entered_user'), enteredAt: m.entered_at, decidedBy: person(m, 'decided_user'), decidedAt: m.decided_at, reason: m.reason, own: m.entered_by === user.id,
 });
 
-/** The codes, twenty-five at a time, with what each is now, what waits, and the lines met of it that nobody has matched. */
-async function list(query, user) {
-  const f = { q: searchText(query.q), state: STATES.includes(query.state) ? query.state : '', inactive: query.inactive === '1' };
-  const [counts, total, funds] = await Promise.all([repo.counts(f), repo.count(f), repo.funds()]);
-  const p = paging(total, query.page);
-  const codes = await repo.list(f, { limit: p.pageSize, offset: p.offset });
+const readFilter = (query) => ({ q: searchText(query.q), state: STATES.includes(query.state) ? query.state : '', inactive: query.inactive === '1' });
+
+/** The codes as the page has them: what each is now, what waits, and the lines met of it that nobody has matched. */
+async function shaped(codes, user) {
   const matches = await repo.matchesOf(codes.map((c) => c.id));
   const flags = await repo.flagsOf(codes.map((c) => c.id));
+  return codes.map((c) => {
+    const own = matches.filter((m) => m.code_id === c.id).map((m) => matchShape(m, user));
+    const says = flags.filter((f) => f.code_id === c.id).map((f) => ({ className: f.class_name, says: f.by_ippis === 1 }));
+    return {
+      id: c.id, code: c.code, description: c.description, active: c.active === null ? null : c.active === 1, ...ippisOf(c, says), proposed: proposal(c.code), proposedArrears: proposal(c.code) === 'contribution' && proposedArrears(c.description), now: own.find((m) => m.status === 'approved') || null, waiting: own.find((m) => m.status === 'waiting') || null,
+      unmatched: { lines: Number.parseInt(c.unmatched_lines, 10), amount: plain(c.unmatched_amount), from: c.first_period }, history: own,
+    };
+  });
+}
+
+/** The whole list the filters ask for, for paper. */
+async function whole(query, user) {
+  const f = readFilter(query);
+  throwIfTooMany(await repo.count(f), 'pay codes', 'Choose a tab or search first.');
+  return { ...f, rows: await shaped(await repo.list(f, { limit: MOST_PRINTED, offset: 0 }), user) };
+}
+
+/** The codes, twenty-five at a time, with what each is now, what waits, and the lines met of it that nobody has matched. */
+async function list(query, user) {
+  const f = readFilter(query);
+  const [counts, total, funds] = await Promise.all([repo.counts(f), repo.count(f), repo.funds()]);
+  const p = paging(total, query.page);
   return {
     ...p,
-    rows: codes.map((c) => {
-      const own = matches.filter((m) => m.code_id === c.id).map((m) => matchShape(m, user));
-      const says = flags.filter((f) => f.code_id === c.id).map((f) => ({ className: f.class_name, says: f.by_ippis === 1 }));
-      return {
-        id: c.id, code: c.code, description: c.description, active: c.active === null ? null : c.active === 1, ...ippisOf(c, says), proposed: proposal(c.code), proposedArrears: proposal(c.code) === 'contribution' && proposedArrears(c.description), now: own.find((m) => m.status === 'approved') || null, waiting: own.find((m) => m.status === 'waiting') || null,
-        unmatched: { lines: Number.parseInt(c.unmatched_lines, 10), amount: plain(c.unmatched_amount), from: c.first_period }, history: own,
-      };
-    }),
+    rows: await shaped(await repo.list(f, { limit: p.pageSize, offset: p.offset }), user),
     meta: { counts: Object.fromEntries(Object.entries(counts).map(([k, v]) => [k, Number.parseInt(v, 10)])), funds: funds.map((x) => ({ id: x.id, name: x.name, contributions: !!x.contributions, loans: !!x.loans })), goes: GOES },
   };
 }
@@ -131,4 +144,4 @@ async function reject(rawId, body, actor) {
   }, { attempts: 5 });
 }
 
-module.exports = { list, enter, approve, reject };
+module.exports = { whole, GOES, list, enter, approve, reject };

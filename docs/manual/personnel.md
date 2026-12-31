@@ -22,6 +22,13 @@ The list opens on **Active Personnel**. **In-Active Personnel** lists those who 
 3. To see one class only, choose it in **All Classes**.
 4. Press the member to open the record.
 
+### Print the list of personnel {#members-print-list}
+
+1. Choose the tab and the class, and search if you need to.
+2. Press **Print List**. It has everyone in that list, not only the page you see.
+
+A list of more than 8,000 personnel is too long for one printout. Choose a class first.
+
 ### Read a member's record {#members-read-record}
 
 The record has a tab for each thing the system holds about the member:

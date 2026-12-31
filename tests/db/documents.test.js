@@ -462,6 +462,19 @@ test('a balance of an earlier month that is wrong stops the close, though the pa
   await clean();
 });
 
+test('Document Enquiry on paper: the rows of the list, all of them, of the fund in view, for whoever may see it', async () => {
+  await make(ada, '7.00', { kind: 'receipt', date: '2027-02-01', send: false });
+  const listed = await ada.get('/api/documents?month=all&kind=receipt');
+  const text = await pdfText((await ada.get('/api/documents/print?month=all&kind=receipt')).body);
+  assert.ok(text.includes(heading('Alpha Fund', 'DOCUMENT ENQUIRY')), text.slice(0, 300));
+  const { total } = listed.body.meta;
+  assert.ok(total > 0 && text.includes(`${total} ${total === 1 ? 'document' : 'documents'}`), text.slice(0, 300));
+  for (const d of listed.body.data) assert.ok(text.includes(d.number), d.number);
+  assert.ok(!/ Payment /.test(text.split('Status').pop()));
+  const none = await app.person({ username: 'noprintdocs', fund: w.funds.a, may: ['dashboard.home:view'] });
+  assert.equal((await none.get('/api/documents/print')).status, 403);
+});
+
 test('every voucher is headed by the Navy, the directorate and the fund, and is signed Entered, Approved, Received', async () => {
   for (const kind of ['receipt', 'payment', 'journal']) {
     const d = await make(ada, '7.00', { kind, date: '2027-02-01', send: false });

@@ -42,6 +42,10 @@ The page has one box for each class, for the month you choose. A box says how th
 
 Payroll is looked at every day. The line under the boxes says when it was last looked at.
 
+### Print where the months stand {#payroll-print-months}
+
+Choose the month and press **Print List**. It has every class, how its month stands, and what comes from the Navy and from IPPIS.
+
 ### Take a month in {#payroll-take-in needs="payroll.months add"}
 
 1. Open [Months](#payroll/months) and choose the **Month**.
@@ -181,6 +185,10 @@ Payroll has many codes that are not in use. The page leaves them out, unless one
 A code nobody has matched stops nothing. Its lines are left out, and the page shows how many there are and what they come to.
 
 Loan repayments are not posted yet. Their lines wait under **Left Out** as **Waiting for Loans**.
+
+### Print the pay codes {#payroll-print-codes}
+
+Choose the tab, and search if you need to, then press **Print List**. It has every code of that list. The inactive ones are on it only while the page shows them.
 
 ### Match a pay code {#payroll-match-code needs="payroll.codes edit"}
 

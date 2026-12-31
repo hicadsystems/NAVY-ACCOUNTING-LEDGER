@@ -132,6 +132,8 @@ Each fund keeps its own books and its own open month. You work in one fund at a 
 
 If something on the page is not finished, you are told first: what you typed and did not save would be lost, something is still being saved, or a file is still being prepared. Press **Stay on This Page** to finish it, or **Change Fund Anyway**.
 
+The same is asked when you go to another page, go back, or sign out. Press **Leave This Page** if you do not need it. If you close the tab or load the page again, the browser asks in its own words.
+
 A form over the page is not closed by accident either. If you typed in it, pressing beside it or **Esc** asks first. Press **Go On Typing** to keep it.
 
 If the page says **The Fund Has Changed**, you changed the fund in another tab. Press **Load the Page Again**. Nothing was saved from the old page.
@@ -221,7 +223,7 @@ The app updates itself with the server. When a new version is ready, a message a
 2. Press **Reload**.
 3. The new version opens.
 
-The app never reloads by itself, so you never lose what you are typing.
+The app never reloads by itself. If something on the page is not saved, pressing **Reload** asks you first.
 
 > **Tip:** If your network is down, the app shows **You Are Offline**. Check your network and try again.
 

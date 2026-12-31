@@ -482,7 +482,10 @@ async function link() {
   await press(form, 'Save');
   await form.locator('[data-field-error]:visible').first().waitFor();
   check(true, 'link: a member has one account');
-  await go(admin, `members/${id}`);
+  // the refused form still holds what was not saved, so going on is asked about first
+  await page.evaluate((to) => { window.location.hash = to; }, `members/${id}`);
+  await dialog(page).getByRole('button', { name: 'Leave This Page' }).click();
+  await page.waitForURL(new RegExp(`#members/${id}$`));
   await main(page).getByText('User Account').first().click();
   await page.waitForURL(/#admin\/users/);
   await visible(dialog(page), 'NN/90020').waitFor();

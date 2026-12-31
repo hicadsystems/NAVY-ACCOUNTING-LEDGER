@@ -1,12 +1,13 @@
 'use strict';
 
-/* A document as a voucher: receipt, payment or journal, from the approved printouts. */
+/* Document Enquiry's list as the page has it; and a document as a voucher: receipt, payment or journal, from the approved printouts. */
 const periods = require('../../shared/period');
 const { signatures } = require('../../shared/organisation');
-const { renderPdf } = require('../../shared/printouts');
+const { renderPdf, today } = require('../../shared/printouts');
 const { notFound } = require('../../shared/errors');
 const { toId } = require('../../shared/request');
 const repo = require('./documents.repo');
+const service = require('./documents.service');
 
 const VOUCHERS = {
   receipt: ['receipt-voucher', 'RECEIPT VOUCHER'],
@@ -18,6 +19,23 @@ const VOUCHERS = {
 };
 const STATUS = { draft: 'Draft', waiting: 'Waiting for Approval', rejected: 'Rejected', posted: 'Posted', reversed: 'Reversed' };
 const blank = (amount) => (amount === '0.00' ? '' : amount);
+
+/** The list of the tab, month, type and search on the page, every row of it, in the page's columns. */
+async function printList(fund, query, generatedBy) {
+  const l = await service.whole(fund, query);
+  const buffer = await renderPdf('static-table-list', {
+    fund: fund.name, title: 'DOCUMENT ENQUIRY', generatedBy, orientation: 'landscape', subtitle: `${l.rows.length} ${l.rows.length === 1 ? 'document' : 'documents'}  |  Printed ${today()}`,
+    facts: [{ label: 'Month', value: l.month ? periods.label(l.month) : 'All Months' }, { label: 'Document Type', value: l.kindLabel || 'All Types' }, { label: 'Status', value: STATUS[l.status] || 'All' }, ...(l.q ? [{ label: 'Search', value: l.q }] : [])],
+    table: {
+      columns: [
+        { label: 'S/N', kind: 'index', w: '5%' }, { label: 'Document Type', key: 'kindLabel', w: '11%' }, { label: 'Document No', key: 'number', kind: 'code', nowrap: true, w: '12%' }, { label: 'Reference No', key: 'reference', w: '12%' },
+        { label: 'Document Date', key: 'date', kind: 'date', nowrap: true, w: '10%' }, { label: 'Narration', key: 'narration' }, { label: 'Amount', key: 'amount', kind: 'money', nowrap: true, w: '14%' }, { label: 'Status', key: 'state', w: '12%' },
+      ],
+      rows: l.rows.map((d) => ({ ...d, state: STATUS[d.status] })), empty: 'No documents in this list.',
+    },
+  });
+  return { buffer, fileName: `NAVY-LEDGER_${fund.code}_documents_${l.month || 'all'}.pdf` };
+}
 
 async function printVoucher(fund, rawId, generatedBy) {
   const d = toId(rawId) ? await repo.find(fund.id, toId(rawId)) : null;
@@ -44,4 +62,4 @@ async function printVoucher(fund, rawId, generatedBy) {
   return { buffer, fileName: `NAVY-LEDGER_${fund.code}_${d.number}.pdf` };
 }
 
-module.exports = { printVoucher };
+module.exports = { printList, printVoucher };

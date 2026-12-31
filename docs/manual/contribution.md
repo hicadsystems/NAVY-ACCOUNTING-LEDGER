@@ -107,7 +107,8 @@ You cannot approve amounts you entered.
 
 ### Print the amounts {#contributions-print-rates}
 
-1. Press **Print** for the amounts in force. For others, press them under **All Sets of Amounts**, then press **Print**.
+1. Press **Print** for the amounts in force. While none are in force, it prints those waiting for approval, and the paper says **NOT YET APPROVED**.
+2. For others, press them under **All Sets of Amounts**, then press **Print**.
 
 ```shot contributions-monthly-page
 open: #contributions/monthly

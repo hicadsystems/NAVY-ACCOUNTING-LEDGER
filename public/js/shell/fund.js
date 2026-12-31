@@ -17,6 +17,7 @@ import { homeHref } from '../core/access.js';
 import { monthLabel } from '../core/dates.js';
 import { icon } from '../core/icons.js';
 import { navigate } from '../core/router.js';
+import { letGo } from '../core/unfinished.js';
 import { cx, h } from '../ui/html.js';
 import { openDialog } from '../ui/dialog.js';
 import { button } from '../ui/button.js';
@@ -93,7 +94,7 @@ export async function changeFund(id, { stay = false } = {}) {
     over.done();
     const home = homeHref();
     if (stay || !home) changed();
-    else { renderFund(); navigate(home); } // the next page draws behind it
+    else { renderFund(); navigate(home, null, { asked: true }); } // the next page draws behind it
     await wait(DONE_MS);
     return true;
   } catch (err) {
@@ -110,7 +111,7 @@ let telling = false;
 setFundChangedHandler((message) => {
   if (telling || changing) return;
   telling = true;
-  const dlg = openDialog({ title: 'The Fund Has Changed', size: 'sm', body: h('p', { className: 'text-sm leading-relaxed', text: message }), onClose: () => window.location.reload() });
+  const dlg = openDialog({ title: 'The Fund Has Changed', size: 'sm', body: h('p', { className: 'text-sm leading-relaxed', text: message }), onClose: () => { letGo(); window.location.reload(); } });
   dlg.setFooter([button({ label: 'Load the Page Again', icon: 'refresh-cw', variant: 'primary', onClick: () => dlg.close() })]);
 });
 

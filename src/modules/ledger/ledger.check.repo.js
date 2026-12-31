@@ -5,7 +5,7 @@
  * `period` one month only: what is kept for that month, and the entries dated in it.
  */
 const db = require('../../db');
-const { CODE, NAME, JOIN } = require('./ledger.accounts');
+const { CODE, NAME, JOIN, IS_RESULT } = require('./ledger.accounts');
 
 const quote = (v) => db.getPool().escape(v);
 const ofFund = (alias, { fundId, period }, month = null) => [
@@ -123,6 +123,40 @@ async function documents(scope, conn) {
   );
 }
 
+/** Closed years whose income and expense accounts are not all at nil: held is their balances added up without their sign. */
+async function closedYears(scope, conn) {
+  return db.query(
+    `SELECT f.name AS fund, x.period, SUM(ABS(x.balance)) AS held
+       FROM (SELECT p.fund_id, p.period, b.account_id, SUM(b.debit) - SUM(b.credit) AS balance
+               FROM fund_periods p
+               JOIN account_balances b ON b.fund_id = p.fund_id AND b.period <= p.period
+               JOIN accounts a ON a.id = b.account_id
+               JOIN main_accounts m ON m.id = a.main_id
+              WHERE p.year_end = 1 AND ${IS_RESULT} ${ofFund('p.', scope, 'period')}
+              GROUP BY p.fund_id, p.period, b.account_id HAVING balance <> 0) x
+       JOIN funds f ON f.id = x.fund_id
+      GROUP BY f.name, x.period ORDER BY f.name, x.period`,
+    [],
+    conn
+  );
+}
+
+/** Standing entries that closed a year whose month does not name the document that did. */
+async function strayClosings(scope, conn) {
+  return db.query(
+    `SELECT f.name AS fund, e.number, e.period
+       FROM journal_entries e
+       JOIN funds f ON f.id = e.fund_id
+       LEFT JOIN journal_entries r ON r.reverses_id = e.id
+       LEFT JOIN documents d ON d.entry_id = e.id
+       LEFT JOIN fund_periods p ON p.fund_id = e.fund_id AND p.period = e.period AND p.year_end = 1 AND p.closing_document_id = d.id
+      WHERE e.kind = 'closing' AND e.reverses_id IS NULL AND r.id IS NULL AND p.id IS NULL ${ofFund('e.', scope, 'entry_date')}
+      ORDER BY e.id`,
+    [],
+    conn
+  );
+}
+
 async function counts(scope, conn) {
   const rows = await db.query(
     `SELECT (SELECT COUNT(*) FROM journal_entries e WHERE 1 = 1 ${ofFund('e.', scope)}) AS entries,
@@ -158,4 +192,4 @@ async function administrators(conn = null) {
   );
 }
 
-module.exports = { movements, entries, strayLines, reversals, sourceKeys, documents, counts, fundIds, keep, last, administrators };
+module.exports = { movements, entries, strayLines, reversals, sourceKeys, documents, closedYears, strayClosings, counts, fundIds, keep, last, administrators };

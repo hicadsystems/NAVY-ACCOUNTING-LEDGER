@@ -8,7 +8,7 @@ function waitingItems(fund) {
   BOOK.batches.filter((x) => x.status === 'waiting' && touchesFund(x, fund)).forEach((x) => items.push({ title: `Payroll · ${className(x.cls)}`, sub: `${period.label(x.period)} payroll month`, value: naira(sum(postingFor(BOOK, x).filter((p) => p.fund === fund), (p) => p.total)), by: x.takenBy, href: `payroll/batch/${x.id}` }));
   BOOK.rates.filter((r) => r.fund === fund && r.status === 'waiting').forEach((r) => items.push({ title: 'Contribution amounts', sub: `From ${period.label(r.from)}`, value: '', by: r.enteredBy, href: 'contributions/rates' }));
   const me = BOOK.monthEnd[fund];
-  if (me && me.status === 'waiting') items.push({ title: 'Month End Processing', sub: `Close ${period.label(me.period)}`, value: '', by: me.enteredBy, href: 'accounts/month-end' });
+  if (me && me.status === 'waiting') items.push(me.period.endsWith('12') ? { title: 'Year End Processing', sub: `Close ${me.period.slice(0, 4)}`, value: '', by: me.enteredBy, href: 'accounts/year-end' } : { title: 'Month End Processing', sub: `Close ${period.label(me.period)}`, value: '', by: me.enteredBy, href: 'accounts/month-end' });
   const op = BOOK.openings[fund];
   if (op && op.status === 'waiting') items.push({ title: 'Open Balance', sub: op.file, value: '', by: op.enteredBy, href: 'accounts/opening' });
   if (fund === SCHOOL_FUND) schoolWaiting().forEach((w) => items.push({ ...w, act: 'sch-waiting', id: w.href, href: '' }));

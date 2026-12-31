@@ -8,7 +8,7 @@
  * SHARE): a plain read may answer from before another posting that has just finished.
  */
 const db = require('../../db');
-const { CODE, NAME, ORDER, JOIN } = require('./ledger.accounts');
+const { CODE, NAME, ORDER, JOIN, IS_RESULT } = require('./ledger.accounts');
 
 // rows sent in one INSERT
 const CHUNK = 500;
@@ -243,51 +243,67 @@ async function historyPage(fundId, accountId, first, last, limit, offset, conn =
   );
 }
 
-// each account's balance at the end of a month, those at nil left out: debits less credits
-const NET = `(SELECT b.account_id, SUM(b.debit) - SUM(b.credit) AS balance
-                FROM account_balances b
-               WHERE b.fund_id = ? AND b.period <= ?
+/*
+ * The entries that closed a year, and the reversals of such an entry, are of kind 'closing' and nothing else is: that one word is
+ * how a report leaves them out. Their lines taken away again, in the shape of account_balances: `ofLines` says which.
+ */
+const closingsAway = (ofLines) => `SELECT l.fund_id, l.account_id, l.period, -l.debit AS debit, -l.credit AS credit
+                      FROM journal_entries c JOIN journal_lines l ON l.entry_id = c.id WHERE c.kind = 'closing' AND ${ofLines}`;
+
+// each account's balance at the end of a month, those at nil left out: debits less credits. beforeClosing: as it was before the year of
+// that month was closed; what closed the years before it stays in
+const net = (fundId, upTo, beforeClosing) => {
+  const kept = 'SELECT b.account_id, b.debit, b.credit FROM account_balances b WHERE b.fund_id = ? AND b.period <= ?';
+  return {
+    sql: `(SELECT b.account_id, SUM(b.debit) - SUM(b.credit) AS balance
+                FROM (${kept}${beforeClosing ? ` UNION ALL SELECT x.account_id, x.debit, x.credit FROM (${closingsAway('c.fund_id = ? AND c.period = ?')}) x` : ''}) b
                GROUP BY b.account_id
-              HAVING balance <> 0) n`;
+              HAVING balance <> 0) n`,
+    params: beforeClosing ? [fundId, upTo, fundId, upTo] : [fundId, upTo],
+  };
+};
 const SIDES = `SUM(IF(n.balance > 0, n.balance, 0.00)) AS debit, SUM(IF(n.balance < 0, -n.balance, 0.00)) AS credit`;
 
 /** { debit, credit, accounts, mains }: the trial balance's totals, of the fund or of one main account. */
-async function trialTotals(fundId, upTo, mainId = null, conn = null) {
+async function trialTotals(fundId, upTo, { mainId = null, beforeClosing = false } = {}, conn = null) {
+  const n = net(fundId, upTo, beforeClosing);
   const rows = await db.query(
     `SELECT COALESCE(SUM(IF(n.balance > 0, n.balance, 0.00)), 0.00) AS debit, COALESCE(SUM(IF(n.balance < 0, -n.balance, 0.00)), 0.00) AS credit,
             COUNT(*) AS accounts, COUNT(DISTINCT a.main_id) AS mains
-       FROM ${NET} JOIN accounts a ON a.id = n.account_id ${mainId ? 'WHERE a.main_id = ?' : ''}`,
-    mainId ? [fundId, upTo, mainId] : [fundId, upTo],
+       FROM ${n.sql} JOIN accounts a ON a.id = n.account_id ${mainId ? 'WHERE a.main_id = ?' : ''}`,
+    mainId ? [...n.params, mainId] : n.params,
     conn
   );
   return rows[0];
 }
 
 /** Accounts with a balance, in chart order; of one main account when mainId is given. */
-async function trialAccounts(fundId, upTo, { mainId = null, limit, offset = 0 }, conn = null) {
+async function trialAccounts(fundId, upTo, { mainId = null, beforeClosing = false, limit, offset = 0 }, conn = null) {
+  const n = net(fundId, upTo, beforeClosing);
   return db.query(
     `SELECT a.id, ${CODE} AS code, ${NAME} AS name,
             IF(n.balance > 0, n.balance, 0.00) AS debit, IF(n.balance < 0, -n.balance, 0.00) AS credit
-       FROM ${NET}
+       FROM ${n.sql}
        JOIN accounts a ON a.id = n.account_id
        ${JOIN}
       ${mainId ? 'WHERE a.main_id = ?' : ''}
       ORDER BY ${ORDER} LIMIT ? OFFSET ?`,
-    mainId ? [fundId, upTo, mainId, limit, offset] : [fundId, upTo, limit, offset],
+    mainId ? [...n.params, mainId, limit, offset] : [...n.params, limit, offset],
     conn
   );
 }
 
 /** By main account: the debit balances and the credit balances under each added up apart, never netted. */
-async function trialMains(fundId, upTo, { limit, offset = 0 }, conn = null) {
+async function trialMains(fundId, upTo, { beforeClosing = false, limit, offset = 0 }, conn = null) {
+  const n = net(fundId, upTo, beforeClosing);
   return db.query(
     `SELECT m.id, m.code, m.name, ${SIDES}
-       FROM ${NET}
+       FROM ${n.sql}
        JOIN accounts a ON a.id = n.account_id
        ${JOIN}
       GROUP BY m.id, m.code, m.name
       ORDER BY m.code LIMIT ? OFFSET ?`,
-    [fundId, upTo, limit, offset],
+    [...n.params, limit, offset],
     conn
   );
 }
@@ -326,18 +342,58 @@ async function balancesByFund({ accountId = null, mainId = null }, conn = null) 
   );
 }
 
-/** Movement by account of one class (the main account's first digit) over a range of months, those at nil left out. */
+/** Movement by account of one class (the main account's first digit) over a range of months, those at nil and what closed a year left out. */
 async function classMovement(fundId, first, from, to, conn = null) {
   return db.query(
     `SELECT a.id, ${CODE} AS code, ${NAME} AS name, SUM(b.debit) - SUM(b.credit) AS balance
-       FROM account_balances b
+       FROM (SELECT fund_id, account_id, period, debit, credit FROM account_balances WHERE fund_id = ? AND period BETWEEN ? AND ?
+             UNION ALL ${closingsAway('c.fund_id = ? AND c.period BETWEEN ? AND ?')}) b
        JOIN accounts a ON a.id = b.account_id
        ${JOIN}
-      WHERE b.fund_id = ? AND b.period BETWEEN ? AND ? AND m.code LIKE ?
+      WHERE m.code LIKE ?
       GROUP BY a.id
      HAVING balance <> 0
       ORDER BY ${ORDER}`,
-    [fundId, from, to, `${first}%`],
+    [fundId, from, to, fundId, from, to, `${first}%`],
+    conn
+  );
+}
+
+// ---- closing a year ----
+
+/**
+ * The income and expense accounts of a fund that are not at nil at the end of a month, in chart order: debits less credits of all
+ * their months, and `earlier` the part of it from before the month `from`. active is 0 for one nothing can be posted to.
+ */
+async function resultsAt(fundId, from, upTo, conn = null) {
+  return db.query(
+    `SELECT a.id, m.code AS main_code, ${CODE} AS code, ${NAME} AS name, a.is_active AND m.is_active AS active,
+            SUM(b.debit) - SUM(b.credit) AS balance, SUM(IF(b.period < ?, b.debit - b.credit, 0.00)) AS earlier
+       FROM account_balances b JOIN accounts a ON a.id = b.account_id ${JOIN}
+      WHERE b.fund_id = ? AND b.period <= ? AND ${IS_RESULT}
+      GROUP BY a.id HAVING balance <> 0 ORDER BY ${ORDER}`,
+    [from, fundId, upTo],
+    conn
+  );
+}
+
+/**
+ * The years these funds have closed: [{ fund_id, period, entry_id, number, moved }]. moved is what went to the Surplus Account, a
+ * deficit below zero; entry_id and number are null for a year that had nothing to close.
+ */
+async function yearsClosed(fundIds, conn = null) {
+  if (!fundIds.length) return [];
+  return db.query(
+    `SELECT p.fund_id, p.period, e.id AS entry_id, e.number, COALESCE(SUM(IF(${IS_RESULT}, l.debit - l.credit, 0.00)), 0.00) AS moved
+       FROM fund_periods p
+       LEFT JOIN journal_entries e ON e.fund_id = p.fund_id AND e.kind = 'closing' AND e.period = p.period AND e.reverses_id IS NULL
+                                  AND NOT EXISTS (SELECT 1 FROM journal_entries r WHERE r.reverses_id = e.id)
+       LEFT JOIN journal_lines l ON l.entry_id = e.id
+       LEFT JOIN accounts a ON a.id = l.account_id
+       LEFT JOIN main_accounts m ON m.id = a.main_id
+      WHERE p.year_end = 1 AND p.fund_id IN (?)
+      GROUP BY p.id, e.id ORDER BY p.period DESC, p.fund_id`,
+    [fundIds],
     conn
   );
 }
@@ -346,22 +402,31 @@ async function classMovement(fundId, first, from, to, conn = null) {
 
 /*
  * What a statement reads: debits less credits of each range of months, for one fund or several, all in one question.
- * ranges: [{ from, to }], both months given. For range i the row has net<i>, exact decimal text, and posted<i>, 1 when
- * anything at all was posted in it.
+ * ranges: [{ from, to, except }], both months given; except, when there, are funds whose postings that range leaves out. For range i the row has net<i>, exact decimal text, and posted<i>, 1 when
+ * anything at all was posted in it. withoutClosings: as if no year had been closed.
  */
 const latest = (ranges) => ranges.reduce((last, r) => (r.to > last ? r.to : last), ranges[0].to);
-const moved = (fundIds, ranges) => ({
-  sql: `(SELECT b.fund_id, b.account_id, ${ranges.map((_, i) => `SUM(IF(b.period BETWEEN ? AND ?, b.debit - b.credit, 0.00)) AS net${i}, MAX(b.period BETWEEN ? AND ?) AS posted${i}`).join(', ')}
-           FROM account_balances b WHERE b.fund_id IN (?) AND b.period <= ? GROUP BY b.fund_id, b.account_id) n`,
-  params: [...ranges.flatMap((r) => [r.from, r.to, r.from, r.to]), fundIds, latest(ranges)],
-});
+const moved = (fundIds, ranges, withoutClosings = false) => {
+  const within = (r) => `b.period BETWEEN ? AND ?${r.except.length ? ' AND b.fund_id NOT IN (?)' : ''}`;
+  const asked = (r) => [r.from, r.to, ...(r.except.length ? [r.except] : [])];
+  // what closed a year is taken away again line for line, so an account that had nothing else adds up to nothing on either side
+  const kept = withoutClosings
+    ? `(SELECT fund_id, account_id, period, debit, credit FROM account_balances WHERE fund_id IN (?) AND period <= ? UNION ALL ${closingsAway('c.fund_id IN (?) AND c.period <= ?')}) b`
+    : 'account_balances b WHERE b.fund_id IN (?) AND b.period <= ?';
+  const of = [fundIds, latest(ranges)];
+  return {
+    sql: `(SELECT b.fund_id, b.account_id, ${ranges.map((r, i) => `SUM(IF(${within(r)}, b.debit - b.credit, 0.00)) AS net${i}, SUM(IF(${within(r)}, b.debit + b.credit, 0.00)) > 0 AS posted${i}`).join(', ')}
+           FROM ${kept} GROUP BY b.fund_id, b.account_id) n`,
+    params: [...ranges.flatMap((r) => [...asked(r), ...asked(r)]), ...of, ...(withoutClosings ? of : [])],
+  };
+};
 const summed = (ranges) => ranges.map((_, i) => `SUM(n.net${i}) AS net${i}, MAX(n.posted${i}) AS posted${i}`).join(', ');
 const anyNet = (ranges) => `(${ranges.map((_, i) => `n.net${i} <> 0`).join(' OR ')})`;
 const anyPosted = (ranges) => `(${ranges.map((_, i) => `n.posted${i}`).join(' OR ')})`;
 
 /** By main account. */
-async function movedByMain(fundIds, ranges, conn = null) {
-  const n = moved(fundIds, ranges);
+async function movedByMain(fundIds, ranges, withoutClosings, conn = null) {
+  const n = moved(fundIds, ranges, withoutClosings);
   return db.query(`SELECT a.main_id, ${summed(ranges)} FROM ${n.sql} JOIN accounts a ON a.id = n.account_id GROUP BY a.main_id`, n.params, conn);
 }
 
@@ -369,8 +434,8 @@ async function movedByMain(fundIds, ranges, conn = null) {
  * The accounts under some main accounts, in chart order: each ordinary account of each fund, and the members' accounts of
  * a main account as one row (account_id null). `live` is how many accounts of the row are not at nil in every range.
  */
-async function movedByAccount(fundIds, mainIds, ranges, conn = null) {
-  const n = moved(fundIds, ranges);
+async function movedByAccount(fundIds, mainIds, ranges, withoutClosings, conn = null) {
+  const n = moved(fundIds, ranges, withoutClosings);
   return db.query(
     `SELECT m.id AS main_id, m.code AS main_code, m.name AS main_name, IF(a.member_id IS NULL, a.id, NULL) AS account_id,
             IF(a.member_id IS NULL, n.fund_id, NULL) AS fund_id, MAX(a.code) AS code, MAX(a.name) AS name,
@@ -385,8 +450,8 @@ async function movedByAccount(fundIds, mainIds, ranges, conn = null) {
 }
 
 /** The members' accounts under one main account added up: { accounts, live, net0, ... }. */
-async function movedMembersTotal(fundIds, mainId, ranges, conn = null) {
-  const n = moved(fundIds, ranges);
+async function movedMembersTotal(fundIds, mainId, ranges, withoutClosings, conn = null) {
+  const n = moved(fundIds, ranges, withoutClosings);
   return (await db.query(
     `SELECT COUNT(*) AS accounts, COALESCE(SUM(IF(${anyNet(ranges)}, 1, 0)), 0) AS live, ${ranges.map((_, i) => `COALESCE(SUM(n.net${i}), 0.00) AS net${i}`).join(', ')}
        FROM ${n.sql} JOIN accounts a ON a.id = n.account_id
@@ -397,8 +462,8 @@ async function movedMembersTotal(fundIds, mainId, ranges, conn = null) {
 }
 
 /** A page of them, those at nil in every range left out. */
-async function movedMembers(fundIds, mainId, ranges, limit, offset, conn = null) {
-  const n = moved(fundIds, ranges);
+async function movedMembers(fundIds, mainId, ranges, withoutClosings, limit, offset, conn = null) {
+  const n = moved(fundIds, ranges, withoutClosings);
   return db.query(
     `SELECT a.id AS account_id, n.fund_id, ${CODE} AS code, ${NAME} AS name, ${ranges.map((_, i) => `n.net${i}, n.posted${i}`).join(', ')}
        FROM ${n.sql} JOIN accounts a ON a.id = n.account_id ${JOIN}
@@ -513,6 +578,6 @@ module.exports = {
   insertEntry, insertLines, addMovements, nextNumber,
   findEntry, entryLines, debitedBy, latestEntries, hasEntries, userName,
   movement, countHistory, sumBefore, historyPage, trialTotals, trialAccounts, trialMains,
-  balancesOf, balancesByMain, balancesByFund, classMovement, movedByMain, movedByAccount, movedMembersTotal, movedMembers, isPosted,
+  balancesOf, balancesByMain, balancesByFund, classMovement, resultsAt, yearsClosed, movedByMain, movedByAccount, movedMembersTotal, movedMembers, isPosted,
   fundMains, findMemberAccount, insertMemberAccount, memberAccounts, insertMemberAccounts,
 };

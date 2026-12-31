@@ -126,7 +126,9 @@ async function renderPdf(name, data, options = {}) {
 
 /** Today's date in Nigerian time, as 'dd/mm/yyyy' (for a heading's "Printed" or "As at"). */
 const today = () => hbs.helpers.datetime(new Date()).slice(0, 10);
+/** The day of a moment the database kept, in Nigeria: dd/mm/yyyy. */
+const dayOf = (moment) => hbs.helpers.datetime(moment).slice(0, 10);
 /** The same as 'yyyy-mm-dd', for a fact of kind date. */
 const todayIso = () => today().split('/').reverse().join('-');
 
-module.exports = { renderPdf, today, todayIso, close: browser.close, stats: browser.stats };
+module.exports = { renderPdf, today, dayOf, todayIso, close: browser.close, stats: browser.stats };

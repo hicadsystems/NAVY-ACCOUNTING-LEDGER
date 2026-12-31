@@ -54,6 +54,7 @@ export async function openDocument(id, { onChange = () => {} } = {}) {
     const notes = [
       from && note(['Posted from payroll: ', h('a', { href: `#payroll/months/${from.id}`, className: 'font-semibold underline underline-offset-2', text: from.label, onClick: () => dlg.close() }), '. It is reversed from there, as one payroll month.'], 'info'),
       investment && note(['Posted from the Investment Register: ', h('a', { href: `#investments/${investment.id}`, className: 'font-semibold underline underline-offset-2', text: investment.voucher, onClick: () => dlg.close() }), '. It is reversed from there.'], 'info'),
+      d.kind === 'closing' && note(['It closed the year ', can('accounts.yearend') ? h('a', { href: '#accounts/year-end', className: 'font-semibold underline underline-offset-2', text: d.date.slice(0, 4), onClick: () => dlg.close() }) : d.date.slice(0, 4), ', taking income and expenses to the Surplus Account. It is never edited or reversed: a correction goes to the open month.'], 'info'),
       school && note(['Posted from the School: ', h('a', { href: `#${school.href}`, className: 'font-semibold underline underline-offset-2', text: school.label, onClick: () => dlg.close() }), '. It is reversed from there.'], 'info'),
       d.status === 'rejected' && note(`Rejected: ${d.rejectReason}`, 'error'),
       d.reverses && note(['Reverses ', link(d.reverses), `. Reason: ${d.reverses.reason}`], 'info'),

@@ -1,6 +1,6 @@
 'use strict';
 
-/* Month-end, by two people, and the year-end page. */
+/* Month-end and year-end, by two people. */
 module.exports = {
   key: 'periods',
   label: 'Period Processing',

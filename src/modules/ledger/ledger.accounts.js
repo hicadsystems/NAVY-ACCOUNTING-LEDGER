@@ -37,6 +37,9 @@ function search(q) {
 /** The class of an account: the first digit of its main account. */
 const CLASSES = Object.freeze({ 1: 'Assets', 2: 'Liabilities', 3: 'Capital and Reserves', 4: 'Income', 5: 'Expenses' });
 const classOf = (code) => CLASSES[String(code)[0]] || '';
+/** Income and expenses: the classes a year is closed on. The first as constants, the second as SQL over m (main_accounts). */
+const RESULT_CLASSES = Object.freeze(['4', '5']);
+const IS_RESULT = `LEFT(m.code, 1) IN (${RESULT_CLASSES.map((c) => `'${c}'`).join(', ')})`;
 
 /**
  * Which accounts are of a fund, as SQL over a (accounts): the ordinary accounts every fund shares, except those another
@@ -47,4 +50,4 @@ const OF_FUND = `(a.fund_id IS NULL OR a.fund_id = ?)
        AND (NOT EXISTS (SELECT 1 FROM funds o WHERE a.id IN (o.bank_account_id, o.trustee_account_id))
             OR EXISTS (SELECT 1 FROM funds o WHERE o.id = ? AND a.id IN (o.bank_account_id, o.trustee_account_id)))`;
 
-module.exports = { CODE, NAME, ORDER, JOIN, search, OF_FUND, CLASSES, classOf };
+module.exports = { CODE, NAME, ORDER, JOIN, search, OF_FUND, CLASSES, classOf, RESULT_CLASSES, IS_RESULT };

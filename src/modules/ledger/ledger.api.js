@@ -33,11 +33,16 @@
  *   reverse(tx, actor, { fundId, entryId, date, number, reason, enteredBy, changedBy })
  *                             the opposite entry, linked. Once per entry; a reversal cannot be reversed. The original's
  *                             source key is free from the same moment, so the thing can be posted again
- *   nextNumber(tx, { fundId, kind, date })    the document number: receipt, payment, journal, opening, payroll, investment, school
+ *   nextNumber(tx, { fundId, kind, date })    the document number: receipt, payment, journal, opening, payroll, investment,
+ *                             closing, school
  *   holdOpenPeriod(tx, fundId, period)        keeps the month open to the end of the transaction, or throws
  *
  * Source keys: <module>:<what it is>, for example `document:41`, `payroll:NVP:3:202612`. A key is one for the
  * whole ledger, so name the fund in it when the same thing posts to several funds. `reversal:` is the engine's own.
+ *
+ * Closing a year. The one entry that takes a fund's income and expenses to its Surplus Account is of kind 'closing', dated 31 December,
+ * with the key yearKey(fundId, year); a reversal of it is of the same kind and in the same month. Whatever adds up income and expenses says
+ * which it wants: incomeAndExpenses always leaves such entries out, movementsBy... with withoutClosings; every balance has them in.
  *
  * Member accounts:
  *   openMemberAccount(tx, actor, { fundId, memberId, type })  { accountId, opened }; type 'contribution' or 'loan'
@@ -53,6 +58,7 @@
  *   trialBalance({ fundId, upTo, mode, mainId, page, pageSize })       mode 'main', 'all' or 'one'
  *   trialAgrees(fundId, upTo, conn)     balances(fundId, ids, conn)     mainBalances(fundId, conn)
  *   balancesByFund({ accountId | mainId }, conn)                       incomeAndExpenses(fundId, from, to, conn)
+ *   resultsAt({ fundId, year }, conn)   yearsClosed(fundIds, conn)     what a year's close will take to nil; the years closed
  *   movementsByMain({ fundIds, ranges }, conn)                         debits less credits of several ranges of months at
  *   movementsByAccount({ fundIds, mainIds, ranges }, conn)             once, for one fund or several: by main account; the
  *   movementsByMember({ fundIds, mainId, ranges, page }, conn)         accounts under some; the members under one (the statements)

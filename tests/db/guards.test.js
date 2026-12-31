@@ -11,7 +11,7 @@ const { start, EVERY } = require('./api');
 
 const { db } = h;
 const FOLDERS = ['documents', 'chart', 'books', 'reports', 'opening', 'periods', 'funds', 'dashboard', 'members', 'contributions', 'payroll', 'investments', 'school'];
-const CONFIRMED = ['POST /api/documents/:id/approve', 'POST /api/documents/:id/reverse', 'POST /api/opening/approve', 'POST /api/periods/month-end/approve',
+const CONFIRMED = ['POST /api/documents/:id/approve', 'POST /api/documents/:id/reverse', 'POST /api/opening/approve', 'POST /api/periods/month-end/approve', 'POST /api/periods/year-end/approve',
   'POST /api/members/refresh/runs/:run/go-on', 'POST /api/members/settle/:question/approve', 'POST /api/members/:id/beneficiaries/approve', 'POST /api/contributions/rates/:id/approve', 'POST /api/payroll/months/:id/approve', 'POST /api/payroll/months/:id/supplement/approve', 'POST /api/payroll/months/:id/reversal/approve', 'POST /api/payroll/codes/:id/approve',
   'POST /api/investments/accounts/:id/approve', 'POST /api/investments/:id/approve', 'POST /api/investments/:id/reversal/approve', 'POST /api/school/amounts/:id/approve'];
 // these belong to no fund: a person sees the same members whatever fund they work in
@@ -35,11 +35,11 @@ test.before(async () => {
 });
 test.after(async () => { await app.stop(); await h.drop(); });
 
-const url = (r, id = 1) => r.path.replace(/:(id|run|question)/g, String(id)).replace(':tab', 'accounts');
+const url = (r, id = 1) => r.path.replace(/:(id|run|question)/g, String(id)).replace(':tab', 'accounts').replace(':year', '2026');
 const refused = (r, res, status, code) => assert.deepEqual([res.status, res.body.error && res.body.error.code], [status, code], `${r.method} ${r.path}: ${JSON.stringify(res.body).slice(0, 200)}`);
 
 test('without its privilege every route answers 403, whatever else the person may do', async () => {
-  assert.ok(routes.length >= 147, `${routes.length} routes`);
+  assert.ok(routes.length >= 153, `${routes.length} routes`);
   let n = 0;
   for (const r of routes) {
     for (const check of r.checks) {

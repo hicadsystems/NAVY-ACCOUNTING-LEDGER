@@ -200,7 +200,7 @@ function buildBook() {
   const docs = [];
   const counters = {};
   const nextNo = (fund, prefix) => { const k = `${fund}-${prefix}`; counters[k] = (counters[k] || 0) + 1; return `${prefix}${YEAR}${String(counters[k]).padStart(4, '0')}`; };
-  const PREFIX = { receipt: 'R', payment: 'P', journal: 'J', opening: 'J', payroll: 'PY' };
+  const PREFIX = { receipt: 'R', payment: 'P', journal: 'J', opening: 'J', payroll: 'PY', closing: 'J' };
   const memberAcct = (control, m) => `${control}~${m}`; // an account that hangs on the member, whatever their number
   const dr = (acct, amount, memo = '') => ({ acct, dr: amount, cr: 0n, memo });
   const cr = (acct, amount, memo = '') => ({ acct, dr: 0n, cr: amount, memo });

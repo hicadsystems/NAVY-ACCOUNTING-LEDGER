@@ -101,7 +101,20 @@ export const AREAS = [
     key: 'benefits',
     label: 'Benefits',
     modules: [
-      // loans 'Loan Processing' (short Loans, icon hand-coins): Loan Register, Batch Approval, Loan Repayment, Loan Type, Reports
+      {
+        key: 'loans',
+        label: 'Loan Processing',
+        short: 'Loans',
+        icon: 'hand-coins',
+        href: 'loans',
+        tabs: [
+          { route: 'loans', label: 'Loan Register', screen: 'loans.register' },
+          { route: 'loans/payments', label: 'Batch Approval', screen: 'loans.payments' },
+          { route: 'loans/repayments', label: 'Loan Repayment', screen: 'loans.repayments' },
+          { route: 'loans/types', label: 'Loan Type', screen: 'loans.types' },
+          { route: 'loans/reports', label: 'Reports', screen: 'loans.reports' },
+        ],
+      },
       // claims 'Claim Processing' (short Claims, icon file-text): Claim Application, Claim Application Approval, Claim Type, Claim Report
       // navip 'Navip' (icon shield-user): Navip, Navip Report, Pay Per-Rank
       {
@@ -247,6 +260,15 @@ export const PAGES = [
   { pattern: 'payroll/months', module: 'payroll', tab: 'payroll/months', title: 'Payroll Months', short: 'Payroll', screen: 'payroll.months', view: { file: 'payroll-months.js', mount: 'mountPayrollMonths' } },
   { pattern: 'payroll/months/:id', module: 'payroll', tab: 'payroll/months', title: 'Payroll Month', short: 'Payroll Month', back: 'payroll/months', screen: 'payroll.months', view: { file: 'payroll-month.js', mount: 'mountPayrollMonth' } },
   { pattern: 'payroll/codes', module: 'payroll', tab: 'payroll/codes', title: 'Pay Codes', short: 'Pay Codes', screen: 'payroll.codes', view: { file: 'payroll-codes.js', mount: 'mountPayrollCodes' } },
+  // Loans are about the fund in view; the lists may show every fund that lends. One loan keeps the register's tab
+  { pattern: 'loans', module: 'loans', tab: 'loans', title: 'Loan Register', short: 'Loans', screen: 'loans.register', fund: true, view: { file: 'loans.js', mount: 'mountLoans' } },
+  ...[
+    ['payments', 'Batch Approval', 'Batch Approval', 'loans.payments', 'loans-payments.js', 'mountLoanPayments'],
+    ['repayments', 'Loan Repayment', 'Repayment', 'loans.repayments', 'loans-repayments.js', 'mountRepayments'],
+    ['types', 'Loan Type', 'Loan Type', 'loans.types', 'loans-types.js', 'mountLoanTypes'],
+    ['reports', 'Loan Reports', 'Loan Reports', 'loans.reports', 'loans-reports.js', 'mountLoanReports'],
+  ].map(([route, title, short, screen, file, mount]) => ({ pattern: `loans/${route}`, module: 'loans', tab: `loans/${route}`, title, short, screen, fund: true, view: { file, mount } })),
+  { pattern: 'loans/:id', module: 'loans', tab: 'loans', title: 'Loan', short: 'Loan', back: 'loans', screen: 'loans.register', fund: true, view: { file: 'loans-record.js', mount: 'mountLoan' } },
   // Investments are about the fund in view; the list may show every fund. One investment keeps its list's tab
   { pattern: 'investments', module: 'investments', tab: 'investments', title: 'Investment Register', short: 'Investment', screen: 'investments.register', fund: true, view: { file: 'investments.js', mount: 'mountInvestments' } },
   { pattern: 'investments/shares', module: 'investments', tab: 'investments/shares', title: 'Stock List', short: 'Stock List', screen: 'investments.register', fund: true, view: { file: 'investments-stocks.js', mount: 'mountStocks' } },

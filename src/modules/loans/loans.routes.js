@@ -92,7 +92,7 @@ const PAGE = 25;
 router.get('/reports', may('reports', 'view'), asyncHandler(async (req, res) => {
   const { rows, scope, ...r } = await print.report(req.fund, req.query);
   const p = paging(rows.length, req.query.page, PAGE);
-  listAnswer(res, { ...p, rows: rows.slice(p.offset, p.offset + p.pageSize), meta: { report: r.key, fund: scope.name, mayAll: scope.mayAll, columns: r.columns, totals: r.totals, link: r.link, batches: r.batches, batch: r.batch, year: r.year } });
+  listAnswer(res, { ...p, rows: rows.slice(p.offset, p.offset + p.pageSize), meta: { report: r.key, fund: scope.name, mayAll: scope.mayAll, columns: r.columns, totals: r.totals, link: r.link, batches: r.batches, batch: r.batch, year: r.year, types: r.types } });
 }));
 router.get('/reports/print', may('reports', 'view'), paper((req) => print.report(req.fund, req.query)));
 router.get('/reports/excel', may('reports', 'view'), sheet((req) => print.report(req.fund, req.query)));

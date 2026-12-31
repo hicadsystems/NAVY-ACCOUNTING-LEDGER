@@ -34,8 +34,19 @@ export const REPORTS = [
       report('Payroll Posting Summary', 'What each payroll month posted', 'payroll/months'),
     ],
   },
-  // Loan Processing: Loan Register, Receivable List, Loan Summary, Loans Behind, Loan Position, Batch List (loans/reports,
-  //   each on its tab), Loan Repayment (loans/repayments), Loan Type and Loan Per Rank (loans/types)
+  {
+    title: 'Loan Processing',
+    reports: [
+      report('Loan Register', 'Loans by status and date', 'loans/reports', { tab: 'register' }),
+      report('Receivable List', 'Principal, interest, months paid and what is owed', 'loans/reports', { tab: 'receivables' }),
+      report('Loan Summary', 'Each batch: expected and paid', 'loans/reports', { tab: 'summary' }),
+      report('Loans Behind', 'Months paid fewer than months due', 'loans/reports', { tab: 'behind' }),
+      report('Loan Position', 'The balance of every loan account', 'loans/reports', { tab: 'position' }),
+      report('Batch List', 'The loans of one batch', 'loans/reports', { tab: 'batch' }),
+      report('Loan Repayment', 'Due and received, month by month', 'loans/repayments'),
+      report('Loan Type and Loan Per Rank', 'Types, rates and limits by rank', 'loans/types'),
+    ],
+  },
   // Claim Processing and Navip: Claim Report By Date, Claim Report By Personnel (claims/reports), Claim Amounts by Rank
   //   (claims/types), Navip Report (navip/schedule), Navip Pay Per-Rank (navip/amounts)
   {

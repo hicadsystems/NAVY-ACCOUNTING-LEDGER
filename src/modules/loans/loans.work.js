@@ -72,7 +72,7 @@ async function check(fund, body) {
 
 /** Free application numbers for these applications, in order: the second of a member, type and month is ...-2. */
 async function numbersFor(list, conn) {
-  const starts = list.map((a) => rules.applicationNumber(a.member.service_number, a.type.code, clock.today()));
+  const starts = list.map((a) => rules.applicationNumber(a.member.service_number, a.type.code, a.appliedOn || clock.today()));
   const used = new Set();
   for (let i = 0; i < starts.length; i += 200) (await repo.numbersLike(starts.slice(i, i + 200), conn)).forEach((n) => used.add(n));
   return starts.map((start) => {
@@ -248,7 +248,7 @@ async function bringIn(tx, actor, v) {
   await hold(tx, type.fund_id, [member.id]);
   const open = await ledger.openPeriod(type.fund_id, conn);
   if (!open) throw conflict('The fund has no open month.', 'PERIOD_NOT_OPEN');
-  const number = v.number || (await numbersFor([{ member, type }], conn))[0];
+  const number = v.number || (await numbersFor([{ member, type, appliedOn: v.effectiveOn }], conn))[0];
   const id = await repo.insert({
     member_id: member.id, fund_id: type.fund_id, type_id: type.id, origin: 'brought', application_number: number, rank_id: member.rank_id, applied_on: v.effectiveOn, effective_on: v.effectiveOn, batch: v.batch || '', remarks: v.remarks || '',
     amount: v.amount, rate: terms.rate, interest: terms.interest, total: terms.total, months: v.months, monthly: terms.monthly, status: owed > 0n ? 'paid' : 'repaid', entered_by: actor.userId, decided_by: actor.userId, decided_at: repo.NOW,

@@ -137,7 +137,7 @@ async function of(fund, query) {
   const typeId = toId(query.type);
   const type = typeId ? await setup.type(typeId) : null;
   const r = await REPORTS[key]({ ...f, typeId: type ? type.id : null, batch: ['receivables', 'batch'].includes(key) ? searchText(query.batch) : '', q: searchText(query.q) }, query);
-  return { key, title: TITLES[key], scope, ...r, facts: [...(key === 'position' ? [] : [['Loan Type', type ? type.name : 'All']]), ...r.facts], batches: ['receivables', 'batch'].includes(key) ? await repo.batches(f.fundIds, type ? type.id : null) : [] };
+  return { key, title: TITLES[key], scope, types: (await setup.types()).filter((t) => scope.fundIds.includes(t.fund_id)).map((t) => ({ id: t.id, name: t.name })), ...r, facts: [...(key === 'position' ? [] : [['Loan Type', type ? type.name : 'All']]), ...r.facts], batches: ['receivables', 'batch'].includes(key) ? await repo.batches(f.fundIds, type ? type.id : null) : [] };
 }
 
 module.exports = { TITLES, of };

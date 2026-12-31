@@ -76,7 +76,7 @@ async function list(fund, query) {
   const { scope, f } = await readFilter(fund, query);
   const t = await repo.totals(f);
   const p = paging(t.n, query.page);
-  return { ...p, rows: (await repo.list(f, p.pageSize, p.offset)).map(shape), meta: { fund: scope.name, all: scope.all, amount: t.amount, owed: t.owed } };
+  return { ...p, rows: (await repo.list(f, p.pageSize, p.offset)).map(shape), meta: { fund: scope.name, all: scope.all, mayAll: scope.mayAll, amount: t.amount, owed: t.owed } };
 }
 
 /** The figures over the register, how many are under each tab, what waits, and whether the register agrees with the ledger. */
@@ -203,7 +203,7 @@ async function month(fund, query) {
   return {
     ...p, rows: rows.slice(p.offset, p.offset + p.pageSize).map(plain),
     meta: {
-      period, label: periods.label(period), fund: scope.name, loans: all.length, taken: taken.length, due: sum(taken, 'due'), came: sum(taken, 'came'), behind: all.filter((r) => ['short', 'missed'].includes(r.state)).length,
+      period, label: periods.label(period), fund: scope.name, mayAll: scope.mayAll, loans: all.length, taken: taken.length, due: sum(taken, 'due'), came: sum(taken, 'came'), behind: all.filter((r) => ['short', 'missed'].includes(r.state)).length,
       counts: Object.fromEntries(Object.keys(IN_TAB).map((k) => [k, all.filter(IN_TAB[k]).length])),
     },
   };
@@ -226,7 +226,7 @@ async function postedList(kind, fund, query) {
   const t = await posted.totals(KINDS[kind].table, f);
   const p = paging(t.n, query.page);
   const counts = await posted.counts(KINDS[kind].table, scope.fundIds);
-  return { ...p, rows: (await posted.list(KINDS[kind].table, f, p.pageSize, p.offset)).map(KINDS[kind].shape), meta: { fund: scope.name, amount: t.amount, counts: Object.fromEntries(Object.entries(counts).map(([k, n]) => [k, count(n)])) } };
+  return { ...p, rows: (await posted.list(KINDS[kind].table, f, p.pageSize, p.offset)).map(KINDS[kind].shape), meta: { fund: scope.name, mayAll: scope.mayAll, amount: t.amount, counts: Object.fromEntries(Object.entries(counts).map(([k, n]) => [k, count(n)])) } };
 }
 
 const ITEMS_SHOWN = 100;
@@ -270,6 +270,35 @@ async function documentOf(rawId) {
   return found;
 }
 
+// ---- the dashboard ----
+
+/** What of a fund's loans waits for a second person, of what this person may see: { items: the first few, places: [{ name, href, count }] }. */
+async function waiting(fundId, user, limit) {
+  const n = await repo.waitingCounts([fundId]);
+  const items = [];
+  const places = [];
+  const sees = (screen) => can(user, `loans.${screen}`, 'view');
+  if (sees('register')) {
+    const some = async (tab, title, by) => (await repo.list({ fundIds: [fundId], tab }, limit, 0)).map((l) => ({ title: title(l), text: `${l.full_name}, ${l.type_name}`, amount: l.amount, by: by(l), href: `loans/${l.id}` }));
+    const names = new Map((await repo.enteredBy(fundId)).map((r) => [`${r.kind}:${r.id}`, person(r, 'entered_user')]));
+    if (count(n.applications)) items.push(...await some('waiting', () => 'Loan Application', (l) => names.get(`loan:${l.id}`) || null));
+    if (count(n.stops)) items.push(...await some('stops', (l) => `Loan: ${work.STOPS[l.stop_kind]}`, (l) => names.get(`stop:${l.id}`) || null));
+    places.push({ name: 'Loan Register', href: 'loans', count: count(n.applications) }, { name: 'Loans to Stop or Start', href: 'loans?tab=progressing', count: count(n.stops) });
+  }
+  for (const [kind, screen, title, href] of [['payments', 'payments', 'Loan Payment', 'loans/payments?status=waiting'], ['repayments', 'repayments', 'Loan Repayment', 'loans/repayments?view=waiting']]) {
+    if (!sees(screen)) continue;
+    if (count(n[kind])) items.push(...(await posted.list(KINDS[kind].table, { fundIds: [fundId], status: 'waiting' }, limit, 0)).map((p) => ({ title: p.status === 'posted' ? `Reversal: ${title}` : title, text: p.label || p.reference, amount: p.amount, by: person(p, 'entered_user'), href })));
+    places.push({ name: kind === 'payments' ? 'Batch Approval' : 'Loan Repayment', href, count: count(n[kind]) });
+  }
+  return { items, places };
+}
+/** The figures of loans on the dashboard, or null when the fund lends nothing or the person may not see them. */
+async function figures(fund, user) {
+  if (!can(user, 'loans.register', 'view') || !(await setup.funds()).some((f) => f.id === fund.id)) return null;
+  const [t, w] = await Promise.all([repo.tiles([fund.id]), waiting(fund.id, user, 0)]);
+  return { waiting: w.places.reduce((n, p) => n + p.count, 0), waitingIn: w.places.filter((p) => p.count > 0), approved: count(t.approved), approvedAmount: t.approved_amount, running: count(t.running), owed: t.owed };
+}
+
 // ---- one member ----
 
 /** A member's loans in the funds of the person asking: { owed, credit, loans }. */
@@ -302,4 +331,4 @@ async function check(fundIds) {
   return { agrees: !differences.length, accounts: rows.length, differences };
 }
 
-module.exports = { STATUS, scopeOf, readFilter, shape, list, overview, start, planOf, get, monthRows, month, postedList, postedOne, paymentItems, toPay, repayable, documentOf, ofMember, check };
+module.exports = { STATUS, scopeOf, readFilter, shape, list, overview, start, planOf, get, monthRows, month, postedList, postedOne, paymentItems, toPay, repayable, waiting, figures, documentOf, ofMember, check };

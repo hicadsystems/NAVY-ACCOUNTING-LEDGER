@@ -47,6 +47,13 @@ function dueSoon({ total, amount, within, rows }) {
   });
 }
 
+/** The figures of loans, for whoever works in them and not in the books. */
+const lending = (l) => h('div', { dataset: { lending: '' } }, tileRow([
+  statTile({ money: true, label: 'Loans to Members', value: formatMoney(l.owed), icon: 'hand-coins', tone: 'brand', sub: `${plural(l.running, 'loan')} being repaid`, href: '#loans?tab=progressing' }),
+  statTile({ money: true, label: 'Approved, Not Paid', value: String(l.approved), icon: 'circle-check', tone: 'secondary', sub: formatMoney(l.approvedAmount), href: can('loans.payments') ? '#loans/payments' : '#loans' }),
+  statTile({ money: true, label: 'Waiting for Approval', value: String(l.waiting), icon: 'shield-check', tone: 'destructive', sub: l.waitingIn.length > 1 ? l.waitingIn.map((p) => `${p.name} ${p.count}`).join(', ') : 'Needs a second person', href: `#${(l.waitingIn[0] || { href: 'loans' }).href}` }),
+]));
+
 export async function mountDashboard(outlet, { info } = {}) {
   const title = info ? info.title : 'Dashboard';
   const nothing = (icon1, heading, text) => outlet.replaceChildren(pageHeader({ title }), card({ padded: false, body: h('div', { dataset: { dashboardEmpty: '' } }, emptyState({ icon: icon1, title: heading, text })) }));
@@ -57,6 +64,7 @@ export async function mountDashboard(outlet, { info } = {}) {
     if (!d.fund) { nothing('layout-dashboard', 'Nothing to Show Yet', 'Figures appear here once a fund is set up and the accounting modules are in use.'); return; }
     const due = d.investments && d.investments.total ? dueSoon(d.investments) : null;
     const said = d.notes.map((n) => h('div', { className: 'mb-4', dataset: { yearNote: '' } }, note(n, 'quiet')));
+    if (!d.figures && d.loans) { outlet.replaceChildren(pageHeader({ title, subtitle: `${d.fund} · open month ${d.month}` }), lending(d.loans), ...said, ...(due ? [due] : [])); return; }
     if (!d.figures && due) { outlet.replaceChildren(pageHeader({ title, subtitle: `${d.fund} · open month ${d.month}` }), ...said, due); return; }
     if (!d.figures && said.length) { outlet.replaceChildren(pageHeader({ title, subtitle: `${d.fund} · open month ${d.month}` }), ...said); return; }
     if (!d.figures) { nothing('layout-dashboard', 'Nothing for Your Role Yet', 'The figures of your own module appear here when it is built.'); return; }
@@ -68,7 +76,7 @@ export async function mountDashboard(outlet, { info } = {}) {
       statTile({ money: true, label: 'Cash at Bank and Trustee', value: formatMoney(f.cash), icon: 'database', tone: 'brand', sub: `${d.fund}, to date`, href: allow('accounts.trial', 'accounts/trial-balance') }),
       f.contributions !== null
         ? statTile({ money: true, label: 'Members’ Contributions', value: formatMoney(f.contributions), icon: 'users', tone: 'secondary', sub: 'Held for members' })
-        : f.loans === null ? null : statTile({ money: true, label: 'Loans to Members', value: formatMoney(f.loans), icon: 'users', tone: 'secondary', sub: 'Still to be repaid' }),
+        : f.loans === null ? null : statTile({ money: true, label: 'Loans to Members', value: formatMoney(f.loans), icon: 'users', tone: 'secondary', sub: 'Still to be repaid', href: allow('loans.register', 'loans?tab=progressing') }),
       f.surplus === null ? null : statTile({ money: true, label: 'Surplus This Year', value: formatMoney(f.surplus), icon: 'sliders-horizontal', tone: 'primary', sub: `Income less expenses, ${d.year}`, href: allow('accounts.yearend', 'accounts/year-end') }),
       statTile({ money: true, label: 'Waiting for Approval', value: String(f.waitingCount), icon: 'shield-check', tone: 'destructive', sub: one ? 'Needs a second person' : 'Needs a second person, listed below', href: one ? `#${one.href}` : '' }),
     ].filter(Boolean);

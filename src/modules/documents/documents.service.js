@@ -90,6 +90,7 @@ async function get(fund, rawId, user) {
   const banks = open ? await repo.banksAmong(fund.id, [...new Set((canEdit ? lines : await repo.lines(id)).map((l) => l.account_id))]) : [];
   const bankMissing = open && !banks.length ? bankText(d.kind) : null;
   const reversal = d.reversal_id ? { id: d.reversal_id, number: d.reversal_number, status: d.reversal_status } : null;
+  const from = ['receipt', 'payment', 'journal'].includes(d.kind) ? await loans.ofDocument(id) : null;
   return {
     ...row(d),
     fund: fund.name, month: periods.label(d.period), version: d.version,
@@ -102,10 +103,11 @@ async function get(fund, rawId, user) {
     reverses: d.reverses_id ? { id: d.reverses_id, number: d.original_number, reason: d.reversal_reason } : null,
     reversal,
     own: d.entered_by === user.id || d.changed_by === user.id,
+    from: from && { what: from.what, id: from.id, label: from.label }, // the loan, payment or repayment it came from
     aboutMe: user.memberId ? await repo.touchesMember(id, user.memberId) : false,
     canSend: d.status === 'draft' && !difference && !bankMissing && money.parse(d.total_debit) > 0n,
     canEdit,
-    canReverse: d.status === 'posted' && !d.reverses_id && !reversal && ENTERED.includes(d.kind) && !(await loans.ofDocument(id)),
+    canReverse: d.status === 'posted' && !d.reverses_id && !reversal && ENTERED.includes(d.kind) && !from,
     lineCount: await repo.countLines(id),
     lines: lines.map(lineShape),
   };

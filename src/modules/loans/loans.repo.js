@@ -19,6 +19,8 @@ const TABS = Object.freeze({
   repaid: "l.status = 'repaid'",
   closed: "l.status IN ('rejected', 'reversed')",
   all: '1 = 1',
+  waiting: "l.status = 'waiting'", // for the dashboard; no page has it as a tab
+  stops: 'w.id IS NOT NULL',
 });
 const STANDING = Object.freeze({
   waiting: "l.status = 'waiting' AND l.passed = 1", failed: "l.status = 'waiting' AND l.passed = 0", approved: "l.status = 'approved'", paying: "l.status = 'paying'", paid: "l.status = 'paid'", stopped: "l.pause = 'stopped' AND l.status = 'paid'",
@@ -183,6 +185,12 @@ const waitingCounts = async (fundIds, conn = null) => (await db.query(
   conn
 ))[0];
 
+/** Who entered each application and each stop that waits: [{ kind: 'loan'|'stop', id: the loan's, entered_user... }]. */
+const enteredBy = (fundId, conn = null) => db.query(
+  `SELECT 'loan' AS kind, l.id, ${personColumns('eu', 'entered_user')} FROM loans l ${personJoin('eu', 'l.entered_by')} WHERE l.fund_id = ? AND l.status = 'waiting'
+    UNION ALL SELECT 'stop', l.id, ${personColumns('eu', 'entered_user')} FROM loan_stops s JOIN loans l ON l.id = s.waiting_loan_id ${personJoin('eu', 's.entered_by')} WHERE l.fund_id = ?`, [fundId, fundId], conn
+);
+
 // ---- the check: the register against the ledger ----
 
 /** Every member's loan account of these funds with what the register has on it: [{ fund_id, fund_name, account_id, member_id, service_number, owed, in_credit }]. */
@@ -222,5 +230,5 @@ const broken = (fundIds, conn = null) => db.query(
 
 module.exports = {
   NOW, TABS, STANDING, totals, list, tiles, inCredit, batches, find, fundOf, lock, lockMany, insert, insertMany, update, numbersLike, member, members, owing, inBatch, byMonth, aroundMonth, inYear, above, ofMonth, receiptsOf, repaidOn, postingsOf, creditOf,
-  stopsOf, lockStop, insertStop, decideStop, waitingCounts, accounts, withoutAccount, broken,
+  stopsOf, lockStop, insertStop, decideStop, waitingCounts, enteredBy, accounts, withoutAccount, broken,
 };

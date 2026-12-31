@@ -45,7 +45,7 @@ export async function mountTrial(outlet, { info, intent = null }) {
   function drawFilters() {
     header.replaceChildren(pageHeader({ title: info.title, subtitle: `${fund.name} at the end of ${at()}`, actions: [excel, print] }));
     filters.replaceChildren(filterRow([
-      { name: 'mode', label: 'Indicator', options: MODES, value: now.mode }, { name: 'upTo', label: 'Period', options: monthOptions(months), value: now.upTo, className: 'w-48' },
+      { name: 'mode', label: 'Indicator', options: MODES, value: now.mode }, { name: 'upTo', label: 'Period', options: monthOptions(months), value: now.upTo, className: 'w-72' },
       ...(now.mode === 'one' && mains.length ? [{ name: 'main', label: 'Main Account', options: mains.map((m) => ({ value: m.id, label: `${m.code} ${m.name}` })), value: now.main, className: 'w-80' }] : []),
     ], (name, value) => {
       const was = now.mode;

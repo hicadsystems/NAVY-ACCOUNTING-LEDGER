@@ -81,7 +81,7 @@ export async function mountYearEnd(outlet) {
       h('div', { className: 'space-y-4' }, [
         ...banners,
         card({ title: 'Before the Year Is Closed', padded: false, body: y.checks.map(checkRow) }),
-        card({ title: 'What Will Be Posted', body: posting(y) }),
+        h('div', { dataset: { yearPosting: '' } }, card({ title: 'What Will Be Posted', body: posting(y) })),
         note('Closing the year closes December and opens January. Income and expenses start again at nil; every other balance goes on. A closed year is not opened again.', 'quiet'),
       ])
     );

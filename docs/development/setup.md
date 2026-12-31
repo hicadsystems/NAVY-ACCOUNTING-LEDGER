@@ -57,6 +57,9 @@ opening balances, 36 documents and five month-ends through the same services the
 open with a document of every status. It refuses anything but a development database with nothing posted; to run it
 again, start with `npm run migrate:fresh`.
 
+`npm run demo:year-end`, run last, adds a made-up Sports Fund of its own whose books are ready for a year to be closed: 2025 is
+closed with a deficit, January to November 2026 are closed, and nothing is left to clear in December 2026.
+
 ## Settings
 
 Every setting and its default is in `src/config/index.js`; `.env.example` explains them. The list is in the

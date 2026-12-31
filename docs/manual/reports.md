@@ -30,7 +30,7 @@ What the fund owns and owes at the end of a month, beside the same month a year 
 | What you read | What it means |
 |---|---|
 | An amount in brackets | It is on the other side. A bank account in brackets is overdrawn |
-| **Surplus / (Deficit) for the Year** | Income less expenses from January to the month. It is not in the accumulated fund until the year is closed |
+| **Surplus / (Deficit) for the Year** | Income less expenses from January to the month. It is not in the accumulated fund until the year is closed; then the line says **Closed**, and the surplus is counted in the accumulated fund |
 | **Surplus / (Deficit) of Earlier Years, Not Yet Closed** | The same for the years before, while they are not closed. The line shows only when there is one |
 | **Nothing** | Nothing was ever posted there |
 | **Not started** | The books of the fund start after that month, so there is nothing to compare with |
@@ -66,6 +66,8 @@ The income and the expenses of a fund, and which is the larger. **Surplus** mean
 4. Press a line to see the accounts behind it.
 
 For the year to date, the surplus is the same as **Surplus / (Deficit) for the Year** on the balance sheet of that month.
+
+A year that is closed still shows its income and expenses here, whenever you open or print it: the document that closed it is left out.
 
 ### Print a statement or take it to Excel {#reports-print needs="reports.statements view"}
 

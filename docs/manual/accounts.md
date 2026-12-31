@@ -151,7 +151,7 @@ The Trial Balance lists the balances of the fund at the end of a month. Total De
 
 1. Open [Trial Balance](#accounts/trial-balance).
 2. Choose **Main Ledger**, **Subsidiary Ledger** or **Specific Main Ledger** in **Indicator**.
-3. Choose the month in **Period**. The balances are those at the end of it.
+3. Choose the month in **Period**. The balances are those at the end of it. A December whose year is closed is there twice: as it stands, and **before Closing**.
 4. Press a main account to see the accounts under it. {needs="accounts.history view"} Press an account to see its history.
 5. Press **Download Excel** or **Print** to take it away.
 
@@ -185,7 +185,7 @@ An open balance that is waiting stops the month from being closed.
 
 ## Month End Processing {#accounts-month-end screen=accounts.monthend}
 
-Month End Processing closes the open month and opens the next. Closing posts nothing. Each fund closes its own months, one after the other.
+Month End Processing closes the open month and opens the next. Closing posts nothing. Each fund closes its own months, one after the other. December closes with its year, on [Year End Processing](#accounts-year-end): here it only shows its checks.
 
 ![Month End Processing](shot:accounts-month-end-page)
 
@@ -209,9 +209,49 @@ A month can be closed before its last day. The page and the confirmation then sa
 
 ## Year End Processing {#accounts-year-end screen=accounts.yearend}
 
-Year End Processing shows the income, expenses and surplus of the year so far, and what still stands before the year is closed. A year cannot be closed yet: the entries it makes are still to be confirmed, so **Update Year** cannot be pressed.
+Year End Processing closes a year of the fund, with its December, and opens January. It takes every income and expense account to nil and puts the difference, the surplus or the deficit, in the fund's **Surplus Account**, the one named on [Fund Type](#accounts-funds). One document does it, dated the last day of the year. Every other balance goes on as it is. Each fund closes its own year.
 
 ![Year End Processing](shot:accounts-year-end-page)
+
+At any time of the year the page shows the income, the expenses and the surplus or deficit so far. Under **Before the Year Is Closed** is what still stands in the way: a month before December not closed, anything December itself still needs, and a **Surplus Account** that is not set or cannot be used. **What Will Be Posted** lists the document line by line before anyone sends it.
+
+![What will be posted, account by account](shot:accounts-year-end-posting)
+
+If nothing stands on the income and expense accounts, the page says **Nothing to Post**: the year closes with no document.
+
+### Send a year for closing {#accounts-send-year needs="accounts.yearend add"}
+
+1. Close every month from January to November on [Month End Processing](#accounts/month-end).
+2. Open [Year End Processing](#accounts/year-end) and clear every check that is not done.
+3. Read **What Will Be Posted**.
+4. Press **Update Year**, then **Send**.
+
+A year can be closed before its last day. The page and the confirmation then say that it has not ended: nothing more dated in it can be posted once it is closed.
+
+### Approve and close a year {#accounts-close-year needs="accounts.yearend approve"}
+
+1. Open [Year End Processing](#accounts/year-end). Read the checks and **What Will Be Posted**.
+2. Press **Approve and Close Year**. To leave the year open, press **Reject** and give the reason.
+3. If **Confirm It Is You** opens, give your password. The document is posted, December is closed and January opens, all at once.
+
+If the page says that the figures have changed since you opened it, nothing was closed. Read them again and approve again.
+
+> **Important:** A closed year is not opened again, and the document that closed it is never edited or reversed. A correction goes into the open month.
+
+### See and print a closed year {#accounts-closed-year}
+
+1. Open [Year End Processing](#accounts/year-end). **Closed Years** is at the foot of the page.
+2. Press the year to see what was taken to nil, where the surplus or deficit went, and who closed and approved it.
+3. {needs="accounts.documents view"} Press **Open Document** for the document itself.
+4. Press **Print What Was Closed** for a PDF to sign and file.
+
+![A closed year](shot:accounts-closed-year)
+
+### Read the reports after a year is closed {#accounts-after-year}
+
+- The [Surplus & Deficit Report](#reports-surplus) of the year still shows its income and expenses. The document that closed the year is left out of it.
+- The [Balance Sheet Report](#reports-balance-sheet) shows the surplus in the accumulated fund, and **Closed** beside the line for the year.
+- The [Trial Balance](#accounts-trial) of December has no income or expense account left with a balance. To see it as it was, choose **December 2026, before Closing** in **Period**.
 
 ## Fund Type {#accounts-funds screen=accounts.funds}
 
@@ -350,6 +390,31 @@ crop: #app-main
 open: #accounts/year-end
 as: accountant
 crop: #app-main
+```
+
+```shot accounts-year-end-posting
+open: #accounts/year-end
+as: accountant
+device: desktop
+do:
+  - scroll: css [data-year-posting]
+crop: [data-year-posting]
+```
+
+```shot accounts-closed-year
+open: #accounts/year-end
+as: accountant
+session: own
+do:
+  - desktop click: css #fund-box button
+  - phone click: button "Change Fund"
+  - click: text "Sports Fund"
+  - wait: text "Now working in Sports Fund"
+  - go: #accounts/year-end
+  - click: css #app-main tbody tr:has-text("12,500.50"), #app-main button:has-text("12,500.50")
+crop: modal
+marks:
+  1: button "Print What Was Closed" | A PDF to sign and file
 ```
 
 ```shot accounts-fund-record

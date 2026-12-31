@@ -126,8 +126,8 @@ async function readForm(body, before, conn) {
 
   if (!errors.name && await repo.nameTaken(values.name, before && before.id, conn)) errors.name = `${values.name} is already a fund.`;
 
-  if (!mainIds.length) errors.contribution = 'Give the fund account or the loan account.';
-  else if (out.contribution_main_id === out.loan_main_id) errors.loan = 'Not the same main account as the contributions.';
+  // a fund may have neither: a school's fund keeps no account for a member
+  if (out.contribution_main_id && out.contribution_main_id === out.loan_main_id) errors.loan = 'Not the same main account as the contributions.';
   const ordinary = await repo.withOrdinary(mainIds, conn);
   const owners = await repo.controlOwners(mainIds, before && before.id, conn);
   for (const [key, column, label] of MAINS) {

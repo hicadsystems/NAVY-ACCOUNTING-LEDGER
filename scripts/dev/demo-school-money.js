@@ -46,14 +46,12 @@ async function main() {
   const account = async (mainId, name) => (await chart.createAccount({ mainId, name }, who.accountant)).id;
   const due = await newMain('School Premiums Due', '1', 'B40');
   const claim = await newMain('Students’ Claim Balances', '2', 'L20');
-  // Fund Type asks for the main account of members' contributions or loans; a school fund has neither, so this one stays empty
-  const members = await newMain('School Fund, No Members’ Accounts', '2', 'L10');
   const bank = await account(main_['1010'], 'School Scheme Account, Demo Marine Bank');
   const trustee = await account(main_['1020'], 'NHQ Trustee: School Scheme');
   const held = await account(main_['2210'], 'School Payments Held');
   const premium = await account(main_['4090'], 'School Premiums');
   const cost = await account(main_['5030'], 'School Claims Granted');
-  const made = await funds.create({ code: 'SCH', name: 'School Scheme Fund', start: '202612', contribution: members, bank, trustee, income: code['4010-0001'], interest: code['4020-0001'], surplus: code['3010-0001'], how: 'month' }, who.accountant, who.accountant);
+  const made = await funds.create({ code: 'SCH', name: 'School Scheme Fund', start: '202612', bank, trustee, income: code['4010-0001'], interest: code['4020-0001'], surplus: code['3010-0001'], how: 'month' }, who.accountant, who.accountant);
   const fund = { id: made.id, code: 'SCH', name: 'School Scheme Fund', period: '202612' };
   if (process.argv.includes('--fund-only')) { console.log('demo:school-money: School Scheme Fund and its accounts. December 2026 is open.'); return; }
   const set = await accounts.enter({ fund: fund.id, bank, due, premium, held, cost, claim }, who.school);

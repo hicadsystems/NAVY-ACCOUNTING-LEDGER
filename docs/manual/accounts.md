@@ -266,7 +266,7 @@ The fund's accounts must be in the Chart of Account first.
 1. Open [Fund Type](#accounts/funds) and press **Create Fund Type**.
 2. Type a **Code** of three letters. It never changes.
 3. Type the **Description** and choose the **Processing Month and Year**, the first open month. It cannot be changed afterwards.
-4. Choose the fund's accounts. Give the members' contribution account, or the members' loan account.
+4. Choose the fund's accounts. Give the members' contribution account, the members' loan account, or both. A fund with no members' accounts, such as a school's, has neither.
 5. For a fund that takes contributions, choose **Who Is Due**: **Every active member**, or **Those payroll sends**, each from the first month payroll sends a contribution for them.
 6. Choose how its **Contributions Are Collected**: **Every Month** or **Once a Year**. For once a year, choose the month it is **Usually Expected From**.
 7. Press **Save**.

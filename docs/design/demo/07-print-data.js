@@ -3,7 +3,7 @@
  * preview and the sample data beside the templates (printouts/make-samples.js) both come from here. In the app
  * the server builds the same data from the database.
  */
-const KINDS = { receipt: 'Receipt', payment: 'Payment', journal: 'Journal', opening: 'Opening Balances', payroll: 'Payroll' };
+const KINDS = { receipt: 'Receipt', payment: 'Payment', journal: 'Journal', opening: 'Opening Balances', payroll: 'Payroll', closing: 'Year End' };
 const DOC_STATUS = { draft: ['Draft', 'neutral'], waiting: ['Waiting for Approval', 'warning'], rejected: ['Rejected', 'error'], posted: ['Posted', 'success'], reversed: ['Reversed', 'info'] };
 const dec = (v) => money.toDecimal(v);
 const orBlank = (v) => (v ? money.toDecimal(v) : '');

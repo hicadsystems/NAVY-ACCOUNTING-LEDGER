@@ -64,11 +64,12 @@ test('collected twice is said in one sentence', () => {
   assert.equal(againText({ again: [{ period: '202702', members: 4 }, { period: '202706', members: 1200 }] }), '1,204 members have been collected from already in February 2027 (4) and June 2027 (1,200).');
   assert.equal(againText({ again: [{ period: '202706', members: 1204 }], within: 30 }), '1,204 members have been collected from already in June 2027. 30 of them still come to no more than the amount of the year.');
   assert.equal(againText({ again: [{ period: '202706', members: 1204 }], within: 1204 }), '1,204 members have been collected from already in June 2027. Each of them still comes to no more than the amount of the year.');
+  assert.equal(againText({ again: [{ period: '202707', members: 2 }], already: false }), '2 members were collected from in July 2027 too.'); // of a month that is posted
 });
 
 test('the dashboard says it from the usual month on, and after a year that had none', () => {
   const at = (open, more = {}) => yearLine({ fund: 'NAVIP', open, usual: 6, collected: false, before: null, ...more });
-  assert.deepEqual([at('202705'), at('202706'), at('202712')], [null, 'NAVIP has not been collected in 2027. It usually comes from June.', 'NAVIP has not been collected in 2027. It usually comes from June.']);
+  assert.deepEqual([at('202705'), at('202706'), at('202712')], [null, 'NAVIP has not been collected in 2027. It usually comes from June.', 'NAVIP has not been collected in 2027, and the year ends with this month.']);
   assert.equal(at('202709', { collected: true }), null);
   assert.deepEqual([at('202801', { before: false }), at('202801', { before: true }), at('202806', { before: false })], ['NAVIP was not collected in 2027.', null, 'NAVIP has not been collected in 2028. It usually comes from June.']);
 });

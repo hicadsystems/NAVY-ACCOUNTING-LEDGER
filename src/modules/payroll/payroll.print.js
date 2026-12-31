@@ -15,6 +15,7 @@ const months = require('./payroll.months');
 const repo = require('./payroll.repo');
 const { FROM } = require('./payroll.choices');
 
+
 // the heading of every Excel file of a month
 const aboutOf = (m, fund = null) => [...(fund ? [['Fund', fund]] : []), ...(m.source ? [['Payroll', SOURCES[m.source]]] : []), ['Class', m.class_name], ['Month', periods.label(m.period)], ['Package', m.package_id], ['Status', STATUS[m.status]]];
 
@@ -34,6 +35,12 @@ const scheduleOf = (d) => (d.outside ? [{ label: 'Total on the IPPIS Schedule', 
 const subtitle = (m) => `${m.source ? `${SOURCES[m.source]}  |  ` : ''}${m.class_name}  |  ${periods.label(m.period)}`;
 /** The two parts of a sum of the month, for a heading under it: 'Navy ₦1.00, IPPIS ₦2.00'; nothing when all of it is of one. */
 const partsOf = (navy, ippis) => (navy === '0.00' || ippis === '0.00' ? '' : `, Navy ${naira(navy)} and IPPIS ${naira(ippis)}`);
+
+/** What the approver was shown of each fund's contributions: who is collected from a second time in the year above all, and the arrears. */
+const collectionNotes = (d) => d.collections.flatMap((c) => [
+  c.twice.text && `${c.fund}: ${c.twice.text}`, ...c.notes.map((n) => `${c.fund}: ${n.text}`),
+  c.arrears && `${c.fund}: ${naira(c.arrears.amount)} of arrears from ${c.arrears.members} ${c.arrears.members === 1 ? 'member' : 'members'}. It is posted, and is not set against the amount due.`,
+].filter(Boolean));
 
 const FUND_COLUMNS = [
   { label: 'Account Code', key: 'code', kind: 'code', w: '17%' }, { label: 'Account Name', key: 'name', kind: 'name' },
@@ -70,7 +77,7 @@ async function summary(rawId, user) {
   const codes = (await months.codes(d.id, {})).rows.map((c) => ({ ...c, description: c.description || 'N/A', from: c.fromLabel, to: !c.goesTo ? 'Not matched' : !c.fund ? 'Not for the ledger' : c.counts ? c.fund : 'Held out', lines: String(c.lines) }));
   const part = (from) => { const own = codes.filter((c) => c.from === FROM[from]); return own.length ? [...own, { description: `Total from ${from === 'navy' ? 'the Navy' : 'IPPIS'}`, lines: String(d.tables[from].lines), amount: d.tables[from].total, sum: true }] : []; };
   const buffer = await renderPdf('payroll-posting-summary', {
-    fund: [...new Set(parts.map((p) => p.fund))].join(', ') || ALL_FUNDS, title: 'PAYROLL POSTING SUMMARY', generatedBy: user.fullName, subtitle: subtitle(m), facts: [...factsOf(m), ...scheduleOf(d)],
+    fund: [...new Set(parts.map((p) => p.fund))].join(', ') || ALL_FUNDS, title: 'PAYROLL POSTING SUMMARY', generatedBy: user.fullName, subtitle: subtitle(m), facts: [...factsOf(m), ...scheduleOf(d)], notes: collectionNotes(d),
     summary: [{ label: 'Lines', value: String(d.lines) }, { label: 'Total in Payroll', value: naira(d.total) }, { label: 'Posted', value: naira(d.sums.posted.amount) }, { label: 'Not Posted', value: naira(total([d.total, negative(d.sums.posted.amount)])) }],
     codes: {
       heading: 'By Pay Code',
@@ -95,13 +102,14 @@ const { negative } = months;
 /** Every line of the month and where it stands, for Excel. */
 async function summaryExcel(rawId, user) {
   const { rows, month } = await months.lines(rawId, { list: 'all' }, ALL);
+  const notes = collectionNotes(await months.get(rawId, user));
   const both = [['the Navy', 'navy'], ['IPPIS', 'ippis']].map(([name, from]) => [name, rows.filter((l) => l.from === from)]).filter(([, own]) => own.length);
   const text = (key, header, width) => ({ key, header, width, text: true });
   const buffer = await buildExportWorkbook('Lines', {
     title: 'Payroll Lines', about: aboutOf(month, 'Every fund'), by: user.fullName,
     columns: [text('number', 'Service Number', 18), text('name', 'Name', 32), text('code', 'Pay Code', 12), text('description', 'Description', 30), { key: 'amount', header: 'Amount (NGN)', width: 18, kind: 'money' }, text('fromLabel', 'From', 10), text('fund', 'Fund', 22), text('stands', 'State', 30)],
     rows: rows.map((l) => ({ ...l, stands: l.state === 'matched' ? (l.posted ? 'Posted' : 'To be posted') : l.why })),
-    totals: [...both.map(([name, own]) => ({ number: `Total from ${name}`, amount: total(own.map((l) => l.amount)) })), { number: 'Total', amount: total(rows.map((l) => l.amount)) }],
+    totals: [...both.map(([name, own]) => ({ number: `Total from ${name}`, amount: total(own.map((l) => l.amount)) })), { number: 'Total', amount: total(rows.map((l) => l.amount)) }], notes,
   });
   return { buffer, fileName: fileOf('lines', month, 'xlsx') };
 }
@@ -145,9 +153,13 @@ async function unmatchedExcel(rawId, user) {
 
 // ---- short, over and missing ----
 
-const GIVEN = [
-  ['serviceNumber', 'Service Number', 'code', '13%'], ['name', 'Name', 'name', null], ['rankCode', 'Rank', null, '7%'], ['expected', 'Amount', 'money', '12%'], ['received', 'Amount Received', 'money', '12%'], ['difference', 'Difference', 'money', '12%'], ['note', 'What Is Different', null, '24%'],
+/** The columns; a fund of once a year has what came in the month beside what came in the year, which is what is set against the amount. */
+const givenColumns = ({ month, meta }) => [
+  ['serviceNumber', 'Service Number', 'code', '13%'], ['name', 'Name', 'name', null], ['rankCode', 'Rank', null, '7%'], ['expected', 'Amount', 'money', '12%'],
+  ...(meta.year ? [['came', `Came in ${periods.label(month.period).split(' ')[0]}`, 'money', '11%'], ['received', `In ${meta.year.year}`, 'money', '11%']] : [['received', 'Amount Received', 'money', '12%']]),
+  ['difference', 'Difference', 'money', '12%'], ['note', 'What Is Different', null, '24%'],
 ];
+const givenNotes = ({ meta }) => (meta.year ? [meta.year.twice.text, ...meta.year.notes.filter((n) => ['early', 'stray'].includes(n.kind)).map((n) => n.text)].filter(Boolean) : []);
 
 async function givenRows(rawId, query, most) {
   const r = await months.against(rawId, { fund: query.fund }, most);
@@ -159,8 +171,8 @@ async function discrepancies(rawId, query, user) {
   const r = await givenRows(rawId, query, MOST);
   const buffer = await renderPdf('discrepancy-list', {
     fund: r.fund ? r.fund.name : ALL_FUNDS, title: 'PAYROLL DISCREPANCY REPORT', generatedBy: user.fullName, orientation: 'landscape', subtitle: subtitle(r.month),
-    facts: [...factsOf(r.month).slice(0, 3), { label: 'Members Listed', value: String(r.total) }],
-    table: { columns: [{ label: 'No', kind: 'index', w: '4%' }, ...GIVEN.map(([key, label, kind, w]) => ({ key, label, ...(kind ? { kind } : {}), ...(w ? { w } : {}), ...(kind === 'money' ? { nowrap: true } : {}) }))], rows: r.rows, empty: 'Nothing is different this month.' },
+    facts: [...factsOf(r.month).slice(0, 3), { label: 'Members Listed', value: String(r.total) }], notes: givenNotes(r),
+    table: { columns: [{ label: 'No', kind: 'index', w: '4%' }, ...givenColumns(r).map(([key, label, kind, w]) => ({ key, label, ...(kind ? { kind } : {}), ...(w ? { w } : {}), ...(kind === 'money' ? { nowrap: true } : {}) }))], rows: r.rows.map((x) => ({ ...x, expected: x.expected ?? '', received: x.received ?? '', difference: x.difference ?? '' })), empty: 'Nothing is different this month.' },
   });
   return { buffer, fileName: fileOf('discrepancy', r.month, 'pdf') };
 }
@@ -169,7 +181,7 @@ async function discrepanciesExcel(rawId, query, user) {
   const r = await givenRows(rawId, query, ALL);
   const buffer = await buildExportWorkbook('Discrepancies', {
     title: 'Payroll Discrepancy Report', about: [...aboutOf(r.month, r.fund ? r.fund.name : 'No fund'), ['Members listed', String(r.total)]], by: user.fullName,
-    columns: inExcel(GIVEN), rows: r.rows, notes: r.rows.length ? [] : ['Nothing is different this month.'],
+    columns: inExcel(givenColumns(r)), rows: r.rows, notes: [...givenNotes(r), ...(r.rows.length ? [] : ['Nothing is different this month.'])],
   });
   return { buffer, fileName: fileOf('discrepancy', r.month, 'xlsx') };
 }

@@ -9,6 +9,8 @@
 <div class="summary">{{#each summary}}<div class="item"><div class="label">{{label}}</div><div class="value">{{value}}</div></div>{{/each}}</div>
 {{/if}}
 {{> facts items=facts cols=3}}
+{{#each notes}}<p class="note">{{this}}</p>
+{{/each}}
 {{> datatable table}}
 {{#if note}}<p class="note">{{note}}</p>{{/if}}
 {{#if signatures}}{{> signatures items=signatures}}{{/if}}

@@ -219,22 +219,44 @@ async function toPost(monthId, conn = null) {
   );
 }
 
-/** The credits of a fund, a row for each member and kind: [{ member_id, goes_to, service_number, full_name, amount }]. */
+/*
+ * What a member's contribution lines come to, the arrears apart (contributions.rules.js, Y7): x.own the lines of codes that are not arrears, x.late
+ * those that are. A side that comes to nought or less joins the other, so that both together are what is posted and nothing below zero is kept.
+ */
+const PARTS = Object.freeze({ own: 'IF(x.own <= 0, 0, IF(x.late <= 0, x.own + x.late, x.own))', late: 'IF(x.late <= 0, 0, IF(x.own <= 0, x.own + x.late, x.late))' });
+
+/** The credits of a fund, a row for each member and kind: [{ member_id, goes_to, service_number, full_name, amount, arrears }]. arrears: how much of the amount. */
 async function credits(monthId, fundId, { limit = 1000000, offset = 0, postingId = null } = {}, conn = null) {
   return q(
-    `SELECT x.*, m.service_number, m.full_name FROM (
-        SELECT l.member_id, k.goes_to, CAST(SUM(l.amount) AS DECIMAL(19,2)) AS amount, MIN(l.number_key) AS first_key FROM payroll_lines l JOIN payroll_code_matches k ON k.id = l.match_id
+    `SELECT x.member_id, x.goes_to, x.own + x.late AS amount, CAST(${PARTS.late} AS DECIMAL(19,2)) AS arrears, m.service_number, m.full_name FROM (
+        SELECT l.member_id, k.goes_to, CAST(SUM(IF(k.arrears, 0, l.amount)) AS DECIMAL(19,2)) AS own, CAST(SUM(IF(k.arrears, l.amount, 0)) AS DECIMAL(19,2)) AS late, MIN(l.number_key) AS first_key FROM payroll_lines l JOIN payroll_code_matches k ON k.id = l.match_id
          WHERE l.month_id = ? AND l.state = 'matched' AND l.fund_id = ? AND ${postingId ? 'l.posting_id = ?' : 'l.posting_id IS NULL'}
          GROUP BY l.member_id, k.goes_to ORDER BY first_key, l.member_id LIMIT ? OFFSET ?) x JOIN members m ON m.id = x.member_id ORDER BY x.first_key, x.member_id`,
     [monthId, fundId, ...(postingId ? [postingId] : []), limit, offset], conn
   );
 }
 
-/** What a fund's lines of a month bring, as contributions' queries take it, and whose they are: { pending, members }. */
-const forContributions = (monthId, fundId) => ({
-  pending: { sql: "SELECT l.member_id, CAST(l.amount AS DECIMAL(19,2)) AS amount FROM payroll_lines l JOIN payroll_code_matches k ON k.id = l.match_id WHERE l.month_id = ? AND l.fund_id = ? AND l.state = 'matched' AND l.posting_id IS NULL AND k.goes_to = 'contribution'", params: [monthId, fundId] },
-  members: { sql: "SELECT l.member_id FROM payroll_lines l WHERE l.month_id = ? AND l.fund_id = ? AND l.state = 'matched'", params: [monthId, fundId] },
-});
+/** What a fund's lines of a month bring, as contributions' queries take it, and whose they are: { pending: { sql, params, arrears }, members }. pending.arrears: null where the fund has no code that is arrears. */
+async function forContributions(monthId, fundId, conn = null) {
+  const params = [monthId, fundId];
+  const lines = "FROM payroll_lines l JOIN payroll_code_matches k ON k.id = l.match_id WHERE l.month_id = ? AND l.fund_id = ? AND l.state = 'matched' AND l.posting_id IS NULL AND k.goes_to = 'contribution'";
+  const any = (await q('SELECT 1 FROM payroll_code_matches WHERE fund_id = ? AND arrears = 1 LIMIT 1', [fundId], conn)).length > 0;
+  const part = (side) => ({ sql: `SELECT x.member_id, CAST(${PARTS[side]} AS DECIMAL(19,2)) AS amount FROM (SELECT l.member_id, SUM(IF(k.arrears, 0, l.amount)) AS own, SUM(IF(k.arrears, l.amount, 0)) AS late ${lines} GROUP BY l.member_id) x WHERE ${PARTS[side]} > 0`, params });
+  return {
+    pending: any ? { ...part('own'), arrears: part('late') } : { sql: `SELECT l.member_id, CAST(l.amount AS DECIMAL(19,2)) AS amount ${lines}`, params, arrears: null },
+    members: { sql: "SELECT l.member_id FROM payroll_lines l WHERE l.month_id = ? AND l.fund_id = ? AND l.state = 'matched'", params },
+  };
+}
+
+/** The arrears among a month's lines, by fund and whether they are posted: [{ fund_id, posted, members, amount }]. */
+async function arrearsOf(monthId) {
+  const late = (await q('SELECT id FROM payroll_code_matches WHERE arrears = 1')).map((r) => r.id);
+  if (!late.length) return [];
+  return q(
+    `SELECT fund_id, posting_id IS NOT NULL AS posted, COUNT(DISTINCT member_id) AS members, CAST(SUM(amount) AS DECIMAL(19,2)) AS amount FROM payroll_lines
+      WHERE month_id = ? AND state = 'matched' AND match_id IN (?) GROUP BY fund_id, posting_id IS NOT NULL ORDER BY fund_id`, [monthId, late]
+  );
+}
 
 /** The funds a month's contributions belong to: [{ id, code, name }]. */
 async function fundsOf(monthId) {
@@ -400,6 +422,6 @@ async function giveLines(fromId, toId, conn) {
 
 module.exports = {
   NOW, saveSeen, saveClassCodes, saveInUse, meetCodes, seenForLedger, fromIppis, forLedger, standsElsewhere, takePlace, saveMonthCodes, codeFlags, lineTotals, removeOpenLines, addClasses, saveCodes, codeIds, seen, seenPeriods, classes, className, months, month, lock, live, standingMonths, insertMonth, insertLines, update, remove,
-  countLines, lines, monthCodes, toPost, credits, forContributions, fundsOf, byCode, addPosting, postings, accountsOf, monthOfDocument, markReversed, supplements, insertSupplement, decideSupplement,
+  countLines, lines, monthCodes, toPost, credits, forContributions, arrearsOf, fundsOf, byCode, addPosting, postings, accountsOf, monthOfDocument, markReversed, supplements, insertSupplement, decideSupplement,
   saveDifferences, taken, inOtherClasses, differenceCounts, differences, giveLines,
 };

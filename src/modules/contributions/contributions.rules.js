@@ -54,20 +54,26 @@ const periods = require('../../shared/period');
 
 const WHO = Object.freeze({ everyone: 'Every active member', sent: 'Those payroll sends' });
 
+const active = (first, last) => `m.status <> 'joined' AND (m.joined_on IS NULL OR m.joined_on <= ${last})
+      AND (m.date_left IS NULL OR m.date_left >= ${first}) AND (m.gone_on IS NULL OR m.gone_on >= ${first})`;
+// asked member by member, which stops at the first one found; joined, MySQL reads every month of everybody
+const SENT = 'EXISTS (SELECT /*+ NO_SEMIJOIN() */ 1 FROM contribution_receipts e WHERE e.member_id = m.id AND e.batch_id IN (?))';
+const orNone = (ids) => (ids.length ? ids : [0]);
+
 /**
  * Who is due for a month, as SQL over m (members): { sql, params }.
  *   first, last   the month's days     who   the fund's rule     sent   the ids of the fund's standing batches up to and with the month
  *   pending       a payroll month being checked is counted too: whoever has something in it (c, what came this month) is sent
  */
 function due({ first, last, who, sent, pending = null }) {
-  const active = `m.status <> 'joined' AND (m.joined_on IS NULL OR m.joined_on <= ?)
-      AND (m.date_left IS NULL OR m.date_left >= ?) AND (m.gone_on IS NULL OR m.gone_on >= ?)`;
-  if (who !== 'sent') return { sql: `(${active})`, params: [last, first, first] };
-  return {
-    // asked member by member, which stops at the first one found; joined, MySQL reads every month of everybody
-    sql: `(${active} AND (EXISTS (SELECT /*+ NO_SEMIJOIN() */ 1 FROM contribution_receipts e WHERE e.member_id = m.id AND e.batch_id IN (?))${pending ? ' OR c.member_id IS NOT NULL' : ''}))`,
-    params: [last, first, first, sent.length ? sent : [0]],
-  };
+  if (who !== 'sent') return { sql: `(${active('?', '?')})`, params: [last, first, first] };
+  return { sql: `(${active('?', '?')} AND (${SENT}${pending ? ' OR c.member_id IS NOT NULL' : ''}))`, params: [last, first, first, orNone(sent)] };
+}
+
+/** The same for a year, over t too (the days of the month the member's class was collected in) and c (what came in the year). sent: the batches of the years before. */
+function dueInYear({ who, sent }) {
+  const on = active('t.first_day', 't.last_day');
+  return who === 'sent' ? { sql: `(${on} AND (c.received > 0 OR ${SENT}))`, params: [orNone(sent)] } : { sql: `(${on})`, params: [] };
 }
 
 // ---- once a year ----
@@ -142,15 +148,16 @@ function yearNotes({ fund, period, open, usual, months, waiting = [], came = '',
 }
 
 const earlyText = (period, usual) => `${periods.label(period)} is before ${periods.label(inYear(yearOf(period), usual)).split(' ')[0]}, the month it is usually expected from.`;
+const countsText = ({ className, months }) => `${className} was collected in ${monthsIn(months)}. What comes now counts for that collection.`;
 const strayText = ({ period, className, came, due }) => `${people(came)} of ${className} had something in ${periods.label(period)}${due > came ? `, out of ${count(due)} who are due` : ''}. That is not taken for the class’s collection, so nobody else is said to be missing.`;
 
-/** Y4, for the approver: again: [{ period, members }], the month each was collected from first; within: those who still come to no more than what is due. */
-function againText({ again, within = 0 }) {
+/** Y4: again: [{ period, members }], the other month each was collected from first; within: those who still come to no more than what is due. `already`: it is said before this month is posted. */
+function againText({ again, within = 0, already = true }) {
   if (!again.length) return '';
   const total = again.reduce((n, a) => n + a.members, 0);
   const where = again.length === 1 ? periods.label(again[0].period) : list(again.map((a) => `${periods.label(a.period)} (${count(a.members)})`));
   const rest = !within ? '' : within === total ? ` ${total === 1 ? 'What came comes' : 'Each of them still comes'} to no more than the amount of the year.` : ` ${count(within)} of them still ${within === 1 ? 'comes' : 'come'} to no more than the amount of the year.`;
-  return `${people(total)} ${total === 1 ? 'has' : 'have'} been collected from already in ${where}.${rest}`;
+  return `${people(total)} ${already ? `${total === 1 ? 'has' : 'have'} been collected from already in ${where}` : `${total === 1 ? 'was' : 'were'} collected from in ${where} too`}.${rest}`;
 }
 
 /**
@@ -160,8 +167,9 @@ function againText({ again, within = 0 }) {
 function yearLine({ fund, open, usual, collected, before }) {
   const { year, month } = periods.parse(open);
   if (collected) return null;
+  if (month === 12) return `${fund} has not been collected in ${year}, and the year ends with this month.`;
   if (month >= usual) return `${fund} has not been collected in ${year}. It usually comes from ${periods.label(inYear(year, usual)).split(' ')[0]}.`;
   return before === false ? `${fund} was not collected in ${year - 1}.` : null;
 }
 
-module.exports = { WHO, HOW, USUAL, due, howIn, yearOf, inYear, isCollection, findCollections, yearNotes, yearLine, againText, earlyText, strayText, monthsIn };
+module.exports = { WHO, HOW, USUAL, due, dueInYear, howIn, yearOf, inYear, isCollection, findCollections, yearNotes, yearLine, againText, countsText, monthsIn };

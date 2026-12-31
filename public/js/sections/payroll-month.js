@@ -1,5 +1,5 @@
 /*
- * One payroll month (#payroll/months/<id>): what was read, what each line is, who gives less or more than is due, what will
+ * One payroll month of a class (#payroll/months/<id>), with the Navy's lines and the IPPIS lines in one list: what was read, what each line is, who gives less or more than is due, what will
  * be posted or was, and what may be done with it now. A month payroll changed after it was posted shows the difference
  * and is reversed from here, whole. The server checks all of it again.
  */
@@ -31,17 +31,19 @@ import { confirmIdentity } from '../shell/confirm-identity.js';
 import { NO_CLEAR, askReason, attempt, encode, filterRow, lineTable, mono, note, num, ownNote, plural, signed, tileRow } from './accounts-common.js';
 import { openDocument } from './accounts-document.js';
 import { stamp } from './admin-common.js';
-import { CODES, MONTHS, bare, statePills, sum, whileWaiting } from './payroll-common.js';
+import { CODES, MONTHS, bare, parts, statePills, sum, whileWaiting } from './payroll-common.js';
 import { compared } from './payroll-months.js';
 
 const TABS = [['matched', 'Matched'], ['unmatched', 'Unmatched'], ['short', 'Short'], ['over', 'Over'], ['missing', 'Missing'], ['codes', 'Unknown Codes'], ['left-out', 'Left Out'], ['totals', 'By Pay Code'], ['posting', 'Posting']];
 const AGAINST = {
   short: ['Members payroll took less from than is due.', 'Short By (₦)', 'Nothing Is Short'], over: ['Members payroll took more from than is due.', 'Over By (₦)', 'Nothing Is Over'],
-  missing: ['Members of this class with an amount due and nothing in either payroll.', 'Not Received (₦)', 'Nobody Is Missing'],
+  missing: ['Members of this class with an amount due and nothing from the Navy or from IPPIS.', 'Not Received (₦)', 'Nobody Is Missing'],
 };
-const WHY = [['not-paid', 'Not Paid in This Month'], ['loan', 'Waiting for Loans'], ['repeated', 'The Same Deduction Again'], ['not-above-zero', 'Not Above Zero'], ['fraction', 'More Than Two Decimals'], ['not-ours', 'Not for the Ledger']];
+const WHY = [['side-missing', 'Missing Where It Should Be'], ['no-flag', 'Payroll Does Not Say Where From'], ['not-paid', 'Not Paid in This Month'], ['loan', 'Waiting for Loans'], ['repeated', 'The Same Deduction Again'], ['not-above-zero', 'Not Above Zero'], ['fraction', 'More Than Two Decimals'], ['other-side', 'Has the Line That Counts Too'], ['not-ours', 'Not for the Ledger']];
 const SHORT_WHY = Object.fromEntries(WHY);
 const GOES = { contribution: 'Contribution', loan: 'Loan Repayment', none: 'Not for the Ledger' };
+const FROM = { name: 'from', label: 'From', options: [{ value: 'navy', label: 'Navy' }, { value: 'ippis', label: 'IPPIS' }], placeholder: 'Navy and IPPIS' };
+const NOTHING_MISSING = ['not-ours', 'other-side'];
 const positive = (v) => String(v).replace(/^-/, '');
 const LINK = 'font-semibold underline underline-offset-2';
 
@@ -50,6 +52,7 @@ export async function mountPayrollMonth(outlet, { params }) {
   let left = false;
   let d;
   let tab = 'matched';
+  let why = ''; // the reason Left Out is opened on
   let fundId = null; // whose short, over and missing are shown
   try { d = (await api.get(base)).data; } catch (err) {
     if (err.status !== 404) throw err;
@@ -95,15 +98,15 @@ export async function mountPayrollMonth(outlet, { params }) {
       changed(),
       supplement(),
       tileRow([
-        tile('Lines', String(d.lines), 'list', 'secondary', sum(d.total), false),
-        tile(posted ? 'Posted' : 'To Be Posted', sum(post.amount), 'check', 'brand', plural(post.lines, 'line')),
+        tile('Lines', String(d.lines), 'list', 'secondary', d.old ? sum(d.total) : `${d.tables.navy.lines} from the Navy, ${d.tables.ippis.lines} from IPPIS`, false),
+        tile(posted ? 'Posted' : 'To Be Posted', sum(post.amount), 'check', 'brand', d.old || !post.lines ? plural(post.lines, 'line') : parts(where(post === s.posted ? d.postings.filter((p) => !p.reversal) : d.posting))),
         tile('Not Posted', String(rest.lines), 'triangle-alert', 'destructive', posted && s.toPost.lines ? `${plural(s.toPost.lines, 'line')} matched since, ${sum(s.toPost.amount)}` : sum(s.leftOut.amount), false),
         off,
       ]),
       outside(),
       h('div', { className: 'mb-4' }, card({ title: 'From Payroll', body: factPanels([
-        { title: 'What Was Read', rows: [['Published', formatDisplayDate(String(d.publishedAt).slice(0, 10))], ['Package', d.packageId], ['Lines', String(d.lines)], ['Total', sum(d.total)], ['Net Pay', sameAs(d.net, sum)], ['Staff', sameAs(d.staff, (v) => (v === null ? 'N/A' : String(v)))]] },
-        { title: 'Who Did What', rows: [['Taken In By', signed(d.takenBy, d.takenAt)], ['Sent for Approval By', signed(d.sentBy, d.sentAt)], ['Approved and Posted By', signed(d.approvedBy, d.approvedAt)], ...(d.status === 'reversed' && d.reversal ? [['Reversal Asked For By', signed(d.reversal.by, d.reversal.at)], ['Reversal Approved By', signed(d.reversal.approvedBy, d.reversal.approvedAt)]] : []), ['Compared With Payroll', d.payrollNow.comparedAt ? stamp(d.payrollNow.comparedAt) : 'Not since it was taken in']] },
+        { title: 'What Was Read', rows: [['Published', formatDisplayDate(String(d.publishedAt).slice(0, 10))], ['Package', d.packageId], ['Lines', String(d.lines)], ['Total', sum(d.total)], ...(d.old ? [] : [['From the Navy', `${plural(d.tables.navy.lines, 'line')}, ${sum(d.tables.navy.total)}`], ['From IPPIS', `${plural(d.tables.ippis.lines, 'line')}, ${sum(d.tables.ippis.total)}`]]), ['Net Pay', sameAs(d.net, sum)], ['Staff', sameAs(d.staff, (v) => (v === null ? 'N/A' : String(v)))]] },
+        { title: 'Who Did What', rows: [['Taken In By', signed(d.takenBy, d.takenAt)], ...(d.addedBy ? [['Later Lines Taken In By', signed(d.addedBy, d.addedAt)]] : []), ['Sent for Approval By', signed(d.sentBy, d.sentAt)], ['Approved and Posted By', signed(d.approvedBy, d.approvedAt)], ...(d.status === 'reversed' && d.reversal ? [['Reversal Asked For By', signed(d.reversal.by, d.reversal.at)], ['Reversal Approved By', signed(d.reversal.approvedBy, d.reversal.approvedAt)]] : []), ['Compared With Payroll', d.payrollNow.comparedAt ? stamp(d.payrollNow.comparedAt) : 'Not since it was taken in']] },
       ]) })),
     ]));
     tabs.setCount('matched', s.posted.lines + s.toPost.lines);
@@ -112,6 +115,12 @@ export async function mountPayrollMonth(outlet, { params }) {
     tabs.setCount('left-out', s.held.lines);
     drawTab();
     countAgainst();
+  }
+
+  /** How much of the documents given comes from the Navy and how much from IPPIS: added in hundredths, exactly. */
+  function where(rows) {
+    const add = (key) => { const n = rows.reduce((t, p) => t + BigInt(p[key].replace('.', '')), 0n); const s = String(n < 0n ? -n : n).padStart(3, '0'); return `${n < 0n ? '-' : ''}${s.slice(0, -2)}.${s.slice(-2)}`; };
+    return { navy: add('navy'), ippis: add('ippis') };
   }
 
   /** Ours beside the publication's own figure, and whether they agree. */
@@ -128,12 +137,19 @@ export async function mountPayrollMonth(outlet, { params }) {
       d.status === 'waiting' && !d.own && !may('approve') ? note('Waiting for someone who may approve.', 'quiet') : null,
       d.problem ? note(`${d.problem} Nothing can be posted until it has one.`, 'error') : null,
       other.length ? note(`${d.month} is not the open month of ${other.map((p) => `${p.fund} (${p.openLabel})`).join(' or ')}. It is posted in the open month, and the narration names ${d.month}.`) : null,
+      d.noIppis && d.status !== 'reversed' ? note(`This month was taken in before payroll had any IPPIS lines for ${d.month}. When they come, compare with payroll and take the new lines in.`) : null,
+      d.old && d.status === 'posted' ? note(`This is a month of before the Navy’s lines and the IPPIS lines were one month. It stays as it was posted. To take ${d.className}, ${d.month} in as one month, reverse this one first.`, 'info') : null,
+      d.sums.sideMissing.lines && d.status !== 'reversed' ? note([`${plural(d.sums.sideMissing.lines, 'line')}, ${sum(d.sums.sideMissing.amount)}, ${d.sums.sideMissing.lines === 1 ? 'is' : 'are'} missing where payroll says ${d.sums.sideMissing.lines === 1 ? 'it comes' : 'they come'} from: the Navy has the line and IPPIS does not, or IPPIS has it and the Navy does not. Nothing is posted for ${d.sums.sideMissing.lines === 1 ? 'it' : 'them'}. `, see('side-missing')]) : null,
+      d.sums.noFlag.lines && d.status !== 'reversed' ? note([`Payroll does not say whether the pay code of ${plural(d.sums.noFlag.lines, 'line')}, ${sum(d.sums.noFlag.amount)}, comes from IPPIS. Nothing is posted for ${d.sums.noFlag.lines === 1 ? 'it' : 'them'} until payroll says so and the month is taken in again. `, see('no-flag')]) : null,
       d.sums.unknown.lines && d.status !== 'reversed' ? note([`${plural(d.sums.unknown.lines, 'line')}, ${sum(d.sums.unknown.amount)}, ${d.sums.unknown.lines === 1 ? 'has' : 'have'} a pay code nobody has matched. They are not posted. `, can(CODES) ? h('a', { href: '#payroll/codes', className: LINK, text: 'Pay Codes' }) : null]) : null,
       d.payrollNow.problem ? note(`The last comparison with payroll did not finish: ${d.payrollNow.problem}`, 'error') : null,
       d.reversalRefused ? note(`The reversal was refused by ${d.reversalRefused.by ? d.reversalRefused.by.name : 'someone'}: ${d.reversalRefused.reason}`, 'error') : null,
       d.status === 'reversed' ? note([`This month was reversed. Reason: ${d.reversal ? d.reversal.reason : ''} It can be taken in again from `, h('a', { href: `#payroll/months?month=${d.period}`, className: LINK, text: 'Payroll Months' }), '.'], 'info') : null,
     ].filter(Boolean);
   }
+
+  /** Opens Left Out on one reason. */
+  function see(state) { return h('button', { type: 'button', className: LINK, text: 'See Them', onClick: () => { why = state; tabs.setActive('left-out'); tab = 'left-out'; drawTab(); below.scrollIntoView({ block: 'start' }); } }); }
 
   // ---- what may be done now ----
 
@@ -155,7 +171,7 @@ export async function mountPayrollMonth(outlet, { params }) {
     return list;
   }
   function whyNot() { return (d.payrollNow.state !== 'same' ? 'Payroll has changed this month since it was taken in.' : d.problem || ''); }
-  function preview(what, title, query = '') { return openPdfPreview({ url: `${base}/${what}/print${query}`, title, filename: `NAVY-LEDGER_payroll-${what}_${d.source}-${d.classCode}_${d.period}.pdf` }); }
+  function preview(what, title, query = '') { return openPdfPreview({ url: `${base}/${what}/print${query}`, title, filename: `NAVY-LEDGER_payroll-${what}_${d.old ? `${d.readFrom === 'ippis' ? 'ippis' : 'navy'}-` : ''}${d.classCode}_${d.period}.pdf` }); }
 
   /** One step on the server under a waiting dialog; whatever came of it, the page is loaded again. */
   async function step(path, body, { title, text, told, tone }) {
@@ -208,10 +224,10 @@ export async function mountPayrollMonth(outlet, { params }) {
       if (await askReason({ title: 'Reject Supplement', text: 'The lines stay as they are and are not posted.', label: 'Reject', work: (reason) => api.post(`${base}/supplement/reject`, { version: d.version, reason }) })) toast('Supplement rejected.', 'info');
       await load();
     }
-    return h('div', { className: 'mb-4', dataset: { supplement: waiting ? 'waiting' : 'open' } }, card({ title: waiting ? `Supplement ${waiting.number} Waiting for Approval` : 'Lines Matched After Posting', body: h('div', { className: 'space-y-3' }, [
-      h('p', { className: 'text-sm', text: `${plural(d.sums.toPost.lines, 'line')} left out when the month was posted can be posted now: ${whatPosts()}. What was posted does not change.` }),
+    return h('div', { className: 'mb-4', dataset: { supplement: waiting ? 'waiting' : 'open' } }, card({ title: waiting ? `Supplement ${waiting.number} Waiting for Approval` : 'Lines to Post Now', body: h('div', { className: 'space-y-3' }, [
+      h('p', { className: 'text-sm', text: `${plural(d.sums.toPost.lines, 'line')} not posted with the month can be posted now: ${whatPosts()}. What was posted does not change.` }),
       waiting ? h('p', { className: 'flex flex-wrap items-center gap-x-2 text-sm' }, ['Sent by ', signed(waiting.sentBy, waiting.sentAt)]) : null,
-      waiting && waiting.own ? ownNote('this supplement') : null,
+      waiting && waiting.own ? note(d.addedText, 'person') : null,
       refused ? note(`Supplement ${refused.number} was rejected by ${refused.decidedBy ? refused.decidedBy.name : 'someone'}: ${refused.reason}`, 'error') : null,
       buttons.length ? h('div', { className: 'flex flex-wrap justify-end gap-2' }, buttons) : null,
     ]) }));
@@ -225,26 +241,35 @@ export async function mountPayrollMonth(outlet, { params }) {
     if (d.status === 'reversed' || (state === 'same' && !asked)) return null;
     const posted = d.status === 'posted';
     const stands = posted ? 'The books still show what was posted.' : 'Discard it and take it in again.';
+    const adds = d.can.newLines && may('add');
     const buttons = [];
     if (asked && may('approve')) {
       if (!asked.own) buttons.push(button({ label: 'Reject', icon: 'x', className: '!text-destructive', onClick: refuseReversal }));
       buttons.push(button({ label: 'Approve Reversal', icon: 'shield-check', variant: 'primary', disabled: asked.own, onClick: approveReversal }));
-    } else if (d.can.reverse && may('edit')) buttons.push(button({ label: 'Reverse This Month', icon: 'rotate-ccw', variant: 'primary', onClick: askReversal }));
+    } else if (d.can.reverse && may('edit')) buttons.push(button({ label: 'Reverse This Month', icon: 'rotate-ccw', variant: d.can.newLines ? 'outline' : 'primary', onClick: askReversal }));
+    if (adds) buttons.push(button({ label: 'Take In the New Lines', icon: 'download', variant: 'primary', onClick: takeNew }));
     const box = card({ title: state === 'changed' ? 'Changed by Payroll' : state === 'withdrawn' ? 'Withdrawn by Payroll' : 'Reversal', body: h('div', { className: 'space-y-3' }, [
       state === 'changed' ? note(`Payroll changed this month after it was taken in; found on ${stamp(since)}. ${stands}`, 'error') : null,
       state === 'withdrawn' ? note(`Payroll withdrew this month; found on ${stamp(since)}. ${stands}`, 'error') : null,
       state === 'changed' && differences.ours ? differencesList() : null,
-      state === 'changed' && differences.others ? h('p', { className: 'text-xs text-muted-foreground', text: `${plural(differences.others, 'more line')} changed that the books do not need: in pay codes that are not for the ledger, or moved with a person to another class.` }) : null,
+      state === 'changed' && differences.others ? h('p', { className: 'text-xs text-muted-foreground', text: `${plural(differences.others, 'more line')} changed that the books do not need: in pay codes that are not for the ledger, held out because the code comes from elsewhere, or moved with a person to another class.` }) : null,
       asked ? (asked.own ? ownNote('this reversal') : note(`${asked.by ? asked.by.name : 'Someone'} asked for this month to be reversed. Reason: ${asked.reason}`)) : null,
-      posted && !asked ? h('p', { className: 'text-sm', text: 'A month is put right by reversing it whole, every fund of it, into the open month. It can then be taken in again as payroll has it.' }) : null,
+      posted && !asked ? h('p', { className: 'text-sm', text: d.can.newLines ? 'Nothing that was posted has changed: payroll only has more. Take the new lines in, and they are posted as a supplement once a second person approves.'
+        : 'A month is put right by reversing it whole, every fund of it, into the open month. It can then be taken in again as payroll has it.' }) : null,
       buttons.length ? h('div', { className: 'flex flex-wrap justify-end gap-2' }, buttons) : null,
     ]) });
     return h('div', { className: 'mb-4', dataset: { changed: state } }, box);
   }
 
+  async function takeNew() {
+    if (!(await confirmDialog({ title: 'Take In the New Lines', message: `Read ${d.label} from payroll again and add what is new? What was posted does not change. Nothing more is posted until it is sent and approved.`, confirmLabel: 'Take In', icon: 'download' }))) return;
+    await step('/new-lines', {}, { title: 'Taking In', text: 'Reading this month from payroll again and matching the lines that are new. A large class takes up to a minute.', told: (r) => `New lines taken in. ${plural(r.toPost, 'line')} can be posted.` });
+  }
+
   function differencesList() {
-    const was = (r) => (r.was === null ? '-' : bare(r.was));
-    const now = (r) => (r.now === null ? '-' : bare(r.now));
+    const at = (amount, from) => (amount === null ? '-' : d.old ? bare(amount) : `${bare(amount)} ${from}`);
+    const was = (r) => at(r.was, r.wasFrom);
+    const now = (r) => at(r.now, r.nowFrom);
     return h('div', { dataset: { differences: '' } }, listView({
       columns: [{ key: 'number', label: 'Service Number', render: (r) => mono(r.number) }, { key: 'name', label: 'Name', render: (r) => r.name || 'N/A' }, { key: 'code', label: 'Pay Code', render: (r) => mono(r.code) }, num('was', 'Taken In (₦)', was), num('now', 'Now in Payroll (₦)', now)],
       load: ({ page }) => api.get(`${base}/differences?page=${page}`),
@@ -276,9 +301,9 @@ export async function mountPayrollMonth(outlet, { params }) {
     return h('div', { className: 'mb-4', dataset: { ippisTotal: '' } }, card({
       title: 'IPPIS Total', actions: d.can.outside && may('add') ? button({ label: none ? 'Enter Total' : 'Change', icon: 'pencil', variant: 'ghost', onClick: enterTotal }) : null,
       body: h('div', { className: 'space-y-3' }, [
-        h('div', { className: 'grid grid-cols-3 gap-4 phone:grid-cols-1' }, [figure('On the IPPIS Schedule', none ? 'Not entered' : sum(total)), figure('Total of the Lines', sum(d.total)), figure('Gap', none ? '-' : sum(positive(gap)))]),
-        none ? note('The total may be left out, but people an IPPIS import skipped show only against the schedule.', 'info') : agrees ? note('The total on the schedule agrees with the lines.', 'success')
-          : note(`The schedule is ${sum(positive(gap))} ${gap.startsWith('-') ? 'less' : 'more'} than the lines. Find out why before approving.`, 'error'),
+        h('div', { className: 'grid grid-cols-3 gap-4 phone:grid-cols-1' }, [figure('On the IPPIS Schedule', none ? 'Not entered' : sum(total)), figure('Total of the IPPIS Lines', sum(d.tables.ippis.total)), figure('Gap', none ? '-' : sum(positive(gap)))]),
+        none ? note('The total may be left out, but people an IPPIS import skipped show only against the schedule.', 'info') : agrees ? note('The total on the schedule agrees with the IPPIS lines.', 'success')
+          : note(`The schedule is ${sum(positive(gap))} ${gap.startsWith('-') ? 'less' : 'more'} than the IPPIS lines. Find out why before approving.`, 'error'),
       ]),
     }));
   }
@@ -314,17 +339,19 @@ export async function mountPayrollMonth(outlet, { params }) {
   function lines() {
     const kind = tab;
     const filters = kind === 'matched' && d.funds.length > 1 ? [{ name: 'fund', label: 'Fund', options: d.funds.map((f) => ({ value: String(f.id), label: f.name })), placeholder: 'All Funds' }]
-      : kind === 'left-out' ? [{ name: 'state', label: 'Why', options: WHY.map(([value, label]) => ({ value, label })), placeholder: 'Every Reason', width: 'w-60' }] : [];
+      : kind === 'left-out' ? [{ name: 'state', label: 'Why', options: WHY.map(([value, label]) => ({ value, label })), placeholder: 'Every Reason', width: 'w-60', value: why }] : [];
+    if (!d.old) filters.push(FROM);
+    why = '';
     const tb = toolbar({ search: { placeholder: 'Search number, name or code', name: 'q' }, filters, noun: ['line', 'lines'], onChange: () => lv.reload({ resetPage: true }), actions: kind === 'unmatched' ? paper('unmatched', 'Lines Not Matched') : [] });
-    const last = { matched: { key: 'fund', label: 'Goes To', render: (l) => [l.fund, l.posted || d.status !== 'posted' ? null : h('span', { className: 'ml-2' }, pill('Not Posted Yet', 'warning'))] }, unmatched: { key: 'state', label: '', render: () => pill('No Member', 'error') }, 'left-out': { key: 'why', label: 'Why', render: (l) => pill(SHORT_WHY[l.state] || l.why, l.state === 'not-ours' ? 'neutral' : 'warning') } }[kind];
+    const last = { matched: { key: 'fund', label: 'Goes To', render: (l) => [l.fund, l.posted || d.status !== 'posted' ? null : h('span', { className: 'ml-2' }, pill('Not Posted Yet', 'warning'))] }, unmatched: { key: 'state', label: '', render: () => pill('No Member', 'error') }, 'left-out': { key: 'why', label: 'Why', render: (l) => pill(SHORT_WHY[l.state] || l.why, NOTHING_MISSING.includes(l.state) ? 'neutral' : 'warning') } }[kind];
     const lv = listView({
       columns: [
         { key: 'number', label: 'Service Number', render: (l) => [mono(l.number), l.former ? h('span', { className: 'ml-2' }, pill('Former Number', 'info')) : null] }, { key: 'name', label: kind === 'unmatched' ? 'Name in Payroll' : 'Name', render: (l) => h('span', { className: 'block max-w-[16rem] truncate', text: l.name || 'N/A' }) },
-        { key: 'code', label: 'Pay Code', render: (l) => [mono(l.code), ` ${l.description || ''}`] }, num('amount', 'Amount (₦)', (l) => bare(l.amount)), last,
+        { key: 'code', label: 'Pay Code', render: (l) => [mono(l.code), ` ${l.description || ''}`] }, ...(d.old ? [] : [{ key: 'from', label: 'From', render: (l) => l.fromLabel }]), num('amount', 'Amount (₦)', (l) => bare(l.amount)), last,
       ],
       load: ({ page }) => api.get(`${base}/lines?${encode({ list: kind, ...tb.values(), page })}`),
       onPick: openLine,
-      card: { title: (l) => l.name || l.number, subtitle: (l) => `${l.number} · ${l.code} ${l.description || ''} · ${bare(l.amount)}`, aside: (l) => (l.former ? pill('Former Number', 'info') : kind === 'left-out' ? pill(SHORT_WHY[l.state], l.state === 'not-ours' ? 'neutral' : 'warning') : null) },
+      card: { title: (l) => l.name || l.number, subtitle: (l) => `${l.number} · ${l.code} ${l.description || ''} · ${d.old ? '' : `${l.fromLabel} · `}${bare(l.amount)}`, aside: (l) => (l.former ? pill('Former Number', 'info') : kind === 'left-out' ? pill(SHORT_WHY[l.state], NOTHING_MISSING.includes(l.state) ? 'neutral' : 'warning') : null) },
       empty: { matched: { icon: 'list', title: 'No Matched Lines', text: 'No line belongs to a member and to a pay code of a fund.' }, unmatched: { icon: 'circle-check', title: 'Every Line Is Matched', text: 'Every service number is a member’s.' }, 'left-out': { icon: 'list', title: 'Nothing Left Out', text: 'No line is held out.' } }[kind],
       onLoaded: ({ meta }) => tb.setCount(meta.total),
     });
@@ -334,7 +361,7 @@ export async function mountPayrollMonth(outlet, { params }) {
   function openLine(l) {
     const dlg = openDialog({ title: 'Payroll Line', body: h('div', { className: 'space-y-4' }, [
       facts([
-        ['Service Number in Payroll', l.number], ['Name', l.name], ['Pay Code', [l.code, l.description].filter(Boolean).join(' ')], ['Amount', sum(l.amount)],
+        ['Service Number in Payroll', l.number], ['Name', l.name], ['Pay Code', [l.code, l.description].filter(Boolean).join(' ')], ['Amount', sum(l.amount)], ...(d.old ? [] : [['From', l.fromLabel]]),
         ['Personnel', l.memberId ? (can('members.register') ? h('a', { href: `#members/${l.memberId}`, className: 'font-medium text-secondary hover:underline', text: `${l.serviceNumber} · ${l.name}` }) : `${l.serviceNumber} · ${l.name}`) : ''],
         ['Goes To', l.fund ? `${l.fund}, ${GOES[l.goesTo].toLowerCase()}` : l.goesTo ? GOES[l.goesTo] : ''], ['Posted', l.posted ? 'Yes' : 'No'],
       ]),
@@ -362,7 +389,7 @@ export async function mountPayrollMonth(outlet, { params }) {
       empty: { icon: 'circle-check', title: none, text: 'Everyone in this class agrees with what is due.' },
       onLoaded: ({ meta }) => {
         tb.setCount(meta.total);
-        said.replaceChildren(...[meta.hasAmounts === false ? note(`No amounts are in force for ${d.month}, so nothing is expected. They are entered on Pay Per-Rank.`) : null, meta.waits ? note('The other payroll has more to bring for this class, so nobody is counted as short or missing yet.', 'info') : null].filter(Boolean).map((n) => h('div', { className: 'mb-3' }, n)));
+        said.replaceChildren(...[meta.hasAmounts === false ? note(`No amounts are in force for ${d.month}, so nothing is expected. They are entered on Pay Per-Rank.`) : null, meta.waits ? note('IPPIS lines are still to come for this class, so nobody is counted as short or missing yet.', 'info') : null].filter(Boolean).map((n) => h('div', { className: 'mb-3' }, n)));
       },
     });
     return [lead(`${text} What was taken is what posts.`), fundPicker(() => { drawTab(); countAgainst(); }), said, tb.el, lv.el];
@@ -385,11 +412,12 @@ export async function mountPayrollMonth(outlet, { params }) {
     const box = h('div', {}, lead('Loading'));
     api.get(`${base}/codes${unknown ? '?unmatched=1' : ''}`).then(({ data }) => {
       if (left || !box.isConnected) return;
-      const goes = (c) => (c.goesTo ? (c.fund ? `${c.fund}, ${GOES[c.goesTo].toLowerCase()}` : GOES[c.goesTo]) : 'Not Matched');
+      const held = (c) => c.goesTo && c.fund && !c.counts;
+      const goes = (c) => (held(c) ? `Held out. ${c.byIppis === null ? 'Payroll does not say where it comes from' : `This code comes from ${c.byIppis ? 'IPPIS' : 'the Navy'}`}` : c.goesTo ? (c.fund ? `${c.fund}, ${GOES[c.goesTo].toLowerCase()}` : GOES[c.goesTo]) : 'Not Matched');
       box.replaceChildren(lead(unknown ? 'Pay codes met in this month that nobody has matched. Their lines are not posted. Match them on Pay Codes, then match again.' : 'What the lines of each pay code come to.'), ...(unknown && data.length && can(CODES) ? [h('div', { className: 'mb-3' }, button({ label: 'Pay Codes', icon: 'list', href: '#payroll/codes' }))] : []), data.length || !unknown ? lineTable({
-        columns: [{ label: 'Pay Code', render: (c) => mono(c.code) }, { label: 'Description in Payroll', render: (c) => c.description || 'N/A' }, { label: 'Goes To', render: (c) => (c.goesTo ? goes(c) : h('span', { className: 'font-semibold text-error', text: 'Not Matched' })) }, { label: 'Lines', num: true, render: (c) => String(c.lines) }, { label: 'Amount (₦)', num: true, render: (c) => bare(c.amount) }],
-        rows: data, phone: (c) => ({ title: `${c.code} ${c.description || ''}`, subtitle: goes(c), amounts: [['Lines', String(c.lines)], ['Amount', bare(c.amount)]] }),
-        foot: unknown ? null : ['Total', '', '', String(d.lines), bare(d.total)],
+        columns: [{ label: 'Pay Code', render: (c) => mono(c.code) }, { label: 'Description in Payroll', render: (c) => c.description || 'N/A' }, ...(d.old ? [] : [{ label: 'From', render: (c) => c.fromLabel }]), { label: 'Goes To', render: (c) => (c.goesTo ? goes(c) : h('span', { className: 'font-semibold text-error', text: 'Not Matched' })) }, { label: 'Lines', num: true, render: (c) => String(c.lines) }, { label: 'Amount (₦)', num: true, render: (c) => bare(c.amount) }],
+        rows: data, phone: (c) => ({ title: `${c.code} ${c.description || ''}`, subtitle: d.old ? goes(c) : `${c.fromLabel} · ${goes(c)}`, amounts: [['Lines', String(c.lines)], ['Amount', bare(c.amount)]] }),
+        foot: unknown ? null : ['Total', '', ...(d.old ? [] : ['']), '', String(d.lines), bare(d.total)],
       }) : h('div', { className: CARD }, emptyState({ icon: 'circle-check', title: 'Every Code Is Matched', text: 'Every pay code of this month is matched.' })));
     }, (err) => { if (!left) box.replaceChildren(note(err.message || 'Could not load the codes.', 'error')); });
     return box;
@@ -414,7 +442,7 @@ export async function mountPayrollMonth(outlet, { params }) {
       body: h('div', { className: 'space-y-3' }, [
         reversed,
         p.problem ? note(p.problem, 'error') : null,
-        facts([...(posted ? [['Document No', p.number], ['Document Date', formatDisplayDate(p.date)]] : []), ['Posted In', posted ? p.month : p.openLabel], ['Narration', p.narration], ['Debit', p.bank ? `${formatMoney(p.amount)} to ${p.bank.code}, ${p.bank.name}` : formatMoney(p.amount)], ['Credit', `${formatMoney(p.amount)} to ${plural(p.members, 'member')}`]]),
+        facts([...(posted ? [['Document No', p.number], ['Document Date', formatDisplayDate(p.date)]] : []), ['Posted In', posted ? p.month : p.openLabel], ['Narration', p.narration], ['Debit', p.bank ? `${formatMoney(p.amount)} to ${p.bank.code}, ${p.bank.name}` : formatMoney(p.amount)], ['Credit', `${formatMoney(p.amount)} to ${plural(p.members, 'member')}`], ...(d.old ? [] : [['From the Navy', formatMoney(p.navy)], ['From IPPIS', formatMoney(p.ippis)]])]),
         listView({
           rowKey: (r) => `${r.memberId}-${r.kind}`,
           columns: [{ key: 'serviceNumber', label: 'Service Number', render: (r) => mono(r.serviceNumber) }, { key: 'name', label: 'Name' }, { key: 'kind', label: 'What', render: (r) => GOES[r.kind] }, num('amount', 'Credit (₦)', (r) => bare(r.amount))],

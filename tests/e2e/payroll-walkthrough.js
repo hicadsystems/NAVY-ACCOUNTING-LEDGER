@@ -13,12 +13,14 @@
  * run, and so does a run over 5 minutes.
  *
  * Lanes, side by side, each on a class of its own (what demo:members leaves in December):
- *   month      class 1: taken in, its lists agreeing with payroll line by line, on paper and in Excel, sent, rejected, sent
- *              again and approved by a second person; two funds posted; a pay code matched after that, and the supplement
- *   ippis      IPPIS of class 1: the total on the schedule, the gap, approved with the gap in view
+ *   month      class 1: one box, one list with the Navy's lines and the IPPIS lines, agreeing with payroll line by line; what is held
+ *              out because payroll says its code comes from elsewhere; on paper and in Excel, sent, rejected, sent again and approved by
+ *              a second person; two funds posted; a pay code matched after that, and the supplement
+ *   ippis      class 2, whose contributions come from IPPIS: the total on the schedule, the gap, sent back, and approved with the gap in view
  *   changed    class 4: payroll changes it after it was posted; the difference; a reversal refused, asked again, approved;
  *              taken in again. Then payroll withdraws class 5
- *   away       class 2: payroll not finished, a table of it out of reach: nothing taken and why; then taken in and discarded
+ *   away       class 6: payroll not finished, a table of it out of reach: nothing taken and why; no IPPIS lines yet, said before it is
+ *              taken in; waited for, then taken in without them and posted; the IPPIS lines come, and are posted as a supplement
  *   people     who sees what; every address refused to others; Search Screens finds the old names
  *   pages      the pages and every tab of a month at 1440 and 390 px, light and dark: no browser error, nothing wider than
  *              the screen
@@ -180,15 +182,15 @@ const H = (who) => ({ call: async (method, url, data) => { const r = await who.c
 const kobo = (t) => { const [n, d = ''] = String(t || '0').split('.'); return BigInt(n) * 100n + (n.startsWith('-') ? -1n : 1n) * BigInt(d.slice(0, 2).padEnd(2, '0')); };
 const naira = (k) => `₦${(k / 100n).toString().replace(/\B(?=(\d{3})+$)/g, ',')}.${String(k % 100n).padStart(2, '0')}`;
 const plus = (rows, of = (r) => r.amount) => rows.reduce((t, r) => t + kobo(of(r)), 0n);
-const cellOf = (who, classCode, source) => main(who.page).locator(`[data-grid] [data-class="${classCode}"] [data-source="${source}"]`);
+const boxOf = (who, classCode) => main(who.page).locator(`[data-grid] [data-class="${classCode}"]`);
 const idOf = (page) => (/#payroll\/months\/(\d+)/.exec(page.url()) || [])[1];
 const dbOf = (classCode) => (classCode === '1' ? PAYROLL : `${PAYROLL}_${classCode}`);
 
 /** Takes a class in from the grid and waits for its page. */
-async function takeIn(who, classCode, source) {
+async function takeIn(who, classCode, go_ = 'Take In') {
   await go(who, 'payroll/months');
-  await cellOf(who, classCode, source).click();
-  await press(dialog(who.page), 'Take In');
+  await boxOf(who, classCode).click();
+  await press(dialog(who.page), go_);
   await who.page.waitForURL(/#payroll\/months\/\d+/);
   await main(who.page).locator('[data-payroll-month="checking"]').waitFor();
   return idOf(who.page);
@@ -204,16 +206,28 @@ async function month() {
   const [enter, approve] = await Promise.all([person('accountant', { expected: ['422'] }), person('approver', { viewport: PHONE, theme: 'dark' })]);
   const { page } = enter;
   // what payroll holds, asked of it directly: the figures on the screen must be these
-  const lines = await onServer(`SELECT his_empno AS number, his_type AS code, CAST(amtthismth AS CHAR) AS amount FROM \`${dbOf('1')}\`.py_masterpayded WHERE amtthismth <> 0`);
-  const id = await takeIn(enter, '1', 'navy');
+  const navy = await onServer(`SELECT his_empno AS number, his_type AS code, CAST(amtthismth AS CHAR) AS amount FROM \`${dbOf('1')}\`.py_masterpayded WHERE amtthismth <> 0`);
+  const ippisLines = await onServer(`SELECT numb AS number, Type AS code, CAST(bpm AS CHAR) AS amount FROM \`${dbOf('1')}\`.py_ipis_payhistory WHERE period = '202612' AND bpm <> 0`);
+  const lines = [...navy, ...ippisLines];
+  // class 1 says No to IPPIS for PR401 and Yes for PR402: one comes from the Navy and the other from IPPIS
+  const fromNavy = navy.filter((l) => l.code === 'PR401' && l.number !== 'NN/00417');
+  const fromIppis = ippisLines.filter((l) => l.code === 'PR402' && !l.amount.startsWith('-'));
+  const ours = [...fromNavy, ...fromIppis];
+  await go(enter, 'payroll/months');
+  same(await main(page).locator('[data-grid] [data-class]').count(), 6, 'months: one box for each class');
+  const id = await takeIn(enter, '1');
   const url = `/api/payroll/months/${id}`;
   const text = await main(page).innerText();
   check(text.includes(naira(plus(lines))) && text.includes(`${lines.length}`), 'month: every line of payroll is in, and the total is payroll’s own', `${lines.length} lines, ${naira(plus(lines))}`);
-  const ours = lines.filter((l) => ['PR401', 'PR402'].includes(l.code) && l.number !== 'NN/00417' && !l.amount.startsWith('-'));
-  check(text.includes(naira(plus(ours))), 'month: what will be posted is the contributions of members alone', naira(plus(ours)));
+  check(text.includes(naira(plus(ours))), 'month: what will be posted is each contribution from where payroll says it comes', naira(plus(ours)));
+  check(text.includes(`Navy ${naira(plus(fromNavy))} · IPPIS ${naira(plus(fromIppis))}`), 'month: and how much of it comes from each', `${naira(plus(fromNavy))}, ${naira(plus(fromIppis))}`);
   await shot(enter, 'month-checking');
 
   // the lists
+  await tab(enter, 'Matched');
+  await choose(page, main(page), 'from', 'IPPIS');
+  await visible(main(page), `${fromIppis.length} line`).waitFor();
+  same(await main(page).locator('tbody tr').count(), fromIppis.length, 'month: the list shows the IPPIS lines alone when it is asked to');
   await tab(enter, 'Unmatched');
   await row(enter, 'NN/00417').waitFor();
   same(await main(page).locator('tbody tr').count(), 1, 'month: the number no member has is under Unmatched');
@@ -230,6 +244,16 @@ async function month() {
   await visible(main(page), 'NAVIP ARREARS').waitFor();
   await tab(enter, 'Left Out');
   await visible(main(page), 'Not for the Ledger').waitFor();
+  same(await main(page).locator('tbody tr').first().innerText().then((t) => /Missing Where It Should Be/.test(t)), true, 'month: what is missing where it should be comes first');
+  await press(main(page), 'See Them');
+  await visible(main(page), '2 lines').waitFor();
+  await main(page).locator('tbody tr').first().click();
+  check(/This code comes from the Navy, and the Navy has no line for this person/.test(await dialog(page).innerText()), 'month: and the line says which of the two has none');
+  await press(dialog(page), 'Close');
+  await choose(page, main(page), 'state', 'Has the Line That Counts Too');
+  await visible(main(page), '1 line').waitFor();
+  await choose(page, main(page), 'state', 'Payroll Does Not Say Where From');
+  await main(page).locator('tbody tr').filter({ hasText: 'PL502' }).waitFor();
   await choose(page, main(page), 'state', 'Not Above Zero');
   await main(page).locator('tbody tr').filter({ hasText: '-500.00' }).waitFor();
   same(await main(page).locator('tbody tr').count(), 1, 'month: a line below zero is held out and named');
@@ -275,7 +299,7 @@ async function month() {
   const dependant = await person('auditor', { fund: 'Dependant Fund' });
   await go(dependant, 'contributions/monthly');
   await main(dependant.page).locator('tbody tr').first().waitFor();
-  const sent = [...new Set(lines.filter((l) => l.code === 'PR402' && !l.amount.startsWith('-')).map((l) => l.number))];
+  const sent = [...new Set(fromIppis.map((l) => l.number))];
   same((await dependant.api('/api/contributions?month=202612')).meta.members, sent.length, 'month: the Dependant Fund expects those payroll sent, and nobody else');
   await dependant.done('month, the Dependant Fund');
 
@@ -283,7 +307,9 @@ async function month() {
   await go(enter, 'payroll/codes');
   await visible(main(page), 'not matched. Their lines are not posted').waitFor();
   let code = await open(enter, 'NAVIP ARREARS');
-  await code.getByRole('button', { name: 'Match for Navy Payroll' }).click();
+  same(await code.locator('[data-belongs]').count(), 1, 'codes: a code belongs to one fund, whichever way its amounts come');
+  check(/Payroll says Yes or No to IPPIS for each pay code/.test(await code.innerText()) && !(await code.locator('input, select').count()), 'codes: whether it comes from IPPIS is shown, and nothing here changes it');
+  await press(code, 'Match');
   code = dialog(page);
   await settle(code);
   check((await code.locator('input[name="goesTo"]').inputValue()) === 'contribution' && /Proposed because the code begins with PR/.test(await code.innerText()), 'codes: a PR code nobody has matched is proposed as a contribution, and the fund is left to choose');
@@ -320,23 +346,32 @@ async function month() {
 async function ippis() {
   const [enter, approve] = await Promise.all([person('accountant', { viewport: PHONE, expected: ['422'] }), person('approver', { theme: 'dark' })]);
   const { page } = enter;
-  const id = await takeIn(enter, '1', 'ippis');
-  const total = kobo((await enter.api(`/api/payroll/months/${id}`)).data.total);
+  // demo:members left class 2 waiting, with a total on the schedule that is not that of its IPPIS lines
+  const { id } = (await enter.api('/api/payroll/months')).data.rows.find((r) => r.classCode === '2');
+  const { data } = await enter.api(`/api/payroll/months/${id}`);
+  const total = kobo(data.tables.ippis.total);
+  await openMonth(approve, id, 'waiting');
+  await visible(main(approve.page), 'The schedule is ₦1,250.00 more than the IPPIS lines.').waitFor();
+  check(total !== kobo(data.total), 'ippis: the total typed in is compared with the IPPIS lines alone, and not with the month');
+  await because(approve, 'Reject', 'Read the schedule again', 'rejected.');
+  await openMonth(enter, id, 'checking');
   const card = main(page).locator('[data-ippis-total]');
-  check(await main(page).getByRole('button', { name: 'Send for Approval' }).isEnabled() && /Not entered/.test(await card.innerText()) && (await card.innerText()).includes('people an IPPIS import skipped show only against the schedule'), 'ippis: without the total on the schedule it says so and what that hides, and may still be sent');
   const enterTotal = async (button, value) => { await press(main(page), button); const dlg = dialog(page); await settle(dlg); await dlg.locator('[name="total"]').fill(value); await press(dlg, 'Save'); return dlg; };
+  await enterTotal('Change', '');
+  await toast(page, 'IPPIS total left out.');
+  check(await main(page).getByRole('button', { name: 'Send for Approval' }).isEnabled() && /Not entered/.test(await card.innerText()) && (await card.innerText()).includes('people an IPPIS import skipped show only against the schedule'), 'ippis: without the total on the schedule it says so and what that hides, and may still be sent');
   const dlg = await enterTotal('Enter Total', 'about 15,000');
   await dlg.locator('[data-field-error]:visible').first().waitFor();
   await press(dlg, 'Cancel');
   await enterTotal('Enter Total', naira(total + 100050n).slice(1));
   await toast(page, 'IPPIS total saved.');
-  await visible(main(page), 'The schedule is ₦1,000.50 more than the lines.').waitFor();
+  await visible(main(page), 'The schedule is ₦1,000.50 more than the IPPIS lines.').waitFor();
   check(true, 'ippis: the gap is told to the kobo');
   await shot(enter, 'ippis');
   await press(main(page), 'Send for Approval');
   await toast(page, 'sent for approval.');
   await openMonth(approve, id, 'waiting');
-  await visible(main(approve.page), 'The schedule is ₦1,000.50 more than the lines.').waitFor();
+  await visible(main(approve.page), 'The schedule is ₦1,000.50 more than the IPPIS lines.').waitFor();
   await shot(approve, 'ippis-waiting');
   await confirmed(approve, 'Approve and Post', 'approved and posted.');
   await is(approve, 'posted');
@@ -348,7 +383,7 @@ async function changed() {
   const [enter, approve] = await Promise.all([person('accountant', { theme: 'dark' }), person('approver')]);
   const { page } = enter;
   const cells = async () => (await enter.api('/api/payroll/months')).data.rows;
-  const was = async (classCode) => (await cells()).find((r) => r.classCode === classCode).cells[0].id;
+  const was = async (classCode) => (await cells()).find((r) => r.classCode === classCode).id;
   const [id, other] = [await was('4'), await was('5')];
   const before = (await enter.api(`/api/payroll/months/${id}`)).data;
   const [line] = await onServer(`SELECT his_empno AS number, CAST(amtthismth AS CHAR) AS amount FROM \`${dbOf('4')}\`.py_masterpayded WHERE his_type = 'PR401' ORDER BY his_empno LIMIT 1`);
@@ -383,7 +418,7 @@ async function changed() {
   check((await approve.api(`/api/payroll/months/${id}`)).data.postings.every((p) => p.reversal), 'changed: every fund of the month is reversed');
 
   // taken in again, as payroll has it now
-  const again = await takeIn(enter, '4', 'navy');
+  const again = await takeIn(enter, '4');
   const now = (await enter.api(`/api/payroll/months/${again}`)).data;
   check(again !== String(id) && kobo(now.sums.toPost.amount) - plus(before.postings) === 75025n, 'changed: taken in again, with the 750.25 more', now.sums.toPost.amount);
   await press(main(page), 'Send for Approval');
@@ -400,48 +435,88 @@ async function changed() {
   await toast(page, '0 changed and 1 withdrawn');
   await visible(main(page), 'Payroll withdrew this month').waitFor();
   await go(enter, 'payroll/months');
-  await visible(cellOf(enter, '5', 'navy'), 'Withdrawn by Payroll').waitFor();
+  await visible(boxOf(enter, '5'), 'Withdrawn by Payroll').waitFor();
   check(true, 'changed: a month payroll withdrew says so on the list too');
   await shot(enter, 'withdrawn');
   await Promise.all([enter.done('changed, accountant'), approve.done('changed, approver')]);
 }
 
-async function away() {
-  const who = await person('accountant', { expected: ['409', '503'] });
+async function away(before) {
+  const [who, approve] = await Promise.all([person('accountant', { expected: ['409', '503'] }), person('approver')]);
   const { page } = who;
-  const state = async () => (await who.api('/api/payroll/months')).data.rows.find((r) => r.classCode === '2').cells[0];
+  const state = async () => (await who.api('/api/payroll/months')).data.rows.find((r) => r.classCode === '6');
   const tryIt = async (said) => {
     await go(who, 'payroll/months');
-    await cellOf(who, '2', 'navy').click();
-    await press(dialog(page), 'Take In');
+    await boxOf(who, '6').click();
+    await press(dialog(page), 'Take In Without IPPIS');
     const text = await toast(page, said);
     same((await state()).id, null, `away: nothing is taken: ${text.split('\n')[0]}`);
   };
-  await onServer(`UPDATE \`${dbOf('2')}\`.py_stdrate SET sun = 3 WHERE type = 'BT05'`);
+  await onServer(`UPDATE \`${dbOf('6')}\`.py_stdrate SET sun = 3 WHERE type = 'BT05'`);
   await tryIt('has not finished calculating');
-  await onServer(`UPDATE \`${dbOf('2')}\`.py_stdrate SET sun = 999 WHERE type = 'BT05'`);
+  await onServer(`UPDATE \`${dbOf('6')}\`.py_stdrate SET sun = 999 WHERE type = 'BT05'`);
   // a table of the class out of reach: the read stops, and nothing of the class is kept
-  await onServer(`RENAME TABLE \`${dbOf('2')}\`.py_masterpayded TO \`${dbOf('2')}\`.py_masterpayded_away`);
+  await onServer(`RENAME TABLE \`${dbOf('6')}\`.py_masterpayded TO \`${dbOf('6')}\`.py_masterpayded_away`);
   await tryIt(/is not there, or this system may not read/);
-  await onServer(`RENAME TABLE \`${dbOf('2')}\`.py_masterpayded_away TO \`${dbOf('2')}\`.py_masterpayded`);
+  await onServer(`RENAME TABLE \`${dbOf('6')}\`.py_masterpayded_away TO \`${dbOf('6')}\`.py_masterpayded`);
   await go(who, 'payroll/months');
   await press(main(page), 'Look at Payroll');
   await toast(page, 'ready in payroll for December 2026.');
-  const id = await takeIn(who, '2', 'navy');
+
+  // no IPPIS lines yet: said before anything is taken in, and the person may wait
+  await visible(boxOf(who, '6'), 'No IPPIS lines yet').waitFor();
+  await boxOf(who, '6').click();
+  await visible(dialog(page), 'No IPPIS lines for December 2026 yet.').waitFor();
+  await shot(who, 'no-ippis');
+  await press(dialog(page), 'Wait');
+  same((await state()).id, null, 'away: waiting for IPPIS takes nothing in');
+  const gone = await takeIn(who, '6', 'Take In Without IPPIS');
   await press(main(page), 'Discard');
   await press(dialog(page), 'Discard');
   await toast(page, 'discarded.');
-  await visible(cellOf(who, '2', 'navy'), 'Ready to Take In').waitFor();
-  same([(await H(who).call('GET', `/api/payroll/months/${id}`)).status, (await state()).state].join(), '404,ready', 'away: a discarded month is gone, and may be taken in again');
-  await who.context.close();
+  await visible(boxOf(who, '6'), 'Ready to Take In').waitFor();
+  same([(await H(who).call('GET', `/api/payroll/months/${gone}`)).status, (await state()).state].join(), '404,ready', 'away: a discarded month is gone, and may be taken in again');
+
+  // taken in without them, and posted; the lane of class 1 counts the people of the same fund first
+  await before;
+  const id = await takeIn(who, '6', 'Take In Without IPPIS');
+  await visible(main(page), 'taken in before payroll had any IPPIS lines').waitFor();
+  same(await main(page).locator('[data-ippis-total]').count(), 0, 'late: without IPPIS lines no total of theirs is asked for');
+  await press(main(page), 'Send for Approval');
+  await toast(page, 'sent for approval.');
+  await openMonth(approve, id, 'waiting');
+  await confirmed(approve, 'Approve and Post', 'approved and posted.');
+  const first = plus((await who.api(`/api/payroll/months/${id}`)).data.postings);
+
+  // the IPPIS lines come: the member of class 3 who gave nothing there, and one of the two in both of payroll's tables
+  const [{ number }] = await onServer(`SELECT his_empno AS number FROM \`${dbOf('6')}\`.py_masterpayded LIMIT 1`);
+  const somebody = (await onServer(`SELECT m.service_number AS number FROM \`${DATABASE}\`.members m WHERE m.class_code = '3' AND m.status = 'active' AND NOT EXISTS (SELECT 1 FROM \`${DATABASE}\`.payroll_lines l WHERE l.member_id = m.id AND l.state = 'matched') LIMIT 1`))[0].number;
+  await onServer(`INSERT INTO \`${dbOf('6')}\`.py_ipis_payhistory (numb, period, bpc, Type, bpm) VALUES ('${somebody}', '202612', 'PR401', 'PR401', 4321.50), ('${number}', '202612', 'PR402', 'PR402', 1.00)`);
+  await openMonth(who, id, 'posted');
+  await press(main(page), 'Compare With Payroll');
+  await toast(page, '1 changed and 0 withdrawn');
+  const diff = main(page).locator('[data-differences]');
+  await visible(diff, somebody).waitFor();
+  check(/4,321\.50 IPPIS/.test(await diff.innerText()) && await diff.locator('tbody tr').count() === 1, 'late: the one line the books need is shown, with where it is', await diff.innerText());
+  await shot(who, 'late');
+  await press(main(page), 'Take In the New Lines');
+  await press(dialog(page), 'Take In');
+  await toast(page, 'New lines taken in. 1 line can be posted.');
+  await press(main(page), 'Send Supplement for Approval');
+  await toast(page, 'Supplement sent for approval.');
+  await openMonth(approve, id, 'posted');
+  await confirmed(approve, 'Approve Supplement', 'Supplement 1 approved and posted.');
+  await approve.page.locator('[data-supplement]').waitFor({ state: 'detached' });
+  same(plus((await who.api(`/api/payroll/months/${id}`)).data.postings) - first, 432150n, 'late: the supplement posts it alone, and nothing that was posted changes');
+  await Promise.all([who.context.close(), approve.done('away, approver')]);
 }
 
 async function people() {
   const auditor = await person('auditor');
   await go(auditor, 'payroll/months');
-  await cellOf(auditor, '3', 'navy').waitFor();
+  await boxOf(auditor, '3').waitFor();
   check(!(await main(auditor.page).getByRole('button', { name: /Look at Payroll|Compare With Payroll/ }).count()), 'people: whoever may only view is offered nothing else');
-  await cellOf(auditor, '3', 'navy').click();
+  await boxOf(auditor, '3').click();
   await is(auditor, 'posted');
   await main(auditor.page).locator('[data-posting] tbody tr').first().waitFor();
   same(await auditor.page.locator('#page').evaluate((el) => el.scrollTop), 0, 'people: a month opens at its top');
@@ -483,7 +558,7 @@ async function pages(viewport, theme) {
     await fits(address);
   }
   const { data } = await who.api('/api/payroll/months');
-  await openMonth(who, data.rows.find((r) => r.classCode === '3').cells[0].id, 'posted');
+  await openMonth(who, data.rows.find((r) => r.classCode === '3').id, 'posted');
   for (const name of TABS) {
     await tab(who, name);
     await fits(`tab ${name}`);
@@ -494,8 +569,9 @@ async function pages(viewport, theme) {
   await who.done(label);
 }
 
+let monthDone = Promise.resolve();
 const LANES = {
-  month, ippis, changed, away, people,
+  month: () => { monthDone = month(); return monthDone; }, ippis, changed, away: () => away(monthDone.catch(() => {})), people,
   pages: () => Promise.all([pages(DESKTOP, 'light'), pages(DESKTOP, 'dark'), pages(PHONE, 'light'), pages(PHONE, 'dark')]),
 };
 

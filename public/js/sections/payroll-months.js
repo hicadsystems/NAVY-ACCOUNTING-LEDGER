@@ -1,6 +1,7 @@
 /*
- * Payroll Months (#payroll/months): what payroll has for a month, class by class for each source, and where each stands:
- * not published, ready to take in, being checked, waiting for approval, posted, or changed by payroll since.
+ * Payroll Months (#payroll/months): what payroll has for a month, one box for each class, and where each stands: not published,
+ * ready to take in, being checked, waiting for approval, posted, or changed by payroll since. A box says what is for the ledger, and how
+ * much of it comes from the Navy and how much from IPPIS.
  */
 import { api } from '../core/api.js';
 import { can } from '../core/access.js';
@@ -19,11 +20,9 @@ import { statTile } from '../ui/stat-tile.js';
 import { toast } from '../ui/toast.js';
 import { filterRow, monthOptions, note, plural, tileRow } from './accounts-common.js';
 import { stamp } from './admin-common.js';
-import { MONTHS, statePills, sum, whileWaiting } from './payroll-common.js';
+import { MONTHS, parts, statePills, sum, whileWaiting } from './payroll-common.js';
 
-const COLUMNS = 'grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,2fr)]';
-const HEAD = 'text-2xs font-semibold uppercase tracking-wider text-muted-foreground';
-const CELL = 'block w-full min-w-0 rounded-ctl border border-border/70 px-3 py-2.5 text-left';
+const CELL = 'flex h-full w-full min-w-0 flex-col gap-1.5 rounded-card border border-border/70 bg-card px-4 py-3 text-left';
 const QUIET = ['none', 'not-looked'];
 
 export async function mountPayrollMonths(outlet, { query = {} }) {
@@ -58,39 +57,63 @@ export async function mountPayrollMonths(outlet, { query = {} }) {
         tile('Ready to Take In', r.counts.ready, 'download', 'secondary'), tile('Being Checked', r.counts.checking, 'eye', 'destructive', `${r.counts.waiting} waiting for approval`),
         tile('Posted', r.counts.posted, 'check', 'brand'), tile('Changed by Payroll', r.counts.changed, 'triangle-alert', 'primary'),
       ]),
-      h('div', { className: `${CARD} overflow-hidden`, dataset: { grid: '' } }, r.rows.length ? [
-        h('div', { className: cx('grid gap-3 border-b border-border bg-subtle/70 px-4 py-2.5 phone:hidden', COLUMNS) }, ['Class', ...Object.values(r.sources)].map((text) => h('div', { className: HEAD, text }))),
-        ...r.rows.map((row) => h('div', { className: cx('grid items-stretch gap-3 border-t border-border px-4 py-3 first:border-t-0 phone:grid-cols-1 phone:gap-2', COLUMNS), dataset: { class: row.classCode } }, [h('h3', { className: 'self-center text-sm font-semibold', text: row.className }), ...row.cells.map((c) => cell(row, c))])),
-      ] : emptyState({ icon: 'refresh-cw', title: 'No Class Is Known Yet', text: may ? 'Look at payroll to see its classes and what it has published.' : 'Payroll has not been looked at yet.' })),
+      ...(r.rows.length ? [
+        r.rows.every((c) => c.state === 'not-looked') ? notLooked() : null,
+        h('div', { className: 'grid grid-cols-2 gap-3 xl:grid-cols-3 phone:grid-cols-1', dataset: { grid: '' } }, r.rows.map(box)),
+      ] : [h('div', { className: `${CARD} overflow-hidden` }, [
+        emptyState({ icon: 'refresh-cw', title: 'No Class Is Known Yet', text: may ? 'Look at payroll to see its classes and what it has published.' : 'Payroll has not been looked at yet.' }),
+        may && r.isSetUp ? h('div', { className: 'flex justify-center pb-8' }, lookButton()) : null,
+      ])]),
       h('p', { className: 'text-xs text-muted-foreground', dataset: { looked: '' }, text: r.lookedAt ? `Payroll was last looked at for ${r.label} on ${stamp(r.lookedAt)}. It is looked at every day.` : `Payroll has not been looked at for ${r.label}.` }),
-      note('A month posts for every fund its lines belong to, once for each payroll source, class and month.', 'quiet'),
+      note('A month posts for every fund its lines belong to, once for each class and month.', 'quiet'),
     ]));
   }
 
-  function cell(row, c) {
-    const of = h('span', { className: cx(HEAD, 'mb-1 block desk:sr-only'), text: r.sources[c.source] });
-    const data = { dataset: { source: c.source, state: c.state } };
-    const pills = h('span', { className: 'flex flex-wrap items-center gap-2' }, statePills({ ...c, state: c.state }));
-    const words = h('span', { className: 'mt-1 block text-xs text-muted-foreground', text: c.lines === null ? c.reason || 'Payroll has not published this month.' : `${plural(c.lines, 'line')} · ${sum(c.total)}` });
-    if (QUIET.includes(c.state)) return h('div', { className: 'min-w-0 rounded-ctl border border-dashed border-border px-3 py-2.5 text-sm text-muted-foreground', ...data }, [of, pills, c.state === 'none' ? null : words]);
-    if (c.id) return h('a', { href: `#payroll/months/${c.id}`, className: cx(CELL, 'hover:bg-subtle'), ...data }, [of, pills, words]);
-    if (c.state !== 'ready') return h('div', { className: CELL, ...data }, [of, pills, words]);
-    return h('button', { type: 'button', className: cx(CELL, 'hover:bg-subtle'), onClick: () => ready(row, c), ...data }, [of, pills, words, h('span', { className: 'mt-1.5 inline-flex items-center gap-1 text-sm font-semibold text-secondary' }, [icon('download'), may ? 'Take In' : 'Look'])]);
+  function lookButton() { return button({ label: 'Look at Payroll', icon: 'refresh-cw', variant: 'primary', onClick: lookAt }); }
+
+  /** Before anybody has looked at the month: said once, over the boxes, with what to do about it. */
+  function notLooked() {
+    return h('div', { className: `${CARD} flex flex-wrap items-center justify-between gap-3 p-4`, dataset: { notLooked: '' } }, [
+      h('p', { className: 'min-w-0 text-sm', text: `Payroll has not been looked at for ${r.label} yet, so what it has is not known.` }), may && r.isSetUp ? lookButton() : null,
+    ]);
+  }
+
+  function box(c) {
+    const quiet = QUIET.includes(c.state);
+    const data = { dataset: { class: c.classCode, state: c.state } };
+    const old = c.old && c.old.length > 1;
+    const inside = [
+      h('span', { className: 'flex w-full flex-wrap items-center justify-between gap-2' }, [h('span', { className: cx('text-sm font-semibold', quiet && 'text-muted-foreground'), role: 'heading', 'aria-level': '3', text: c.className }), c.state === 'not-looked' ? null : h('span', { className: 'flex flex-wrap items-center gap-2' }, statePills(c))]),
+      c.total === null ? null : h('span', { className: 'block break-words text-xl font-bold tabular-nums', dataset: { total: '' }, text: sum(c.total) }),
+      c.total === null ? null : h('span', { className: 'block text-xs text-muted-foreground', dataset: { parts: '' }, text: parts(c) }),
+      c.noIppis ? h('span', { className: 'block text-xs font-semibold text-warning', text: c.id ? 'Taken in without IPPIS lines' : 'No IPPIS lines yet' }) : null,
+      quiet ? null : h('span', { className: 'block text-xs text-muted-foreground', text: c.lines === null ? c.reason || 'Payroll has not published this month.' : `${plural(c.lines, 'line')} in payroll` }),
+    ];
+    if (quiet) return h('div', { className: 'flex min-w-0 flex-col justify-center rounded-card border border-dashed border-border px-4 py-3', ...data }, inside);
+    // two months of before 30/12/2026, when the Navy's lines and the IPPIS lines were taken in apart: each is opened by its own name
+    if (old) return h('div', { className: CELL, ...data }, [...inside, h('span', { className: 'flex flex-wrap gap-x-4 gap-y-1 text-sm' }, c.old.map((m) => h('a', { href: `#payroll/months/${m.id}`, className: 'font-semibold text-secondary hover:underline phone:inline-flex phone:h-tap phone:items-center', text: `${m.name}, ${sum(m.total)}` })))]);
+    if (c.id) return h('a', { href: `#payroll/months/${c.id}`, className: cx(CELL, 'hover:bg-subtle'), ...data }, inside);
+    if (c.state !== 'ready') return h('div', { className: CELL, ...data }, inside);
+    return h('button', { type: 'button', className: cx(CELL, 'hover:bg-subtle'), onClick: () => ready(c), ...data }, [...inside, h('span', { className: 'mt-auto inline-flex items-center gap-1 text-sm font-semibold text-secondary' }, [icon('download'), may ? 'Take In' : 'Look'])]);
   }
 
   // ---- taking a month in ----
 
-  async function ready(row, c) {
-    const name = `${r.sources[c.source]}, ${row.className}, ${r.label}`;
-    const known = facts([['Month', name], ['Published', formatDisplayDate(String(c.publishedAt).slice(0, 10))], ['Lines', String(c.lines)], ['Total', sum(c.total)]]);
+  async function ready(c) {
+    const name = `${c.className}, ${r.label}`;
+    const known = facts([['Month', name], ['Published', formatDisplayDate(String(c.publishedAt).slice(0, 10))], ['Lines', String(c.lines)], ['For the Ledger', sum(c.total)], ['From the Navy', sum(c.navy)], ['From IPPIS', c.noIppis ? 'No lines yet' : sum(c.ippis)]]);
     if (!may) {
       const dlg = openDialog({ title: 'Ready to Take In', size: 'sm', body: known });
       dlg.setFooter([button({ label: 'Close', onClick: () => dlg.close() })]);
       return;
     }
-    const sure = await confirmDialog({ title: 'Take In Payroll Month', confirmLabel: 'Take In', icon: 'download', message: h('div', { className: 'space-y-3' }, [h('p', { className: 'text-sm leading-relaxed', text: `Read ${name} from payroll? Nothing is posted until it has been checked and approved.` }), known]) });
+    const without = c.noIppis ? note(`No IPPIS lines for ${r.label} yet. What comes from IPPIS is not in this month until they come. Wait for them, or take the month in now and add them later.`) : null;
+    const sure = await confirmDialog({ title: 'Take In Payroll Month', confirmLabel: without ? 'Take In Without IPPIS' : 'Take In', cancelLabel: without ? 'Wait' : 'Cancel', icon: 'download', message: h('div', { className: 'space-y-3' }, [h('p', { className: 'text-sm leading-relaxed', text: `Read ${name} from payroll? Nothing is posted until it has been checked and approved.` }), without, known]) });
     if (!sure) return;
-    const { done } = await whileWaiting({ title: 'Taking In', text: `Reading ${plural(c.lines, 'line')} from payroll and matching them. A large class takes up to a minute.`, work: () => api.post('/api/payroll/months', { classCode: row.classCode, source: c.source, period: r.period }), buttons: [look, compare] });
+    const take = (withoutIppis) => whileWaiting({ title: 'Taking In', text: `Reading ${plural(c.lines, 'line')} from payroll and matching them. A large class takes up to a minute.`, work: () => api.post('/api/payroll/months', { classCode: c.classCode, period: r.period, withoutIppis }).catch((err) => { if (err.code !== 'NO_IPPIS') throw err; return { none: err.message }; }), buttons: [look, compare] });
+    let { done } = await take(c.noIppis);
+    // payroll had IPPIS lines when it was looked at and has none now
+    if (done && done.none) ({ done } = await confirmDialog({ title: 'No IPPIS Lines', message: done.none, confirmLabel: 'Take In Without IPPIS', cancelLabel: 'Wait' }) ? await take(true) : {});
     if (!done) { await load(); return; }
     toast(done.data.repeated ? `${name} was taken in already.` : `${name} taken in.`, done.data.repeated ? 'info' : 'success');
     navigate(`payroll/months/${done.data.id}`);

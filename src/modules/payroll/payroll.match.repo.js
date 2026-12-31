@@ -28,10 +28,11 @@ async function match(month, conn) {
   const { id, period } = month;
   const run = (sql, params) => db.query(sql, params, conn);
 
-  // 1. each line by itself. A former number that was two people's is nobody's
+  // 1. each line by itself. A former number that was two people's is nobody's. The month's lines first, by an index none of this changes:
+  //    each is then written as it is read, in two thirds of the time
   await run(
-    `UPDATE payroll_lines l
-       JOIN payroll_month_codes k ON k.month_id = l.month_id AND k.code_id = l.code_id AND k.source = l.source
+    `UPDATE payroll_lines l FORCE INDEX (idx_payroll_lines_code)
+       STRAIGHT_JOIN payroll_month_codes k ON k.month_id = l.month_id AND k.code_id = l.code_id AND k.source = l.source
        LEFT JOIN members m ON m.number_key = l.number_key
        LEFT JOIN (SELECT n.number_key, MIN(n.member_id) AS member_id FROM member_numbers n JOIN members o ON o.id = n.member_id AND o.status <> 'joined'
                    GROUP BY n.number_key HAVING COUNT(DISTINCT n.member_id) = 1) f ON f.number_key = l.number_key
@@ -47,10 +48,13 @@ async function match(month, conn) {
 
   // 2. of those in the table their code does not come from: whoever has the line that counts too, under the same number, as the same
   //    member, or in another class's month (payroll moved them), has nothing missing
-  const other = (join, params, more = '') => run(`UPDATE payroll_lines l JOIN ${join} SET l.state = 'other-side'${more} WHERE l.month_id = ? AND l.state = 'side-missing' AND l.posting_id IS NULL`, [...params, id]);
-  await other(`payroll_lines o ON o.month_id = l.month_id AND o.state IN ${COUNTED} AND o.number_key = l.number_key AND o.code_id = l.code_id`, []);
-  await other(`payroll_lines o ON o.member_id = l.member_id AND o.code_id = l.code_id AND o.state IN ${COUNTED} AND o.month_id = l.month_id`, []);
-  await other(`payroll_lines o ON o.member_id = l.member_id AND o.code_id = l.code_id AND o.state IN ${COUNTED} JOIN payroll_months p ON p.id = o.month_id AND ${EARLIER}`, [period, id, id], ', l.repeats_id = o.id');
+  //    (STRAIGHT_JOIN: from the few lines that are left to ask about, never from every line of the month. What counts is gathered first: no
+  //    index has the number and the code together)
+  const other = (join, params, more = '') => run(`UPDATE payroll_lines l STRAIGHT_JOIN ${join} SET l.state = 'other-side'${more} WHERE l.month_id = ? AND l.state = 'side-missing' AND l.posting_id IS NULL`, [...params, id]);
+  const counted = (column) => `(SELECT DISTINCT ${column}, code_id FROM payroll_lines WHERE month_id = ? AND state IN ${COUNTED} AND ${column} IS NOT NULL) o ON o.${column} = l.${column} AND o.code_id = l.code_id`;
+  await other(counted('number_key'), [id]);
+  await other(counted('member_id'), [id]);
+  await other(`payroll_lines o ON o.member_id = l.member_id AND o.code_id = l.code_id AND o.state IN ${COUNTED} STRAIGHT_JOIN payroll_months p ON p.id = o.month_id AND ${EARLIER}`, [period, id, id], ', l.repeats_id = o.id');
 
   // 3. one member under two numbers in this month: the number in use stands, and so does what is posted
   await run(

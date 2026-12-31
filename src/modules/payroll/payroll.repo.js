@@ -145,17 +145,29 @@ async function countLines(monthId, f) {
   return (await q(`SELECT COUNT(*) AS n ${f.q ? LINES : 'FROM payroll_lines l'} ${w.sql}`, w.params))[0].n;
 }
 
+/** Lines, one state after another as `f.states` has them, each by number: read state by state, because each of them lies in that order in its index. */
 async function lines(monthId, f, { limit, offset }) {
-  // what a person must look at comes first
-  const FIRST = (t) => (f.states.includes('side-missing') && f.states.length > 1 ? `${t}.state <> 'side-missing', ${t}.state <> 'no-flag', ` : '');
   const w = lineFilter(monthId, f);
+  const counts = f.states.length > 1 && offset ? new Map((await q(`SELECT l.state, COUNT(*) AS n ${f.q ? LINES : 'FROM payroll_lines l'} ${w.sql} GROUP BY l.state`, w.params)).map((r) => [r.state, r.n])) : new Map();
+  const parts = [];
+  const params = [];
+  let skip = offset;
+  f.states.forEach((state, i) => {
+    const n = counts.get(state) || 0;
+    if (counts.size && skip >= n) { skip -= n; return; }
+    const own = lineFilter(monthId, { ...f, states: [state] });
+    parts.push(`(SELECT ${i} AS part, l.* ${f.q ? LINES : 'FROM payroll_lines l'} ${own.sql} ORDER BY l.number_key, l.id LIMIT ? OFFSET ?)`);
+    params.push(...own.params, limit, skip);
+    skip = 0;
+  });
+  if (!parts.length) return [];
   return q(
     `SELECT x.*, c.code, c.description, m.service_number, m.full_name, f.name AS fund_name, k.goes_to, o.payroll_number AS other_number, oc.name AS other_class, om.id AS other_month
-       FROM (SELECT l.* ${f.q ? LINES : 'FROM payroll_lines l'} ${w.sql} ORDER BY ${FIRST('l')}l.state, l.number_key, l.id LIMIT ? OFFSET ?) x
+       FROM (SELECT * FROM (${parts.join(' UNION ALL ')}) u ORDER BY u.part, u.number_key, u.id LIMIT ?) x
        JOIN payroll_codes c ON c.id = x.code_id LEFT JOIN members m ON m.id = x.member_id LEFT JOIN funds f ON f.id = x.fund_id LEFT JOIN payroll_code_matches k ON k.id = x.match_id
        LEFT JOIN payroll_lines o ON o.id = x.repeats_id LEFT JOIN payroll_months om ON om.id = o.month_id LEFT JOIN payroll_classes oc ON oc.code = om.class_code
-      ORDER BY ${FIRST('x')}x.state, x.number_key, x.id`,
-    [...w.params, limit, offset]
+      ORDER BY x.part, x.number_key, x.id`,
+    [...params, limit]
   );
 }
 

@@ -372,8 +372,10 @@ test('a claim: what is owed in every fund, and a loan settled in the claim’s f
   assert.deepEqual(await api.owes(13), []);
   await assert.rejects(ledger.transaction((tx) => api.settle(tx, w.people.approve, { loanId, amount: '1.00', claimFundId: w.funds.a, sourceKey: 'claim-loan:3:1', ...by })), { code: 'MORE_THAN_OWED' });
   // it is not reversed from Documents, and the claim takes it back whole
-  const r = await ada.post(`/api/documents/${other.document.id}/reverse`, { reason: 'x', date: today });
-  assert.ok(r.status >= 400, JSON.stringify(r.body));
+  const d = ok(await ada.get(`/api/documents/${other.document.id}`));
+  assert.equal(d.canReverse, false);
+  no(await ada.post(`/api/documents/${d.id}/reverse`, { version: d.version, reason: 'x', date: today }), 409, 'NOT_FROM_HERE');
+  assert.deepEqual(ok(await ada.get(`/api/loans/documents/${d.id}`)).what, 'claim');
   await ledger.transaction((tx) => api.unsettle(tx, w.people.approve, { sourceKey: 'claim-loan:2:1', reason: 'Wrong claim', enteredBy: by.enteredBy }));
   assert.deepEqual([await onAccount(13), (await one(loanId)).status, (await books())[0]], ['100000.00', 'paid', bank]);
 });

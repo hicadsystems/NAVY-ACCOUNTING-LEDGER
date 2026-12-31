@@ -95,10 +95,11 @@ async function match(month, conn) {
   );
 }
 
-/** How the lines stand: [{ state, source, fund_id, posted, line_count, amount }]. */
+/** How the lines stand: [{ state, source, fund_id, posted, line_count, amount }]. Added up in the order of idx_payroll_lines_sums first, so that every line is read once and none is sorted. */
 async function standing(monthId, conn = null) {
   return db.query(
-    `SELECT state, source, fund_id, posting_id IS NOT NULL AS posted, COUNT(*) AS line_count, SUM(amount) AS amount FROM payroll_lines WHERE month_id = ?
+    `SELECT state, source, fund_id, posting_id IS NOT NULL AS posted, CAST(SUM(n) AS SIGNED) AS line_count, SUM(amount) AS amount
+       FROM (SELECT state, fund_id, posting_id, source, COUNT(*) AS n, SUM(amount) AS amount FROM payroll_lines WHERE month_id = ? GROUP BY state, fund_id, posting_id, source) z
       GROUP BY state, source, fund_id, posting_id IS NOT NULL`,
     [monthId], conn
   );

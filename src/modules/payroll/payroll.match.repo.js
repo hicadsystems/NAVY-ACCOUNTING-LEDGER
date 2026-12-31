@@ -20,7 +20,8 @@ const APPLIES = `SELECT id, code_id, goes_to, fund_id FROM (
 /** THE RULE (payroll.choices.js): a line counts when it is in the table its code comes from, by the Yes or No kept with the month. `l` a line, `k` its row of payroll_month_codes. */
 const COUNTS = "(l.source = 'ippis') = k.by_ippis";
 // a line that counts in its own month, before it is asked whether it is there twice
-const COUNTED = "('matched', 'no-member', 'loan', 'fraction')";
+const COUNTED = ['matched', 'no-member', 'loan', 'fraction'];
+const IS_COUNTED = `o.state IN (${COUNTED.map((s) => `'${s}'`).join(', ')})`;
 // another class's month of the same period that comes before this one. SQL with `?` for the period and twice for this month
 const EARLIER = "p.live IS NOT NULL AND p.period = ? AND p.id <> ? AND (p.status <> 'checking' OR p.id < ?)";
 
@@ -39,22 +40,25 @@ async function match(month, conn) {
        LEFT JOIN (${APPLIES}) c ON c.code_id = l.code_id
         SET l.member_id = COALESCE(m.id, f.member_id), l.former = (m.id IS NULL AND f.member_id IS NOT NULL), l.match_id = c.id, l.fund_id = c.fund_id, l.repeats_id = NULL,
             l.state = CASE WHEN c.id IS NULL THEN 'no-code' WHEN c.goes_to = 'none' THEN 'not-ours' WHEN k.by_ippis IS NULL THEN 'no-flag' WHEN l.unpaid THEN 'not-paid'
-                           WHEN NOT (${COUNTS}) THEN 'side-missing'
+                           WHEN NOT (${COUNTS}) THEN IF(l.state = 'other-side', 'other-side', 'side-missing')
                            WHEN COALESCE(m.id, f.member_id) IS NULL THEN 'no-member' WHEN c.goes_to = 'loan' AND NOT ? THEN 'loan'
                            WHEN l.amount <> ROUND(l.amount, 2) THEN 'fraction' ELSE 'matched' END
       WHERE l.month_id = ? AND l.posting_id IS NULL`,
     [period, loans.ready, id]
   );
 
-  // 2. of those in the table their code does not come from: whoever has the line that counts too, under the same number, as the same
-  //    member, or in another class's month (payroll moved them), has nothing missing
-  //    (STRAIGHT_JOIN: from the few lines that are left to ask about, never from every line of the month. What counts is gathered first: no
-  //    index has the number and the code together)
+  // 2. of those in the table their code does not come from: whoever has the line that counts too, as the same member, under the same
+  //    number, or in another class's month (payroll moved them), has nothing missing. The first of the three decides every one of them again; one
+  //    that was held out beside the line that counts and still is was left alone above, so it is not written twice
+  await run(
+    `UPDATE payroll_lines l LEFT JOIN payroll_lines o FORCE INDEX (idx_payroll_lines_member) ON o.member_id = l.member_id AND o.code_id = l.code_id AND ${IS_COUNTED} AND o.month_id = l.month_id
+        SET l.state = IF(o.id IS NULL, 'side-missing', 'other-side')
+      WHERE l.month_id = ? AND l.state IN ('side-missing', 'other-side') AND l.posting_id IS NULL`, [id]
+  );
   const other = (join, params, more = '') => run(`UPDATE payroll_lines l STRAIGHT_JOIN ${join} SET l.state = 'other-side'${more} WHERE l.month_id = ? AND l.state = 'side-missing' AND l.posting_id IS NULL`, [...params, id]);
-  const counted = (column) => `(SELECT DISTINCT ${column}, code_id FROM payroll_lines WHERE month_id = ? AND state IN ${COUNTED} AND ${column} IS NOT NULL) o ON o.${column} = l.${column} AND o.code_id = l.code_id`;
-  await other(counted('number_key'), [id]);
-  await other(counted('member_id'), [id]);
-  await other(`payroll_lines o ON o.member_id = l.member_id AND o.code_id = l.code_id AND o.state IN ${COUNTED} STRAIGHT_JOIN payroll_months p ON p.id = o.month_id AND ${EARLIER}`, [period, id, id], ', l.repeats_id = o.id');
+  // a state at a time: only then does the index lead straight to the number
+  for (const state of COUNTED) await other('payroll_lines o FORCE INDEX (idx_payroll_lines_list) ON o.month_id = l.month_id AND o.state = ? AND o.number_key = l.number_key AND o.code_id = l.code_id', [state]);
+  await other(`payroll_lines o ON o.member_id = l.member_id AND o.code_id = l.code_id AND ${IS_COUNTED} STRAIGHT_JOIN payroll_months p ON p.id = o.month_id AND ${EARLIER}`, [period, id, id], ', l.repeats_id = o.id');
 
   // 3. one member under two numbers in this month: the number in use stands, and so does what is posted
   await run(

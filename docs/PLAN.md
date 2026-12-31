@@ -193,7 +193,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP9A | On `main`, 29/12/2026. The owner confirmed parental status from the payroll class and the session from September; uploaded students start as Day until told otherwise |
 | WP10 | On `main`, 29/12/2026, without Close the Year (A5). Nothing can be placed until a fund's four investment accounts are chosen and approved; old deposits and shares come in with WP11 (`bringIn`) |
 | WP7 | Under way since 31/12/2026: `docs/waves/wave-7-loans.md` |
-| WP10Y | Built on `close-the-year`, 31/12/2026: `docs/reports/WP10Y.md`. A year closes with December, by one document to the fund's Surplus Account |
+| WP10Y | On `main` 31/12/2026: `docs/reports/WP10Y.md`. A closed year cannot be opened again from a page (A4) |
 | WP8 | After WP7, which it takes loans from. Its questions are answered (section 10, 31/12/2026) |
 | WP9 | Under way since 31/12/2026: `docs/waves/wave-9-school-payments.md` |
 | WP11 to WP13 | Waiting |

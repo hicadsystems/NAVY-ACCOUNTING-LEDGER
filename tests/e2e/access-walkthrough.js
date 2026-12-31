@@ -33,7 +33,7 @@ const ACCOUNTING = { 'accounts.funds': ['view', 'add', 'edit'], 'accounts.chart'
 const PERSONNEL = { 'members.register': ['view'], 'members.refresh': ['view', 'add', 'approve'], 'members.beneficiaries': ['view', 'add', 'edit', 'approve'], 'contributions.monthly': ['view'], 'contributions.rates': ['view', 'add', 'approve'],
   'payroll.months': ['view', 'add', 'edit', 'approve'], 'payroll.codes': ['view', 'edit', 'approve'], 'investments.register': ['view', 'add', 'edit', 'approve'] };
 // and the school's
-const SCHOOL = { 'school.home': ['view'], 'school.students': ['view', 'add', 'edit'], 'school.parents': ['view', 'add', 'edit'], 'school.setup': ['view', 'add', 'edit', 'approve'], 'school.reports': ['view'] };
+const SCHOOL = { 'school.home': ['view'], 'school.students': ['view', 'add', 'edit'], 'school.payments': ['view', 'add', 'approve'], 'school.claims': ['view', 'add', 'approve'], 'school.parents': ['view', 'add', 'edit'], 'school.setup': ['view', 'add', 'edit', 'approve'], 'school.terms': ['view', 'add', 'approve'], 'school.reports': ['view'] };
 const ADMIN_TABS = ['users', 'roles', 'password', 'audit', 'settings'];
 const NOT_ALLOWED = 'You Do Not Have Access to This Page';
 const LIMIT_SECONDS = 300;

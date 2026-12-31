@@ -33,7 +33,7 @@ if (!/^[a-z0-9_]+$/i.test(DATABASE)) throw new Error('The database name has a ch
 process.env.DB_NAME = DATABASE; // before anything of src/ is read
 // a payroll of its own, made up, with a login of its own that can only read it
 const PAYROLL = `${DATABASE}_payroll_made_up`;
-const READER = 'wt_smoney_reader';
+const READER = `wt_smoney_reader_${process.env.SCHOOL_MONEY_PORT || '3046'}`; // by port, so that several runs may go side by side
 Object.assign(process.env, { PAYROLL_DB_HOST: '127.0.0.1', PAYROLL_DB_PORT: process.env.DB_PORT || '3306', PAYROLL_DB_NAME: PAYROLL, PAYROLL_DB_USER: READER, PAYROLL_DB_PASSWORD: crypto.randomBytes(18).toString('base64url') });
 const mysql = require('mysql2/promise');
 const { chromium } = require('playwright');
@@ -432,7 +432,8 @@ async function files() {
   await press(dialog(page), 'Choose Another File');
   await page.locator('#school-file').setInputFiles(await book('fees.xlsx', ['Reg_Number', 'Amount'], [{ Reg_Number: a.regNumber, Amount: 25000.5 }]));
   await page.getByText('No mistakes.').waitFor();
-  const voucher = await dialog(page).locator('input[name="voucher"]').inputValue();
+  const voucher = 'FEES/0001'; // its own: the lane beside it may take the number offered
+  await fillIn(dialog(page), { voucher });
   await press(dialog(page), 'Send for Approval');
   await toast(page, 'sent for approval.');
   const paper = (await who.api(`${S}/deductions?q=${encodeURIComponent(voucher)}`)).data[0];
@@ -556,7 +557,8 @@ async function walk() {
     twoStep = require('../../scripts/dev/two-step');
     await twoStep.enrol('admin', 'accountant', 'approver', 'loans', 'school', 'auditor');
     browser = await chromium.launch();
-    const lane = (name, work) => work().catch((err) => {
+    const lane = (name, work) => work().catch(async (err) => {
+      for (const p of browser.contexts().flatMap((c) => c.pages())) { const said = await p.locator('[data-field-error]:visible, .field-error-msg:visible, #toast-root [role]:visible').allInnerTexts().catch(() => []); if (said.length) console.log(`        ${p.url().split('#')[1]} says: ${said.join(' | ')}`); }
       check(false, `${name} ran to its end`, `${err.message.split('\n').slice(0, 4).join(' ')} ${(err.stack.match(/school-money-walkthrough\.js:\d+/g) || []).slice(0, 3).join(' ')}`);
     });
     const asked = (name) => !ONLY || ONLY.includes(name);

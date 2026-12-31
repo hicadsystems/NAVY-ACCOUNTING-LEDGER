@@ -22,6 +22,7 @@ const ExcelJS = require('exceljs');
 const h = require('./harness').open('schmoney');
 const { start, EVERY } = require('./api');
 const clock = require('../../src/shared/clock');
+const statements = require('../../src/modules/reports/reports.service');
 const excel = require('../../src/shared/excel');
 const ledger = require('../../src/modules/ledger/ledger.api');
 const { check } = require('../../src/modules/school/check.service');
@@ -71,10 +72,13 @@ async function openMonth(period, day = `${period.slice(0, 4)}-${period.slice(4)}
   await db.query("INSERT INTO fund_periods (fund_id, open_fund_id, period, status) VALUES (?, ?, ?, 'open') ON DUPLICATE KEY UPDATE status = 'open', open_fund_id = VALUES(open_fund_id)", [w.funds.b, w.funds.b, period]);
   today = day;
 }
-/** The books, the balances and the school's records agree, and the trial balance balances. */
+/** The books, the balances and the school's records agree, and the trial balance and the balance sheet balance. */
 async function sound(extra = []) {
   assert.deepEqual((await ledger.check({})).problems, []);
   assert.equal((await ledger.trialAgrees(w.funds.b, '209912')).agrees, true);
+  const [fund] = await db.query('SELECT id, code, name FROM funds WHERE id = ?', [w.funds.b]);
+  const sheet = await statements.balanceSheet(fund, { upTo: today.slice(0, 7).replace('-', '') });
+  assert.deepEqual([sheet.balances, sheet.difference[0].amount], [true, '0.00']);
   assert.deepEqual((await check()).differences.map((d) => d.says), extra);
 }
 const term = async (starts, more = {}) => ok(await ada.post(`${S}/terms`, { starts, ...more }), 201).id;
@@ -314,6 +318,7 @@ test('a school’s fees are paid from its claims, each student’s once a term',
   assert.deepEqual(both.map((r) => r.status).sort(), [201, 422]);
   const d = both.find((r) => r.status === 201).body.data.id;
   no(await pay(kuje), 409, 'NOTHING_TO_PAY');
+  no(await approve('deductions', d, ada), 403, 'SAME_PERSON');
   no(await approve('deductions', d, cal), 403, 'OWN_RECORD');
   await posted('deductions', d);
   await posted('deductions', ok(await pay(ojo), 201).id);
@@ -389,6 +394,13 @@ test('nothing waits and every charge is paid or recorded before a new session, w
 });
 
 test('what the pages, the paper and Excel say', async () => {
+  // assets: -712,399.75 + 11,800.00 + 3,300.00; owed: K3's 80,000.00 and 2,100.25 held; 20,600.00 of premiums less 800,000.00 of claims
+  const position = await statements.balanceSheet((await db.query('SELECT id, code, name FROM funds WHERE id = ?', [w.funds.b]))[0], { upTo: '202702' });
+  assert.deepEqual(position.sections.map((g) => g.total[0].amount), ['-697299.75', '82100.25', '-779400.00']);
+  const found = ok(await ada.get(`${S}/find?q=O4`));
+  assert.deepEqual(found.rows.map((x) => [x.regNumber, x.school, x.status]), [['O4', 'Test Ojo', 'On Claim']]);
+  const onClaim = (await ada.get(`${S}/students?tab=claim&sort=reg`)).body;
+  assert.deepEqual([onClaim.data.map((x) => [x.regNumber, x.claimLeft]), onClaim.meta.claimLeft], [[['K2', '0.00'], ['O4', '0.00']], '0.00']);
   const o = ok(await ada.get(`${S}/overview`));
   assert.deepEqual([o.money.due, o.money.received, o.money.leftOfClaims, o.counts.onClaim, o.money.term.label], ['5400.00', '0.00', '80000.00', 2, 'First Term 2027/2028']);
   const r = ok(await ada.get(`${S}/reports/students/${id.O2}`));

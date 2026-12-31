@@ -170,7 +170,7 @@ const RULES = [
 ];
 
 // another system's database as its owner exported it, kept to be read and rehearsed with; no code of ours
-const REFERENCE = /^docs\/legacy\/payroll-structure\//;
+const REFERENCE = /^docs\/legacy\/(payroll|ledger)-structure\//;
 
 const problems = [];
 const files = listFiles();

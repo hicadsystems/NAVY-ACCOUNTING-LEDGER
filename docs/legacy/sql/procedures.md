@@ -1,5 +1,7 @@
 # Stored procedures the old system calls
 
+> **The definitions came on 31/12/2026.** What they really do is in `what-the-procedures-say.md`, which wins over every inference below.
+
 The old system's money rules sit inside SQL Server procedures. **Their SQL is not in the repository**, so everything a procedure does is **UNCONFIRMED**. What is recorded here comes from the C# that calls it: the parameters, the callers, the result columns the C# reads, and what the name and callers suggest (marked **Inference**). No procedure is copied into the new system; when the database script arrives, its definitions are read to confirm the rules, which are then written again in the application and tested.
 
 `W/` = `NavyAccountWeb/`, `C/` = `NavyAccountCore/`.

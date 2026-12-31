@@ -6,11 +6,12 @@
  * with the month's row locked. Never for a month of before 30/12/2026 (one that has a `source`).
  *
  *   matched          to be posted (or posted)          no-member, no-code     nobody's number, a code nobody has matched
- *   not-ours, no-flag, not-paid, other-side, side-missing, loan, repeated, not-above-zero, fraction
+ *   not-ours, not-paid, other-side, side-missing, loan, repeated, not-above-zero, fraction
  *                    held out (payroll.choices.js says why, and what the rule is)
  */
 const db = require('../../db');
 const loans = require('./payroll.loans');
+const { NOT_OURS } = require('./payroll.choices');
 
 /** The match of each code that applies to a month: the approved one with the latest month not after it. SQL with one `?`. */
 const APPLIES = `SELECT id, code_id, goes_to, fund_id FROM (
@@ -28,6 +29,7 @@ const EARLIER = "p.live IS NOT NULL AND p.period = ? AND p.id <> ? AND (p.status
 async function match(month, conn) {
   const { id, period } = month;
   const run = (sql, params) => db.query(sql, params, conn);
+  const pay = [0, ...(await run('SELECT id FROM payroll_codes WHERE LEFT(code, 2) IN (?)', [NOT_OURS])).map((c) => c.id)]; // codes that are no deductions
 
   // 1. each line by itself. A former number that was two people's is nobody's. The month's lines first, by an index none of this changes:
   //    each is then written as it is read, in two thirds of the time
@@ -39,12 +41,12 @@ async function match(month, conn) {
                    GROUP BY n.number_key HAVING COUNT(DISTINCT n.member_id) = 1) f ON f.number_key = l.number_key
        LEFT JOIN (${APPLIES}) c ON c.code_id = l.code_id
         SET l.member_id = COALESCE(m.id, f.member_id), l.former = (m.id IS NULL AND f.member_id IS NOT NULL), l.match_id = c.id, l.fund_id = c.fund_id, l.repeats_id = NULL,
-            l.state = CASE WHEN c.id IS NULL THEN 'no-code' WHEN c.goes_to = 'none' THEN 'not-ours' WHEN k.by_ippis IS NULL THEN 'no-flag' WHEN l.unpaid THEN 'not-paid'
+            l.state = CASE WHEN c.id IS NULL THEN IF(l.code_id IN (?), 'not-ours', 'no-code') WHEN c.goes_to = 'none' THEN 'not-ours' WHEN l.unpaid THEN 'not-paid'
                            WHEN NOT (${COUNTS}) THEN IF(l.state = 'other-side', 'other-side', 'side-missing')
                            WHEN COALESCE(m.id, f.member_id) IS NULL THEN 'no-member' WHEN c.goes_to = 'loan' AND NOT ? THEN 'loan'
                            WHEN l.amount <> ROUND(l.amount, 2) THEN 'fraction' ELSE 'matched' END
       WHERE l.month_id = ? AND l.posting_id IS NULL`,
-    [period, loans.ready, id]
+    [period, pay, loans.ready, id]
   );
 
   // 2. of those in the table their code does not come from: whoever has the line that counts too, as the same member, under the same
@@ -102,9 +104,10 @@ async function standing(monthId, conn = null) {
   );
 }
 
-/** Where each code matched for a month goes: Map(code id -> 'contribution', 'loan' or 'none'). */
+/** Where each code goes in a month: Map(code id -> 'contribution', 'loan' or 'none'), with those of pay that nobody has matched ('none') and without the others. */
 async function goesTo(period, conn = null) {
-  return new Map((await db.query(`SELECT code_id, goes_to FROM (${APPLIES}) z`, [period], conn)).map((r) => [r.code_id, r.goes_to]));
+  const pay = await db.query('SELECT id FROM payroll_codes WHERE LEFT(code, 2) IN (?)', [NOT_OURS], conn);
+  return new Map([...pay.map((c) => [c.id, 'none']), ...(await db.query(`SELECT code_id, goes_to FROM (${APPLIES}) z`, [period], conn)).map((r) => [r.code_id, r.goes_to])]);
 }
 
 /** One value for how every line not posted stands now: it differs when any of them has moved. */

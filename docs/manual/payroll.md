@@ -7,10 +7,10 @@ module: payroll
 
 **Payroll** brings each month's deductions from payroll into the books. Payroll is only read: nothing here changes it. Its pages are **Months** and **Pay Codes**.
 
-A class has one month. Some of its amounts come from IPPIS and the others from the Navy. Payroll itself says which, with a Yes or No to IPPIS on each pay code:
+A class has one month. Some of its amounts come from IPPIS and the others from the Navy. Payroll itself says which, for each pay code:
 
-- **Yes**: the amount IPPIS has is the one that counts.
-- **No**: the amount the Navy has is the one that counts.
+- **From IPPIS** is **Yes**: the amount IPPIS has is the one that counts.
+- Anything else: the amount the Navy has is the one that counts.
 
 If payroll also has the deduction in the other place, that line is not posted. It is listed under **Left Out** with the reason, so nothing is posted twice and nothing is lost.
 
@@ -129,7 +129,7 @@ A second person approves the supplement: not the one who took the new lines in o
 
 ### See what payroll changed {#payroll-changed-month}
 
-Every posted month is compared with payroll each day. When it differs, the month says **Changed by Payroll** and lists each line as it was taken in and as payroll has it now. It says so too when payroll changed its Yes or No to IPPIS for a pay code, and the amount now comes from the other place.
+Every posted month is compared with payroll each day. When it differs, the month says **Changed by Payroll** and lists each line as it was taken in and as payroll has it now. It says so too when payroll changed whether a pay code comes from IPPIS, and the amount now comes from the other place.
 
 1. Open the month that says **Changed by Payroll**.
 2. Read the lines that differ.
@@ -162,7 +162,9 @@ Each deduction in payroll has a pay code. This page says what each code is to th
 
 ![The pay codes](shot:payroll-codes-page)
 
-**From IPPIS** is payroll's own Yes or No. With **Yes** the amount is taken from IPPIS, with **No** from the Navy. **By Class** means the classes do not all say the same: press the code to see each class. **Payroll Does Not Say** means there is neither, and its lines are left out until payroll says. It is changed in payroll, not here.
+**From IPPIS** is payroll's own word. With **Yes** the amount is taken from IPPIS. Every other code comes from the Navy. **By Class** means the classes do not all say the same: press the code to see each class. It is changed in payroll, not here.
+
+Payroll has many codes that are not in use. The page leaves them out, unless one is matched or a month taken in has money for it. Such a code says **Inactive in payroll now**. That is no fault: payroll makes some codes, such as NAVIP, active only for the month they are collected. What was collected is posted whatever the code says now.
 
 A code nobody has matched stops nothing. Its lines are left out, and the page shows how many there are and what they come to.
 
@@ -170,7 +172,7 @@ Loan repayments are not posted yet. Their lines wait under **Left Out** as **Wai
 
 ### Match a pay code {#payroll-match-code needs="payroll.codes edit"}
 
-1. Open [Pay Codes](#payroll/codes) and press the code.
+1. Open [Pay Codes](#payroll/codes) and press the code. To match one before the month it is collected in, press **Show Inactive Codes** first if it is not listed.
 2. Under **Belongs To**, press **Match**. To match it differently from a later month, press **Change**.
 3. Choose **What Is It?** and the **Fund**. For a code nobody has matched, one is proposed from its first two letters: a contribution for PR, a loan repayment for PL, not for the ledger for BP, BT, PT and FP. Choose another when it is something else: not every PR code belongs to a fund. Only a fund that takes contributions can be chosen for a contribution, and only one that gives loans for a loan repayment.
 4. Choose the month it starts **From**, and press **Send for Approval**.

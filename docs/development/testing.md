@@ -52,7 +52,8 @@ database user must be allowed to create databases. The figures are worked out by
   a class database in 45 characters, so keep `DB_NAME` and the names given to `open()` short.
 - `payroll-read.test.js`: a month read from made-up class databases with the granted login: published, withdrawn, being applied,
   republished during the read, a table or column missing, payroll slow or away.
-- `payroll-ippis-or-navy.test.js`: payroll's Yes or No for a code deciding which amount counts, in every case, with figures by hand.
+- `payroll-ippis-or-navy.test.js`: whether payroll says Yes to IPPIS for a code deciding which amount counts, in every case, with figures by hand.
+- `payroll-codes-in-use.test.js`: codes payroll has switched off. Which are on Pay Codes, and that money collected before counts whatever the code says now.
 - `payroll-old-months.test.js`: the migrations to one month for a class, up, down and up again on a database with rows, posted ones among them.
 - `payroll.test.js`: pay codes, matching, posting, supplements, changes and reversals, with figures by hand; two approvals at
   once; the connection cut half way through an approval.

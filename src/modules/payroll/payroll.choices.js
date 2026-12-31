@@ -9,21 +9,27 @@
  * that code's amounts are taken from. It is never a fact of a person, of a month or of a match made here. comesFrom() says it in words
  * and payroll.match.repo.js does it, by what was read with the lines: a Yes or No changed later alters nothing that was taken in.
  *
- *   Yes   the line in the IPPIS table counts          No   the line among the navy's own counts
+ *   Yes (or 1)   the line in the IPPIS table counts          anything else, and a code that is not in the list   the line among the navy's own counts
+ *                The owner, 31/12/2026: "any pay code that does not have IPPIS as Yes belongs to Navy". So it is always known
  *   The other table's line of the code is held out and named, never dropped and never posted:
  *     other-side     the person has the line that counts too, so nothing is missing
  *     side-missing   they have not: payroll has the deduction, but not where the code says. Counted and shown first; it does not stop the month
- *   no-flag          the class's list says neither, or has no such code: held out, whichever table it is in. Nothing is guessed
- *   A code that is not for the ledger, or that nobody has matched, is said to be that and none of these. So is a line of the navy's of somebody payroll
+ *   A code that is not for the ledger, or that nobody has matched, is said to be that and neither of these. So is a line of the navy's of somebody payroll
  *   paid nothing (not paid, below): that is asked of the navy's lines alone, for payroll says nothing of net pay beside an IPPIS line, and
  *   an IPPIS line of somebody with no net pay from the navy counts like any other.
+ *
+ * PAY CODES THAT ARE NOT IN USE, the owner's of 31/12/2026: "Do not port in inactive pay codes". Payroll makes some codes Active only for the
+ * month they are collected (NAVIP, Dependant Fund), so the Status we read is of now and not of the month. It says which codes are on Pay
+ * Codes (payroll.codes.repo.js, LISTED) and never whether money counts: payroll works a code that is not in use out to nought, so
+ * a line that is not nought was deducted while the code was in use, and is treated like any other. Going in or out of use is no change of a month.
  *
  *   Q4  a month is approved once, whole, by a second person: not who took it in, and not who sent it (mayNotApprove).
  *       The tables hold it too: ck_payroll_months_two and ck_payroll_supplements_two
  *   P1  a month is taken in once payroll has published it (payroll-source/payroll.months.js, isPublished)
  *   P5  a month payroll changed or withdrew after it was posted is reversed whole, every fund of it, and taken in again
  *       (payroll.changes.js). Nothing is reversed by itself
- *   Q2  PR codes are contributions and PL codes loans: proposed for a code nobody has matched, never matched by itself (proposal)
+ *   Q2  PR codes are contributions and PL codes loans: proposed for a code nobody has matched, never matched by itself (proposal).
+ *       A code nobody has matched that begins with BP, BT, PT or FP is pay and no deduction: its lines are not for the ledger, and nobody is asked about them
  *   P2  whether a code comes from IPPIS is payroll's own word (py_elementtype.ipis), shown on Pay Codes and changed by nobody here
  *   P3  a month may go without the total on the IPPIS schedule. When it is typed in it is compared with the IPPIS lines alone, and the gap stops nothing
  *
@@ -53,8 +59,8 @@ const mayNotApprove = (m, userId) => m.taken_by === userId || m.sent_by === user
 const ADDED_TEXT = 'You took these lines in or sent them, so another person must approve them.';
 const mayNotApproveSupplement = (m, s, userId) => s.sent_by === userId || m.added_by === userId;
 
-/** Which of payroll's tables a code's amounts are taken from, by payroll's Yes or No; null when it says neither. */
-const comesFrom = (byIppis) => (byIppis === null || byIppis === undefined ? null : byIppis ? 'ippis' : 'navy');
+/** Which of payroll's tables a code's amounts are taken from: IPPIS when payroll says Yes, and the navy's own in every other case. */
+const comesFrom = (byIppis) => (byIppis === true ? 'ippis' : 'navy');
 const FROM = Object.freeze({ navy: 'Navy', ippis: 'IPPIS' });
 
 const noIppis = (period) => `No IPPIS lines for ${periods.label(period)} yet.`;
@@ -70,7 +76,6 @@ const WHY = Object.freeze({
   repeated: 'The same deduction again',
   'not-above-zero': 'The member’s lines do not add up to more than zero',
   fraction: 'More than two decimals',
-  'no-flag': 'Payroll does not say whether this code comes from IPPIS',
 });
 // of a line in the table its code does not come from, by the table it is in
 const WHY_SIDE = Object.freeze({
@@ -79,7 +84,7 @@ const WHY_SIDE = Object.freeze({
 });
 const why = (state, source) => (WHY_SIDE[state] ? WHY_SIDE[state][source] : WHY[state] || '');
 // in the order they are listed: what a person must look at first
-const HELD = ['side-missing', 'no-flag', 'not-ours', 'loan', 'repeated', 'not-above-zero', 'fraction', 'not-paid', 'other-side'];
+const HELD = ['side-missing', 'not-ours', 'loan', 'repeated', 'not-above-zero', 'fraction', 'not-paid', 'other-side'];
 
 const sourceKey = ({ fundCode, classCode, period, supplement = 0 }) => `payroll:${fundCode}:${classCode}:${period}${supplement ? `:s${supplement}` : ''}`;
 
@@ -92,6 +97,7 @@ function wording({ className, period, open, supplement = 0 }) {
 
 /** What a pay code nobody has matched is taken to be, by its first two letters; null when they say nothing. */
 const PROPOSED = Object.freeze({ PR: 'contribution', PL: 'loan', BP: 'none', BT: 'none', PT: 'none', FP: 'none' });
+const NOT_OURS = Object.keys(PROPOSED).filter((k) => PROPOSED[k] === 'none'); // of pay, not of deductions
 const proposal = (code) => PROPOSED[String(code).slice(0, 2).toUpperCase()] || null;
 
-module.exports = { OWN_TEXT, ADDED_TEXT, proposal, mayNotApprove, mayNotApproveSupplement, comesFrom, FROM, noIppis, oldMonth, why, HELD, sourceKey, wording };
+module.exports = { OWN_TEXT, ADDED_TEXT, proposal, NOT_OURS, mayNotApprove, mayNotApproveSupplement, comesFrom, FROM, noIppis, oldMonth, why, HELD, sourceKey, wording };

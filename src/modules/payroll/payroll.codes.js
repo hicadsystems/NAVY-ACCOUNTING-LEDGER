@@ -6,6 +6,9 @@
  *
  *   entered by one person -> waiting -> approved or rejected by another
  *
+ * Payroll has many codes that are not in use. One is on the page when it is Active in a class, has a match, or had money in a month taken in; the
+ * others are shown when they are asked for (`inactive`), so that one collected in one month of the year can be matched before it (payroll.choices.js).
+ *
  * What is approved is never changed: another, from the same month or a later one, takes its place. Nothing here is deleted.
  * A line is matched by the one with the latest month not after its own, when the month is taken in or matched again.
  */
@@ -30,8 +33,8 @@ const matchShape = (m, user) => ({
 
 /** The codes, twenty-five at a time, with what each is now, what waits, and the lines met of it that nobody has matched. */
 async function list(query, user) {
-  const f = { q: searchText(query.q), state: STATES.includes(query.state) ? query.state : '' };
-  const [counts, total, funds] = await Promise.all([repo.counts(), repo.count(f), repo.funds()]);
+  const f = { q: searchText(query.q), state: STATES.includes(query.state) ? query.state : '', inactive: query.inactive === '1' };
+  const [counts, total, funds] = await Promise.all([repo.counts(f), repo.count(f), repo.funds()]);
   const p = paging(total, query.page);
   const codes = await repo.list(f, { limit: p.pageSize, offset: p.offset });
   const matches = await repo.matchesOf(codes.map((c) => c.id));
@@ -40,9 +43,9 @@ async function list(query, user) {
     ...p,
     rows: codes.map((c) => {
       const own = matches.filter((m) => m.code_id === c.id).map((m) => matchShape(m, user));
-      const says = flags.filter((f) => f.code_id === c.id).map((f) => ({ className: f.class_name, says: f.by_ippis === null ? null : f.by_ippis === 1 }));
+      const says = flags.filter((f) => f.code_id === c.id).map((f) => ({ className: f.class_name, says: f.by_ippis === 1 }));
       return {
-        id: c.id, code: c.code, description: c.description, ...ippisOf(c, says), proposed: proposal(c.code), now: own.find((m) => m.status === 'approved') || null, waiting: own.find((m) => m.status === 'waiting') || null,
+        id: c.id, code: c.code, description: c.description, active: c.active === null ? null : c.active === 1, ...ippisOf(c, says), proposed: proposal(c.code), now: own.find((m) => m.status === 'approved') || null, waiting: own.find((m) => m.status === 'waiting') || null,
         unmatched: { lines: Number.parseInt(c.unmatched_lines, 10), amount: plain(c.unmatched_amount), from: c.first_period }, history: own,
       };
     }),
@@ -50,9 +53,9 @@ async function list(query, user) {
   };
 }
 
-/** Payroll's Yes or No: { byIppis: true, false or null, byClass: [{ className, says }] when the classes do not say the same, else null }. */
+/** Whether it comes from IPPIS, which only Yes says: { byIppis: true or false, null when the classes differ, byClass: [{ className, says }] when the classes do not say the same, else null }. */
 function ippisOf(c, says) {
-  if (!says.length) return { byIppis: c.by_ippis === null ? null : c.by_ippis === 1, byClass: null }; // no class's list has been read yet: payroll's central one
+  if (!says.length) return { byIppis: c.by_ippis === 1, byClass: null }; // no class's list has been read yet: payroll's central one
   const same = says.every((s) => s.says === says[0].says);
   return { byIppis: same ? says[0].says : null, byClass: same ? null : says };
 }

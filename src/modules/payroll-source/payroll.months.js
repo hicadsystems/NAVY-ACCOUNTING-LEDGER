@@ -5,14 +5,17 @@
  * the columns of payroll.columns.js, and only a month payroll has published, with no package being applied (docs/legacy/payroll.md 12.3).
  *
  *   look(period)       what stands ready for a month, class by class:
- *                      { classes: [{ code, name }], published: [periods], codes: [{ code, name, byIppis }],
- *                        rows: [{ classCode, className, state, reason, publication, navy, ippis: { lines, total }, codes: [{ code, source, lines, amount }], flags }] }
+ *                      { classes: [{ code, name }], published: [periods], codes: [{ code, name, byIppis, active }],
+ *                        rows: [{ classCode, className, state, reason, publication, navy, ippis: { lines, total }, codes: [{ code, source, lines, amount }], flags, active }] }
  *                      state 'ready', 'none' (published, with no line), 'not-ready' (with the reason) or 'not-published'.
- *                      The amount of a code is without the lines of people payroll paid nothing. flags: Map(code -> true, false or null), or null
+ *                      The amount of a code is without the lines of people payroll paid nothing. flags: Map(code -> whether it comes from IPPIS), or
+ *                      null when the class's list cannot be read. active: Map(code -> whether it is in use now, null when payroll's Status of the
+ *                      codes may not be read); of a code, whether it is in one of the lists read
  *   take({ classCode, period })
- *                      { from, publication, mark, lines: [{ source, number, code, amount, unpaid }], flags, net, staff, people }
- *                      every line that is not zero, free pay apart, each with the table it was found in ('navy' or 'ippis'). flags: what the
- *                      class's own list of pay codes says of IPPIS, read at the same moment. `unpaid` is one of the navy's lines, of somebody
+ *                      { from, publication, mark, lines: [{ source, number, code, amount, unpaid }], flags, active, net, staff, people }
+ *                      every line that is not zero, free pay apart, each with the table it was found in ('navy' or 'ippis'). flags and
+ *                      active: what the class's own list of pay codes says of IPPIS and of use, read at the same moment. No line is left out for
+ *                      its code's status: that is of now, and payroll works a code that is not in use out to nought. `unpaid` is one of the navy's lines, of somebody
  *                      payroll paid nothing that month: it keeps the last deductions of people who left. An IPPIS line is never `unpaid`: payroll
  *                      says nothing of net pay there. net and staff are payroll's own net pay lines, for comparing; people: Map(number key -> name)
  *                      of payroll's list, to name whoever is not a member. With `source`, one table alone, for a month of before 30/12/2026
@@ -22,7 +25,8 @@
  *                      the lines of these people in the other classes: [{ source, number, code, amount, byIppis }]. When payroll moves a person
  *                      to another class, every month they ever had goes with them
  *
- * `mark` is a short sum over the lines, worked out by payroll's server, and over the Yes or No of their codes: it changes when any of them does.
+ * `mark` is a short sum over the lines, worked out by payroll's server, and over whether their codes come from IPPIS: it changes when any
+ * of them does, and not when a code goes in or out of use.
  *
  * NotReady says why a month cannot be taken yet, in words for the screen. A table or a column that is missing is a
  * reason too: it is never read as nothing.
@@ -33,8 +37,10 @@ const { keyOf } = require('../../shared/service-number');
 const { TABLES } = require('./payroll.columns');
 const { withPayroll, isSetUp, PayrollFault } = require('./payroll.db');
 const { name, isDatabase, tableOf, listOf, whatIsThere, noPackageNow } = require('./payroll.there');
-const { SOURCES, PACKAGES, whereIs, historyColumn, decimal, yesNo, total: totalOf } = require('./payroll.rules');
+const { SOURCES, PACKAGES, whereIs, historyColumn, decimal, isYes, isActive, total: totalOf } = require('./payroll.rules');
 
+// in use in one list is in use; not known in one is not known
+const inUse = (a, b) => (a === true || b === true ? true : a === null || b === null ? null : false);
 const codeOf = (v) => String(v ?? '').trim().toUpperCase();
 const OF_CLASS = Object.keys(TABLES).filter((k) => TABLES[k].of);
 
@@ -145,23 +151,27 @@ async function markOf(select, { sql, params }) {
   return { lines, total, codes: [...codes.values()], mark: `${lines}/${total ?? 'x'}/${rows.reduce((t, r) => t + BigInt(r.mark), 0n)}` };
 }
 
-/** Whether each of the class's pay codes comes from IPPIS, by the class's own list: Map(code -> true, false, or null when it does not say). */
-async function flagsOf(select, c) {
+/**
+ * What the class's own list says of each of its pay codes: { flags: Map(code -> whether it comes from IPPIS), active: Map(code -> whether it is in
+ * use now) }. Only Yes is IPPIS: whatever else is there, and a code that is not in the list, is the navy's. active is null when the Status may not be read.
+ */
+async function listOfCodes(select, c) {
   need(c.there, 'codes', ['byIppis']);
   const at = c.there.codes;
   const flags = new Map();
-  for (const r of await select(`SELECT ${col(at, 'code')} AS code, ${col(at, 'byIppis')} AS byIppis FROM ${tableOf(at)}`)) {
+  const active = new Map();
+  for (const r of await select(`SELECT ${listOf(at)} FROM ${tableOf(at)}`)) {
     const code = codeOf(r.code);
-    const says = yesNo(r.byIppis);
-    flags.set(code, flags.has(code) && flags.get(code) !== says ? null : says); // listed twice and not the same: it does not say
+    if (!code) continue;
+    flags.set(code, isYes(r.byIppis) && flags.get(code) !== false); // listed twice and not the same: not Yes
+    active.set(code, at.columns.status ? isActive(r.status) || active.get(code) === true : null);
   }
-  flags.delete('');
-  return flags;
+  return { flags, active };
 }
 
 /**
- * Where a month's lines are, and what they come to: { from, tables: [{ source, sql, params, lines, total, codes }], flags, mark }.
- * With `source` one table alone and no flags, with the mark a month of before 30/12/2026 kept.
+ * Where a month's lines are, and what they come to: { from, tables: [{ source, sql, params, lines, total, codes }], flags, active, mark }.
+ * With `source` one table alone and nothing of the codes, with the mark a month of before 30/12/2026 kept.
  */
 async function monthOf(select, c, period, source = null) {
   const tables = [];
@@ -169,10 +179,10 @@ async function monthOf(select, c, period, source = null) {
     const where = await linesOf(select, c, s, period);
     tables.push({ source: s, ...where, ...await markOf(select, where) });
   }
-  if (source) return { from: tables[0].from, tables, flags: null, mark: tables[0].mark };
-  const flags = await flagsOf(select, c);
-  const says = [...new Set(tables.flatMap((t) => t.codes.map((x) => x.code)))].sort().map((code) => `${code}=${flags.get(code) ?? null}`);
-  return { from: tables[0].from, tables, flags, mark: crypto.createHash('sha256').update([...tables.map((t) => t.mark), ...says].join('|')).digest('hex') };
+  if (source) return { from: tables[0].from, tables, flags: null, active: null, mark: tables[0].mark };
+  const { flags, active } = await listOfCodes(select, c);
+  const says = [...new Set(tables.flatMap((t) => t.codes.map((x) => x.code)))].sort().map((code) => `${code}=${flags.get(code) === true}`);
+  return { from: tables[0].from, tables, flags, active, mark: crypto.createHash('sha256').update([...tables.map((t) => t.mark), ...says].join('|')).digest('hex') };
 }
 
 /** Payroll's own net pay and number of staff of the month, from where its lines are. */
@@ -227,7 +237,7 @@ async function take({ classCode, period, source = null }) {
     }
   }
   if (!lines.length) throw new NotReady('Payroll has published this month, and it has no line for this class.');
-  return { from: read.from, publication: read.publication, mark: read.mark, lines, flags: read.flags, net: read.own.net, staff: read.own.staff, people: read.people };
+  return { from: read.from, publication: read.publication, mark: read.mark, lines, flags: read.flags, active: read.active, net: read.own.net, staff: read.own.staff, people: read.people };
 }
 
 async function look(period) {
@@ -242,8 +252,11 @@ async function look(period) {
       if (!t.table) return;
       for (const r of await select(`SELECT ${listOf(t)} FROM ${tableOf(t)}`)) {
         const code = codeOf(r.code);
-        const byIppis = yesNo(r.byIppis);
-        codes.set(code, { name: String(r.name ?? '').trim(), byIppis: byIppis === null && codes.has(code) ? codes.get(code).byIppis : byIppis });
+        const known = codes.get(code) || { byIppis: null, active: false };
+        codes.set(code, {
+          name: String(r.name ?? '').trim(), byIppis: t.columns.byIppis ? isYes(r.byIppis) : known.byIppis,
+          active: inUse(known.active, t.columns.status ? isActive(r.status) : null),
+        });
       }
     };
     for (const { code: classCode, name: className } of at.classes) {
@@ -258,12 +271,12 @@ async function look(period) {
         if (!(err instanceof NotReady)) throw err;
         problem = err.message;
       }
-      const row = { classCode, className, state: 'not-ready', reason: problem, publication, navy: { lines: null, total: null }, ippis: { lines: null, total: null }, codes: [], flags: null };
+      const row = { classCode, className, state: 'not-ready', reason: problem, publication, navy: { lines: null, total: null }, ippis: { lines: null, total: null }, codes: [], flags: null, active: null };
       rows.push(row);
       if (problem) continue;
       try {
         if (!isPublished(publication)) Object.assign(row, { state: 'not-published', reason: UNPUBLISHED });
-        row.flags = await flagsOf(select, c);
+        Object.assign(row, await listOfCodes(select, c));
         if (!isPublished(publication)) continue;
         await mustBeLive(select, at, publication);
         for (const t of (await monthOf(select, c, period)).tables) {
@@ -320,10 +333,10 @@ async function elsewhere({ classCode, source = null, period, numbers }) {
         const publication = await publicationOf(select, at, other, period);
         if (!isPublished(publication)) continue;
         await mustBeLive(select, at, publication);
-        const flags = source ? new Map() : await flagsOf(select, c);
+        const flags = source ? new Map() : (await listOfCodes(select, c)).flags;
         for (const s of source ? [source] : Object.keys(SOURCES)) {
           const { sql, params } = await linesOf(select, c, s, period);
-          for (const r of await select(`SELECT number, code, amount FROM (${sql}) x WHERE unpaid = 0 AND number IN (?)`, [...params, numbers])) out.push({ source: s, number: r.number, code: codeOf(r.code), amount: decimal(r.amount), byIppis: flags.get(codeOf(r.code)) ?? null });
+          for (const r of await select(`SELECT number, code, amount FROM (${sql}) x WHERE unpaid = 0 AND number IN (?)`, [...params, numbers])) out.push({ source: s, number: r.number, code: codeOf(r.code), amount: decimal(r.amount), byIppis: flags.get(codeOf(r.code)) === true });
         }
       } catch (err) {
         if (!(err instanceof NotReady)) throw err; // a class that cannot be read explains nothing: the difference stands

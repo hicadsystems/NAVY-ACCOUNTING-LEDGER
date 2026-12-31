@@ -33,7 +33,7 @@ const lock = require('../../shared/alone');
 const repo = require('./payroll.repo');
 const matching = require('./payroll.match.repo');
 const ledger = require('../ledger/ledger.api');
-const { asked, copyOf } = require('./payroll.take');
+const { asked, copyOf, saidOf } = require('./payroll.take');
 const { NOT_THERE, labelOf, sums } = require('./payroll.months');
 
 /** The lines that count now, of what was read of a month: payroll's Yes or No for the code names the table. */
@@ -52,7 +52,7 @@ async function wentTo(m, now) {
 /** The lines that differ: [{ row: for payroll_differences, ours, posted }]. Spellings of one number are one, and so are lines of one code. */
 async function differ(m, now, moved, conn) {
   const codes = [...new Set(now.map((l) => l.code))];
-  await repo.saveCodes(codes.map((code) => ({ code, name: '' })), conn);
+  await repo.meetCodes(codes, conn);
   const ids = codes.length ? await repo.codeIds(codes, conn) : new Map();
   const where = await matching.goesTo(m.period, conn);
   const rows = new Map();
@@ -157,12 +157,12 @@ async function takeNewLines(rawId, body, actor) {
     if ((await repo.supplements(id, conn)).some((s) => s.status === 'waiting')) throw conflict('A supplement of this month waits for approval.', 'SUPPLEMENT_WAITING');
     if ((await differ(m, now, elsewhere, conn)).some((r) => r.ours && r.posted)) throw conflict('Payroll has changed what is posted already, so nothing can be added. Compare again, then reverse the month and take it in again.', 'POSTED_CHANGED');
     const copy = copyOf(read);
-    await repo.saveCodes(copy.codes.map((code) => ({ code, name: '' })), conn);
+    await repo.meetCodes(copy.codes, conn);
     const ids = await repo.codeIds(copy.codes, conn);
     const stays = await repo.removeOpenLines(id, conn);
     await repo.insertLines(id, copy.rowsFor(ids).filter(([source, , key, , codeId]) => !stays.has(`${source}|${key}|${codeId}`)), conn);
-    const before = new Map((await repo.codeFlags(id, conn)).map((c) => [c.code_id, c.by_ippis === null ? null : c.by_ippis === 1])); // of a code that has only posted lines, moved to another class since
-    await repo.saveMonthCodes(id, new Map([...before, ...[...ids].map(([code, codeId]) => [codeId, read.flags.get(code) ?? null])]), conn);
+    const before = new Map((await repo.codeFlags(id, conn)).map((c) => [c.code_id, { byIppis: c.by_ippis === 1, active: c.active === null ? null : c.active === 1 }])); // of a code that has only posted lines, moved to another class since
+    await repo.saveMonthCodes(id, new Map([...before, ...saidOf(read, ids)]), conn);
     await repo.saveDifferences(id, [], conn);
     await matching.match({ id, period: m.period }, conn);
     const t = await repo.lineTotals(id, conn);

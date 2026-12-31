@@ -42,9 +42,9 @@ const BANKS = [['Demo Marine Bank', 'DMB', 'Apapa'], ['Harbour Trust Bank', 'HTB
 // the payroll classes (their names come from payroll itself in the app)
 const CLASSES = [[1, 'Officers'], [2, 'Warrant Officers'], [3, 'Rate A'], [4, 'Rate B'], [5, 'Rate C'], [6, 'Trainees']].map(([id, name]) => ({ id, name }));
 const className = (id) => (CLASSES.find((c) => c.id === id) || {}).name || '';
-// where an amount of payroll comes from: payroll says Yes or No to IPPIS for each pay code, class by class (payCodes[].ippis and .ippisIn)
+// where an amount of payroll comes from: IPPIS when payroll says Yes for the pay code, class by class (payCodes[].ippis and .ippisIn), and the Navy in every other case
 const FROM = { navy: 'Navy', ippis: 'IPPIS' };
-const throughIppis = (code, cls) => { const says = code.ippisIn && cls in code.ippisIn ? code.ippisIn[cls] : code.ippis; return says === undefined ? null : says; };
+const throughIppis = (code, cls) => { return !!(code.ippisIn && cls in code.ippisIn ? code.ippisIn[cls] : code.ippis); };
 
 /* A drawn head and shoulders for the member photos payroll holds: an illustration, never a real face. */
 function portrait(n, female) {
@@ -275,16 +275,17 @@ function buildBook() {
   addDoc('DPF', 'receipt', '2026-12-07', 'BA-DPF-12', 'Interest on deposit', [dr('1010-0002', K('22140.00')), cr('4010-0001', K('22140.00'))]);
   addDoc('WLF', 'payment', '2026-12-09', 'DMB-CHG-12', 'Bank charges for the month', [dr('5010-0001', K('1312.75')), cr('1010-0003', K('1312.75'))]);
 
-  // ---- pay codes, matched on a screen -------------------------------------------------------------------
+  // ---- pay codes, matched on a screen. `inactive`: not in use in payroll now, which says nothing of money that was collected -------------------------------------------------------------------
   const payCodes = [
     { code: 'PR401', desc: 'NAVIP CONTRIBUTION', map: { fund: 'NVP', type: 'contribution' }, ippis: false, ippisIn: { 5: true } },
     { code: 'PR402', desc: 'DEPENDANT FUND CONTR', map: { fund: 'DPF', type: 'contribution' }, ippis: true },
     { code: 'PL501', desc: 'WELFARE LOAN', map: { fund: 'WLF', type: 'loan' }, ippis: false },
     { code: 'PL502', desc: 'CAR REFURBISHING LOAN', map: { fund: 'CRF', type: 'loan' }, ippis: false },
     { code: 'PR409', desc: 'NAVIP ARREARS', map: null, ippis: false },
-    { code: 'PL510', desc: 'SPECIAL LOAN 2026', map: null, ippis: null },
+    { code: 'PL510', desc: 'SPECIAL LOAN 2026', map: null, ippis: false },
     { code: 'PR301', desc: 'PENSION', map: 'ignore', ippis: true },
-    { code: 'PL601', desc: 'HOUSING FUND LOAN', map: 'ignore', ippis: true },
+    { code: 'PL601', desc: 'HOUSING FUND LOAN', map: 'ignore', ippis: true, inactive: true },
+    { code: 'PR405', desc: 'DEPENDANT FUND, JUNE', map: null, ippis: false, inactive: true },
   ];
 
   // ---- what each payroll month carries --------------------------------------------------------------------
@@ -506,8 +507,7 @@ function classifyBatch(book, b) {
     let state = 'matched';
     if (code && code.map === 'ignore') state = 'ignored';
     else if (!code || !code.map) state = 'code';
-    else if (says === null) state = 'unsaid';
-    // THE RULE: with Yes the IPPIS line counts, with No the Navy's. The other is held out, and it says whether the person has the line that counts
+    // THE RULE: with Yes the IPPIS line counts, without it the Navy's. The other is held out, and it says whether the person has the line that counts
     else if ((l.from === 'ippis') !== says) state = member && b.lines.some((o) => o.from !== l.from && o.code === l.code && book.memberBySvc(o.svc) === member) ? 'both' : 'elsewhere';
     else if (!member) state = 'member';
     return { ...l, says, state, member: member || null, map: code && code.map && code.map !== 'ignore' ? code.map : null, former: !!member && !manual && member.svc !== l.svc, manual: manual || null };

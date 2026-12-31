@@ -98,10 +98,12 @@ Binding on every package. A change to any of them needs the owner.
 - The ledger runs online, on the server the online payroll uses, with **its own database** and a **read-only** login to
   payroll's six class databases. It never writes there.
 - Payroll keeps deductions in two places, its own and those imported from **IPPIS**. Each has a service number, a period, a pay
-  code and an amount. A class has **one month**, and payroll's Yes or No for IPPIS on each pay code says which of the two amounts counts. The
-  other is held out and named, never posted and never dropped (the owner, 30/12/2026).
+  code and an amount. A class has **one month**, and payroll's word for IPPIS on each pay code says which of the two amounts counts: IPPIS's when it
+  says Yes, and the Navy's in every other case. The other is held out and named, never posted and never dropped (the owner, 30 and 31/12/2026).
 - **Pay codes are set up on a screen,** not in code: accounts staff match each payroll code to a fund and to a
   contribution or a loan type. A code with no match is shown, never silently dropped.
+- Codes that are not in use in payroll are left out of that screen, unless matched or met with money. Payroll switches some off after the month
+  they are collected, so a code's status never decides whether money counts (31/12/2026).
 - Only months payroll has **published** are taken, never a half-loaded one.
 - Take in, match to members, compare with payroll's own totals, list what is unmatched, short or over, then an officer
   approves and everything posts at once. The approval step is the administrator's proposal; the owner may drop it.
@@ -184,7 +186,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP10A | On `main`, 29/12/2026. A6 to A9 and the separate line for earlier years not yet closed wait to be confirmed. Close the Year (WP10) must keep its own entries out of the Surplus & Deficit Report of the year it closes |
 | WP4B | On `main`, 29/12/2026 |
 | WP6R | On `main`, 29/12/2026: two months of six classes of the real payroll app, every posting and balance equal to payroll's (docs/reports/WP6R.md). Months worked out by the old payroll may be posted; none by NAVY-PAYROLL until Q19 is closed |
-| WP6P | Started 30/12/2026 |
+| WP6P | Done on its branch, 31/12/2026: `docs/reports/WP6P.md` |
 | WP9A | On `main`, 29/12/2026. The owner confirmed parental status from the payroll class and the session from September; uploaded students start as Day until told otherwise |
 | WP10 | On `main`, 29/12/2026, without Close the Year (A5). Nothing can be placed until a fund's four investment accounts are chosen and approved; old deposits and shares come in with WP11 (`bringIn`) |
 | WP7, WP8, WP9 | Waiting for the database script |
@@ -243,3 +245,5 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 30/12/2026 | Nobody is "paid through" the navy or IPPIS. A person has whatever pay codes they have that month, and payroll's Yes or No for IPPIS on each code says where its amount comes from. Paid Through is gone from the member's record, the statement and the demo | owner |
 | 30/12/2026 | Upload templates have the heading of NAVY-PAYROLL's templates; the rows to fill stay as they were | owner |
 | 30/12/2026 | A class has one payroll month, not one from the navy and one from IPPIS. Payroll's Yes or No for IPPIS on the pay code decides which of payroll's amounts counts; the other is held out and named. Each code is matched once | owner |
+| 31/12/2026 | A pay code that does not have IPPIS as Yes belongs to the Navy: only Yes (or 1) is IPPIS, and No, empty and anything else is the Navy | owner |
+| 31/12/2026 | Pay codes that are not in use in payroll are not brought into Pay Codes: in use is a Status of Active, Yes or 1, in at least one class. NAVIP and Dependant Fund are made Active only for the month they are collected, so the status decides only what the page lists, never whether money that was collected counts | owner for the codes left out; the rest follows from what the owner said of NAVIP, administrator |

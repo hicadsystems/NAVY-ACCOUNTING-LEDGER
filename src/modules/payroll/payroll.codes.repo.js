@@ -4,6 +4,7 @@
 const db = require('../../db');
 const { escapeLike } = require('../../shared/request');
 const { personColumns, personJoin } = require('../../shared/person');
+const { NOT_OURS } = require('./payroll.choices');
 
 const has = (condition) => `EXISTS (SELECT 1 FROM payroll_code_matches x WHERE x.code_id = c.id AND ${condition})`;
 // what a code is now: the approved match that no later one has overtaken
@@ -16,15 +17,19 @@ const IS = {
   none: has(`${LATEST} AND x.goes_to = 'none'`),
 };
 
-function filter({ q, state }) {
-  const where = [];
-  const params = [];
+// what is on the page unless the others are asked for: in use in a class (or nobody could ask), matched or waiting to be, or met with money in a month
+// taken in, codes of pay apart
+const LISTED = `(c.active IS NULL OR c.active = 1 OR ${has("x.status IN ('approved', 'waiting')")} OR (LEFT(c.code, 2) NOT IN (?) AND EXISTS (SELECT 1 FROM payroll_month_codes k WHERE k.code_id = c.id)))`;
+
+function filter({ q, state, inactive }) {
+  const where = inactive ? [] : [LISTED];
+  const params = inactive ? [] : [NOT_OURS];
   if (state) where.push(IS[state]);
   if (q) { where.push('(c.code LIKE ? OR c.description LIKE ?)'); params.push(`%${escapeLike(q)}%`, `%${escapeLike(q)}%`); }
   return { sql: where.length ? `WHERE ${where.join(' AND ')}` : '', params };
 }
 
-const counts = async () => (await db.query(`SELECT COUNT(*) AS all_, (SELECT COUNT(DISTINCT l.code_id) FROM payroll_months m JOIN payroll_lines l ON l.month_id = m.id AND l.state = 'no-code' WHERE m.live IS NOT NULL) AS met, ${Object.entries(IS).map(([k, sql]) => `COALESCE(SUM(${sql}), 0) AS ${k}`).join(', ')} FROM payroll_codes c`))[0]; // met: in lines nobody has matched
+const counts = async ({ inactive }) => (await db.query(`SELECT COUNT(*) AS all_, (SELECT COUNT(DISTINCT l.code_id) FROM payroll_months m JOIN payroll_lines l ON l.month_id = m.id AND l.state = 'no-code' WHERE m.live IS NOT NULL) AS met, ${Object.entries(IS).map(([k, sql]) => `COALESCE(SUM(${sql}), 0) AS ${k}`).join(', ')} FROM payroll_codes c ${inactive ? '' : `WHERE ${LISTED}`}`, [NOT_OURS]))[0]; // met: in lines nobody has matched
 async function count(f) {
   const w = filter(f);
   return (await db.query(`SELECT COUNT(*) AS n FROM payroll_codes c ${w.sql}`, w.params))[0].n;
@@ -49,7 +54,7 @@ const matchesOf = async (codeIds) => (codeIds.length ? db.query(
 const code = async (id) => (await db.query('SELECT id, code, description FROM payroll_codes WHERE id = ?', [id]))[0] || null;
 const funds = () => db.query('SELECT id, name, contribution_main_id IS NOT NULL AS contributions, loan_main_id IS NOT NULL AS loans FROM funds WHERE is_active = 1 ORDER BY id');
 
-/** What each class's own list says of IPPIS for these codes: [{ code_id, class_name, by_ippis }]. */
+/** Whether these codes come from IPPIS, by each class's own list: [{ code_id, class_name, by_ippis }]. */
 const flagsOf = async (codeIds) => (codeIds.length ? db.query('SELECT k.code_id, c.name AS class_name, k.by_ippis FROM payroll_class_codes k JOIN payroll_classes c ON c.code = k.class_code WHERE k.code_id IN (?) ORDER BY LENGTH(c.code), c.code', [codeIds]) : []);
 
 async function insert({ codeId, from, goesTo, fundId, by }, conn) {

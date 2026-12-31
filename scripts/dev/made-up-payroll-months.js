@@ -11,13 +11,14 @@
  *   bt05(conn, database, classCode, { year, month, previous, stage })     the month a class is working on
  *   history / working / ippis(conn, database, classCode, period, [{ number, code, amount }])     the lines, put in
  *   says(conn, database, classCode, { code: 'Yes', 'No' or null })     whether a code of the class comes from IPPIS, by the class's own list; undefined takes the code out of it
+ *   use(conn, database, classCode, { code: 'Active', 'Inactive' or anything else })     its Status in the class's own list
  *   empty(conn, database, classCode, period)      a month's lines, taken out again
  *   dropAll(conn, database)                all of them
  */
 const { createTable } = require('./payroll-structure');
 const { PACKAGES } = require('../../src/modules/payroll-source/payroll.rules');
 
-// code, description, and whether it comes from IPPIS, the same in every class until says() changes one; PL510 does not say
+// code, description, and whether it comes from IPPIS, the same in every class until says() changes one; PL510 has neither Yes nor No. All of them are Active until use() changes one
 const CODES = [
   ['PR401', 'NAVIP CONTRIBUTION', 'Yes'], ['PR402', 'DEPENDANT FUND CONTR', 'Yes'], ['PR409', 'NAVIP ARREARS', 'No'], ['PR301', 'PENSION', 'Yes'], ['PL501', 'WELFARE LOAN', 'No'], ['PL502', 'CAR REFURBISHING LOAN', 'No'],
   ['PL510', 'SPECIAL LOAN 2026', null], ['PL601', 'HOUSING FUND LOAN', 'Yes'], ['BP101', 'BASIC SALARY', 'Yes'],
@@ -34,7 +35,7 @@ async function makeClasses(conn, database, { apart = true } = {}) {
     if (code !== '1') await conn.query(`DROP DATABASE IF EXISTS \`${classDatabase(database, code)}\``);
     if (code !== '1') await conn.query(`CREATE DATABASE \`${classDatabase(database, code)}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
     for (const table of CLASS_TABLES) await conn.query(createTable(table, at(database, code, table)));
-    await conn.query(`INSERT INTO ${at(database, code, 'py_elementtype')} (PaymentType, elmDesc, ipis, bpay, yearend) VALUES ?`, [CODES.map((c) => [...c, 'No', 'No'])]);
+    await conn.query(`INSERT INTO ${at(database, code, 'py_elementtype')} (PaymentType, elmDesc, ipis, bpay, yearend, Status) VALUES ?`, [CODES.map((c) => [...c, 'No', 'No', 'Active'])]);
     await bt05(conn, database, code, { year: 2026, month: 12, previous: 11, stage: 999 });
   }
 }
@@ -51,8 +52,12 @@ async function bt05(conn, database, classCode, { year, month, previous, stage = 
 async function says(conn, database, classCode, flags) {
   for (const [code, flag] of Object.entries(flags)) {
     if (flag === undefined) await conn.query(`DELETE FROM ${at(database, classCode, 'py_elementtype')} WHERE PaymentType = ?`, [code]);
-    else await conn.query(`INSERT INTO ${at(database, classCode, 'py_elementtype')} (PaymentType, elmDesc, ipis, bpay, yearend) VALUES (?, '', ?, 'No', 'No') ON DUPLICATE KEY UPDATE ipis = VALUES(ipis)`, [code, flag]);
+    else await conn.query(`INSERT INTO ${at(database, classCode, 'py_elementtype')} (PaymentType, elmDesc, ipis, bpay, yearend, Status) VALUES (?, '', ?, 'No', 'No', 'Active') ON DUPLICATE KEY UPDATE ipis = VALUES(ipis)`, [code, flag]);
   }
+}
+
+async function use(conn, database, classCode, statuses) {
+  for (const [code, status] of Object.entries(statuses)) await conn.query(`UPDATE ${at(database, classCode, 'py_elementtype')} SET Status = ? WHERE PaymentType = ?`, [status, code]);
 }
 
 async function publish(conn, database, { classCode, period, status = 'published', packageId = Number(`${period}${classCode}`), runId = 1, staff = null, net = null, publishedAt = '2026-12-21 09:00:00' }) {
@@ -91,4 +96,4 @@ async function empty(conn, database, classCode, period) {
   await conn.query(`DELETE FROM ${at(database, classCode, 'py_mastercum')}`);
 }
 
-module.exports = { CODES, classDatabase, makeClasses, dropAll, bt05, says, publish, history, working, ippis, empty };
+module.exports = { CODES, classDatabase, makeClasses, dropAll, bt05, says, use, publish, history, working, ippis, empty };

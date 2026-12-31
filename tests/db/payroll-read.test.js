@@ -75,11 +75,16 @@ test('the IPPIS lines of the month come with the navy’s, by bpm, each line wit
 });
 
 test('whether a code comes from IPPIS is read from the class’s own list, with the lines', async () => {
-  await p.months('says', '3', { PR401: 'No', PR402: undefined, PR777: 'yes', PR778: '?' });
-  const { flags } = await payroll.take(NAVY);
-  assert.deepEqual(['PR401', 'PR402', 'PR409', 'PR777', 'PR778', 'PL510'].map((c) => (flags.has(c) ? flags.get(c) : 'not there')), [false, 'not there', false, true, null, null]);
+  await p.months('says', '3', { PR401: 'No', PR402: undefined, PR777: 'yes', PR778: '?', PR779: '1', PR780: '0', PR781: '' });
+  await p.months('use', '3', { PR409: 'active ', PR777: 'Yes', PR778: '1', PR779: 'Inactive', PR780: '', PR781: null, PL502: '0' });
+  const { flags, active } = await payroll.take(NAVY);
+  const all = ['PR401', 'PR402', 'PR409', 'PR777', 'PR778', 'PR779', 'PR780', 'PR781', 'PL510', 'PL502'];
+  // only Yes and 1 are IPPIS's: PL510 has nothing there
+  assert.deepEqual(all.map((c) => (flags.has(c) ? flags.get(c) : 'not there')), [false, 'not there', false, true, false, true, false, false, false, false]);
+  assert.deepEqual(all.map((c) => (active.has(c) ? active.get(c) : 'not there')), [true, 'not there', true, true, true, false, false, false, true, false]);
   assert.equal((await payroll.take({ ...NAVY, classCode: '4' })).flags.get('PR401'), true);
-  await p.months('says', '3', { PR401: 'Yes', PR402: 'Yes', PR777: undefined, PR778: undefined });
+  await p.months('says', '3', { PR401: 'Yes', PR402: 'Yes', PR777: undefined, PR778: undefined, PR779: undefined, PR780: undefined, PR781: undefined });
+  await p.months('use', '3', { PR409: 'Active', PL502: 'Active' });
 });
 
 test('looking: each class with its state and what each code came to, and payroll’s own words for the codes', async () => {
@@ -92,7 +97,7 @@ test('looking: each class with its state and what each code came to, and payroll
   assert.deepEqual(seen.published, ['202611', '202612']);
   assert.equal(seen.codes.find((c) => c.code === 'PR401').name, 'NAVIP CONTRIBUTION');
   assert.equal(seen.rows.length, 6);
-  assert.deepEqual(['PR401', 'PR409', 'PL510'].map((code) => seen.codes.find((c) => c.code === code).byIppis), [true, false, null]);
+  assert.deepEqual(['PR401', 'PR409', 'PL510'].map((code) => seen.codes.find((c) => c.code === code).byIppis), [true, false, false]);
 });
 
 test('a class whose list does not say what comes from IPPIS is not ready, and the codes are read all the same', async () => {
@@ -100,7 +105,7 @@ test('a class whose list does not say what comes from IPPIS is not ready, and th
   await central('ALTER TABLE py_elementtype RENAME COLUMN ipis TO away');
   try {
     const { codes, rows } = await payroll.look(M);
-    assert.deepEqual([codes.length, codes.find((c) => c.code === 'PR409')], [9, { code: 'PR409', name: 'NAVIP ARREARS', byIppis: false }]); // the other classes say it
+    assert.deepEqual([codes.length, codes.find((c) => c.code === 'PR409')], [9, { code: 'PR409', name: 'NAVIP ARREARS', byIppis: false, active: true }]); // the other classes say it
     const three = rows.find((r) => r.classCode === '3');
     assert.deepEqual([three.state, three.flags, rows.find((r) => r.classCode === '1').state], ['not-ready', null, 'not-published']);
     assert.match(three.reason, /“Comes Through IPPIS” of payroll’s table “Pay Codes”/);

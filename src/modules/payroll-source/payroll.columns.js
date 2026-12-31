@@ -123,13 +123,14 @@ const TABLES = Object.freeze({
       publishedAt: ['published_at', 'Published'],
     },
   },
-  // each class has a list of its own, and it says whether a code of that class comes from IPPIS (`byIppis`)
+  // each class has a list of its own, and it says whether a code of that class comes from IPPIS (`byIppis`) and whether it is in use now
+  // (`status`): payroll makes some codes Active only for the month they are collected, so it says nothing of an earlier month
   codes: {
     table: 'py_elementtype',
     label: 'Pay Codes',
     of: 'both',
     needs: ['code', 'name'],
-    columns: { code: ['PaymentType', 'Pay Code'], name: ['elmDesc', 'Description'], byIppis: ['ipis', 'Comes Through IPPIS'] },
+    columns: { code: ['PaymentType', 'Pay Code'], name: ['elmDesc', 'Description'], byIppis: ['ipis', 'Comes Through IPPIS'], status: ['Status', 'Status'] },
   },
   // the row BT05: the month a class is working on, and how far it has come
   period: {

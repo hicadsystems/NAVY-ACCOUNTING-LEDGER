@@ -2111,9 +2111,9 @@ const BANKS = [['Demo Marine Bank', 'DMB', 'Apapa'], ['Harbour Trust Bank', 'HTB
 // the payroll classes (their names come from payroll itself in the app)
 const CLASSES = [[1, 'Officers'], [2, 'Warrant Officers'], [3, 'Rate A'], [4, 'Rate B'], [5, 'Rate C'], [6, 'Trainees']].map(([id, name]) => ({ id, name }));
 const className = (id) => (CLASSES.find((c) => c.id === id) || {}).name || '';
-// where an amount of payroll comes from: payroll says Yes or No to IPPIS for each pay code, class by class (payCodes[].ippis and .ippisIn)
+// where an amount of payroll comes from: IPPIS when payroll says Yes for the pay code, class by class (payCodes[].ippis and .ippisIn), and the Navy in every other case
 const FROM = { navy: 'Navy', ippis: 'IPPIS' };
-const throughIppis = (code, cls) => { const says = code.ippisIn && cls in code.ippisIn ? code.ippisIn[cls] : code.ippis; return says === undefined ? null : says; };
+const throughIppis = (code, cls) => { return !!(code.ippisIn && cls in code.ippisIn ? code.ippisIn[cls] : code.ippis); };
 
 /* A drawn head and shoulders for the member photos payroll holds: an illustration, never a real face. */
 function portrait(n, female) {
@@ -2344,16 +2344,17 @@ function buildBook() {
   addDoc('DPF', 'receipt', '2026-12-07', 'BA-DPF-12', 'Interest on deposit', [dr('1010-0002', K('22140.00')), cr('4010-0001', K('22140.00'))]);
   addDoc('WLF', 'payment', '2026-12-09', 'DMB-CHG-12', 'Bank charges for the month', [dr('5010-0001', K('1312.75')), cr('1010-0003', K('1312.75'))]);
 
-  // ---- pay codes, matched on a screen -------------------------------------------------------------------
+  // ---- pay codes, matched on a screen. `inactive`: not in use in payroll now, which says nothing of money that was collected -------------------------------------------------------------------
   const payCodes = [
     { code: 'PR401', desc: 'NAVIP CONTRIBUTION', map: { fund: 'NVP', type: 'contribution' }, ippis: false, ippisIn: { 5: true } },
     { code: 'PR402', desc: 'DEPENDANT FUND CONTR', map: { fund: 'DPF', type: 'contribution' }, ippis: true },
     { code: 'PL501', desc: 'WELFARE LOAN', map: { fund: 'WLF', type: 'loan' }, ippis: false },
     { code: 'PL502', desc: 'CAR REFURBISHING LOAN', map: { fund: 'CRF', type: 'loan' }, ippis: false },
     { code: 'PR409', desc: 'NAVIP ARREARS', map: null, ippis: false },
-    { code: 'PL510', desc: 'SPECIAL LOAN 2026', map: null, ippis: null },
+    { code: 'PL510', desc: 'SPECIAL LOAN 2026', map: null, ippis: false },
     { code: 'PR301', desc: 'PENSION', map: 'ignore', ippis: true },
-    { code: 'PL601', desc: 'HOUSING FUND LOAN', map: 'ignore', ippis: true },
+    { code: 'PL601', desc: 'HOUSING FUND LOAN', map: 'ignore', ippis: true, inactive: true },
+    { code: 'PR405', desc: 'DEPENDANT FUND, JUNE', map: null, ippis: false, inactive: true },
   ];
 
   // ---- what each payroll month carries --------------------------------------------------------------------
@@ -2575,8 +2576,7 @@ function classifyBatch(book, b) {
     let state = 'matched';
     if (code && code.map === 'ignore') state = 'ignored';
     else if (!code || !code.map) state = 'code';
-    else if (says === null) state = 'unsaid';
-    // THE RULE: with Yes the IPPIS line counts, with No the Navy's. The other is held out, and it says whether the person has the line that counts
+    // THE RULE: with Yes the IPPIS line counts, without it the Navy's. The other is held out, and it says whether the person has the line that counts
     else if ((l.from === 'ippis') !== says) state = member && b.lines.some((o) => o.from !== l.from && o.code === l.code && book.memberBySvc(o.svc) === member) ? 'both' : 'elsewhere';
     else if (!member) state = 'member';
     return { ...l, says, state, member: member || null, map: code && code.map && code.map !== 'ignore' ? code.map : null, former: !!member && !manual && member.svc !== l.svc, manual: manual || null };
@@ -3839,7 +3839,7 @@ function payrollData(book, x) {
   const c = classifyBatch(book, x);
   const posted = x.status === 'posted';
   const docs = posted ? x.docs.map((id) => book.docs.find((d) => d.id === id)) : postingFor(book, x);
-  const why = { member: 'No member has this number', code: 'Pay code not matched', ignored: 'Not for the ledger', unsaid: 'Payroll does not say whether this code comes from IPPIS' };
+  const why = { member: 'No member has this number', code: 'Pay code not matched', ignored: 'Not for the ledger' };
   const whyOf = (l) => (l.state === 'both' ? `This code comes from ${l.says ? 'IPPIS' : 'the Navy'}, and this person has it there` : l.state === 'elsewhere' ? `This code comes from ${l.says ? 'IPPIS, and IPPIS' : 'the Navy, and the Navy'} has no line for this person` : why[l.state]);
   const out = c.lines.filter((l) => l.state !== 'matched');
   const total = sum(c.lines, (l) => l.amount);
@@ -9362,8 +9362,8 @@ function batchPill(x) {
 }
 const monthName = (x) => `${className(x.cls)}, ${period.label(x.period)}`;
 const partsText = ({ navy, ippis }) => `Navy ${naira(navy)} · IPPIS ${naira(ippis)}`;
-const HELD = { elsewhere: 'Missing Where It Should Be', unsaid: 'Payroll Does Not Say Where From', ignored: 'Not for the Ledger', both: 'Has the Line That Counts Too' };
-const whyHeld = (l) => (l.state === 'both' ? `This code comes from ${l.says ? 'IPPIS' : 'the Navy'}, and this person has it there.` : l.state === 'elsewhere' ? `This code comes from ${l.says ? 'IPPIS, and IPPIS' : 'the Navy, and the Navy'} has no line for this person.` : l.state === 'unsaid' ? 'Payroll does not say whether this code comes from IPPIS.' : '');
+const HELD = { elsewhere: 'Missing Where It Should Be', ignored: 'Not for the Ledger', both: 'Has the Line That Counts Too' };
+const whyHeld = (l) => (l.state === 'both' ? `This code comes from ${l.says ? 'IPPIS' : 'the Navy'}, and this person has it there.` : l.state === 'elsewhere' ? `This code comes from ${l.says ? 'IPPIS, and IPPIS' : 'the Navy, and the Navy'} has no line for this person.` : '');
 const batchTotals = (x) => {
   const c = classifyBatch(BOOK, x);
   const of = (...s) => c.lines.filter((l) => s.includes(l.state));
@@ -9555,33 +9555,34 @@ function lineDialog(x, l) {
 }
 
 // ---- pay codes ------------------------------------------------------------------------------------------
-const says = (v) => (v === null || v === undefined ? 'Payroll Does Not Say' : v ? 'Yes' : 'No');
+const says = (v) => (v ? 'Yes' : 'No');
 const codeSays = (c) => (c.ippisIn ? 'By Class' : says(c.ippis));
 const codeSaysAll = (c) => (c.ippisIn ? { html: CLASSES.map((k) => `${esc(k.name)}: ${says(throughIppis(c, k.id))}`).join('<br>') } : says(c.ippis));
 const codeTarget = (c) => (c.map === 'ignore' ? 'Not for the ledger' : c.map ? `${BOOK.fund(c.map.fund).name}: ${c.map.type === 'loan' ? 'Loan Repayment' : 'Contribution'}` : 'Not Matched');
 function viewCodes() {
   const inMonth = (code) => BOOK.batches.filter((x) => x.period === '202612' && x.status !== 'unpublished').flatMap((x) => x.lines).filter((l) => l.code === code);
-  const rows = rowsOr(BOOK.payCodes).filter((c) => matches('codes', c.code, c.desc, codeTarget(c))).map((c) => ({ ...c, id: c.code, lines: inMonth(c.code) }))
+  // those in use, matched, or with money in the month; the others when they are asked for
+  const rows = rowsOr(BOOK.payCodes).filter((c) => !c.inactive || c.map || inMonth(c.code).length || state.ui.inactiveCodes).filter((c) => matches('codes', c.code, c.desc, codeTarget(c))).map((c) => ({ ...c, id: c.code, lines: inMonth(c.code) }))
     .sort((a, b2) => (a.map ? 1 : 0) - (b2.map ? 1 : 0) || a.code.localeCompare(b2.code));
-  const open = rows.filter((r) => !r.map).length;
+  const open = rows.filter((r) => !r.map && (!r.inactive || r.lines.length)).length;
   const pillFor = (c) => (c.map === 'ignore' ? pill('Left Out', 'neutral') : c.map ? pill('Matched', 'success') : pill('Not Matched', 'error'));
   return pageHeader('Pay Codes', 'Which payroll deduction belongs to which fund')
     + (open ? `<div class="mb-4">${warnLine(`${plural(open, 'pay code is', 'pay codes are')} not matched. Their lines are not posted until they are.`)}</div>` : '')
-    + toolbar('codes', 'Search code or description', rows.length, ['pay code', 'pay codes'])
+    + toolbar('codes', 'Search code or description', rows.length, ['pay code', 'pay codes'], b(state.ui.inactiveCodes ? 'Hide Inactive Codes' : 'Show Inactive Codes', 'outline', 'data-act="codes-inactive"', 'eye'))
     + list('codes', {
       rows, act: 'code-open', emptyIcon: 'list', emptyTitle: 'No Pay Codes', emptyText: 'Codes appear here once payroll publishes a month that has them.',
-      columns: [['Code', (c) => `<span class="font-mono text-xs">${c.code}</span>`], ['Description in Payroll', (c) => esc(c.desc)], ['Belongs To', (c) => (c.map ? esc(codeTarget(c)) : `<span class="font-semibold text-error">Not Matched</span>`)], ['From IPPIS', codeSays], ['Lines, December', (c) => String(c.lines.length), NUM], ['Amount, December (₦)', (c) => amount(sum(c.lines, (l) => l.amount)) || '0.00', NUM], ['Status', pillFor]],
-      card: (c) => ({ title: `${c.code} · ${c.desc}`, subtitle: `${codeTarget(c)} · From IPPIS: ${codeSays(c)} · ${plural(c.lines.length, 'line')} in December`, aside: pillFor(c) }),
+      columns: [['Code', (c) => `<span class="font-mono text-xs">${c.code}</span>`], ['Description in Payroll', (c) => `${esc(c.desc)}${c.inactive ? '<span class="block text-xs text-muted-foreground">Inactive in payroll now</span>' : ''}`], ['Belongs To', (c) => (c.map ? esc(codeTarget(c)) : `<span class="font-semibold text-error">Not Matched</span>`)], ['From IPPIS', codeSays], ['Lines, December', (c) => String(c.lines.length), NUM], ['Amount, December (₦)', (c) => amount(sum(c.lines, (l) => l.amount)) || '0.00', NUM], ['Status', pillFor]],
+      card: (c) => ({ title: `${c.code} · ${c.desc}`, subtitle: `${codeTarget(c)} · From IPPIS: ${codeSays(c)} · ${plural(c.lines.length, 'line')} in December${c.inactive ? ' · Inactive in payroll now' : ''}`, aside: pillFor(c) }),
     });
 }
 function codeDialog(c, error = '') {
   const may = can('payroll.codes', 'edit');
-  if (!may) { openDialog({ title: `Pay Code ${c.code}`, size: 'sm', body: facts([['Description', c.desc], ['Belongs To', codeTarget(c)], ['From IPPIS', codeSaysAll(c)]]), foot: cancel('Close') }); return; }
+  if (!may) { openDialog({ title: `Pay Code ${c.code}`, size: 'sm', body: facts([['Description', c.desc], ['Belongs To', codeTarget(c)], ['From IPPIS', codeSaysAll(c)], ['In Payroll Now', c.inactive ? 'Inactive' : 'Active']]), foot: cancel('Close') }); return; }
   const kind = c.map === 'ignore' ? 'ignore' : c.map ? c.map.type : '';
   openDialog({
     title: `Pay Code ${c.code}`,
     body: `<form class="grid gap-4" novalidate>${error ? warnLine(error, 'error') : ''}<p class="text-sm">${esc(c.desc)}. Posted months keep what they were posted with.</p>
-      ${facts([['From IPPIS', codeSaysAll(c)]])}<p class="text-xs text-muted-foreground">Payroll says Yes or No to IPPIS for each pay code. With Yes the amount is taken from IPPIS, with No from the Navy. It is changed in payroll, not here.</p>
+      ${facts([['From IPPIS', codeSaysAll(c)], ['In Payroll Now', c.inactive ? 'Inactive' : 'Active']])}<p class="text-xs text-muted-foreground">With Yes in payroll the amount is taken from IPPIS. Every other code comes from the Navy. It is changed in payroll, not here.</p>
       ${field('What Is It? *', optionsSelect('kind', [['contribution', 'A Contribution'], ['loan', 'A Loan Repayment'], ['ignore', 'Not for the Ledger']], kind))}
       ${field('Fund', optionsSelect('codefund', BOOK.funds.map((f) => [f.id, f.name]), c.map && c.map.fund ? c.map.fund : ''), { hint: 'Needed unless it is not for the ledger.' })}</form>`,
     foot: (c.map ? `<button type="button" data-act="code-clear" data-id="${c.code}" class="${btn.outline} desk:mr-auto">${ic('rotate-ccw')}Unmatch</button>` : '') + cancel() + b('Save', 'primary', `data-act="code-save" data-id="${c.code}"`, 'check'),
@@ -9671,6 +9672,7 @@ Object.assign(PART_ACT, {
   },
   'batch-rev-reject': (el) => { const x = batchById(el.dataset.id); askReason('Reject Reversal', 'The posting stays.', 'Reject', () => { x.reversal = null; changed('Reversal rejected.', 'info'); }); },
   'batch-print': (el) => showPdf('Payroll Posting Summary', ...payrollData(BOOK, batchById(el.dataset.id))),
+  'codes-inactive': () => { state.ui.inactiveCodes = !state.ui.inactiveCodes; render(); },
   'code-open': (el) => codeDialog(BOOK.payCodes.find((c) => c.code === el.dataset.id)),
   'code-clear': (el) => { BOOK.payCodes.find((c) => c.code === el.dataset.id).map = null; changed('Pay code unmatched.', 'info'); },
   'code-save': (el) => {

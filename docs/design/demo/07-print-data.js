@@ -74,7 +74,7 @@ function payrollData(book, x) {
   const c = classifyBatch(book, x);
   const posted = x.status === 'posted';
   const docs = posted ? x.docs.map((id) => book.docs.find((d) => d.id === id)) : postingFor(book, x);
-  const why = { member: 'No member has this number', code: 'Pay code not matched', ignored: 'Not for the ledger', unsaid: 'Payroll does not say whether this code comes from IPPIS' };
+  const why = { member: 'No member has this number', code: 'Pay code not matched', ignored: 'Not for the ledger' };
   const whyOf = (l) => (l.state === 'both' ? `This code comes from ${l.says ? 'IPPIS' : 'the Navy'}, and this person has it there` : l.state === 'elsewhere' ? `This code comes from ${l.says ? 'IPPIS, and IPPIS' : 'the Navy, and the Navy'} has no line for this person` : why[l.state]);
   const out = c.lines.filter((l) => l.state !== 'matched');
   const total = sum(c.lines, (l) => l.amount);

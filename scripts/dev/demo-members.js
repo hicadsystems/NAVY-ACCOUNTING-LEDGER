@@ -130,6 +130,11 @@ async function december(who, funds, payroll) {
   await months.ippis(conn, database, '1', MONTH, [
     line(a, 'PR402', half(a.expected)), line(b, 'PR402', half(b.expected)), line(d, 'PR402', '-500.00'), line(c, 'PR401', c.expected), line(d, 'PR401', half(d.expected)), line(a, 'PR301', a.expected),
   ]);
+  // two codes that are not in use now: one matched long ago, and one nobody has asked for, which Pay Codes shows only when asked
+  for (const classCode of ['1', '2', '3', '4', '5', '6']) {
+    await conn.query(`INSERT INTO \`${months.classDatabase(database, classCode)}\`.py_elementtype (PaymentType, elmDesc, ipis, bpay, yearend, Status) VALUES ('PR405', 'DEPENDANT FUND, JUNE', 'No', 'No', 'No', 'Inactive')`);
+    await months.use(conn, database, classCode, { PL601: 'Inactive' });
+  }
   const [e, ...others] = of('2');
   await publish('2', [e]);
   await months.ippis(conn, database, '2', MONTH, others.map((r) => line(r, 'PR401', r.expected)));

@@ -66,8 +66,8 @@ test('source keys and words: one key for a class and month, another month is sai
   assert.equal(wording({ ...of, open: '202701', supplement: 1 }).narration, 'Payroll deductions of December 2026, RATE A, supplement 1, posted in January 2027');
 });
 
-test('Yes comes from IPPIS, No from the Navy, and anything else from neither', () => {
-  assert.deepEqual([true, false, null, undefined].map(comesFrom), ['ippis', 'navy', null, null]);
+test('Yes comes from IPPIS, and everything else from the Navy', () => {
+  assert.deepEqual([true, false, null, undefined].map(comesFrom), ['ippis', 'navy', 'navy', 'navy']);
   // of a line in the other table, the words say which table counts and whether the person has it there
   assert.match(why('other-side', 'navy'), /comes from IPPIS, and this person has it there/);
   assert.match(why('side-missing', 'ippis'), /comes from the Navy, and the Navy has no line for this person/);

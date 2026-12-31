@@ -48,9 +48,10 @@ async function lookAt(period) {
     for (const r of seen.rows) {
       if (!r.flags) continue;
       await repo.saveCodes([...r.flags.keys()].filter((code) => !code.startsWith('PY')).map((code) => ({ code, name: '' })), tx.connection);
-      await repo.saveFlags(r.classCode, r.flags, tx.connection);
+      await repo.saveClassCodes(r.classCode, r, tx.connection);
     }
-    await repo.saveCodes([...new Set(seen.rows.flatMap((r) => r.codes.map((c) => c.code)))].map((code) => ({ code, name: '' })), tx.connection);
+    await repo.saveInUse(seen.codes, tx.connection);
+    await repo.meetCodes([...new Set(seen.rows.flatMap((r) => r.codes.map((c) => c.code)))], tx.connection);
     await repo.saveSeen(period, seen.rows, tx.connection);
   }, { attempts: 5 });
   return { period, ready: seen.rows.filter((r) => r.state === 'ready').length, published: seen.published };
@@ -103,6 +104,9 @@ function copyOf(m) {
   };
 }
 
+/** What payroll said of each code when the month was read: Map(code id -> { byIppis, active }). */
+const saidOf = (m, ids) => new Map([...ids].map(([code, codeId]) => [codeId, { byIppis: m.flags.get(code) === true, active: m.active.has(code) ? m.active.get(code) : false }]));
+
 /** Whether a code of the ledger comes from IPPIS in this class and month. */
 async function wantsIppis(period, flags, conn) {
   const from = [...flags].filter(([code, says]) => comesFrom(says) === 'ippis' && !code.startsWith('PY')).map(([code]) => code);
@@ -116,11 +120,11 @@ async function keep(tx, ask, m, label, actor) {
   const copy = copyOf(m);
   const without = !copy.ippisLines && await wantsIppis(ask.period, m.flags, conn);
   if (without && !ask.withoutIppis) throw conflict(`${noIppis(ask.period)} Some of this class’s pay codes come from IPPIS. Wait for it, or take the month in without it.`, 'NO_IPPIS');
-  await repo.saveCodes(copy.codes.map((code) => ({ code, name: '' })), conn);
+  await repo.meetCodes(copy.codes, conn);
   const ids = await repo.codeIds(copy.codes, conn);
   const id = await repo.insertMonth({ ...ask, ...copy, from: m.from, mark: m.mark, lineCount: m.lines.length, noIppis: without, by: actor.userId }, conn);
   await repo.insertLines(id, copy.rowsFor(ids), conn);
-  await repo.saveMonthCodes(id, new Map([...ids].map(([code, codeId]) => [codeId, m.flags.get(code) ?? null])), conn);
+  await repo.saveMonthCodes(id, saidOf(m, ids), conn);
   await match({ id, period: ask.period }, conn);
   await audit.record(tx, actor, {
     action: 'INSERT', table: 'payroll_months', recordId: label,
@@ -130,4 +134,4 @@ async function keep(tx, ask, m, label, actor) {
   return id;
 }
 
-module.exports = { lookAt, take, asked, copyOf };
+module.exports = { lookAt, take, asked, copyOf, saidOf };

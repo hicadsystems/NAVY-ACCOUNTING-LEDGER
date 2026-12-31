@@ -1,6 +1,7 @@
 /*
  * Pay Codes (#payroll/codes): what each of payroll's codes is to the ledger, from a month on, whichever way its amounts come. Whether they
- * come from IPPIS or from the Navy is payroll's own Yes or No, class by class: it is shown here and nobody edits it. What a code nobody has matched may be is proposed from its first two
+ * come from IPPIS or from the Navy is payroll's own word, class by class: it is shown here and nobody edits it. Codes that are not in use in payroll are
+ * shown when they are asked for, and any of them can be matched. What a code nobody has matched may be is proposed from its first two
  * letters, and people decide. One person enters it and another approves; what was approved is never changed, another takes its place.
  */
 import { api } from '../core/api.js';
@@ -33,25 +34,29 @@ function move(period, n) {
 
 export async function mountPayrollCodes(outlet, { info }) {
   let state = '';
+  let inactive = false;
   let meta = null;
   const said = h('div');
   const says = (m) => (m ? `${meta.goes[m.goesTo]}${m.fund ? `, ${m.fund}` : ''}` : 'Not Matched');
-  const word = (says) => (says === null ? 'Payroll Does Not Say' : says ? 'Yes' : 'No');
+  const word = (says) => (says ? 'Yes' : 'No');
   // the classes do not all say the same of some codes: then each class is named in the box
   const throughIppis = (c) => (c.byClass ? 'By Class' : word(c.byIppis));
   const everyClass = (c) => (c.byClass ? h('span', { className: 'block space-y-0.5' }, c.byClass.map((x) => h('span', { className: 'block', text: `${x.className}: ${word(x.says)}` }))) : word(c.byIppis));
   const goes = ({ now, waiting, proposed }) => h('span', { className: 'block min-w-0' }, [now ? h('span', { text: says(now) }) : h('span', { className: 'font-semibold text-error', text: 'Not Matched' }), !now && !waiting && proposed ? h('span', { className: 'block text-xs text-muted-foreground', text: `Proposed: ${meta.goes[proposed]}` }) : null, waiting ? h('span', { className: 'mt-1 block' }, pill('Waiting for Approval', 'warning')) : null]);
+  const unused = (c) => (c.active === false ? 'Inactive in payroll now' : null);
+  const others = button({ label: 'Show Inactive Codes', icon: 'eye', variant: 'outline', onClick: () => { inactive = !inactive; showOthers(); lv.reload({ resetPage: true }); } });
+  function showOthers() { others.lastChild.textContent = inactive ? 'Hide Inactive Codes' : 'Show Inactive Codes'; }
   const tabs = inPageTabs({ tabs: TABS.map(([key, label]) => ({ key, label })), active: 'all', onChange: (key) => { state = key === 'all' ? '' : key; lv.reload({ resetPage: true }); } });
-  const tb = toolbar({ search: { placeholder: 'Search code or description', name: 'q' }, noun: ['pay code', 'pay codes'], onChange: () => lv.reload({ resetPage: true }) });
+  const tb = toolbar({ search: { placeholder: 'Search code or description', name: 'q' }, noun: ['pay code', 'pay codes'], actions: [others], onChange: () => lv.reload({ resetPage: true }) });
   const lv = listView({
     columns: [
-      { key: 'code', label: 'Code', render: (c) => mono(c.code) }, { key: 'description', label: 'Description in Payroll', render: (c) => c.description || 'N/A' },
+      { key: 'code', label: 'Code', render: (c) => mono(c.code) }, { key: 'description', label: 'Description in Payroll', render: (c) => [c.description || 'N/A', unused(c) ? h('span', { className: 'block text-xs text-muted-foreground', text: unused(c) }) : null] },
       { key: 'goes', label: 'Belongs To', render: goes }, { key: 'byIppis', label: 'From IPPIS', render: throughIppis },
       num('lines', 'Lines Not Matched', (c) => (c.unmatched.lines ? String(c.unmatched.lines) : '-')), num('amount', 'Their Amount (₦)', (c) => (c.unmatched.lines ? bare(c.unmatched.amount) : '-')),
     ],
-    load: async ({ page }) => { const r = await api.get(`/api/payroll/codes?${encode({ state, q: tb.values().q, page })}`); meta = r.meta; return r; },
+    load: async ({ page }) => { const r = await api.get(`/api/payroll/codes?${encode({ state, q: tb.values().q, inactive: inactive ? '1' : '', page })}`); meta = r.meta; return r; },
     onPick: (c) => open(c),
-    card: { title: (c) => `${c.code} · ${c.description || 'N/A'}`, subtitle: (c) => `${says(c.now)} · From IPPIS: ${throughIppis(c)}`, aside: (c) => (c.waiting ? pill('Waiting', 'warning') : c.unmatched.lines ? pill('Not Matched', 'error') : null), body: (c) => (c.unmatched.lines ? `${plural(c.unmatched.lines, 'line')} not posted, ${sum(c.unmatched.amount)}` : null) },
+    card: { title: (c) => `${c.code} · ${c.description || 'N/A'}`, subtitle: (c) => `${says(c.now)} · From IPPIS: ${throughIppis(c)}${unused(c) ? ` · ${unused(c)}` : ''}`, aside: (c) => (c.waiting ? pill('Waiting', 'warning') : c.unmatched.lines ? pill('Not Matched', 'error') : null), body: (c) => (c.unmatched.lines ? `${plural(c.unmatched.lines, 'line')} not posted, ${sum(c.unmatched.amount)}` : null) },
     empty: { icon: 'list', title: 'No Pay Codes', text: 'Codes appear here once payroll has been looked at.' },
     onLoaded: ({ meta: m, error }) => {
       tb.setCount(m.total);
@@ -60,6 +65,7 @@ export async function mountPayrollCodes(outlet, { info }) {
       said.replaceChildren(...(m.counts.met ? [h('div', { className: 'mb-4' }, note(`${plural(m.counts.met, 'pay code')} met in payroll lines ${m.counts.met === 1 ? 'is' : 'are'} not matched. Their lines are not posted until they are.`))] : []));
     },
   });
+  showOthers();
   outlet.replaceChildren(pageHeader({ title: info.title, subtitle: 'Which payroll deduction belongs to which fund' }), said, tabs.el, tb.el, lv.el);
 
   function open(c) {
@@ -67,9 +73,9 @@ export async function mountPayrollCodes(outlet, { info }) {
     const again = (message, tone) => { dlg.close(); if (message) toast(message, tone); lv.reload(); };
     const past = c.history.filter((m) => m.status !== 'waiting');
     dlg.setBody(h('div', { className: 'space-y-4' }, [
-      facts([['Description in Payroll', c.description], ['From IPPIS', everyClass(c)], ...(c.unmatched.lines ? [['Lines Not Matched', `${plural(c.unmatched.lines, 'line')}, ${sum(c.unmatched.amount)}, from ${monthLabel(c.unmatched.from)}`]] : [])]),
+      facts([['Description in Payroll', c.description], ['From IPPIS', everyClass(c)], ...(c.active === null ? [] : [['In Payroll Now', c.active ? 'Active' : 'Inactive']]), ...(c.unmatched.lines ? [['Lines Not Matched', `${plural(c.unmatched.lines, 'line')}, ${sum(c.unmatched.amount)}, from ${monthLabel(c.unmatched.from)}`]] : [])]),
       belongs(),
-      h('p', { className: 'text-xs text-muted-foreground', text: 'Payroll says Yes or No to IPPIS for each pay code. With Yes the amount is taken from IPPIS, with No from the Navy. It is changed in payroll, not here.' }),
+      h('p', { className: 'text-xs text-muted-foreground', text: 'With Yes in payroll the amount is taken from IPPIS. Every other code comes from the Navy. It is changed in payroll, not here.' }),
       past.length ? h('div', { dataset: { history: '' } }, [h('h3', { className: 'mb-1 text-sm font-semibold text-brand', text: 'All It Has Been' }), ...past.map((m) => h('div', { className: 'flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border py-2 text-sm' }, [
         h('span', { className: 'min-w-0 flex-1' }, [h('b', { className: 'block font-semibold', text: says(m) }), h('span', { className: 'block text-xs text-muted-foreground', text: `From ${m.fromLabel}. Entered by ${m.enteredBy ? m.enteredBy.name : 'someone'}${m.decidedBy ? `, ${m.status === 'rejected' ? 'rejected' : 'approved'} by ${m.decidedBy.name}` : ''}.${m.reason ? ` ${m.reason}` : ''}` })]), pill(...STATUS[m.status]),
       ]))]) : null,

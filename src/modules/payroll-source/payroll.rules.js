@@ -10,7 +10,8 @@
  *                       { from: 'working' }   it is the month being worked on, and it is calculated
  *                       { problem }           neither can be said for certain
  *   decimal(text)     payroll's amount as text: two decimals, or up to four when it has them; null when it is no amount
- *   yesNo(text)       a Yes or No of payroll: true, false, or null when it says neither
+ *   isYes(text)       whether payroll says Yes (or 1), however it is spaced or cased. Nothing else is Yes: not No, not 0, not an empty one
+ *   isActive(text)    whether a pay code's Status says it is in use: Active, Yes or 1
  *   total(texts)      such amounts added up, exactly; null when one of them is no amount
  */
 const periods = require('../../shared/period');
@@ -57,10 +58,9 @@ function decimal(text) {
   return `${sign && /[1-9]/.test(value) ? '-' : ''}${value}`;
 }
 
-function yesNo(text) {
-  const v = String(text ?? '').trim().toLowerCase();
-  return ['yes', 'y', '1', 'true'].includes(v) ? true : ['no', 'n', '0', 'false'].includes(v) ? false : null;
-}
+const says = (...words) => (text) => words.includes(String(text ?? '').trim().toLowerCase());
+const isYes = says('yes', '1');
+const isActive = says('active', 'yes', '1');
 
 /** The four decimals payroll may keep, as a whole number of ten-thousandths. */
 function total(texts) {
@@ -76,4 +76,4 @@ function total(texts) {
   return decimal(`${sum < 0n ? '-' : ''}${a / 10000n}.${String(a % 10000n).padStart(4, '0')}`);
 }
 
-module.exports = { SOURCES, PACKAGES, whereIs, historyColumn, decimal, yesNo, total };
+module.exports = { SOURCES, PACKAGES, whereIs, historyColumn, decimal, isYes, isActive, total };

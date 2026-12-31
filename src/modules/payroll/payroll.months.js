@@ -93,7 +93,7 @@ function sums(rows) {
   const of = (keys) => { const own = keys.flatMap((k) => parts[k] || []); return { lines: own.reduce((n, r) => n + r.line_count, 0), amount: total(own.map((r) => r.amount)) }; };
   return {
     posted: of(['posted']), toPost: of(['toPost']), unmatched: of(['no-member']), unknown: of(['no-code']), held: of(HELD), leftOut: of(['no-member', 'no-code', ...HELD]), loans: of(['loan']), notOurs: of(['not-ours']),
-    sideMissing: of(['side-missing']), otherSide: of(['other-side']), noFlag: of(['no-flag']), all: of(Object.keys(parts)),
+    sideMissing: of(['side-missing']), otherSide: of(['other-side']), all: of(Object.keys(parts)),
   };
 }
 
@@ -188,7 +188,7 @@ async function lines(rawId, query, pageSize = PAGE_SIZE) {
 async function codes(rawId, query) {
   const m = await find(rawId);
   const rows = await repo.monthCodes(m.id, { unmatched: query.unmatched === '1' });
-  return { month: m, rows: rows.map((c) => ({ id: c.id, code: c.code, description: c.description, lines: c.line_count, amount: plain(c.amount), from: c.source, fromLabel: FROM[c.source], byIppis: c.by_ippis === null ? null : c.by_ippis === 1, counts: !!m.source || c.counts === 1, goesTo: c.goes_to || null, fund: c.fund_name })) };
+  return { month: m, rows: rows.map((c) => ({ id: c.id, code: c.code, description: c.description, lines: c.line_count, amount: plain(c.amount), from: c.source, fromLabel: FROM[c.source], byIppis: c.by_ippis === null ? null : c.by_ippis === 1, active: c.active === null ? null : c.active === 1, counts: !!m.source || c.counts === 1, goesTo: c.goes_to || null, fund: c.fund_name })) };
 }
 
 const AGAINST = { short: 'short', over: 'over', missing: 'missing' };

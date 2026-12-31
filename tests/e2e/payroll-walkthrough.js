@@ -310,7 +310,20 @@ async function month() {
   await visible(main(page), 'not matched. Their lines are not posted').waitFor();
   let code = await open(enter, 'NAVIP ARREARS');
   same(await code.locator('[data-belongs]').count(), 1, 'codes: a code belongs to one fund, whichever way its amounts come');
-  check(/Payroll says Yes or No to IPPIS for each pay code/.test(await code.innerText()) && !(await code.locator('input, select').count()), 'codes: whether it comes from IPPIS is shown, and nothing here changes it');
+  check(/With Yes in payroll the amount is taken from IPPIS/.test(await code.innerText()) && !(await code.locator('input, select').count()), 'codes: whether it comes from IPPIS is shown, and nothing here changes it');
+  await press(code, 'Close');
+  // codes that are not in use in payroll now: one that is matched is there and says so, the others come when they are asked for and can be matched
+  await visible(main(page), 'Inactive in payroll now').first().waitFor();
+  check(!(await visible(main(page), 'DEPENDANT FUND, JUNE').count()), 'codes: one that is not in use, with no match and no money, is not listed');
+  await press(main(page), 'Show Inactive Codes');
+  await visible(main(page), 'DEPENDANT FUND, JUNE').first().waitFor();
+  await shot(enter, 'codes-inactive');
+  code = await open(enter, 'DEPENDANT FUND, JUNE');
+  check(/In Payroll Now\s*Inactive/.test(await code.innerText()) && await code.getByRole('button', { name: 'Match', exact: true }).count() === 1, 'codes: it says it is inactive, and can be matched before its month');
+  await press(code, 'Close');
+  await press(main(page), 'Hide Inactive Codes');
+  await visible(main(page), 'DEPENDANT FUND, JUNE').first().waitFor({ state: 'detached' });
+  code = await open(enter, 'NAVIP ARREARS');
   await press(code, 'Match');
   code = dialog(page);
   await settle(code);

@@ -27,20 +27,31 @@ async function saveSeen(period, rows, conn) {
   if (found.length) await q('INSERT INTO payroll_seen_codes (seen_id, code_id, source, line_count, amount) VALUES ?', [found.map(([classCode, c]) => [seenIds.get(classCode), ids.get(c.code), c.source, c.lines, c.amount ?? 0])], conn);
 }
 
-/** What a class's own list says of IPPIS for each code: Map(code -> true, false or null). A code not in it any more goes. */
-async function saveFlags(classCode, flags, conn) {
+/** What a class's own list says of each code: whether it comes from IPPIS, and whether it is in use now (null: not known). A code not in it any more goes. */
+async function saveClassCodes(classCode, { flags, active }, conn) {
   const codes = [...flags.keys()].filter((c) => !c.startsWith('PY'));
   if (!codes.length) return;
   const ids = await codeIds(codes, conn);
-  await q('INSERT INTO payroll_class_codes (class_code, code_id, by_ippis) VALUES ? AS n ON DUPLICATE KEY UPDATE by_ippis = n.by_ippis', [codes.map((c) => [classCode, ids.get(c), flags.get(c)])], conn);
+  await q('INSERT INTO payroll_class_codes (class_code, code_id, by_ippis, active) VALUES ? AS n ON DUPLICATE KEY UPDATE by_ippis = n.by_ippis, active = n.active', [codes.map((c) => [classCode, ids.get(c), flags.get(c), active.get(c)])], conn);
   await q('DELETE FROM payroll_class_codes WHERE class_code = ? AND code_id NOT IN (?)', [classCode, [...ids.values()]], conn);
+}
+
+/**
+ * Whether each code is in use in payroll now, after a look: `codes` are those of the lists that were read. One of a class whose list could not
+ * be read stays what it was there; one in no list is not in use.
+ */
+async function saveInUse(codes, conn) {
+  if (!codes.length) return;
+  await q('UPDATE payroll_codes SET active = 0 WHERE code NOT IN (?)', [codes.map((c) => c.code)], conn);
+  for (const says of [true, false, null]) { const of = codes.filter((c) => c.active === says).map((c) => c.code); if (of.length) await q('UPDATE payroll_codes SET active = ? WHERE code IN (?)', [says, of], conn); }
+  await q('UPDATE payroll_codes c JOIN payroll_class_codes k ON k.code_id = c.id AND k.active = 1 SET c.active = 1', [], conn);
 }
 
 /** What payroll had for the ledger when it was looked at: a row for each class, table and code that is matched, and counts. */
 const seenForLedger = (period) => q(
   `SELECT s.class_code, x.source, m.goes_to, SUM(x.amount) AS amount FROM payroll_seen s JOIN payroll_seen_codes x ON x.seen_id = s.id
-     JOIN payroll_class_codes k ON k.class_code = s.class_code AND k.code_id = x.code_id AND (x.source = 'ippis') = k.by_ippis JOIN (${APPLIES}) m ON m.code_id = x.code_id AND m.goes_to <> 'none'
-    WHERE s.period = ? GROUP BY s.class_code, x.source, m.goes_to`, [period, period]
+     LEFT JOIN payroll_class_codes k ON k.class_code = s.class_code AND k.code_id = x.code_id JOIN (${APPLIES}) m ON m.code_id = x.code_id AND m.goes_to <> 'none'
+    WHERE s.period = ? AND (x.source = 'ippis') = COALESCE(k.by_ippis, 0) GROUP BY s.class_code, x.source, m.goes_to`, [period, period]
 );
 /** The classes with a code of the ledger that comes from IPPIS: a Set of their codes. */
 const fromIppis = async (period, conn = null) => new Set((await q(`SELECT DISTINCT k.class_code FROM payroll_class_codes k JOIN (${APPLIES}) m ON m.code_id = k.code_id AND m.goes_to <> 'none' WHERE k.by_ippis = 1`, [period], conn)).map((r) => r.class_code));
@@ -54,6 +65,11 @@ async function addClasses(classes, conn) {
 async function saveCodes(codes, conn) {
   if (!codes.length) return;
   await q("INSERT INTO payroll_codes (code, description, by_ippis) VALUES ? AS n ON DUPLICATE KEY UPDATE description = IF(n.description = '', payroll_codes.description, n.description), by_ippis = COALESCE(n.by_ippis, payroll_codes.by_ippis)", [codes.map((c) => [c.code.slice(0, 40), (c.name || '').slice(0, 150), c.byIppis ?? null])], conn);
+}
+
+/** Codes met in lines: what is known of one stays, and one payroll's lists did not have is not in use. */
+async function meetCodes(codes, conn) {
+  if (codes.length) await q("INSERT INTO payroll_codes (code, active) VALUES ? AS n ON DUPLICATE KEY UPDATE code = payroll_codes.code", [codes.map((code) => [code.slice(0, 40), 0])], conn);
 }
 
 const codeIds = async (codes, conn) => new Map((await q('SELECT id, code FROM payroll_codes WHERE code IN (?)', [codes], conn)).map((c) => [c.code, c.id]));
@@ -99,12 +115,14 @@ async function insertLines(monthId, rows, conn) {
   }
 }
 
-/** The codes of a month, table by table, from its lines, each with payroll's Yes or No for it: `flags` is Map(code id -> true, false or null). */
-async function saveMonthCodes(monthId, flags, conn) {
+/** The codes of a month, table by table, from its lines, each with what payroll said of it when they were read: `says` is Map(code id -> { byIppis, active }). */
+async function saveMonthCodes(monthId, says, conn) {
   await q('DELETE FROM payroll_month_codes WHERE month_id = ?', [monthId], conn);
-  await q('INSERT INTO payroll_month_codes (month_id, code_id, source, line_count, amount) SELECT month_id, code_id, source, COUNT(*), SUM(amount) FROM payroll_lines WHERE month_id = ? GROUP BY month_id, code_id, source', [monthId], conn);
-  const of = (says) => [...flags].filter(([, f]) => f === says).map(([id]) => id);
-  for (const says of [true, false]) if (of(says).length) await q('UPDATE payroll_month_codes SET by_ippis = ? WHERE month_id = ? AND code_id IN (?)', [says ? 1 : 0, monthId, of(says)], conn);
+  await q('INSERT INTO payroll_month_codes (month_id, code_id, source, by_ippis, line_count, amount) SELECT month_id, code_id, source, 0, COUNT(*), SUM(amount) FROM payroll_lines WHERE month_id = ? GROUP BY month_id, code_id, source', [monthId], conn);
+  const set = async (column, is) => { const ids = [...says].filter(([, s]) => is(s)).map(([id]) => id); if (ids.length) await q(`UPDATE payroll_month_codes SET ${column} WHERE month_id = ? AND code_id IN (?)`, [monthId, ids], conn); };
+  await set('by_ippis = 1', (s) => s.byIppis === true);
+  await set('active = 1', (s) => s.active === true);
+  await set('active = 0', (s) => s.active === false);
 }
 
 /** Changes a month's own row; its version goes up. */
@@ -171,17 +189,17 @@ async function lines(monthId, f, { limit, offset }) {
   );
 }
 
-const codeFlags = (monthId, conn) => q('SELECT DISTINCT code_id, by_ippis FROM payroll_month_codes WHERE month_id = ?', [monthId], conn);
+const codeFlags = (monthId, conn) => q('SELECT DISTINCT code_id, by_ippis, active FROM payroll_month_codes WHERE month_id = ?', [monthId], conn);
 const lineTotals = async (monthId, conn) => (await q("SELECT COUNT(*) AS `lines`, COALESCE(SUM(amount), 0) AS total, CAST(COALESCE(SUM(source = 'ippis'), 0) AS SIGNED) AS ippis_lines, COALESCE(SUM(IF(source = 'ippis', amount, 0)), 0) AS ippis_total FROM payroll_lines WHERE month_id = ?", [monthId], conn))[0];
 
 /** The sum of each code of a month in each of payroll's tables, whether it counts there, and where it goes now. `unmatched` alone, or all. */
 async function monthCodes(monthId, { unmatched = false } = {}) {
   return q(
-    `SELECT c.id, c.code, c.description, k.source, k.by_ippis, k.line_count, k.amount, ${COUNTS.replace('l.source', 'k.source')} AS counts, x.goes_to, f.name AS fund_name
+    `SELECT c.id, c.code, c.description, k.source, k.by_ippis, k.line_count, k.amount, ${COUNTS.replace('l.source', 'k.source')} AS counts, IF(l.match_id IS NULL AND NOT l.unknown, 'none', x.goes_to) AS goes_to, k.active, f.name AS fund_name
        FROM payroll_month_codes k JOIN payroll_codes c ON c.id = k.code_id
-       LEFT JOIN (SELECT code_id, MIN(match_id) AS match_id FROM payroll_lines WHERE month_id = ? GROUP BY code_id) l ON l.code_id = k.code_id
+       LEFT JOIN (SELECT code_id, MIN(match_id) AS match_id, MAX(state = 'no-code') AS unknown FROM payroll_lines WHERE month_id = ? GROUP BY code_id) l ON l.code_id = k.code_id
        LEFT JOIN payroll_code_matches x ON x.id = l.match_id LEFT JOIN funds f ON f.id = x.fund_id
-      WHERE k.month_id = ? ${unmatched ? 'AND l.match_id IS NULL' : ''} ORDER BY c.code, k.source`,
+      WHERE k.month_id = ? ${unmatched ? 'AND l.match_id IS NULL AND l.unknown' : ''} ORDER BY c.code, k.source`,
     [monthId, monthId]
   );
 }
@@ -326,7 +344,7 @@ async function inOtherClasses(m, keys, conn) {
   if (!keys.length) return [];
   return q(
     `SELECT l.number_key, l.code_id, SUM(l.amount) AS amount FROM payroll_months o JOIN payroll_lines l ON l.month_id = o.id
-      WHERE o.live IS NOT NULL AND o.period = ? AND o.class_code <> ? AND l.unpaid = 0 AND l.state NOT IN ('repeated', 'other-side', 'side-missing', 'no-flag') AND l.number_key IN (?) GROUP BY o.id, l.number_key, l.code_id`,
+      WHERE o.live IS NOT NULL AND o.period = ? AND o.class_code <> ? AND l.unpaid = 0 AND l.state NOT IN ('repeated', 'other-side', 'side-missing') AND l.number_key IN (?) GROUP BY o.id, l.number_key, l.code_id`,
     [m.period, m.class_code, keys], conn
   );
 }
@@ -379,7 +397,7 @@ async function giveLines(fromId, toId, conn) {
 }
 
 module.exports = {
-  NOW, saveSeen, saveFlags, seenForLedger, fromIppis, forLedger, standsElsewhere, takePlace, saveMonthCodes, codeFlags, lineTotals, removeOpenLines, addClasses, saveCodes, codeIds, seen, seenPeriods, classes, className, months, month, lock, live, standingMonths, insertMonth, insertLines, update, remove,
+  NOW, saveSeen, saveClassCodes, saveInUse, meetCodes, seenForLedger, fromIppis, forLedger, standsElsewhere, takePlace, saveMonthCodes, codeFlags, lineTotals, removeOpenLines, addClasses, saveCodes, codeIds, seen, seenPeriods, classes, className, months, month, lock, live, standingMonths, insertMonth, insertLines, update, remove,
   countLines, lines, monthCodes, toPost, credits, forContributions, fundsOf, byCode, addPosting, postings, accountsOf, monthOfDocument, markReversed, supplements, insertSupplement, decideSupplement,
   saveDifferences, taken, inOtherClasses, differenceCounts, differences, giveLines,
 };

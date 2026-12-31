@@ -7,7 +7,7 @@
 -- what the way back put aside of months that already were one (empty, but for a database that went back and comes forward again)
 CREATE TABLE IF NOT EXISTS payroll_kept_months (month_id INT UNSIGNED NOT NULL PRIMARY KEY, ippis_lines INT UNSIGNED NOT NULL, ippis_total DECIMAL(21,4) NOT NULL, no_ippis TINYINT(1) NOT NULL, added_by INT UNSIGNED NULL, added_at DATETIME NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Put aside by the way back.';
 CREATE TABLE IF NOT EXISTS payroll_kept_lines (line_id INT UNSIGNED NOT NULL PRIMARY KEY, source ENUM('navy','ippis') NOT NULL, state VARCHAR(20) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Put aside by the way back.';
-CREATE TABLE IF NOT EXISTS payroll_kept_codes (month_id INT UNSIGNED NOT NULL, code_id INT UNSIGNED NOT NULL, source ENUM('navy','ippis') NOT NULL, by_ippis TINYINT(1) NULL, line_count INT UNSIGNED NOT NULL, amount DECIMAL(21,4) NOT NULL, PRIMARY KEY (month_id, code_id, source)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Put aside by the way back.';
+CREATE TABLE IF NOT EXISTS payroll_kept_codes (month_id INT UNSIGNED NOT NULL, code_id INT UNSIGNED NOT NULL, source ENUM('navy','ippis') NOT NULL, by_ippis TINYINT(1) NULL, active TINYINT(1) NULL, line_count INT UNSIGNED NOT NULL, amount DECIMAL(21,4) NOT NULL, PRIMARY KEY (month_id, code_id, source)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Put aside by the way back.';
 
 -- months being checked or waiting go; they are taken in again
 INSERT INTO audit_trail (username, action, table_name, record_id, changes)
@@ -48,10 +48,10 @@ ALTER TABLE payroll_months
   ADD UNIQUE KEY uq_payroll_months_live (period, class_code, live),
   ADD CONSTRAINT ck_payroll_months_live CHECK ((status = 'reversed') = (live IS NULL) AND (live IS NULL OR live = 1 OR (live = 2 AND source <=> 'ippis')));
 
--- each line with the table it was found in, and three more reasons to hold one out
+-- each line with the table it was found in, and two more reasons to hold one out
 ALTER TABLE payroll_lines
   ADD COLUMN source ENUM('navy','ippis') NOT NULL DEFAULT 'navy' COMMENT 'which of payroll\'s two tables it was found in' AFTER month_id,
-  MODIFY COLUMN state ENUM('new','matched','no-member','no-code','not-ours','loan','repeated','not-above-zero','fraction','not-paid','other-side','side-missing','no-flag') NOT NULL DEFAULT 'new',
+  MODIFY COLUMN state ENUM('new','matched','no-member','no-code','not-ours','loan','repeated','not-above-zero','fraction','not-paid','other-side','side-missing') NOT NULL DEFAULT 'new',
   DROP KEY idx_payroll_lines_sums,
   ADD KEY idx_payroll_lines_sums (month_id, state, fund_id, posting_id, source, amount);
 UPDATE payroll_lines l JOIN payroll_months m ON m.id = l.month_id SET l.source = 'ippis', l.updated_at = l.updated_at WHERE m.source = 'ippis';
@@ -60,12 +60,13 @@ ALTER TABLE payroll_lines ALTER COLUMN source DROP DEFAULT;
 
 ALTER TABLE payroll_month_codes
   ADD COLUMN source ENUM('navy','ippis') NOT NULL DEFAULT 'navy' COMMENT 'which of payroll\'s two tables' AFTER code_id,
-  ADD COLUMN by_ippis TINYINT(1) NULL COMMENT 'the class\'s own Yes or No when the month was taken in; NULL: it said neither' AFTER source,
+  ADD COLUMN by_ippis TINYINT(1) NULL COMMENT 'whether the class\'s own list said Yes to IPPIS when the month was taken in; NULL: a month of before 30/12/2026' AFTER source,
+  ADD COLUMN active TINYINT(1) NULL COMMENT 'whether the code was in use in payroll at that moment: a fact, and nothing rests on it. NULL: not known' AFTER by_ippis,
   DROP KEY uq_payroll_month_codes,
   ADD UNIQUE KEY uq_payroll_month_codes (month_id, code_id, source);
 UPDATE payroll_month_codes k JOIN payroll_months m ON m.id = k.month_id SET k.source = 'ippis', k.updated_at = k.updated_at WHERE m.source = 'ippis';
 DELETE c FROM payroll_month_codes c JOIN payroll_kept_months k ON k.month_id = c.month_id;
-INSERT INTO payroll_month_codes (month_id, code_id, source, by_ippis, line_count, amount) SELECT k.month_id, k.code_id, k.source, k.by_ippis, k.line_count, k.amount FROM payroll_kept_codes k JOIN payroll_months m ON m.id = k.month_id;
+INSERT INTO payroll_month_codes (month_id, code_id, source, by_ippis, active, line_count, amount) SELECT k.month_id, k.code_id, k.source, k.by_ippis, k.active, k.line_count, k.amount FROM payroll_kept_codes k JOIN payroll_months m ON m.id = k.month_id;
 ALTER TABLE payroll_month_codes ALTER COLUMN source DROP DEFAULT;
 
 -- what stands posted: once for a member, a month and a code, whichever table it came from
@@ -109,14 +110,16 @@ CREATE TABLE payroll_class_codes (
   id         INT UNSIGNED NOT NULL AUTO_INCREMENT,
   class_code VARCHAR(20)  NOT NULL,
   code_id    INT UNSIGNED NOT NULL,
-  by_ippis   TINYINT(1)   NULL COMMENT 'NULL: the class\'s list has the code and says neither Yes nor No',
+  by_ippis   TINYINT(1)   NOT NULL COMMENT 'only Yes is 1',
+  active     TINYINT(1)   NULL COMMENT 'whether it is in use in the class now; NULL: this system may not read it',
   created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uq_payroll_class_codes (class_code, code_id),
   CONSTRAINT fk_payroll_class_codes_class FOREIGN KEY (class_code) REFERENCES payroll_classes (code),
   CONSTRAINT fk_payroll_class_codes_code FOREIGN KEY (code_id) REFERENCES payroll_codes (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Whether a class\'s pay code comes from IPPIS, as payroll last said.';
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Whether a class\'s pay code comes from IPPIS and is in use, as payroll last said.';
+ALTER TABLE payroll_codes ADD COLUMN active TINYINT(1) NULL COMMENT 'in use in a class of payroll when it was last looked at; NULL: not known yet' AFTER by_ippis;
 CREATE TABLE payroll_seen_codes (
   id         INT UNSIGNED  NOT NULL AUTO_INCREMENT,
   seen_id    INT UNSIGNED  NOT NULL,
@@ -141,7 +144,7 @@ DROP TABLE payroll_kept_months;
 -- coming forward again gives it back. What it took from IPPIS stays posted as IPPIS, so the old way cannot post it again. One that is not posted goes.
 CREATE TABLE payroll_kept_months (month_id INT UNSIGNED NOT NULL PRIMARY KEY, ippis_lines INT UNSIGNED NOT NULL, ippis_total DECIMAL(21,4) NOT NULL, no_ippis TINYINT(1) NOT NULL, added_by INT UNSIGNED NULL, added_at DATETIME NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Put aside by the way back.';
 CREATE TABLE payroll_kept_lines (line_id INT UNSIGNED NOT NULL PRIMARY KEY, source ENUM('navy','ippis') NOT NULL, state VARCHAR(20) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Put aside by the way back.';
-CREATE TABLE payroll_kept_codes (month_id INT UNSIGNED NOT NULL, code_id INT UNSIGNED NOT NULL, source ENUM('navy','ippis') NOT NULL, by_ippis TINYINT(1) NULL, line_count INT UNSIGNED NOT NULL, amount DECIMAL(21,4) NOT NULL, PRIMARY KEY (month_id, code_id, source)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Put aside by the way back.';
+CREATE TABLE payroll_kept_codes (month_id INT UNSIGNED NOT NULL, code_id INT UNSIGNED NOT NULL, source ENUM('navy','ippis') NOT NULL, by_ippis TINYINT(1) NULL, active TINYINT(1) NULL, line_count INT UNSIGNED NOT NULL, amount DECIMAL(21,4) NOT NULL, PRIMARY KEY (month_id, code_id, source)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Put aside by the way back.';
 
 INSERT INTO audit_trail (username, action, table_name, record_id, changes)
 SELECT 'SYSTEM', 'DELETE', 'payroll_months', LEFT(CONCAT(c.name, ', ', m.period), 100), JSON_ARRAY(JSON_OBJECT('field', 'status', 'from', m.status, 'to', NULL), JSON_OBJECT('field', 'lines', 'from', m.line_count, 'to', NULL))
@@ -152,11 +155,12 @@ DELETE l FROM payroll_lines l JOIN payroll_months m ON m.id = l.month_id WHERE m
 DELETE FROM payroll_months WHERE status IN ('checking', 'waiting');
 
 INSERT INTO payroll_kept_months SELECT id, ippis_lines, ippis_total, no_ippis, added_by, added_at FROM payroll_months WHERE source IS NULL;
-INSERT INTO payroll_kept_lines SELECT l.id, l.source, l.state FROM payroll_lines l JOIN payroll_months m ON m.id = l.month_id WHERE m.source IS NULL AND (l.source = 'ippis' OR l.state IN ('other-side', 'side-missing', 'no-flag'));
-INSERT INTO payroll_kept_codes SELECT k.month_id, k.code_id, k.source, k.by_ippis, k.line_count, k.amount FROM payroll_month_codes k JOIN payroll_months m ON m.id = k.month_id WHERE m.source IS NULL;
+INSERT INTO payroll_kept_lines SELECT l.id, l.source, l.state FROM payroll_lines l JOIN payroll_months m ON m.id = l.month_id WHERE m.source IS NULL AND (l.source = 'ippis' OR l.state IN ('other-side', 'side-missing'));
+INSERT INTO payroll_kept_codes SELECT k.month_id, k.code_id, k.source, k.by_ippis, k.active, k.line_count, k.amount FROM payroll_month_codes k JOIN payroll_months m ON m.id = k.month_id WHERE m.source IS NULL;
 
 DROP TABLE payroll_seen_codes;
 DROP TABLE payroll_class_codes;
+ALTER TABLE payroll_codes DROP COLUMN active;
 
 ALTER TABLE payroll_seen
   ADD COLUMN source ENUM('navy','ippis') NOT NULL DEFAULT 'navy' AFTER id,
@@ -191,11 +195,12 @@ ALTER TABLE payroll_month_codes
   DROP KEY uq_payroll_month_codes,
   DROP COLUMN source,
   DROP COLUMN by_ippis,
+  DROP COLUMN active,
   ADD UNIQUE KEY uq_payroll_month_codes (month_id, code_id);
 INSERT INTO payroll_month_codes (month_id, code_id, line_count, amount) SELECT month_id, code_id, line_count, amount FROM summed_codes;
 DROP TEMPORARY TABLE summed_codes;
 
-UPDATE payroll_lines SET state = 'not-ours', updated_at = updated_at WHERE state IN ('other-side', 'side-missing', 'no-flag');
+UPDATE payroll_lines SET state = 'not-ours', updated_at = updated_at WHERE state IN ('other-side', 'side-missing');
 ALTER TABLE payroll_lines
   DROP KEY idx_payroll_lines_sums,
   DROP COLUMN source,

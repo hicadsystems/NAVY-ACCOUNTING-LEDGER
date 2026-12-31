@@ -330,6 +330,12 @@ async function flows(browser) {
   await confirmIt(tab);
   await view(tab, /Posted/, 'a second person approves and it posts');
 
+  // a pay code that is not in use in payroll is shown when it is asked for, and can be matched; one that has a match is there as it is
+  await go(tab, 'payroll/codes', 'accountant');
+  await view(tab, /HOUSING FUND LOAN\s*Inactive in payroll now/, 'a matched code that is not in use now is on the page, and says so');
+  check(!/DEPENDANT FUND, JUNE/.test(await page.locator('#view').innerText()), 'a code that is not in use, with no match and no money, is not on the page');
+  await act(tab, 'codes-inactive');
+  await view(tab, /DEPENDANT FUND, JUNE/, 'Show Inactive Codes brings it');
   // a month payroll changed after posting is reversed by two people
   await go(tab, `payroll/batch/${batch((x) => x.correction)}`, 'accountant');
   await act(tab, 'batch-reverse');

@@ -124,9 +124,9 @@ test.before(async () => {
   await match('PR402', 1, 'ippis', 'a', '202609');
   await match('PR403', 0, 'navy', 'a', '202601'); // they differ, and payroll says the navy
   await match('PR403', 0, 'ippis', 'none', '202601');
-  await match('PR404', null, 'navy', 'a', '202601'); // they differ, and payroll does not say
+  await match('PR404', null, 'navy', 'a', '202601'); // they differ, and payroll does not say Yes: the navy's
   await match('PR404', null, 'ippis', 'b', '202601');
-  await match('PR405', null, 'navy', 'b', '202601'); // the same twice over, and payroll does not say
+  await match('PR405', null, 'navy', 'b', '202601'); // the same twice over, and payroll does not say Yes
   await match('PR405', null, 'navy', 'a', '202606');
   await match('PR405', null, 'ippis', 'b', '202601');
   await match('PR405', null, 'ippis', 'a', '202606');
@@ -182,20 +182,20 @@ test('up: what was posted or reversed is kept to the letter; what was only a cop
   assert.match(s.reason, /Reverse this one and take the month in again/);
 });
 
-test('up: a code has one match. The same twice is one; when they differed, payroll’s Yes or No says which; when it does not say, neither', async () => {
+test('up: a code has one match. The same twice is one; when they differed, IPPIS’s stays when payroll says Yes, and the navy’s in every other case', async () => {
   assert.deepEqual(await matches(), [
     'PR401 navy 202601 a approved', 'PR401 ippis 202603 a replaced',
     'PR402 navy 202601 a replaced', 'PR402 ippis 202602 b approved', 'PR402 ippis 202609 a approved',
     'PR403 navy 202601 a approved', 'PR403 ippis 202601 none replaced',
-    'PR404 navy 202601 a replaced', 'PR404 ippis 202601 b replaced',
+    'PR404 navy 202601 a approved', 'PR404 ippis 202601 b replaced',
     'PR405 navy 202601 b approved', 'PR405 navy 202606 a approved', 'PR405 ippis 202601 b replaced', 'PR405 ippis 202606 a replaced',
     'PR406 navy 202601 a approved',
-    'PR407 navy 202601 a rejected', 'PR407 ippis 202601 b waiting', 'PR408 navy 202601 a rejected', 'PR408 ippis 202601 b rejected', 'PR409 ippis 202601 b waiting',
+    'PR407 navy 202601 a rejected', 'PR407 ippis 202601 b waiting', 'PR408 navy 202601 a waiting', 'PR408 ippis 202601 b rejected', 'PR409 ippis 202601 b rejected',
   ]);
   const said = await db.query("SELECT record_id, changes FROM audit_trail WHERE username = 'SYSTEM' AND table_name = 'payroll_code_matches' ORDER BY id");
-  assert.deepEqual(said.map((r) => r.record_id), ['PR401 IPPIS', 'PR402 Navy Payroll', 'PR403 IPPIS', 'PR404 Navy Payroll', 'PR404 IPPIS', 'PR405 IPPIS', 'PR405 IPPIS', 'PR407 Navy Payroll', 'PR408 Navy Payroll', 'PR408 IPPIS']);
-  assert.match(JSON.stringify(said[1].changes), /payroll says this one comes from IPPIS/);
-  assert.match(JSON.stringify(said[3].changes), /match it again/);
+  assert.deepEqual(said.map((r) => r.record_id), ['PR401 IPPIS', 'PR402 Navy Payroll', 'PR403 IPPIS', 'PR404 IPPIS', 'PR405 IPPIS', 'PR405 IPPIS', 'PR407 Navy Payroll', 'PR408 IPPIS', 'PR409 IPPIS']);
+  assert.match(JSON.stringify(said[1].changes), /this one comes from IPPIS/);
+  assert.match(JSON.stringify(said[3].changes), /this one comes from the navy/);
 });
 
 test('down and up again: the old tables as they were, with the same rows, and forward once more', async () => {

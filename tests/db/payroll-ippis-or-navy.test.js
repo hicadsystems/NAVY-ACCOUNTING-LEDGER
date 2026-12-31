@@ -6,7 +6,7 @@
  *
  * Alpha Fund (ALP) takes PR401, PR409, PR777 and PR888; Beta Fund (BET) takes PR402. Both are open in December 2026.
  *
- * Class 3, December 2026. PR401 is Yes, PR409 is No, PR777 says neither, PR888 is not in the class's list
+ * Class 3, December 2026. PR401 is Yes, PR409 is No, PR777 has nothing there and PR888 is not in the class's list: neither is Yes, so both are the Navy's
  *              Navy                       IPPIS                      what becomes of it
  *   TT/1000    PR401 1,000.00             PR401 1,000.00             IPPIS counts; the Navy's is held out, nothing is missing
  *   TT/1001                               PR401   900.00             IPPIS counts
@@ -14,8 +14,8 @@
  *   TT/1000    PR409    50.00             PR409    55.00             Navy counts; IPPIS's is held out, nothing is missing
  *   TT/1003    PR409    60.00                                        Navy counts
  *   TT/1004                               PR409    70.00             held out: the Navy has no line for this person
- *   TT/1000    PR777     5.00             PR777     6.00             held out, both: payroll does not say
- *   TT/1001                               PR888     7.00             held out: the class's list does not have it
+ *   TT/1000    PR777     5.00             PR777     6.00             Navy counts; IPPIS's is held out
+ *   TT/1001                               PR888     7.00             held out: the Navy has no line for this person
  *   TT/1000    PR301 12,000.00            PR301 12,000.00            not for the ledger, both, and nothing else is said of them
  *   TT/1000    PR666     3.00                                        a code nobody has matched
  *   TT/1005    PR409    40.00, no net pay PR401   500.00             the Navy's was not paid; IPPIS says nothing of net pay, so its line counts
@@ -23,8 +23,8 @@
  *   TT/1007    PR409   100.00             PR401   -30.00             one fund: one credit of 70.00
  *   XX/9999    PR401    10.00             PR401    10.00             nobody's number; the Navy's is held out beside it
  *
- * Alpha: TT/1000 1,050.00, TT/1001 900.00, TT/1003 60.00, TT/1005 500.00, TT/1006 300.00, TT/1007 70.00 = 2,880.00, six members
- *        from the Navy 50.00 + 60.00 + 100.00 = 210.00; from IPPIS 1,000.00 + 900.00 + 500.00 + 300.00 - 30.00 = 2,670.00
+ * Alpha: TT/1000 1,055.00, TT/1001 900.00, TT/1003 60.00, TT/1005 500.00, TT/1006 300.00, TT/1007 70.00 = 2,885.00, six members
+ *        from the Navy 50.00 + 60.00 + 100.00 + 5.00 = 215.00; from IPPIS 1,000.00 + 900.00 + 500.00 + 300.00 - 30.00 = 2,670.00
  * Lines: 11 in each table.
  *
  * Class 4, where PR401 is No:  TT/1010 PR401 Navy 1,000.00 and IPPIS 999.00: the Navy's counts
@@ -102,29 +102,27 @@ let id;
 test('looking: one box for a class, with what is for the ledger from each', async () => {
   const c = await box('3');
   // the same sums as below but for the people nobody knows yet: 10.00 of XX/9999 is in payroll for the ledger
-  assert.deepEqual([c.state, c.total, c.navy, c.ippis, c.lines, c.noIppis], ['ready', '2890.00', '210.00', '2680.00', 22, false]);
+  assert.deepEqual([c.state, c.total, c.navy, c.ippis, c.lines, c.noIppis], ['ready', '2895.00', '215.00', '2680.00', 22, false]);
   assert.deepEqual([(await box('4')).navy, (await box('4')).ippis, (await box('5')).state], ['2000.00', '0.00', 'none']);
 });
 
 test('Yes comes from IPPIS and No from the Navy; what is in the other table is held out and named, and what is missing comes first', async () => {
   id = await take('3');
   const m = await page(id);
-  assert.deepEqual([m.lines, m.tables.navy.lines, m.tables.ippis.lines, m.tables.navy.ledger, m.tables.ippis.ledger], [22, 11, 11, '210.00', '2670.00']);
-  assert.deepEqual(m.posting.map((f) => [f.fund, f.members, f.amount, f.navy, f.ippis]), [['Alpha Fund', 6, '2880.00', '210.00', '2670.00']]);
-  assert.deepEqual([m.sums.sideMissing, m.sums.otherSide, m.sums.noFlag, m.sums.notOurs], [{ lines: 2, amount: '870.00' }, { lines: 4, amount: '1365.00' }, { lines: 3, amount: '18.00' }, { lines: 2, amount: '24000.00' }]);
+  assert.deepEqual([m.lines, m.tables.navy.lines, m.tables.ippis.lines, m.tables.navy.ledger, m.tables.ippis.ledger], [22, 11, 11, '215.00', '2670.00']);
+  assert.deepEqual(m.posting.map((f) => [f.fund, f.members, f.amount, f.navy, f.ippis]), [['Alpha Fund', 6, '2885.00', '215.00', '2670.00']]);
+  assert.deepEqual([m.sums.sideMissing, m.sums.otherSide, m.sums.notOurs], [{ lines: 3, amount: '877.00' }, { lines: 5, amount: '1371.00' }, { lines: 2, amount: '24000.00' }]);
   const NAVY = 'This code comes from the Navy, and the Navy has no line for this person';
   const IPPIS = 'This code comes from IPPIS, and IPPIS has no line for this person';
-  const SAYS = 'Payroll does not say whether this code comes from IPPIS';
   assert.deepEqual(await lines(id, 'list=left-out'), [
-    ['TT/1002', 'PR401', 'Navy', '800.00', IPPIS], ['TT/1004', 'PR409', 'IPPIS', '70.00', NAVY],
-    ['TT/1000', 'PR777', 'Navy', '5.00', SAYS], ['TT/1000', 'PR777', 'IPPIS', '6.00', SAYS], ['TT/1001', 'PR888', 'IPPIS', '7.00', SAYS],
+    ['TT/1001', 'PR888', 'IPPIS', '7.00', NAVY], ['TT/1002', 'PR401', 'Navy', '800.00', IPPIS], ['TT/1004', 'PR409', 'IPPIS', '70.00', NAVY],
     ['TT/1000', 'PR301', 'Navy', '12000.00', 'Not for the ledger'], ['TT/1000', 'PR301', 'IPPIS', '12000.00', 'Not for the ledger'],
     ['TT/1005', 'PR409', 'Navy', '40.00', 'Payroll paid this person nothing in this month'],
-    ['TT/1000', 'PR401', 'Navy', '1000.00', 'This code comes from IPPIS, and this person has it there'], ['TT/1000', 'PR409', 'IPPIS', '55.00', 'This code comes from the Navy, and this person has it there'],
+    ['TT/1000', 'PR401', 'Navy', '1000.00', 'This code comes from IPPIS, and this person has it there'], ['TT/1000', 'PR409', 'IPPIS', '55.00', 'This code comes from the Navy, and this person has it there'], ['TT/1000', 'PR777', 'IPPIS', '6.00', 'This code comes from the Navy, and this person has it there'],
     ['TT/1006', 'PR401', 'Navy', '300.00', 'This code comes from IPPIS, and this person has it there'], ['XX/9999', 'PR401', 'Navy', '10.00', 'This code comes from IPPIS, and this person has it there'],
   ]);
   assert.deepEqual(await lines(id, 'list=unmatched'), [['XX/9999', 'PR401', 'IPPIS', '10.00', 'No member has this number']]);
-  assert.deepEqual((await lines(id, 'list=matched&from=navy')).map((l) => [l[0], l[1], l[3]]), [['TT/1000', 'PR409', '50.00'], ['TT/1003', 'PR409', '60.00'], ['TT/1007', 'PR409', '100.00']]);
+  assert.deepEqual((await lines(id, 'list=matched&from=navy')).map((l) => [l[0], l[1], l[3]]), [['TT/1000', 'PR409', '50.00'], ['TT/1000', 'PR777', '5.00'], ['TT/1003', 'PR409', '60.00'], ['TT/1007', 'PR409', '100.00']]);
   assert.equal((await lines(id, 'list=matched&from=ippis')).length, 5);
   assert.deepEqual(ok(await ada.get(`/api/payroll/months/${id}/codes?unmatched=1`)).map((c) => [c.code, c.fromLabel, c.lines]), [['PR666', 'Navy', 1]]);
 });
@@ -152,31 +150,31 @@ test('posted: a member with a code from each is credited once, with the sum; the
   ok(await act(ada, id, 'outside', { total: '3,000.00' })); // against the IPPIS lines alone: 1,000 + 900 + 55 + 70 + 6 + 7 + 12,000 + 500 + 300 - 30 + 10 = 14,818.00
   assert.deepEqual((await page(id)).outside, { total: '3000.00', gap: '-11818.00' });
   await post(id);
-  assert.deepEqual(await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map((m) => given(m))), ['-1050.00', '-900.00', null, '-60.00', null, '-500.00', '-300.00', '-70.00']);
-  assert.equal(await bank(), '2880.00');
+  assert.deepEqual(await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map((m) => given(m))), ['-1055.00', '-900.00', null, '-60.00', null, '-500.00', '-300.00', '-70.00']);
+  assert.equal(await bank(), '2885.00');
   assert.deepEqual((await db.query('SELECT source_key FROM payroll_postings')).map((k) => k.source_key), ['payroll:ALP:3:202612']);
   const accountId = await ledger.findMemberAccount({ fundId: w.funds.a, memberId: 1, type: 'contribution' });
-  assert.deepEqual((await db.query('SELECT debit, credit FROM journal_lines WHERE account_id = ?', [accountId])).map((r) => [r.debit, r.credit]), [['0.00', '1050.00']], 'one credit of the sum');
+  assert.deepEqual((await db.query('SELECT debit, credit FROM journal_lines WHERE account_id = ?', [accountId])).map((r) => [r.debit, r.credit]), [['0.00', '1055.00']], 'one credit of the sum');
   // what stands is each code once, with where it came from
-  assert.deepEqual((await db.query('SELECT c.code, x.source, x.amount FROM payroll_posted x JOIN payroll_codes c ON c.id = x.code_id WHERE x.member_id = 1 ORDER BY c.code')).map((r) => [r.code, r.source, r.amount]), [['PR401', 'ippis', '1000.00'], ['PR409', 'navy', '50.00']]);
+  assert.deepEqual((await db.query('SELECT c.code, x.source, x.amount FROM payroll_posted x JOIN payroll_codes c ON c.id = x.code_id WHERE x.member_id = 1 ORDER BY c.code')).map((r) => [r.code, r.source, r.amount]), [['PR401', 'ippis', '1000.00'], ['PR409', 'navy', '50.00'], ['PR777', 'navy', '5.00']]);
   const c = await box('3');
-  assert.deepEqual([c.state, c.total, c.navy, c.ippis], ['posted', '2880.00', '210.00', '2670.00']);
+  assert.deepEqual([c.state, c.total, c.navy, c.ippis], ['posted', '2885.00', '215.00', '2670.00']);
 });
 
 test('the member’s statement has the one credit', async () => {
   const accountId = await ledger.findMemberAccount({ fundId: w.funds.a, memberId: 1, type: 'contribution' });
   const r = (await ada.get(`/api/members/1/statement?account=${accountId}`)).body;
-  assert.deepEqual(r.data.map((x) => [x.narration, x.debit, x.credit]), [['Payroll deductions of December 2026, Rate A', '0.00', '1050.00']], JSON.stringify(r));
+  assert.deepEqual(r.data.map((x) => [x.narration, x.debit, x.credit]), [['Payroll deductions of December 2026, Rate A', '0.00', '1055.00']], JSON.stringify(r));
 });
 
 test('one summary on paper and in Excel, with what came from each as its subtotals, and no "Source" in it', async () => {
   const text = await pdfText((await ada.get(`/api/payroll/months/${id}/summary/print`)).body);
   assert.match(text, /Total from the Navy 11 ₦ ?14,368\.00/); // 1,000 + 800 + 50 + 60 + 5 + 12,000 + 3 + 40 + 300 + 100 + 10
   assert.match(text, /Total from IPPIS 11 ₦ ?14,818\.00/);
-  assert.match(text, /Navy ₦ ?210\.00 and IPPIS ₦ ?2,670\.00/);
+  assert.match(text, /Navy ₦ ?215\.00 and IPPIS ₦ ?2,670\.00/);
   assert.ok(!/Source/.test(text), text);
   assert.match(text, /IPPIS has no line for this person/);
-  assert.match(text, /4 lines - - Held out: the person has the line that counts too ₦ ?1,365\.00/);
+  assert.match(text, /5 lines - - Held out: the person has the line that counts too ₦ ?1,371\.00/);
 });
 
 test('another class says No of the same code; whoever was moved there is not posted twice', async () => {
@@ -186,7 +184,7 @@ test('another class says No of the same code; whoever was moved there is not pos
   const left = ok(await ada.get(`/api/payroll/months/${four}/lines?list=left-out`)).map((l) => [l.number, l.fromLabel, l.state, l.repeats && l.repeats.className]);
   assert.deepEqual(left, [['TT/1000', 'Navy', 'repeated', 'Rate A'], ['TT/1001', 'IPPIS', 'other-side', 'Rate A'], ['TT/1010', 'IPPIS', 'other-side', null]]);
   await post(four);
-  assert.deepEqual([await given(1), await given(2), await given(11), await bank()], ['-1050.00', '-900.00', '-1000.00', '3880.00']);
+  assert.deepEqual([await given(1), await given(2), await given(11), await bank()], ['-1055.00', '-900.00', '-1000.00', '3885.00']);
   // and Pay Codes shows the two answers, class by class
   const row = ok(await ada.get('/api/payroll/codes?q=PR401'))[0];
   assert.deepEqual([row.byIppis, row.byClass.filter((c) => ['Rate A', 'Rate B'].includes(c.className)).map((c) => c.says), row.now.fund], [null, [true, false], 'Alpha Fund']);

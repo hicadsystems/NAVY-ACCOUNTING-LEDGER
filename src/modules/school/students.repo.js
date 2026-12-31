@@ -123,6 +123,15 @@ async function lastReturn(studentId, conn) {
 /** Whether a granted claim of the student stands. */
 const hasClaim = async (studentId, conn) => (await db.query("SELECT id FROM school_claims WHERE live_student_id = ? AND status = 'granted'", [studentId], conn)).length > 0;
 
+const LEFT = 'amount - used_before - paid_out';
+/** The granted claim of each of these students: a Map of student id to { amount, claim_left }. */
+const claimsOf = async (ids) => new Map((ids.length ? await db.query(`SELECT live_student_id AS id, amount, ${LEFT} AS claim_left FROM school_claims WHERE status = 'granted' AND live_student_id IN (?)`, [ids]) : []).map((r) => [r.id, r]));
+/** What is left on the claims of every student of a filter. */
+async function leftOnClaims(f) {
+  const { sql, params } = filter(f);
+  return (await db.query(`SELECT COALESCE(SUM(${LEFT}), 0.00) AS n FROM school_claims WHERE status = 'granted' AND live_student_id IN (SELECT s.id FROM ${FROM} ${sql})`, params))[0].n;
+}
+
 const byRegKeys = (keys, conn = null) => (keys.length ? db.query('SELECT id, reg_key, reg_number, full_name FROM school_students WHERE reg_key IN (?)', [keys], conn) : []);
 
 /** The members whose surname is one of these, for the proposals of To Link. */
@@ -156,5 +165,5 @@ const bySchool = () => db.query(
 const byParentStatus = () => db.query(`SELECT ${STATUS} AS status, COUNT(*) AS n FROM school_students s LEFT JOIN members m ON m.id = s.member_id WHERE s.status <> 'left' GROUP BY 1`);
 
 module.exports = {
-  STATUS, count, list, counts, find, ofMember, ofPerson, payrollChildren, insert, insertMany, update, addEvent, events, lastReturn, hasClaim, byRegKeys, membersBySurname, sharedChildren, giveStudents, bySchool, byParentStatus,
+  STATUS, count, list, counts, find, ofMember, ofPerson, payrollChildren, insert, insertMany, update, addEvent, events, lastReturn, hasClaim, claimsOf, leftOnClaims, byRegKeys, membersBySurname, sharedChildren, giveStudents, bySchool, byParentStatus,
 };

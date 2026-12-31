@@ -49,6 +49,7 @@
     "demo:investments": "node scripts/dev/demo-investments.js",
     "demo:members": "node scripts/dev/demo-members.js",
     "demo:school": "node scripts/dev/demo-school.js",
+    "demo:school-money": "node scripts/dev/demo-school-money.js",
     "cron:daily": "node scripts/cron/daily.js",
     "cron:backup": "node scripts/cron/backup.js",
     "backup:restore": "node scripts/backup/restore.js"

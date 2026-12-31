@@ -26,9 +26,10 @@
  *   POST /claims  /claims/upload(/check)  /deductions  /deductions/upload(/check)                 (school.claims add)
  *   Each of /terms, /payments/uploads, /claims and /deductions: POST /:id/reversal (add); /:id/approve and
  *   /:id/reversal/approve (approve, Confirm It Is You); /:id/reject and /:id/reversal/reject (approve)
+ *   GET  /find ?q=             a student, by number or name                    (students, claims, payments or reports view)
  *   GET  /check                   the records beside the ledger                                   (school.home view)
  *   GET  /documents/:id           the record a document was posted for                            (any screen of the school)
- *   GET  /reports/students/:id    a student's claim and payment history, also /print              (school.reports view)
+ *   GET  /reports/students/:id    a student's claim and payment history (students or reports view), also /print (school.reports view)
  *   GET  /reports/roll  /reports/summary              each also /print and /export                (school.reports view)
  */
 const express = require('express');
@@ -175,9 +176,10 @@ for (const [path, screen, of] of [['/terms', 'terms', terms], ['/payments/upload
   router.post(`${path}/:id/reversal/reject`, may(screen, 'approve'), json((req) => of.refuseReversal(req.params.id, req.body, req.actor)));
 }
 
+router.get('/find', anyOf('students', 'claims', 'payments', 'reports'), json((req) => students.find(req.query)));
 router.get('/check', may('home', 'view'), json(() => check()));
 router.get('/documents/:id', anyOf('home', 'payments', 'claims', 'terms'), json((req) => money.ofDocument(toId(req.params.id) || 0, req.user)));
-router.get('/reports/students/:id', may('reports', 'view'), json((req) => money.studentMoney(req.params.id)));
+router.get('/reports/students/:id', anyOf('reports', 'students'), json((req) => money.studentMoney(req.params.id)));
 router.get('/reports/students/:id/print', may('reports', 'view'), pdf((req) => money.printStudentMoney(req.params.id, req.user.fullName)));
 
 router.get('/reports/roll', may('reports', 'view'), list((req) => reports.roll(req.query)));

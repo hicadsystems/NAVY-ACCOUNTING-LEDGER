@@ -27,7 +27,8 @@ const people = require('./people.service');
 const YOUNGEST = 2;
 const OLDEST = 30;
 const PROPOSALS = 6;
-const TABS = { current: { status: 'current' }, former: { status: 'left' }, link: { toLink: true } };
+const FOUND = 10;
+const TABS = { current: { status: 'current' }, former: { status: 'left' }, claim: { status: 'on_claim' }, link: { toLink: true } };
 const has = (map, key) => Object.prototype.hasOwnProperty.call(map, String(key));
 const shown = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 
@@ -60,6 +61,13 @@ function readFilter(query) {
   return { tab, f };
 }
 
+/** The box that finds a student for a payment, a claim or a report: { rows, more }. Whoever left is found too, and said to have. */
+async function find(query) {
+  const q = searchText(query.q);
+  const found = q ? await repo.list({ q }, { limit: FOUND + 1, offset: 0 }) : [];
+  return { more: found.length > FOUND, rows: found.slice(0, FOUND).map((r) => ({ id: r.id, regNumber: r.reg_number, name: r.full_name, school: r.school_name, class: r.class_name, status: rules.STUDENT_STATUS[r.status] })) };
+}
+
 async function list(query, pageSize = PAGE_SIZE) {
   const { tab, f } = readFilter(query);
   const [total, counts] = await Promise.all([repo.count(f), repo.counts()]);
@@ -71,7 +79,9 @@ async function list(query, pageSize = PAGE_SIZE) {
     const might = await proposalsFor(rows);
     rows.forEach((r, i) => { r.might = { count: might[i].length, first: might[i][0] || null }; });
   }
-  return { ...p, rows, meta: { counts } };
+  if (tab !== 'claim') return { ...p, rows, meta: { counts } };
+  const [held, left] = [await repo.claimsOf(rows.map((r) => r.id)), await repo.leftOnClaims(f)];
+  return { ...p, rows: rows.map((r) => ({ ...r, claim: (held.get(r.id) || {}).amount || null, claimLeft: (held.get(r.id) || {}).claim_left || null })), meta: { counts, claimLeft: left } };
 }
 
 async function get(rawId) {
@@ -318,4 +328,4 @@ async function giveStudents(fromId, toId_, conn) {
   await repo.giveStudents(fromId, toId_, conn);
 }
 
-module.exports = { shape, list, get, ofMember, memberOptions, proposals, create, update, setStatus, linkParent, giveStudents, refused, inTransaction, readDay, YOUNGEST, OLDEST, FIELDS };
+module.exports = { shape, find, list, get, ofMember, memberOptions, proposals, create, update, setStatus, linkParent, giveStudents, refused, inTransaction, readDay, YOUNGEST, OLDEST, FIELDS };

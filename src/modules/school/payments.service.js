@@ -54,6 +54,7 @@ const set = (field, to, from = null) => ({ field, from, to });
 const chargeShape = (c) => ({
   id: c.id, studentId: c.student_id, regNumber: c.reg_number, name: c.full_name, surname: c.surname, firstName: c.first_name, schoolId: c.school_id, school: c.school_name, city: c.city, level: LEVELS[c.level],
   session: c.session, term: c.term, termLabel: rules.termLabel(c), amount: c.amount, paid: c.paid, owed: c.owed, defaulterOn: c.defaulter_on, why: c.defaulter_reason,
+  ...(c.owed === '0.00' ? { status: 'paid', statusLabel: 'Paid' } : c.defaulter_on ? { status: 'defaulter', statusLabel: 'Defaulter' } : { status: 'due', statusLabel: 'Due' }),
 });
 async function readSchedule(query) {
   const term = await terms.chosen(query.term);
@@ -460,7 +461,7 @@ async function refuseReversal(rawId, body, actor) {
 const NEXT = (u) => (papers.undoing(u) ? 'Approve the reversal' : u.status === 'waiting' ? 'Approve the update' : u.status === 'draft' ? (u.unsettled_count ? 'Settle each difference' : 'Send for approval') : '');
 const uploadShape = (u) => ({
   id: u.id, number: u.number, kind: u.kind, label: labelOf(u), schoolId: u.school_id, school: u.school_name, termId: u.term_id, termLabel: rules.termLabel(u), file: u.file_name || u.receipt_number, rows: u.row_count, total: u.file_total, advice: u.advice_total,
-  differences: u.difference_count, unsettled: u.unsettled_count, applied: u.applied, held: u.held, status: u.status, reversalWaits: papers.undoing(u), next: NEXT(u), paidOn: u.paid_on, receipt: u.receipt_number, enteredAt: u.entered_at,
+  differences: u.difference_count, unsettled: u.unsettled_count, applied: u.applied, held: u.held, received: money.toDecimal(kobo(u.applied) + kobo(u.held)), status: u.status, reversalWaits: papers.undoing(u), next: NEXT(u), paidOn: u.paid_on, receipt: u.receipt_number, enteredAt: u.entered_at,
 });
 async function uploads(query) {
   const open = query.open === '1';

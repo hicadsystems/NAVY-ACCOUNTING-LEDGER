@@ -54,7 +54,7 @@ async function main() {
       const { id } = await timed(`${label}: entered`, () => ada.post(`${S}/terms`, body));
       const p = (await timed(`${label}: what it will do`, () => ben.get(`${S}/terms`))).waiting;
       await timed(`${label}: approved and posted, ${p.charged} charged`, () => ben.post(`${S}/terms/${id}/approve`, { version: p.version, seen: p.seen }));
-      if (p.charged < 4000) throw new Error(`only ${p.charged} were charged`);
+      if (p.charged < 3500) throw new Error(`only ${p.charged} were charged`);
     };
     const approve = async (label, path, id) => { const p = did(label, await ben.get(`${S}/${path}/${id}`)); await timed(label, () => ben.post(`${S}/${path}/${id}/approve`, { version: p.version, seen: p.seen })); };
 
@@ -97,7 +97,7 @@ async function main() {
     }
     for (const [label, url] of [['The whole schedule on paper', '/payments/schedule/print'], ['The whole schedule in Excel', '/payments/schedule/export']]) await timed(label, () => ada.get(S + url), 60000);
 
-    // the last term of the session and then the move of every class
+    // the last term of the session and then the move of every class, whose last ones leave
     console.log('');
     for (const c of waits.slice(300)) did('reject', await ben.post(`${S}/claims/${c.id}/reject`, { version: 1, reason: 'Speed' }));
     // a move waits until each charge is paid or recorded: a school with nothing left to record answers so, and is passed

@@ -53,7 +53,74 @@ There are no reminders of contributions in the app: nothing sends a message abou
 
 ## Checks
 
-Not filled in yet: the last runs are going on.
+| Check | Result |
+| --- | --- |
+| `npm test` | 118 passed, 0 failed (`main`: 111) |
+| `npm run test:db` | 286 tests: 283 passed, 0 failed, 3 not run for want of MariaDB's client (`main`: 254, 251 passed, the same 3 not run) |
+| `npm run check` | 1176 files, no problems |
+| `npm run guide:check` | 12 chapters, 51 sections, 129 tasks, 80 pictures, none out of date |
+| `npm run ledger:check` | no differences |
+| `node docs/design/check-data.js` | every figure agrees |
+| `docs/design/walkthrough.js`, all 37 runs | 36 passed together; the last by itself, see below. `flows` has the new checks and was run again at the end: 103 passed |
+
+**One demo run timed out first, and why.** `buttons-loans-admin` stopped at its limit of 300 seconds when all 37 runs went together with other work beside them. Run at the same moment on `main` and on this branch, and nothing else, it took 137 and 138 seconds, 1123 checks passed in each. So it was the busy machine; nothing was changed for it.
+
+**The fourteen walkthroughs**, three at a time, each on a database and port of its own, light and dark, 1440 and 390 px:
+
+| Walkthrough | Passed | Failed | Seconds |
+| --- | --- | --- | --- |
+| access | 222 | 0 | 98 |
+| system-admin | 326 | 0 | 92 |
+| static-tables | 863 | 0 | 78 |
+| ledger | 92 | 0 | 54 |
+| installable | all | 0 | 32 |
+| members | 86 | 0 | 58 |
+| statements | 89 | 0 | 31 |
+| payroll | 88 | 0 | 61 |
+| investments | 65 | 0 | 59 |
+| school | 59 | 0 | 54 |
+| demo | 56 | 0 | 55 |
+| security | 259 | 0 | 181 |
+| profile | 179 | 0 | 57 |
+| names | 231 | 0 | 169 |
+
+### Speed: 30,000 members, five years, 200,000 lines of payroll
+
+Every page is under a second and nothing is slower than `main` by a tenth. `main` and this branch were run one after the other on the same machine. A page of payroll is the slowest of five calls.
+
+| A fund of every month | `main` | Now |
+| --- | --- | --- |
+| Taking in 200,000 lines | 19.7 s | 18.3 s |
+| Approving, 60,000 credits | 15.9 s | 15.6 s |
+| Reversing | 3.2 s | 3.3 s |
+| The payroll month's page, being checked | 0.29 s | 0.27 s |
+| Short, Over, Missing | 0.63 to 0.70 s | 0.48 to 0.51 s |
+| Summary on paper | 0.74 s | 0.77 s |
+| Every line in Excel | 14.5 s | 14.6 s |
+| Contribution Generated, and a search in it (100 calls each, the middle one) | 0.18 and 0.15 s | 0.17 and 0.15 s |
+| Discrepancy (the same) | 0.20 s | 0.18 s |
+
+`main` has nothing to set the next table against. The second column is the case where the pay codes were not switched off after June, so that everybody came in all twelve months of the last year.
+
+| A fund of once a year, five years | Once a year | Not switched off |
+| --- | --- | --- |
+| The month of the collection | 0.68 to 0.93 s | 0.73 to 0.88 s |
+| Discrepancy | 0.69 to 0.90 s | 0.74 to 0.87 s |
+| Another month | 0.29 to 0.35 s | 0.45 to 0.77 s |
+| One member | 0.14 to 0.15 s | 0.22 to 0.24 s |
+| Dashboard | 0.05 to 0.06 s | 0.11 to 0.12 s |
+
+| 30,000 members collected from a second time, in both funds (`--yearly`) | |
+| --- | --- |
+| The payroll month's page, with the warning | 0.83 s |
+| Collected Twice, and a search in it | 0.95 and 0.77 s |
+| Approving, 60,000 credits | 9.2 s |
+| Summary on paper | 1.2 s |
+
+- **The first version of the yearly pages was too slow**: 4 to 5 seconds, and in one database MySQL set every member against every rank and did not come to an end in 44 seconds. The speed test found it. The query was written again and an index was added; what it answers was compared before and after on the same rows, and is the same.
+- **These are the figures of a quiet machine, and the yearly ones have little to spare.** In the runs before the last, single calls came to 1.0 and 1.2 seconds. On the last code none did, in one full run of each script.
+- **One call of a page says little.** A single call of Contribution Generated took 150 to 230 ms on this branch, against 150 on `main`. Called again and again on one database, both versions take 145 or 180 ms, whichever way the machine shares out the three queries. That is why the table has the middle of 100 calls.
+- **Not reckoned with:** five whole years in which everybody was collected from in all twelve months of a fund of once a year. It took 1.2 to 1.8 seconds before the last improvements and was not measured after them.
 
 ## Tests
 

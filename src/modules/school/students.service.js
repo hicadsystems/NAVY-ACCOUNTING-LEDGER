@@ -5,7 +5,8 @@
  * Nothing about a member is changed: a child payroll has keeps payroll's date of birth.
  *
  * A student has one parent, a member or a civilian. A guardian is recorded only while no parent is (S9). On Claim is set by
- * an approved claim alone (WP9), and nothing here gives it or takes it away.
+ * an approved claim alone (claims.service.js), and nothing here gives it: one who left and comes back with a claim that
+ * still stands is on claim again.
  */
 const audit = require('../../shared/audit');
 const clock = require('../../shared/clock');
@@ -19,6 +20,7 @@ const members = require('../members/members.repo');
 const rules = require('./school.rules');
 const repo = require('./students.repo');
 const setup = require('./setup.repo');
+const { desk } = require('./accounts.repo');
 const peopleRepo = require('./people.repo');
 const people = require('./people.service');
 
@@ -261,9 +263,10 @@ async function update(rawId, body, { user, actor }) {
   });
 }
 
-/** Leaving, and coming back. A student on claim leaves too: what becomes of the claim is WP9's. */
+/** Leaving, and coming back. A student on claim leaves too: what is left of the claim stands, and coming back they are on claim again. */
 async function setStatus(rawId, body, { actor }) {
   return inTransaction(async (tx) => {
+    await desk(tx.connection); // a term, a claim and this change a student's standing one after the other
     const old = await held(tx, rawId, body && body.version);
     const today = clock.today();
     const errors = {};
@@ -283,7 +286,8 @@ async function setStatus(rawId, body, { actor }) {
     const on = readDay(body.on, 'on', 'Date taken back', errors, { today });
     if (on && on < old.left_on) errors.on = `The date cannot be before ${shown(old.left_on)}, when the student left.`;
     throwIf(errors);
-    return change(tx, actor, old, { status: 'active', left_on: null, left_reason: null }, { kind: 'returned', on, what: 'Status changed from Inactive to Active', reason: readReason(body.reason) });
+    const status = await repo.hasClaim(old.id, tx.connection) ? 'on_claim' : 'active';
+    return change(tx, actor, old, { status, left_on: null, left_reason: null }, { kind: 'returned', on, what: `Status changed from Inactive to ${rules.STUDENT_STATUS[status]}`, reason: readReason(body.reason) });
   });
 }
 

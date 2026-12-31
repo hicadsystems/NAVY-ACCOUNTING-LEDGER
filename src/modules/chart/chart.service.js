@@ -13,6 +13,7 @@ const { toId, searchText, paging, readFields, throwIf } = require('../../shared/
 const money = require('../../shared/money');
 const ledger = require('../ledger/ledger.api');
 const investments = require('../investments/investments.setup.repo');
+const school = require('../school/accounts.repo');
 const repo = require('./chart.repo');
 
 const { classOf, CLASSES } = ledger.accountSql;
@@ -144,6 +145,8 @@ async function updateMain(rawId, body, actor) {
       if (use) throw inUse(`${use.account}, under it, is an account of ${use.name}. Choose another on Fund Type first.`);
       const invested = await investments.use({ mainId: before.id }, tx.connection);
       if (invested) throw inUse(`${invested.code}, under it, is an account the investments of ${invested.fund} post to, so it stays active.`);
+      const schooled = await school.use({ mainId: before.id }, tx.connection);
+      if (schooled) throw inUse(`The school posts to ${schooled.code}, so ${before.code} ${before.name} stays active.`);
     }
     await repo.mains.update(before.id, values, tx.connection);
     await audit.record(tx, actor, { action: 'UPDATE', table: 'main_accounts', recordId: before.code, before, after: await repo.mains.raw(before.id, tx.connection) });
@@ -188,24 +191,33 @@ async function getAccount(rawId) {
 
 const accountCode = (mainCode, serial) => `${mainCode}-${String(serial).padStart(4, '0')}`;
 
+/**
+ * The next account under a main account, in the caller's transaction: { id, code }. For work that opens its own accounts
+ * (the school's); a person adds one with createAccount. The main account's row is the lock: two at once get two serials.
+ */
+async function openAccount(tx, actor, { mainId, name }) {
+  const main = await repo.mains.lock(mainId, tx.connection);
+  if (!main) throw validationError('Choose the main account from the list.', { mainId: 'Choose the main account from the list.' });
+  if (!main.is_active) throw validationError(`${main.code} ${main.name} is inactive.`, { mainId: `${main.code} ${main.name} is inactive.` });
+  const control = await repo.mains.controlOf(mainId, tx.connection);
+  if (control) throw validationError(`${main.code} ${main.name} holds the members’ accounts of ${control.name}. They are opened with the member, not added here.`, { mainId: 'Members’ accounts only.' });
+  const serial = (await repo.accounts.highest(mainId, tx.connection)) + 1;
+  if (serial > 9999) throw conflict(`There is no free number left under ${main.code} ${main.name}.`, 'NO_CODE_LEFT');
+  const code = accountCode(main.code, serial);
+  const id = await repo.accounts.insert({ main_id: mainId, serial, code, name }, actor.userId, tx.connection);
+  await audit.record(tx, actor, { action: 'INSERT', table: 'accounts', recordId: code, after: await repo.accounts.raw(id, tx.connection) });
+  return { id, code };
+}
+
 async function createAccount(body, actor) {
   const { values, errors } = readFields(body, { name: ['Description', 150, true] });
   const mainId = toId(body && body.mainId);
   if (!mainId) errors.mainId = 'Main Account is required.';
   throwIf(errors);
-  const id = await db.transaction(async (tx) => {
-    // the main account's row is the lock: two accounts added at once get two serials
-    const main = await repo.mains.lock(mainId, tx.connection);
-    if (!main) throw validationError('Choose the main account from the list.', { mainId: 'Choose the main account from the list.' });
-    if (!main.is_active) throw validationError(`${main.code} ${main.name} is inactive.`, { mainId: `${main.code} ${main.name} is inactive.` });
-    const control = await repo.mains.controlOf(mainId, tx.connection);
-    if (control) throw validationError(`${main.code} ${main.name} holds the members’ accounts of ${control.name}. They are opened with the member, not added here.`, { mainId: 'Members’ accounts only.' });
-    const serial = (await repo.accounts.highest(mainId, tx.connection)) + 1;
-    if (serial > 9999) throw conflict(`There is no free number left under ${main.code} ${main.name}.`, 'NO_CODE_LEFT');
-    const code = accountCode(main.code, serial);
-    const newId = await repo.accounts.insert({ main_id: mainId, serial, code, name: values.name }, actor.userId, tx.connection);
-    await audit.record(tx, actor, { action: 'INSERT', table: 'accounts', recordId: code, after: await repo.accounts.raw(newId, tx.connection) });
-    return newId;
+  const { id } = await db.transaction(async (tx) => {
+    const made = await openAccount(tx, actor, { mainId, name: values.name });
+    if ((await school.ownMains(tx.connection)).has(mainId)) throw validationError('The accounts under this main account are opened by the school’s own postings, not added here.', { mainId: 'The school’s accounts only.' });
+    return made;
   }, { attempts: 3 }).catch((err) => { throw asRefusal(err, 'That number'); });
   return getAccount(id);
 }
@@ -222,6 +234,7 @@ async function updateAccount(rawId, body, actor) {
       if (use) throw inUse(`${before.code} ${before.name} is the ${use.purpose} of ${use.name}. Choose another on Fund Type first.`);
       const invested = await investments.use({ accountId: before.id }, tx.connection);
       if (invested) throw inUse(`The investments of ${invested.fund} post to ${before.code} ${before.name}, so it stays active.`);
+      if (await school.use({ accountId: before.id }, tx.connection)) throw inUse(`The school posts to ${before.code} ${before.name}, so it stays active.`);
     }
     await repo.accounts.update(before.id, { name: values.name, is_active: active }, tx.connection);
     await audit.record(tx, actor, { action: 'UPDATE', table: 'accounts', recordId: before.code, before, after: await repo.accounts.raw(before.id, tx.connection) });
@@ -258,6 +271,7 @@ async function listMembers(fund, { q, page }) {
 async function choices() {
   const mains = await repo.mains.all();
   const highest = await repo.accounts.highestByMain();
+  const schools = await school.ownMains();
   return {
     kinds: KINDS,
     classes: Object.entries(CLASSES).map(([code, name]) => {
@@ -267,7 +281,7 @@ async function choices() {
       return { code, name, next };
     }),
     lines: await repo.lines.all(),
-    mains: mains.filter((m) => m.is_active && !m.is_control).map((m) => ({ id: m.id, text: `${m.code} ${m.name}`, next: accountCode(m.code, (highest.get(m.id) || 0) + 1) })),
+    mains: mains.filter((m) => m.is_active && !m.is_control && !schools.has(m.id)).map((m) => ({ id: m.id, text: `${m.code} ${m.name}`, next: accountCode(m.code, (highest.get(m.id) || 0) + 1) })),
   };
 }
 
@@ -312,5 +326,5 @@ async function printTab(fund, tab, query, generatedBy) {
 
 module.exports = {
   listLines, createLine, updateLine, removeLine, listMains, getMain, createMain, updateMain, removeMain,
-  listAccounts, getAccount, createAccount, updateAccount, removeAccount, listMembers, choices, printTab,
+  listAccounts, getAccount, openAccount, createAccount, updateAccount, removeAccount, listMembers, choices, printTab,
 };

@@ -29,7 +29,7 @@ const ExcelJS = require('exceljs');
 const MONTH = '202612';
 // code, name, fund, months, the rate from 1 January 2025, the pay codes, and the most the lowest rank may borrow, with what each rank above adds
 const TYPES = [
-  ['WL', 'Welfare Loan', 'WLF', 24, '12', 'PL501', 100000, 25000], ['EL', 'Emergency Loan', 'WLF', 12, '6', '', 50000, 12500], ['CR', 'Car Refurbishing Loan', 'CRF', 36, '10', 'PL502', 200000, 50000],
+  ['WL', 'Welfare Loan', 'WLF', 24, '12', 'PL501, PL502', 100000, 25000], ['EL', 'Emergency Loan', 'WLF', 12, '6', '', 50000, 12500], ['CR', 'Car Refurbishing Loan', 'CRF', 36, '10', '', 200000, 50000],
 ];
 // whose (class and place in it), type, amount, paid on, months deducted before December
 const BROUGHT = [

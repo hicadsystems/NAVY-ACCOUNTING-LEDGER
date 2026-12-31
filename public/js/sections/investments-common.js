@@ -19,7 +19,7 @@ export const standingPill = ({ key, label }) => pill(label, TONE[key] || 'neutra
 
 /** Opens an investment; one of another fund is opened in that fund. */
 export async function openInvestment({ id, fundId }) {
-  if (fundId && fundId !== getFund().id) await changeFund(fundId);
+  if (fundId && fundId !== getFund().id) await changeFund(fundId, { stay: true });
   if (!fundId || fundId === getFund().id) navigate(`investments/${id}`);
 }
 

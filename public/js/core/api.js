@@ -11,6 +11,8 @@
  * setPageFund(id): the fund the screens are drawn for. Every request carries it (X-Fund), so that the server can refuse
  * one drawn for a fund the session has left. It never chooses the fund: the session does.
  */
+import { saved, working } from './unfinished.js';
+
 const REQUEST_HEADER = { 'X-Requested-With': 'navy-ledger' };
 const SETUP_CODES = ['PASSWORD_CHANGE_REQUIRED', 'TWO_FACTOR_SETUP_REQUIRED'];
 
@@ -59,7 +61,20 @@ function onSignInPage() {
   return ['/', '/login', '/index.html'].includes(window.location.pathname);
 }
 
+// what is being saved is known while it runs (core/unfinished.js); signing in, staying signed in and changing fund are no work of a page
 async function request(url, options = {}) {
+  if ((options.method || 'GET') === 'GET' || options.confirmed || url.startsWith('/api/auth/')) return ask(url, options);
+  const end = working('save');
+  try {
+    const payload = await ask(url, options);
+    saved();
+    return payload;
+  } finally {
+    end();
+  }
+}
+
+async function ask(url, options) {
   const { method = 'GET', body = undefined, isFormData = false, skipAuthRedirect = false, signal = undefined, confirmed = false } = options;
   const headers = { ...headersNow(), ...(body !== undefined && !isFormData ? { 'Content-Type': 'application/json' } : {}) };
 
@@ -107,6 +122,15 @@ function parseFilenameFromDisposition(disposition) {
 }
 
 export async function fetchBlob(url) {
+  const end = working('file');
+  try {
+    return await blobOf(url);
+  } finally {
+    end();
+  }
+}
+
+async function blobOf(url) {
   const response = await send(url, {
     method: 'GET',
     credentials: 'include',

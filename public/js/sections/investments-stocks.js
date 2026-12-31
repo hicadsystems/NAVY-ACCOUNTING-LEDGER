@@ -3,6 +3,7 @@
  * price and no market value: the Navy keeps none.
  */
 import { api, downloadFile } from '../core/api.js';
+import { navigate } from '../core/router.js';
 import { can } from '../core/access.js';
 import { h } from '../ui/html.js';
 import { button } from '../ui/button.js';
@@ -43,7 +44,10 @@ export async function mountStocks(outlet, { info, query = {}, intent = null }) {
     filterRow([fundChoice(mayAll, funds === 'all')], async (_, value) => {
       funds = value === 'all' ? 'all' : '';
       window.history.replaceState(window.history.state, '', `#investments/shares${funds ? '?funds=all' : ''}`);
-      if (value !== 'all' && value !== String(getFund().id)) { await changeFund(Number.parseInt(value, 10)); return; }
+      if (value !== 'all' && value !== String(getFund().id)) {
+        if (!(await changeFund(Number.parseInt(value, 10), { stay: true }))) navigate(window.location.hash); // the box goes back to the fund in view
+        return;
+      }
       lv.reload();
     }),
     lv.el

@@ -1,7 +1,7 @@
 {
   "contributions-discrepancy-page": {
     "spec": "da7e7f7c65525ef0",
-    "source": "685844dfef85b58e",
+    "source": "f531ef9a6541fdc1",
     "devices": [
       "desktop",
       "phone"
@@ -9,15 +9,15 @@
   },
   "contributions-monthly-page": {
     "spec": "123d1b537011a3fc",
-    "source": "685844dfef85b58e",
+    "source": "f531ef9a6541fdc1",
     "devices": [
       "desktop",
       "phone"
     ]
   },
   "contributions-rates-form": {
-    "spec": "4df4401f31483ab8",
-    "source": "29bce745269b7d2c",
+    "spec": "a27726828726bd34",
+    "source": "d3a7cfab01a3a43b",
     "devices": [
       "desktop",
       "phone"
@@ -25,7 +25,7 @@
   },
   "contributions-rates-page": {
     "spec": "5d36b1e0dc123949",
-    "source": "29bce745269b7d2c",
+    "source": "d3a7cfab01a3a43b",
     "devices": [
       "desktop",
       "phone"

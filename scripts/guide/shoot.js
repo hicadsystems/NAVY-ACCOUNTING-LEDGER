@@ -198,6 +198,7 @@ async function settle(page, requests) {
 
 async function doStep(page, step) {
   if (step.action === 'press') { await page.keyboard.press(step.key); return; }
+  if (step.action === 'go') { await page.evaluate((to) => { window.location.hash = to; }, step.address); return; }
   const target = await find(page, step.target, step.action === 'wait' ? SETTLE_MS : WAIT_MS);
   if (step.action === 'click') await target.click();
   else if (step.action === 'fill') await target.fill(step.value);

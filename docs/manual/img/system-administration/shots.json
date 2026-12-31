@@ -17,7 +17,7 @@
   },
   "admin-audit-entry": {
     "spec": "f4880d9d4afa77ca",
-    "source": "f7165e1a6ff529e4",
+    "source": "3a162b037fb3d2b6",
     "devices": [
       "desktop",
       "phone"
@@ -25,7 +25,7 @@
   },
   "admin-audit-page": {
     "spec": "b734fdd2559c6c79",
-    "source": "f7165e1a6ff529e4",
+    "source": "3a162b037fb3d2b6",
     "devices": [
       "desktop",
       "phone"
@@ -33,7 +33,7 @@
   },
   "admin-password-page": {
     "spec": "5b47fcae4e1e5a23",
-    "source": "8d67e512ec1bd6ba",
+    "source": "8c2ca976d9c27069",
     "devices": [
       "desktop",
       "phone"

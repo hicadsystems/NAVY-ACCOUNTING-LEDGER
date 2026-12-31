@@ -6,16 +6,21 @@
  *   getFunds()         every fund the person may work in, the same way
  *   setFunds({ fund, funds })      onFundChange(fn)
  *   reloadFunds()      asks the server again (a month was closed, a fund was added)
- *   changeFund(id)     works in another fund, on the server first
+ *   changeFund(id, { stay })   works in another fund: asks first when something on the page is unfinished, says so over the whole
+ *                      page while it changes, then opens the first page (the dashboard). `stay` draws the page in view for the
+ *                      new fund instead: a page whose own filter is the fund. Answers false when the fund did not change
  *   renderFund()       the pill in the desktop top bar, with a menu of the funds
  *   fundTitle(text)    the phone header's title with the fund under it: a tap opens Change Fund
  */
 import { api, setPageFund, setFundChangedHandler } from '../core/api.js';
+import { homeHref } from '../core/access.js';
 import { monthLabel } from '../core/dates.js';
 import { icon } from '../core/icons.js';
+import { navigate } from '../core/router.js';
 import { cx, h } from '../ui/html.js';
 import { openDialog } from '../ui/dialog.js';
 import { button } from '../ui/button.js';
+import { mayLeave } from '../ui/leave.js';
 import { toast } from '../ui/toast.js';
 
 let fund = null;
@@ -48,20 +53,62 @@ export async function reloadFunds() {
   changed();
 }
 
-export async function changeFund(id) {
+// long enough to be read; the server is mostly quicker
+const SHOWN_MS = 900;
+const DONE_MS = 800;
+const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
+let changing = false;
+
+/** Over the whole page while the fund changes: nothing behind it can be pressed or typed in. */
+function curtain(name) {
+  const mark = h('span', { className: 'flex h-12 w-12 items-center justify-center rounded-full bg-brand/10 text-brand' }, icon('loader-circle', 'icon h-6 w-6 animate-spin'));
+  const title = h('p', { className: 'text-base font-semibold', text: `Changing to ${name}` });
+  const sub = h('p', { className: 'text-sm text-muted-foreground', text: 'Please wait.' });
+  const el = h('div', { role: 'status', tabindex: '-1', dataset: { changingFund: '' }, className: 'fixed inset-0 z-[70] flex items-center justify-center bg-scrim p-6 outline-none backdrop-blur-sm' },
+    h('div', { className: 'flex w-full max-w-xs flex-col items-center gap-3 rounded-dialog bg-background px-6 py-8 text-center text-foreground shadow-pop desk:animate-rise' }, [mark, title, sub]));
+  const others = [...document.body.children].filter((n) => !n.inert);
+  document.body.appendChild(el);
+  others.forEach((n) => { n.inert = true; });
+  el.focus();
+  return {
+    done() {
+      mark.className = 'flex h-12 w-12 items-center justify-center rounded-full bg-success-soft text-success';
+      mark.replaceChildren(icon('check', 'icon h-6 w-6'));
+      title.textContent = `Now working in ${fund.name}`;
+      sub.textContent = `Open month: ${openMonth()}`;
+    },
+    end() { others.forEach((n) => { n.inert = false; }); el.remove(); },
+  };
+}
+
+export async function changeFund(id, { stay = false } = {}) {
+  if (changing) return false;
+  changing = true;
+  let over = null;
   try {
-    await api.put('/api/auth/fund', { fundId: id });
-    await reloadFunds();
-    toast(`Now working in ${fund.name}.`, 'info');
+    if (!(await mayLeave({ label: 'Change Fund Anyway' }))) return false;
+    over = curtain((funds.find((f) => f.id === id) || { name: 'the fund' }).name);
+    const [{ data }] = await Promise.all([api.put('/api/auth/fund', { fundId: id }).then(() => api.get('/api/auth/me')), wait(SHOWN_MS)]);
+    setFunds({ fund: data.fund, funds: data.funds });
+    over.done();
+    const home = homeHref();
+    if (stay || !home) changed();
+    else { renderFund(); navigate(home); } // the next page draws behind it
+    await wait(DONE_MS);
+    return true;
   } catch (err) {
     toast(err.message || 'Could not change the fund.', 'error');
+    return false;
+  } finally {
+    if (over) over.end();
+    changing = false;
   }
 }
 
 // a page drawn for one fund while the session is in another: nothing on it may be sent
 let telling = false;
 setFundChangedHandler((message) => {
-  if (telling) return;
+  if (telling || changing) return;
   telling = true;
   const dlg = openDialog({ title: 'The Fund Has Changed', size: 'sm', body: h('p', { className: 'text-sm leading-relaxed', text: message }), onClose: () => window.location.reload() });
   dlg.setFooter([button({ label: 'Load the Page Again', icon: 'refresh-cw', variant: 'primary', onClick: () => dlg.close() })]);

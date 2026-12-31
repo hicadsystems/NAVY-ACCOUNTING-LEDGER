@@ -35,7 +35,7 @@ export function mountAdminPassword(outlet, { info } = {}) {
 
   const input = textInput({ name: 'q', maxlength: 50, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false' });
   const find = button({ label: 'Find', icon: 'search', variant: 'primary', type: 'submit' });
-  const form = h('form', { className: 'flex items-start gap-2', novalidate: true, autocomplete: 'off' }, [
+  const form = h('form', { className: 'flex items-start gap-2', dataset: { lookup: '' }, novalidate: true, autocomplete: 'off' }, [
     field({ label: 'User Name', control: input, className: 'min-w-0 flex-1' }),
     h('div', { className: 'pt-6' }, find),
   ]);

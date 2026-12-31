@@ -15,7 +15,7 @@
  *
  *      A repayment counts while the ledger holds `sourceKey` (ledger.standingKeys): a reversed month frees it.
  *
- * The bank line, the document, the source key, the preview and the reversal are payroll's and stay as they are.
+ * The trustee line, the document, the source key, the preview and the reversal are payroll's and stay as they are.
  */
 module.exports = {
   ready: false,

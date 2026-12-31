@@ -94,7 +94,7 @@ Only matched lines are posted. The others stop nothing: they are shown, and they
 2. Open **Unmatched**. A number may belong to a member the ledger has not read yet. Read the members on [Refresh From Payroll](#members/refresh), then press **Match Again**.
 3. Open **Short**, **Over** and **Missing**. What payroll took is what is posted. A mistake is corrected in payroll.
 4. If a note says that lines are missing where payroll says they come from, press **See Them**. The Navy has the deduction and IPPIS does not, or the other way round. Ask payroll which is right. Nothing is posted for them until payroll is corrected and the month is taken in again.
-5. Open **Posting** and read what each fund will be posted.
+5. Open **Posting** and read what each fund will be posted. The money goes into the fund's **NHQ Trustee Account** on Fund Type, and each member is credited. The bank account does not move until the money is transferred to it by a journal.
 
 To start again, press **Discard**. Nothing was posted, and the month can be taken in again.
 

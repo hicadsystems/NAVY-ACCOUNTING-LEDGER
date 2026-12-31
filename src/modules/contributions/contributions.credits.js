@@ -8,7 +8,7 @@
  *       fundId, period: '202612', classCode: '3', sourceKey: 'payroll:NVP:3:202612',
  *       items: [{ memberId, amount: '2500.00', arrears: '500.00' }],   // one row a member, above zero; arrears: how much of it is arrears, if any
  *     });
- *     await documents.createPosted(tx, actor, { ..., sourceKey, lines: [{ accountId: bank, debit: total, ... }, ...lines] });
+ *     await documents.createPosted(tx, actor, { ..., sourceKey, lines: [{ accountId: trustee, debit: total, ... }, ...lines] });
  *   });
  *
  * It opens the account of any member who has none, keeps what came for each (the short, over and missed lists read it), the

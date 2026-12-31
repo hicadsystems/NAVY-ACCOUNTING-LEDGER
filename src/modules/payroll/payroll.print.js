@@ -52,15 +52,16 @@ async function summary(rawId, user) {
   const m = await repo.month(d.id);
   const parts = [...d.postings.map((p) => ({ ...p, postingId: p.id, heading: `${p.fund}, ${p.number}${p.supplement ? `, supplement ${p.supplement}` : ''}${p.reversal ? `, reversed by ${p.reversal.number}` : ''}${partsOf(p.navy, p.ippis)}` })), ...d.posting.map((p) => ({ ...p, heading: `${p.fund}, not posted yet${partsOf(p.navy, p.ippis)}` }))];
   const listed = parts.reduce((n, p) => n + p.members, 0) <= MOST;
-  const banks = await repo.accountsOf(parts.map((p) => p.fundId));
+  const accounts = await repo.accountsOf(parts.map((p) => p.fundId));
   const funds = [];
   for (const p of parts) {
-    const at = banks.get(p.fundId);
+    const at = accounts.get(p.fundId);
+    const into = p.into || { code: at.trustee_code, name: at.trustee_name };
     const rows = listed ? await repo.credits(d.id, p.fundId, { postingId: p.postingId || null }) : [];
     funds.push({
       heading: p.heading, columns: FUND_COLUMNS,
       rows: [
-        { code: at.bank_code, name: at.bank_name, dr: p.amount, cr: '' },
+        { code: into.code, name: into.name, dr: p.amount, cr: '' },
         ...(listed ? rows.map((r) => ({ code: `${r.goes_to === 'loan' ? at.loan_main : at.contribution_main}-${r.service_number}`, name: r.full_name, dr: '', cr: r.amount })) : [{ code: at.contribution_main, name: `${p.members} members, each in the Excel file`, dr: '', cr: p.amount }]),
       ],
       totals: { name: 'Total', dr: p.amount, cr: p.amount },

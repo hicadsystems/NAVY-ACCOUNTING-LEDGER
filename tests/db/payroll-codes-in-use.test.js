@@ -38,7 +38,7 @@ const codes = async (query = '') => { const r = await ada.get(`/api/payroll/code
 const names = async (query) => (await codes(query)).data.map((c) => c.code).sort();
 const row = async (code, query = '') => (await codes(`q=${code}${query}`)).data[0] || null;
 const compare = async (id) => { ok(await ada.post(`/api/payroll/months/${id}/compare`)); const { state, differences } = (await page(id)).payrollNow; return [state, differences.ours, differences.others]; };
-const bank = () => ledger.balance({ fundId: w.funds.a, accountId: w.acc.bankA });
+const trustee = () => ledger.balance({ fundId: w.funds.a, accountId: w.acc.trusteeA });
 async function match(code, goesTo, fundId) {
   const [{ id: codeId }] = await db.query('SELECT id FROM payroll_codes WHERE code = ?', [code]);
   const { id } = ok(await ada.post('/api/payroll/codes', { codeId, goesTo, fundId, from: '202601' }));
@@ -104,7 +104,7 @@ test('money of a code that has gone out of use since is posted like any other; n
   const shown = await codes();
   assert.deepEqual([shown.meta.counts.met, (await row('PR305')).active, (await row('PR305')).unmatched, await row('BP777')], [1, false, { lines: 1, amount: '40.00', from: JUNE }, null]);
   await post(june);
-  assert.equal(await bank(), '1900.00');
+  assert.equal(await trustee(), '1900.00');
   assert.deepEqual((await db.query('SELECT c.code, k.by_ippis, k.active FROM payroll_month_codes k JOIN payroll_codes c ON c.id = k.code_id WHERE k.month_id = ? ORDER BY c.code', [june])).map((r) => Object.values(r)), [['BP777', 0, 0], ['PR305', 0, 0], ['PR308', 0, 0]], 'the status is kept with the month');
 });
 

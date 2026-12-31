@@ -41,7 +41,7 @@ const take = async (classCode, period, more = {}) => ok(await ada.post('/api/pay
 const of = async (id, fund) => (await page(id)).collections.find((c) => c.fundId === fund);
 const against = async (id, state = '') => { const r = (await ada.get(`/api/payroll/months/${id}/against?fund=${w.funds.a}&state=${state}`)).body; return [r.meta.counts, r.data.map((x) => [x.serviceNumber, x.expected, x.came, x.received, x.status])]; };
 const received = async (period, who = ada) => { const r = (await who.get(`/api/contributions?month=${period}`)).body; return [r.meta, Object.fromEntries(r.data.map((x) => [x.serviceNumber, x.status]))]; };
-const bank = (k) => ledger.balance({ fundId: w.funds[k], accountId: w.acc[k === 'a' ? 'bankA' : 'bankB'] });
+const trustee = (k) => ledger.balance({ fundId: w.funds[k], accountId: w.acc[k === 'a' ? 'trusteeA' : 'trusteeB'] });
 async function match(code, goesTo, fundId, more = {}) {
   const [{ id: codeId }] = await db.query('SELECT id FROM payroll_codes WHERE code = ?', [code]);
   const { id } = ok(await ada.post('/api/payroll/codes', { codeId, goesTo, fundId, from: '202601', ...more }));
@@ -157,7 +157,7 @@ test('June, posted in the ledger’s July: both funds, the arrears apart, and wh
   assert.deepEqual([credit[0].amount, credit[0].arrears, credit[1].arrears], ['1250.00', '250.00', '0.00']);
   ok(await act(ada, ids.june, 'send'));
   ok(await act(ben, ids.june, 'approve'));
-  assert.deepEqual([await bank('a'), await bank('b')], ['10250.00', '3550.00']); // with March’s 1,000.00
+  assert.deepEqual([await trustee('a'), await trustee('b')], ['10250.00', '3550.00']); // with March’s 1,000.00
   const [meta, states] = await received(JUNE);
   assert.deepEqual([meta.expected, meta.received, meta.came, meta.arrears], ['10000.00', '9000.00', '9000.00', '250.00']);
   assert.deepEqual([states['TT/1000'], states['TT/1009'], states['TT/1010']], ['matched', 'missing', undefined]);
@@ -178,7 +178,7 @@ test('July, the code left Active: the approver sees who has been collected from 
   ok(await act(ada, ids.july, 'send'));
   // approved without having been shown it, or with another number: refused, and nothing is posted
   for (const twice of [undefined, {}, { [w.funds.a]: 7 }]) assert.match(no(await act(ben, ids.july, 'approve', { twice }), 409, 'COLLECTED_ALREADY'), /^8 of these members have been collected from already for Alpha Fund in 2027\./);
-  assert.equal(await bank('a'), '10250.00');
+  assert.equal(await trustee('a'), '10250.00');
 });
 
 test('it is on the approver’s paper and in Excel, first of what is said', async () => {
@@ -198,7 +198,7 @@ test('it is on the approver’s paper and in Excel, first of what is said', asyn
 
 test('approved with it in sight: posted whole. June has them over, and whoever was left out in June is short of nothing', async () => {
   ok(await act(ben, ids.july, 'approve'));
-  assert.equal(await bank('a'), '19250.00');
+  assert.equal(await trustee('a'), '19250.00');
   const [meta, june] = await received(JUNE);
   assert.deepEqual([june['TT/1000'], june['TT/1008'], june['TT/1009']], ['over', 'matched', 'matched']);
   // 10 x 1,000.00 due; 9,000.00 in June and 9,000.00 in July
@@ -216,7 +216,7 @@ test('arrears in September are posted, and are no collection and nobody’s seco
   assert.deepEqual([c.twice.members, c.notes, c.arrears], [0, [], { members: 1, amount: '90.00' }]);
   ok(await act(ada, ids.september, 'send'));
   ok(await act(ben, ids.september, 'approve'));
-  assert.equal(await bank('a'), '19340.00');
+  assert.equal(await trustee('a'), '19340.00');
   const [meta, states] = await received(SEPTEMBER);
   assert.deepEqual([states, meta.arrears, meta.year.notes[0].text], [{ 'TT/1002': 'arrears' }, '90.00', 'Alpha Fund was collected in June 2027 (Rate A). Only arrears came in September 2027.'.replace(' (Rate A)', '')]);
   assert.deepEqual((await ledger.check({})).problems, []);
@@ -246,12 +246,12 @@ test('two months of a year approved at the same moment: the second is refused un
   const cal = await app.person({ username: 'cal', fund: w.funds.a, may: EVERY });
   const made = [await take('4', AUGUST), await take('4', OCTOBER)];
   for (const id of made) { assert.deepEqual((await page(id)).twice, {}); ok(await act(ada, id, 'send')); }
-  const was = await bank('a');
+  const was = await trustee('a');
   const [x, y] = await Promise.all([act(ben, made[0], 'approve'), act(cal, made[1], 'approve')]);
   assert.deepEqual([x.status, y.status].sort(), [200, 409], JSON.stringify([x.body, y.body]));
   assert.ok(['COLLECTED_ALREADY', 'WHAT_IS_POSTED_CHANGED', 'BUSY'].includes((x.status === 409 ? x : y).body.error.code), JSON.stringify([x.body, y.body]));
   // three members, 1,000.00 each, once
-  assert.equal(Number(await bank('a')) - Number(was), 3000);
+  assert.equal(Number(await trustee('a')) - Number(was), 3000);
   const left = made[x.status === 409 ? 0 : 1];
   assert.equal((await of(left, w.funds.a)).twice.members, 3);
   ok(await act(ben, left, 'approve'));

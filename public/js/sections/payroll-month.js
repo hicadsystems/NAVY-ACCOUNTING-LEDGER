@@ -474,7 +474,7 @@ export async function mountPayrollMonth(outlet, { params }) {
       body: h('div', { className: 'space-y-3' }, [
         reversed,
         p.problem ? note(p.problem, 'error') : null,
-        facts([...(posted ? [['Document No', p.number], ['Document Date', formatDisplayDate(p.date)]] : []), ['Posted In', posted ? p.month : p.openLabel], ['Narration', p.narration], ['Debit', p.bank ? `${formatMoney(p.amount)} to ${p.bank.code}, ${p.bank.name}` : formatMoney(p.amount)], ['Credit', `${formatMoney(p.amount)} to ${plural(p.members, 'member')}`], ...(d.old ? [] : [['From the Navy', formatMoney(p.navy)], ['From IPPIS', formatMoney(p.ippis)]])]),
+        facts([...(posted ? [['Document No', p.number], ['Document Date', formatDisplayDate(p.date)]] : []), ['Posted In', posted ? p.month : p.openLabel], ['Narration', p.narration], ['Debit', p.into ? `${formatMoney(p.amount)} to ${p.into.code}, ${p.into.name}` : formatMoney(p.amount)], ['Credit', `${formatMoney(p.amount)} to ${plural(p.members, 'member')}`], ...(d.old ? [] : [['From the Navy', formatMoney(p.navy)], ['From IPPIS', formatMoney(p.ippis)]])]),
         listView({
           rowKey: (r) => `${r.memberId}-${r.kind}`,
           columns: [{ key: 'serviceNumber', label: 'Service Number', render: (r) => mono(r.serviceNumber) }, { key: 'name', label: 'Name' }, { key: 'kind', label: 'What', render: (r) => GOES[r.kind] }, num('amount', 'Credit (₦)', (r) => bare(r.amount))],

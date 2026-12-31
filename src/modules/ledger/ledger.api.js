@@ -57,6 +57,7 @@
  *   movementsByAccount({ fundIds, mainIds, ranges }, conn)             once, for one fund or several: by main account; the
  *   movementsByMember({ fundIds, mainId, ranges, page }, conn)         accounts under some; the members under one (the statements)
  *   openPeriod(fundId, conn)            standingKeys(keys, conn)   which of these source keys hold a posted entry
+ *   debitedBy(entryIds, conn)           the first account each entry debits: Map(entry id -> { code, name })
  *   latestEntries(fundId, limit, conn)  hasEntries(fundId, conn)       isPosted(accountId, conn)
  *   check({ fundId }, conn)             every difference between the journal and the balances (ledger.check.js)
  *   lastCheck(fundId)                   what the nightly check found last: { checked_at, differences } or null

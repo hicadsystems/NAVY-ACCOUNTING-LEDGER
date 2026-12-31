@@ -62,7 +62,7 @@ const given = async (memberId, which = 'a') => {
   const accountId = await ledger.findMemberAccount({ fundId: w.funds[which], memberId, type: 'contribution' });
   return accountId ? ledger.balance({ fundId: w.funds[which], accountId }) : null;
 };
-const bank = (which = 'a') => ledger.balance({ fundId: w.funds[which], accountId: w.acc[which === 'a' ? 'bankA' : 'bankB'] });
+const trustee = (which = 'a') => ledger.balance({ fundId: w.funds[which], accountId: w.acc[which === 'a' ? 'trusteeA' : 'trusteeB'] });
 const box = async (c) => ok(await ada.get(`/api/payroll/months?month=${M}`)).rows.find((r) => r.classCode === c);
 
 test.before(async () => {
@@ -151,7 +151,7 @@ test('posted: a member with a code from each is credited once, with the sum; the
   assert.deepEqual((await page(id)).outside, { total: '3000.00', gap: '-11818.00' });
   await post(id);
   assert.deepEqual(await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map((m) => given(m))), ['-1055.00', '-900.00', null, '-60.00', null, '-500.00', '-300.00', '-70.00']);
-  assert.equal(await bank(), '2885.00');
+  assert.equal(await trustee(), '2885.00');
   assert.deepEqual((await db.query('SELECT source_key FROM payroll_postings')).map((k) => k.source_key), ['payroll:ALP:3:202612']);
   const accountId = await ledger.findMemberAccount({ fundId: w.funds.a, memberId: 1, type: 'contribution' });
   assert.deepEqual((await db.query('SELECT debit, credit FROM journal_lines WHERE account_id = ?', [accountId])).map((r) => [r.debit, r.credit]), [['0.00', '1055.00']], 'one credit of the sum');
@@ -184,7 +184,7 @@ test('another class says No of the same code; whoever was moved there is not pos
   const left = ok(await ada.get(`/api/payroll/months/${four}/lines?list=left-out`)).map((l) => [l.number, l.fromLabel, l.state, l.repeats && l.repeats.className]);
   assert.deepEqual(left, [['TT/1000', 'Navy', 'repeated', 'Rate A'], ['TT/1001', 'IPPIS', 'other-side', 'Rate A'], ['TT/1010', 'IPPIS', 'other-side', null]]);
   await post(four);
-  assert.deepEqual([await given(1), await given(2), await given(11), await bank()], ['-1055.00', '-900.00', '-1000.00', '3885.00']);
+  assert.deepEqual([await given(1), await given(2), await given(11), await trustee()], ['-1055.00', '-900.00', '-1000.00', '3885.00']);
   // and Pay Codes shows the two answers, class by class
   const row = ok(await ada.get('/api/payroll/codes?q=PR401'))[0];
   assert.deepEqual([row.byIppis, row.byClass.filter((c) => ['Rate A', 'Rate B'].includes(c.className)).map((c) => c.says), row.now.fund], [null, [true, false], 'Alpha Fund']);

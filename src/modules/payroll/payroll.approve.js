@@ -154,7 +154,7 @@ async function seenTwice(tx, m, f, body) {
   throw conflict(`${n} of these ${n === 1 ? 'members has' : 'members have'} been collected from already for ${f.fund} in ${periods.parse(m.period).year}. Load the page again and look at them first.`, 'COLLECTED_ALREADY');
 }
 
-/** Posts what is matched and not posted yet: [{ fund, number, amount }]. `people` entered it; `actor` approves. */
+/** Debits the fund's NHQ trustee account, as the old system did, and credits the members. Posts what is matched and not posted yet: [{ fund, number, amount }]. `people` entered it; `actor` approves. */
 async function post(tx, actor, m, funds, people, body, supplement = null) {
   const conn = tx.connection;
   const done = [];
@@ -176,10 +176,10 @@ async function post(tx, actor, m, funds, people, body, supplement = null) {
     }
     const amount = money.toDecimal(parts.reduce((t, p) => money.add(t, money.parse(p.total)), 0n));
     if (amount !== f.amount) throw new Error(`The credits of ${key} come to ${amount}, and its lines to ${f.amount}.`);
-    const bank = (await repo.toPost(m.id, conn)).find((x) => x.fund_id === f.fundId).bank_account_id;
+    const trustee = (await repo.toPost(m.id, conn)).find((x) => x.fund_id === f.fundId).trustee_account_id;
     const made = await documents.createPosted(tx, actor, {
       fundId: f.fundId, kind: 'payroll', date: await documents.dayInOpenMonth(f.fundId, conn), reference: f.reference, narration: f.narration, sourceKey: key, ...people,
-      lines: [{ accountId: bank, debit: amount, credit: '0.00', memo: '' }, ...parts.flatMap((p) => p.lines)],
+      lines: [{ accountId: trustee, debit: amount, credit: '0.00', memo: '' }, ...parts.flatMap((p) => p.lines)],
     });
     await repo.addPosting({ monthId: m.id, supplementId: supplement ? supplement.id : null, fundId: f.fundId, sourceKey: key, documentId: made.id, members: f.members, amount, by: actor.userId }, m, conn);
     done.push({ fund: f.fund, number: made.number, amount });

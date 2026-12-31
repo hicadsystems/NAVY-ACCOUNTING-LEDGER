@@ -231,7 +231,8 @@ const ok = (r) => { assert.equal(r.status, 200, JSON.stringify(r.body)); return 
 const no = (r, status, code) => { assert.deepEqual([r.status, r.body.error && r.body.error.code], [status, code], JSON.stringify(r.body)); return r.body.error.message; };
 const page = async (id, who = ada) => ok(await who.get(`/api/payroll/months/${id}`));
 const act = async (who, id, what, body = {}) => { const m = await page(id, who); return who.post(`/api/payroll/months/${id}/${what}`, { version: m.version, opens: m.opens, ...body }); };
-const bank = () => ledger.balance({ fundId: w.funds.a, accountId: w.acc.bankA });
+// what was posted before 31/12/2026 went to the bank account, what is posted now goes to the trustee account
+const both = async () => { const [b, t] = [await ledger.balance({ fundId: w.funds.a, accountId: w.acc.bankA }), await ledger.balance({ fundId: w.funds.a, accountId: w.acc.trusteeA })]; return (Number(b) + Number(t)).toFixed(2); };
 const reversed = async (id) => { ok(await act(ada, id, 'reversal', { reason: 'Taken in again as one month' })); ok(await act(ben, id, 'reversal/approve')); };
 const history = (number, code, amount) => [{ number, code, amount }, { number, code: 'PY01', amount: '9000.00' }];
 
@@ -251,7 +252,7 @@ test('while a month of before stands, its class’s month is not taken in, and n
   await p.months('history', '3', M, history('TT/1004', 'PR401', '500.00'));
   await p.months('ippis', '3', M, [{ number: 'TT/1004', code: 'PR401', amount: '500.00' }, { number: 'TT/1005', code: 'PR402', amount: '60.00' }]);
   await p.months('history', '4', M, history('TT/1006', 'PR401', '70.00'));
-  assert.equal(await bank(), '1790.00'); // 330 + 400 + 500 + 560, and 70 come and gone
+  assert.equal(await both(), '1790.00'); // 330 + 400 + 500 + 560, and 70 come and gone
   const words = [];
   for (const c of ['1', '2', '3']) words.push(no(await ada.post('/api/payroll/months', { classCode: c, period: M }), 409, 'POSTED_BEFORE'));
   assert.match(words[0], /^Navy Payroll, Officers, December 2026 is posted already, .* Reverse it first/);
@@ -259,6 +260,7 @@ test('while a month of before stands, its class’s month is not taken in, and n
   for (const [id, label] of [[ids.navy1, 'Navy Payroll, Officers, December 2026'], [ids.ippis3, 'IPPIS, Rate A, December 2026'], [ids.navy4, 'Navy Payroll, Rate B, December 2026']]) {
     const m = await page(id);
     assert.deepEqual([m.label, m.can.match, m.can.sendSupplement, m.can.newLines], [label, false, false, false]);
+    assert.deepEqual(m.postings.map((x) => x.into.name), m.postings.map(() => 'Alpha Bank'), 'the account it really went to is shown, not where one would go now');
     assert.equal(ok(await ada.get(`/api/payroll/months/${id}/lines?list=matched`)).length, m.lines);
     const pdf = await ada.get(`/api/payroll/months/${id}/summary/print`);
     assert.deepEqual([pdf.status, pdf.body.subarray(0, 5).toString()], [200, '%PDF-']);
@@ -285,7 +287,7 @@ test('whatever became of the tables, nothing is posted while a posting of the cl
   assert.equal((await page(id)).sums.toPost.lines, 3);
   ok(await act(ada, id, 'send'));
   no(await act(ben, id, 'approve'), 409, 'POSTED_BEFORE');
-  assert.equal(await bank(), '1790.00');
+  assert.equal(await both(), '1790.00');
   // and the rows of what stands posted refuse it by themselves
   const repo = require('../../src/modules/payroll/payroll.repo'); // eslint-disable-line global-require
   await assert.rejects(db.transaction((tx) => repo.addPosting({ monthId: id, fundId: w.funds.a, sourceKey: 'x:y', documentId: 1, members: 3, amount: '330.00', by: ben.userId }, { period: M }, tx.connection)), { code: 'ER_DUP_ENTRY' });
@@ -297,24 +299,24 @@ test('whatever became of the tables, nothing is posted while a posting of the cl
 test('reversed, one after the other, and taken in as one month: each deduction is in the books once', async () => {
   // class 3, both: the Navy's is reversed, and IPPIS's still stands against the class's month and against its own deduction
   await reversed(ids.navy3);
-  assert.equal(await bank(), '1290.00');
+  assert.equal(await both(), '1290.00');
   assert.match(no(await ada.post('/api/payroll/months', { classCode: '3', period: M }), 409, 'POSTED_BEFORE'), /^IPPIS, Rate A/);
   assert.deepEqual((await db.query('SELECT member_id, source, place FROM payroll_posted WHERE member_id = 5')).map((r) => Object.values(r)), [[5, 'ippis', 0]]);
   await db.query('UPDATE payroll_months SET reversal_by = NULL, reversal_at = NULL, reversal_reason = NULL WHERE id = ?', [ids.ippis3]); // asked for before, by somebody else
   await reversed(ids.ippis3);
-  assert.equal(await bank(), '730.00');
+  assert.equal(await both(), '730.00');
   const { id } = ok(await ada.post('/api/payroll/months', { classCode: '3', period: M }));
   // PR401 is No: 500.00 once, from the Navy. PR402 is Yes: 60.00 from IPPIS
   assert.deepEqual((await page(id)).posting.map((f) => [f.fund, f.amount]), [['Alpha Fund', '560.00']]);
   ok(await act(ada, id, 'send'));
   ok(await act(ben, id, 'approve'));
-  assert.equal(await bank(), '1290.00');
+  assert.equal(await both(), '1290.00');
   assert.deepEqual((await db.query("SELECT source_key FROM payroll_postings WHERE source_key LIKE 'payroll:ALP:%3:202612' ORDER BY id")).map((k) => k.source_key), ['payroll:ALP:navy:3:202612', 'payroll:ALP:ippis:3:202612', 'payroll:ALP:3:202612']);
   // class 4's was reversed long ago: its month is taken in like any other
   const four = ok(await ada.post('/api/payroll/months', { classCode: '4', period: M, withoutIppis: true })).id;
   ok(await act(ada, four, 'send'));
   ok(await act(ben, four, 'approve'));
-  assert.deepEqual([await bank(), (await ledger.check({})).problems], ['1360.00', []]);
+  assert.deepEqual([await both(), (await ledger.check({})).problems], ['1360.00', []]);
 });
 
 test('down with a month that is one already posted, and up again: it comes back as it was', async () => {

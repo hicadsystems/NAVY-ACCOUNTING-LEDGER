@@ -554,6 +554,6 @@ module.exports = {
   giveMemberAccounts, closeMemberAccount, standingKeys, openPeriod: repo.openPeriod, accountsOfMembers: repo.accountsOfMembers,
   balance, balances, mainBalances, balancesByFund, history, trialBalance, trialAgrees, incomeAndExpenses,
   movementsByMain, movementsByAccount, movementsByMember,
-  latestEntries: repo.latestEntries, hasEntries: repo.hasEntries, isPosted: repo.isPosted,
+  debitedBy: repo.debitedBy, latestEntries: repo.latestEntries, hasEntries: repo.hasEntries, isPosted: repo.isPosted,
   TRIAL_MODES, ATTEMPTS,
 };

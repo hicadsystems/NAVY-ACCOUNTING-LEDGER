@@ -57,6 +57,17 @@ async function accountsForPosting(ids, conn) {
   return rows;
 }
 
+/** The first account each entry debits: Map(entry id -> { code, name }). */
+async function debitedBy(entryIds, conn = null) {
+  if (!entryIds.length) return new Map();
+  const rows = await db.query(
+    `SELECT l.entry_id, a.code, a.name FROM journal_lines l JOIN accounts a ON a.id = l.account_id
+      WHERE l.entry_id IN (?) AND l.line_no = (SELECT MIN(f.line_no) FROM journal_lines f WHERE f.entry_id = l.entry_id AND f.debit > 0)`,
+    [entryIds], conn
+  );
+  return new Map(rows.map((r) => [r.entry_id, { code: r.code, name: r.name }]));
+}
+
 /** Which funds name these accounts as their bank or trustee account: [{ account_id, fund_id, fund_name }]. */
 async function bankOwners(ids, conn) {
   return db.query(
@@ -500,7 +511,7 @@ module.exports = {
   lockPeriod, holdPeriod, openPeriod, accountsForPosting, bankOwners,
   takeSourceKey, sourceKeyHolder, giveSourceKey, freeSourceKey,
   insertEntry, insertLines, addMovements, nextNumber,
-  findEntry, entryLines, latestEntries, hasEntries, userName,
+  findEntry, entryLines, debitedBy, latestEntries, hasEntries, userName,
   movement, countHistory, sumBefore, historyPage, trialTotals, trialAccounts, trialMains,
   balancesOf, balancesByMain, balancesByFund, classMovement, movedByMain, movedByAccount, movedMembersTotal, movedMembers, isPosted,
   fundMains, findMemberAccount, insertMemberAccount, memberAccounts, insertMemberAccounts,

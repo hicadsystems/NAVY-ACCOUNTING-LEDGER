@@ -14,6 +14,7 @@ const { notFound } = require('../../shared/errors');
 const { PAGE_SIZE, toId, searchText, paging, readMonth } = require('../../shared/request');
 const { SOURCES, total } = require('../payroll-source/payroll.rules');
 const payroll = require('../payroll-source/payroll.months');
+const ledger = require('../ledger/ledger.api');
 const contributions = require('../contributions/contributions.service');
 const repo = require('./payroll.repo');
 const { standing } = require('./payroll.match.repo');
@@ -103,13 +104,13 @@ function tablesOf(rows) {
   return { navy: of('navy'), ippis: of('ippis') };
 }
 
-/** What each fund will be posted: its bank line, its members, and the month it goes in. */
+/** What each fund will be posted: its trustee line, its members, and the month it goes in. */
 async function plan(m, supplement = 0, conn = null) {
   const funds = await repo.toPost(m.id, conn);
   return funds.map((f) => ({
     fundId: f.fund_id, code: f.fund_code, fund: f.fund_name, members: f.members, lines: f.line_count, amount: f.amount, navy: total([f.amount, negative(f.ippis)]), ippis: f.ippis, open: f.open, openLabel: f.open ? periods.label(f.open) : null,
     otherMonth: !!f.open && f.open !== m.period,
-    problem: !f.open ? `${f.fund_name} has no open month.` : !f.bank_account_id ? `${f.fund_name} has no bank account on Fund Type.` : null,
+    problem: !f.open ? `${f.fund_name} has no open month.` : !f.trustee_account_id ? `${f.fund_name} has no NHQ trustee account on Fund Type.` : null,
     ...(f.open ? wording({ className: m.class_name, period: m.period, open: f.open, supplement }) : {}),
   }));
 }
@@ -137,8 +138,10 @@ async function get(rawId, user) {
   const next = waiting ? waiting.number : Math.max(0, ...supplements.map((x) => x.number)) + 1;
   const planned = ['checking', 'waiting'].includes(m.status) ? plan(m) : m.status === 'posted' && !m.source && s.toPost.lines ? plan(m, next) : [];
   const [collected, posting] = await Promise.all([collections(m, others, late), planned]);
-  const banks = await repo.accountsOf([...new Set([...posting.map((p) => p.fundId), ...postings.map((p) => p.fund_id)])]);
-  const bankOf = (fundId) => { const b = banks.get(fundId); return b && b.bank_code ? { code: b.bank_code, name: b.bank_name } : null; };
+  const accounts = await repo.accountsOf([...new Set(posting.map((p) => p.fundId))]);
+  // read from the books: what was posted before 31/12/2026 went to the fund's bank account
+  const debited = await ledger.debitedBy(postings.map((p) => p.entry_id));
+  const trusteeOf = (fundId) => { const a = accounts.get(fundId); return a && a.trustee_code ? { code: a.trustee_code, name: a.trustee_name } : null; };
   const problem = (posting.find((p) => p.problem) || {}).problem || null;
   const same = m.payroll_state === 'same';
   const open = m.status === 'checking' || m.status === 'waiting';
@@ -154,10 +157,10 @@ async function get(rawId, user) {
     payrollNow: { state: m.payroll_state, since: m.payroll_state_at, comparedAt: m.compared_at, problem: m.compare_problem, differences },
     reversal: m.reversal_by ? { by: person(m, 'reversal_user'), at: m.reversal_at, reason: m.reversal_reason, own: m.reversal_by === user.id, approvedBy: person(m, 'reversed_user'), approvedAt: m.reversed_at } : null,
     reversalRefused: m.reversal_refused ? { by: person(m, 'refused_user'), reason: m.reversal_refused } : null,
-    posting: posting.map((p) => ({ ...p, bank: bankOf(p.fundId) })), problem, opens: Object.fromEntries(posting.map((p) => [p.fundId, p.open])),
+    posting: posting.map((p) => ({ ...p, into: trusteeOf(p.fundId) })), problem, opens: Object.fromEntries(posting.map((p) => [p.fundId, p.open])),
     collections: collected, twice: Object.fromEntries(collected.filter((c) => c.twice.members).map((c) => [c.fundId, c.twice.members])),
     postings: postings.map((p) => ({
-      id: p.id, fundId: p.fund_id, fund: p.fund_name, documentId: p.document_id, number: p.number, date: p.document_date, month: periods.label(p.period), narration: p.narration, members: p.member_count, amount: p.amount, navy: total([p.amount, negative(p.ippis)]), ippis: p.ippis, supplement: p.supplement, bank: bankOf(p.fund_id),
+      id: p.id, fundId: p.fund_id, fund: p.fund_name, documentId: p.document_id, number: p.number, date: p.document_date, month: periods.label(p.period), narration: p.narration, members: p.member_count, amount: p.amount, navy: total([p.amount, negative(p.ippis)]), ippis: p.ippis, supplement: p.supplement, into: debited.get(p.entry_id) || null,
       reversal: p.reversal_number ? { id: p.reversal_document_id, number: p.reversal_number } : null,
     })),
     supplements: supplements.map((x) => ({ id: x.id, number: x.number, status: x.status, sentBy: person(x, 'sent_user'), sentAt: x.sent_at, decidedBy: person(x, 'decided_user'), decidedAt: x.decided_at, reason: x.reason, own: mayNotApproveSupplement(m, x, user.id) })),

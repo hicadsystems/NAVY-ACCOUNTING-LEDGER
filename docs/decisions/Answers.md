@@ -41,7 +41,7 @@ The administrator explains these to the owner; until told otherwise the recommen
 | C19 | The second claim upload has no page and would save every claim twice; the NAVIP Excel page fails when opened. The Excel buttons do their work |
 | S13 | The old class table has a fee column that nothing reads. The fee is the one on School Fee |
 
-## Still waited for
+## The database script
 
-The database script answers part 1: loans, claims, NAVIP, the school's postings and Close the Year (A5, F7, N1, LN2 to LN4, LN16, C2 to C5, C12, Q12, S2, S3). F7 also says which account a payroll month debits: the fund's
-bank account now (WP6), the fund's NHQ trustee account in the recommendation. Real payroll money is not posted before that is settled.
+It came on 31/12/2026. What it says is in `docs/legacy/sql/what-the-procedures-say.md`; the owner's answers that followed (trustee account, claims, NAVIP) are in `docs/PLAN.md` section 10. For LN2 to LN4, LN16, C2 to C5 and A5
+the recommendation in the document of questions holds where the procedures do not say otherwise. S2 and S3 wait with Q12.

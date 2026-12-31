@@ -211,7 +211,7 @@ async function monthCodes(monthId, { unmatched = false } = {}) {
 /** What each fund would be credited: [{ fund_id, members, line_count, amount, ... }], in the order of the funds. */
 async function toPost(monthId, conn = null) {
   return q(
-    `SELECT x.*, f.code AS fund_code, f.name AS fund_name, f.bank_account_id, p.period AS open FROM (
+    `SELECT x.*, f.code AS fund_code, f.name AS fund_name, f.trustee_account_id, p.period AS open FROM (
         SELECT fund_id, COUNT(DISTINCT member_id) AS members, COUNT(*) AS line_count, CAST(SUM(amount) AS DECIMAL(19,2)) AS amount, CAST(SUM(IF(source = 'ippis', amount, 0)) AS DECIMAL(19,2)) AS ippis
           FROM payroll_lines WHERE month_id = ? AND state = 'matched' AND posting_id IS NULL GROUP BY fund_id) x
        JOIN funds f ON f.id = x.fund_id LEFT JOIN fund_periods p ON p.open_fund_id = f.id ORDER BY f.id`,
@@ -291,7 +291,7 @@ async function addPosting({ monthId, supplementId = null, fundId, sourceKey, doc
 async function postings(monthId, conn = null) {
   return q(
     `SELECT p.*, (SELECT COALESCE(CAST(SUM(l.amount) AS DECIMAL(19,2)), 0) FROM payroll_lines l WHERE l.month_id = p.month_id AND l.state = 'matched' AND l.fund_id = p.fund_id AND l.posting_id = p.id AND l.source = 'ippis') AS ippis,
-            f.name AS fund_name, f.code AS fund_code, d.number, d.period, d.document_date, d.narration, r.number AS reversal_number, s.number AS supplement
+            f.name AS fund_name, f.code AS fund_code, d.entry_id, d.number, d.period, d.document_date, d.narration, r.number AS reversal_number, s.number AS supplement
        FROM payroll_postings p JOIN funds f ON f.id = p.fund_id JOIN documents d ON d.id = p.document_id LEFT JOIN documents r ON r.id = p.reversal_document_id
        LEFT JOIN payroll_supplements s ON s.id = p.supplement_id WHERE p.month_id = ? ORDER BY COALESCE(s.number, 0), p.fund_id`,
     [monthId], conn
@@ -312,11 +312,11 @@ async function markReversed(postingId, reversalId, conn) {
   if (next.length) await q('UPDATE payroll_posted SET place = 0 WHERE id IN (?)', [next.map((r) => r.id)], conn);
 }
 
-/** How a fund's accounts are written on paper: Map(fund id -> { bank_code, bank_name, contribution_main, loan_main }). */
+/** How a fund's accounts are written on paper: Map(fund id -> { trustee_code, trustee_name, contribution_main, loan_main }). */
 async function accountsOf(fundIds) {
   if (!fundIds.length) return new Map();
   const rows = await q(
-    `SELECT f.id, a.code AS bank_code, a.name AS bank_name, c.code AS contribution_main, n.code AS loan_main FROM funds f LEFT JOIN accounts a ON a.id = f.bank_account_id
+    `SELECT f.id, a.code AS trustee_code, a.name AS trustee_name, c.code AS contribution_main, n.code AS loan_main FROM funds f LEFT JOIN accounts a ON a.id = f.trustee_account_id
        LEFT JOIN main_accounts c ON c.id = f.contribution_main_id LEFT JOIN main_accounts n ON n.id = f.loan_main_id WHERE f.id IN (?)`,
     [fundIds]
   );

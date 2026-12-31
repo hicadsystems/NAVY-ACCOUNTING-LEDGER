@@ -70,12 +70,12 @@ async function matchCode(code, goesTo, fundId, from = '202601') {
   const { id } = ok(await ada.post('/api/payroll/codes', { codeId: await codeId(code), goesTo, fundId, from }));
   return ok(await ben.post(`/api/payroll/codes/${id}/approve`));
 }
-const bank = (which) => ledger.balance({ fundId: w.funds[which], accountId: w.acc[which === 'a' ? 'bankA' : 'bankB'] });
+const trustee = (which) => ledger.balance({ fundId: w.funds[which], accountId: w.acc[which === 'a' ? 'trusteeA' : 'trusteeB'] });
 const given = async (memberId, which = 'a') => {
   const accountId = await ledger.findMemberAccount({ fundId: w.funds[which], memberId, type: 'contribution' });
   return accountId ? ledger.balance({ fundId: w.funds[which], accountId }) : null;
 };
-const everything = async () => JSON.stringify([await db.query('SELECT id, status, version FROM payroll_months'), await db.query('SELECT COUNT(*) AS n FROM documents'), await db.query('SELECT COUNT(*) AS n FROM payroll_posted'), await db.query('SELECT COUNT(*) AS n FROM contribution_receipts'), await bank('a'), await bank('b')]);
+const everything = async () => JSON.stringify([await db.query('SELECT id, status, version FROM payroll_months'), await db.query('SELECT COUNT(*) AS n FROM documents'), await db.query('SELECT COUNT(*) AS n FROM payroll_posted'), await db.query('SELECT COUNT(*) AS n FROM contribution_receipts'), await trustee('a'), await trustee('b')]);
 
 test.before(async () => {
   await h.create();
@@ -226,7 +226,8 @@ test('approved by two people at once, and twice by one: posted once, one documen
   const answers = await Promise.all([cal, dee, cal, dee, cal, dee].map((x) => x.post(`/api/payroll/months/${id}/approve`, body)));
   assert.deepEqual(answers.map((r) => r.status).sort(), [200, 409, 409, 409, 409, 409], JSON.stringify(answers.map((r) => r.body)));
   // cal is TT/1000, whose own line is in the month: that stops nobody (PLAN section 10)
-  assert.deepEqual([await bank('a'), await bank('b')], ['6650.50', '999.99']);
+  assert.deepEqual([await trustee('a'), await trustee('b')], ['6650.50', '999.99']);
+  assert.deepEqual([await ledger.balance({ fundId: w.funds.a, accountId: w.acc.bankA }), await ledger.balance({ fundId: w.funds.b, accountId: w.acc.bankB })], ['0.00', '0.00'], 'the bank does not move');
   assert.deepEqual([await given(1), await given(2), await given(3), await given(7), await given(10), await given(8)], ['-1000.00', '-1000.00', '-900.25', '-749.50', '-1000.00', null]);
   assert.deepEqual([await given(1, 'b'), await given(2, 'b')], ['-500.00', '-499.99']);
   const docs = await db.query("SELECT f.code, d.document_date, d.period, d.total_debit, d.narration, d.entered_by, d.kind FROM documents d JOIN funds f ON f.id = d.fund_id ORDER BY d.id");
@@ -255,7 +256,7 @@ test('a transfer: the same member and code in another class’s month is held ou
   ok(await act(ada, other.id, 'send'));
   ok(await act(ben, other.id, 'approve'));
   assert.equal(await given(1), '-1000.00');
-  assert.equal(await bank('a'), '7650.50');
+  assert.equal(await trustee('a'), '7650.50');
 });
 
 test('left out before, right now: a supplement with a key of its own, sent and approved by two people', async () => {
@@ -275,7 +276,7 @@ test('left out before, right now: a supplement with a key of its own, sent and a
   const at = await page(id, ben);
   const both = await Promise.all([ben, cal].map((x) => x.post(`/api/payroll/months/${id}/supplement/approve`, { version: at.version, opens: at.opens })));
   assert.deepEqual(both.map((r) => r.status).sort(), [200, 409]);
-  assert.deepEqual([await given(15), await bank('a')], ['-700.00', '8350.50']);
+  assert.deepEqual([await given(15), await trustee('a')], ['-700.00', '8350.50']);
   assert.deepEqual((await db.query("SELECT source_key FROM payroll_postings WHERE supplement_id IS NOT NULL")).map((k) => k.source_key), ['payroll:ALP:3:202612:s2']);
   assert.deepEqual((await page(id)).supplements.map((s) => [s.number, s.status, s.reason]), [[1, 'rejected', 'Not yet'], [2, 'posted', null]]);
 });
@@ -307,7 +308,7 @@ test('IPPIS: the schedule’s total is typed in and its gap shown; until it is t
 });
 
 test('payroll changed a posted month: marked, line by line, and nothing is reversed by itself', async () => {
-  const before = await bank('a');
+  const before = await trustee('a');
   const db3 = `\`${p.database}_3\`.py_payhistory`;
   await p.query(`UPDATE ${db3} SET amtthismth12 = 13000 WHERE his_type = 'PR301'`);
   let r = ok(await ada.post(`/api/payroll/months/${id}/compare`));
@@ -322,7 +323,7 @@ test('payroll changed a posted month: marked, line by line, and nothing is rever
     ['TT/1002', 'PR401', '900.25', '1000.00', true], ['TT/1003', 'PR401', '1000.75', null, true], ['TT/1004', 'PR401', null, '1000.00', false],
   ]);
   const m = await page(id);
-  assert.deepEqual([m.payrollNow.state, m.status, await bank('a')], ['changed', 'posted', before]);
+  assert.deepEqual([m.payrollNow.state, m.status, await trustee('a')], ['changed', 'posted', before]);
   // payroll cannot be asked: the mark stays, and it is said
   await p.query("INSERT INTO sync_runs (run_uuid, package_id, status, started_at) VALUES (UUID(), 1, 'applying', NOW())");
   no(await ada.post(`/api/payroll/months/${id}/compare`), 503, 'PAYROLL_NOT_READ');
@@ -367,7 +368,7 @@ test('reversed whole, every fund and supplement or none, by a second person; the
   const both = await Promise.all([ben, cal, ben].map((x) => x.post(`/api/payroll/months/${id}/reversal/approve`, { version: at.version })));
   assert.deepEqual(both.map((r) => r.status).sort(), [200, 409, 409]);
   // only class 4's 1,000.00 and the IPPIS 1,000.00 are left
-  assert.deepEqual([await bank('a'), await bank('b'), await given(1), await given(15), await given(2, 'b')], ['2000.00', '0.00', '0.00', '0.00', '0.00']);
+  assert.deepEqual([await trustee('a'), await trustee('b'), await given(1), await given(15), await given(2, 'b')], ['2000.00', '0.00', '0.00', '0.00', '0.00']);
   assert.deepEqual((await page(id)).postings.map((x) => !!x.reversal), [true, true, true]);
   const m = await page(id);
   assert.deepEqual([m.status, m.reversal.approvedBy.username, Object.values(m.can).some(Boolean)], ['reversed', m.reversal.approvedBy.username, false]);
@@ -381,7 +382,7 @@ test('reversed whole, every fund and supplement or none, by a second person; the
   assert.deepEqual(n.posting.map((f) => [f.fund, f.amount]), [['Alpha Fund', '7449.50'], ['Beta Fund', '999.99']]);
   ok(await act(ada, again.id, 'send'));
   ok(await act(ben, again.id, 'approve'));
-  assert.deepEqual([await bank('a'), await bank('b')], ['9449.50', '999.99']);
+  assert.deepEqual([await trustee('a'), await trustee('b')], ['9449.50', '999.99']);
   assert.deepEqual((await db.query("SELECT source_key, reversal_document_id IS NULL AS stands FROM payroll_postings WHERE source_key = 'payroll:ALP:3:202612' ORDER BY id")).map((x) => x.stands), [0, 1]);
   id = again.id;
 });
@@ -419,7 +420,7 @@ test('one deduction in two classes’ months, approved at the same moment: the d
   assert.equal((await page(six.id)).sums.toPost.lines, 0);
   ok(await act(ada, five.id, 'send'));
   ok(await act(ada, six.id, 'send'));
-  const before = await bank('a');
+  const before = await trustee('a');
   await db.query("UPDATE payroll_lines SET state = 'matched', repeats_id = NULL WHERE month_id = ?", [six.id]); // what a race would leave
   const matching = require('../../src/modules/payroll/payroll.match.repo'); // eslint-disable-line global-require
   const original = matching.match;
@@ -430,7 +431,7 @@ test('one deduction in two classes’ months, approved at the same moment: the d
     assert.deepEqual(both.map((r) => r.status).sort(), [200, 409], JSON.stringify(both.map((r) => r.body)));
     assert.equal(both.find((r) => r.status === 409).body.error.code, 'MATCH_AGAIN');
   } finally { matching.match = original; }
-  assert.equal(Number.parseFloat(await bank('a')) - Number.parseFloat(before), 1000);
+  assert.equal(Number.parseFloat(await trustee('a')) - Number.parseFloat(before), 1000);
 });
 
 test('the daily job looks and compares, and fails when payroll cannot be read', async () => {

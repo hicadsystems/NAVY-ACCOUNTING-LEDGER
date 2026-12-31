@@ -152,6 +152,7 @@ by the owner), Static Tables, Reports, System Administration (users, roles, audi
 | WP9 | `school` | Terms, charges, payments, claims and their postings | WP9A; the database script |
 | WP10A | `statements` | Balance sheet, surplus and deficit, the Reports page. Reads only | WP5 |
 | WP10 | `investments` | Investments. Close the Year follows when A5 is answered | WP10A |
+| WP10Y | `close-the-year` | Close the Year. Migration block `21` | WP10 |
 | WP11 | `data-import` | The old records, matched to the old trial balance to the kobo | WP5 to WP10; the database |
 | WP12 | `parallel-run` | Both systems side by side for one full month at least | WP11 |
 | WP13 | `guide` | User guide and technical handbook | WP10 |
@@ -183,7 +184,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP3B | On `main`, 28/12/2026; approved by the owner |
 | WP4N | On `main`, 29/12/2026 |
 | WP5 | On `main`, 29/12/2026. No contribution upload (M1); no real payroll has been read yet |
-| WP6 | On `main`, 29/12/2026; Q4, P1 and P5 agreed by the owner. No real payroll has been read yet, and real money waits for Q18 |
+| WP6 | On `main`, 29/12/2026; Q4, P1 and P5 agreed by the owner. No real payroll has been read yet, and money goes to the fund's NHQ trustee account since 31/12/2026 |
 | WP10A | On `main`, 29/12/2026. A6 to A9 and the separate line for earlier years not yet closed wait to be confirmed. Close the Year (WP10) must keep its own entries out of the Surplus & Deficit Report of the year it closes |
 | WP4B | On `main`, 29/12/2026 |
 | WP6R | On `main`, 29/12/2026: two months of six classes of the real payroll app, every posting and balance equal to payroll's (docs/reports/WP6R.md). Months worked out by the old payroll may be posted; none by NAVY-PAYROLL until Q19 is closed |
@@ -191,7 +192,10 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP6C | On `main` 31/12/2026: `docs/reports/WP6C.md` |
 | WP9A | On `main`, 29/12/2026. The owner confirmed parental status from the payroll class and the session from September; uploaded students start as Day until told otherwise |
 | WP10 | On `main`, 29/12/2026, without Close the Year (A5). Nothing can be placed until a fund's four investment accounts are chosen and approved; old deposits and shares come in with WP11 (`bringIn`) |
-| WP7, WP8, WP9 | The procedures came on 31/12/2026 (`docs/legacy/sql/what-the-procedures-say.md`). Waiting for Q12, Q18 and the two NAVIP and claim questions |
+| WP7 | Under way since 31/12/2026: `docs/waves/wave-7-loans.md` |
+| WP10Y | Under way since 31/12/2026: `docs/waves/wave-10y-close-the-year.md` |
+| WP8 | After WP7, which it takes loans from. Its questions are answered (section 10, 31/12/2026) |
+| WP9 | Waiting for Q12 |
 | WP11 to WP13 | Waiting |
 
 ## 10. Decisions
@@ -255,3 +259,9 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 31/12/2026 | Reports has one Trial Balance. Trial Balance Report and Main Trial Balance Report were the same page on another Indicator, so their cards are gone; Search Screens still finds both names | owner |
 | 31/12/2026 | Document Enquiry, Personnel, Payroll Months and Pay Codes print the list on the page, every row of it. Pay Per-Rank always has Print: what is in force, else what waits for approval, which the paper says is not yet approved | owner; what is printed before approval follows from it |
 | 31/12/2026 | Download App shows in the account menu only when the browser offers to install, as before. The app's manifest now has an id of its own: it had the same one as CIRERMS and NAVPERS, so on one address a browser could take it for them | owner |
+| 31/12/2026 | A payroll month debits the fund's NHQ trustee account, as the old system did, for contributions and loan repayments. It went to the bank account before; months posted then stay as posted. Moving the money to the bank is a journal | owner |
+| 31/12/2026 | A paid claim comes off the member's own contribution account. The old system left the balance there | owner |
+| 31/12/2026 | NAVIP's amount for a rank is for each month, and payroll collects twelve of them at once, in the collection month: a yearly deduction is twelve times the monthly amount in force. The two agree; for the payout a month counts as a twelfth of the yearly amount | found in the old rates and the payroll, administrator; asked by the owner |
+| 31/12/2026 | In the old amounts table the NAVIP row is a contribution for each month, and the Dependant Fund row is what is paid for a dependant (`GetAmountPerDependent`), not a contribution. They are kept as two tables here (N1) | found in the old code, administrator |
+| 31/12/2026 | Loan interest is charged once on the whole amount, whatever the number of months: the old repayment list agrees with it (LN2) | found in the old records, administrator |
+| 31/12/2026 | The old backup's rows may be read, in confidence. Nothing of a person is written down here, and every restore is deleted after use | owner |

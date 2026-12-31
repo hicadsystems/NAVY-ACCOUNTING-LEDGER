@@ -8,6 +8,8 @@
  * goes for people: the First Term is started; one school's file agrees and is posted; one waits for the approver; one has
  * differences still to settle; one school never paid; claims are granted and a school's fees are paid from them.
  *
+ * With --fund-only it stops once the fund and its accounts are in the chart: the walk-through does the rest on the screens.
+ *
  * Everything in it is invented. Refused outside development, off this machine, and when the school has a term already.
  */
 const ExcelJS = require('exceljs');
@@ -53,6 +55,7 @@ async function main() {
   const cost = await account(main_['5030'], 'School Claims Granted');
   const made = await funds.create({ code: 'SCH', name: 'School Scheme Fund', start: '202612', contribution: members, bank, trustee, income: code['4010-0001'], interest: code['4020-0001'], surplus: code['3010-0001'], how: 'month' }, who.accountant, who.accountant);
   const fund = { id: made.id, code: 'SCH', name: 'School Scheme Fund', period: '202612' };
+  if (process.argv.includes('--fund-only')) { console.log('demo:school-money: School Scheme Fund and its accounts. December 2026 is open.'); return; }
   const set = await accounts.enter({ fund: fund.id, bank, due, premium, held, cost, claim }, who.school);
   await accounts.approve(set.id, who.approver);
 
@@ -106,8 +109,8 @@ async function main() {
 
   // claims, and the fees of a school paid from them
   const claimed = [];
-  for (const [i, s] of [first[1], first[2], next[1], schools[4][0]].entries()) claimed.push((await claims.enter({ studentId: s.id, basis: i === 2 ? 'other' : 'died', reason: i === 2 ? 'The sponsor was lost at sea' : 'Seen on the certificate' }, who.school)).id);
-  for (const id of claimed.slice(0, 3)) await approve(claims, id);
+  for (const [i, s] of [first[1], first[2], next[1], schools[5][0], schools[4][0]].entries()) claimed.push((await claims.enter({ studentId: s.id, basis: i === 2 ? 'other' : 'died', reason: i === 2 ? 'The sponsor was lost at sea' : 'Seen on the certificate' }, who.school)).id);
+  for (const id of claimed.slice(0, 4)) await approve(claims, id);
   const pay = async (school) => { const p = await deductions.propose({ schoolId: school[0].school_id }); return (await deductions.enter({ schoolId: school[0].school_id, voucher: p.voucher, total: p.totals.toPay }, who.school)).id; };
   await approve(deductions, await pay(first));
   await pay(next);

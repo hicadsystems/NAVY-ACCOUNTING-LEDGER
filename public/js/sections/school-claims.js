@@ -129,7 +129,7 @@ export async function mountClaims(outlet, { info, intent = null, query = {} }) {
     if (noTerm()) return;
     const done = await takeFile({
       title: 'Claim Upload', url: { template: `${C}/template`, check: `${C}/upload/check`, save: `${C}/upload` }, template: 'claim-upload', about: 'The amount is not in the file: it follows the level of the student’s school.', then: basisBoxes,
-      columns: [{ label: 'School', render: (x) => two(x.school || 'N/A', x.class) }, { label: 'Claim (₦)', num: true, render: (x) => (x.amount ? naira(x.amount) : 'N/A') }], fine: () => 'No mistakes. Every claim is sent for approval, or none; the reason given is of all of them.', save: (r) => `Send ${plural(r.count, 'Claim')} for Approval`,
+      columns: [{ label: 'School', render: (x) => two(x.school || 'N/A', x.class), text: (x) => [x.school || 'N/A', x.class].filter(Boolean).join(', ') }, { label: 'Claim (₦)', num: true, render: (x) => (x.amount ? naira(x.amount) : 'N/A') }], fine: () => 'No mistakes. Every claim is sent for approval, or none; the reason given is of all of them.', save: (r) => `Send ${plural(r.count, 'Claim')} for Approval`,
     });
     if (done) { toast(`${plural(done.saved, 'claim')} sent for approval.`); await refresh(); }
   }

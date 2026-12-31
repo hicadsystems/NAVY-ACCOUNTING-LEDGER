@@ -147,7 +147,7 @@ export function paperNotes(x, screen) {
  * takeFile({ title, url, template, first, then, columns, fine, said }): a file is chosen, checked whole, and saved or not.
  *   first(form)   the boxes above the file, as nodes; what they hold goes with the file
  *   then(r)       the boxes asked once it is found right, as nodes
- *   columns       of the rows shown, beside Row and Result: [{ label, render, num }]; `under(row)` is a phone card's amounts
+ *   columns       of the rows shown, beside Row and Result: [{ label, render, num, text }]; `text(row)` is what a phone card says where render draws
  *   fine(r)       the line above rows with no mistake; `save` names the button
  * Resolves what was saved, or null.
  */
@@ -200,7 +200,7 @@ function show(o, file, sent, r, resolve) {
       r.ok ? note(o.fine(r), 'success') : note(`${wrong.join(' ')} Nothing is saved: correct the file and choose it again.`, 'error'), form,
       lineTable({
         columns: [{ label: 'Row', render: (x) => x.row }, { label: 'Student', render: (x) => two(x.name || 'N/A', x.regNumber) }, ...o.columns, { label: 'Result', className: 'break-words', render: (x) => (x.wrong.length ? h('span', { className: 'text-error', text: x.wrong.join(' ') }) : pill('Ready', 'success')) }],
-        rows: r.rows, phone: (x) => ({ title: `Row ${x.row} · ${x.name || x.regNumber || 'N/A'}`, subtitle: x.wrong.length ? x.wrong.join(' ') : 'Ready', amounts: o.columns.map((c) => [c.label, c.render(x)]) }),
+        rows: r.rows, phone: (x) => ({ title: `Row ${x.row} · ${x.name || x.regNumber || 'N/A'}`, subtitle: x.wrong.length ? x.wrong.join(' ') : 'Ready', amounts: o.columns.map((c) => [c.label, (c.text || c.render)(x)]) }),
       }),
       (r.errorCount || r.count) > r.rows.length ? h('p', { className: 'text-sm text-muted-foreground', text: `The first ${r.rows.length} are shown.` }) : null,
     ]),

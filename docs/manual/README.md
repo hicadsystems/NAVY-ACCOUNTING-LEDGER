@@ -89,7 +89,7 @@ reads them: `select: label "State" = Lagos`. A target is looked for in the open 
 
 ### Taking the pictures
 
-The app must be running on a fresh seeded database (`npm run migrate:fresh`, `npm run demo:books`, `npm run demo:members`, `npm run demo:investments`, `npm run demo:school`, `npm start`), and Playwright must be the machine's
+The app must be running on a fresh seeded database (`npm run migrate:fresh`, `npm run demo:books`, `npm run demo:members`, `npm run demo:investments`, `npm run demo:school`, `npm run demo:school-money`, `npm start`), and Playwright must be the machine's
 own (`NODE_PATH=$(npm root -g)` when it is installed globally); the script installs nothing.
 
 ```

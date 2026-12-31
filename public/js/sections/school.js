@@ -1,9 +1,11 @@
 /*
  * School Overview (#school): how many students there are and in which schools, what the present term charged and what came
- * in, who owes, what is left of the claims, and everything of the school that waits for a second person.
+ * in, who owes, what is left of the claims, everything of the school that waits for a second person, and whether the school's
+ * records agree with the ledger.
  */
 import { api } from '../core/api.js';
 import { can } from '../core/access.js';
+import { icon } from '../core/icons.js';
 import { formatMoney } from '../core/money.js';
 import { navigate } from '../core/router.js';
 import { h } from '../ui/html.js';
@@ -19,7 +21,7 @@ import { naira } from './school-money.js';
 const count = (n) => n.toLocaleString('en-NG');
 
 export async function mountSchool(outlet) {
-  const o = (await api.get('/api/school/overview')).data;
+  const [o, books] = (await Promise.all([api.get('/api/school/overview'), api.get('/api/school/check')])).map((r) => r.data);
   const m = o.money;
   const seesStudents = can('school.students');
   const go = (screen, href) => (can(screen) ? `#${href}` : undefined);
@@ -31,6 +33,7 @@ export async function mountSchool(outlet) {
   outlet.replaceChildren(...[
     pageHeader({ title: 'School Overview', subtitle: `${SCHEME} · ${term}`, actions: can('school.reports') ? [button({ label: 'School Summary Reports', icon: 'chart-column', href: '#school/reports', onClick: (e) => { e.preventDefault(); navigate('school/reports', { tab: 'summary' }); } })] : null }),
     o.accountsSet ? null : h('div', { className: 'mb-4' }, note(['The fund and the accounts of the school are not set yet, so nothing that posts can be approved. ', can('school.setup') ? h('a', { href: '#school/admin?tab=accounts', className: 'font-semibold underline underline-offset-2', text: 'Open Accounts' }) : null])),
+    books.agrees ? null : h('div', { className: 'mb-4' }, note([h('b', { text: 'The school does not agree with the ledger. ' }), ...books.differences.slice(0, 5).map((d) => h('span', { className: 'block break-words', text: d.says })), books.differences.length > 5 ? h('span', { className: 'block', text: `And ${plural(books.differences.length - 5, 'more difference')}.` }) : null].filter(Boolean), 'error')),
     tileRow([
       statTile({ label: 'Students', value: count(o.counts.current), icon: 'graduation-cap', tone: 'brand', sub: `In ${plural(o.schools.filter((s) => s.students).length, 'school')}`, href: seesStudents ? '#school/students' : undefined }),
       statTile({ label: 'On Claim', value: count(o.counts.onClaim), icon: 'file-text', tone: 'primary', sub: `${formatMoney(m.leftOfClaims)} left on claims`, href: go('school.claims', 'school/claims') }),
@@ -60,8 +63,9 @@ export async function mountSchool(outlet) {
             ]))
             : h('p', { className: 'text-sm text-muted-foreground', text: 'Nothing waits.' }),
         }),
+        books.set && books.agrees ? h('p', { className: 'flex items-center gap-1.5 text-xs text-muted-foreground', dataset: { agrees: '' } }, [icon('circle-check', 'icon flex-none text-success'), `The school agrees with the ledger: ${plural(books.compared.schools, 'school')} and ${plural(books.compared.students, 'claim')} compared.`]) : null,
         card({ title: 'By Parental Status', body: facts([...o.parents.map((p) => [p.label, count(p.students)]), ['Parents to Link', count(o.counts.link)]]) }),
-      ]),
+      ].filter(Boolean)),
     ]),
   ].filter(Boolean));
 }

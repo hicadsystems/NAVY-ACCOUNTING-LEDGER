@@ -101,10 +101,12 @@ export async function mountStudent(outlet, { params, query = {} }) {
     ]);
   }
 
-  const history = () => lineTable({
-    columns: [{ label: 'Date', render: (e) => formatDisplayDate(e.on) }, { label: 'What', render: (e) => h('span', { className: 'whitespace-pre-line', text: e.what.split('; ').join('\n') }) }, { label: 'Reason', render: (e) => e.reason || 'N/A' }, { label: 'By', render: (e) => (e.by ? byline(e.by) : 'N/A') }],
-    rows: s.history, phone: (e) => ({ title: e.what, subtitle: [formatDisplayDate(e.on), e.reason, e.by && e.by.name].filter(Boolean).join(' · ') }),
-  });
+  function history() {
+    return lineTable({
+      columns: [{ label: 'Date', render: (e) => formatDisplayDate(e.on) }, { label: 'What', render: (e) => h('span', { className: 'whitespace-pre-line', text: e.what.split('; ').join('\n') }) }, { label: 'Reason', render: (e) => e.reason || 'N/A' }, { label: 'By', render: (e) => (e.by ? byline(e.by) : 'N/A') }],
+      rows: s.history, phone: (e) => ({ title: e.what, subtitle: [formatDisplayDate(e.on), e.reason, e.by && e.by.name].filter(Boolean).join(' · ') }),
+    });
+  }
 
   function changeStatus() {
     const leaving = s.status !== 'left';

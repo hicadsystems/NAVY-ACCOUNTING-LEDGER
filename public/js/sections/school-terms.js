@@ -25,7 +25,7 @@ const checkLine = (c) => h('div', { className: 'flex items-start gap-3 border-t 
 /** What the move does: the classes of a new session, and the charge by school. */
 const moves = (p, session) => [
   session ? card({ title: 'Classes That Move', padded: false, body: lineTable({
-    columns: [{ label: 'From', render: (r) => r.from }, { label: 'To', render: (r) => r.to }, { label: 'Students', num: true, render: (r) => String(r.students) }], rows: p.classes, none: 'No student to move.', phone: (r) => ({ title: `${r.from} to ${r.to}`, amounts: [['Students', String(r.students)]] }),
+    columns: [{ label: 'From', render: (r) => r.from }, { label: 'To', render: (r) => r.to }, { label: 'Students', num: true, render: (r) => String(r.students) }], rows: p.classes, none: 'No student to move.', phone: (r) => ({ title: r.from, amounts: [['To', r.to], ['Students', String(r.students)]] }),
   }) }) : null,
   p.problem ? note(p.problem, 'error') : card({ title: 'New Charges', padded: false, body: lineTable({
     columns: [{ label: 'School', className: 'break-words', render: (r) => r.name }, { label: 'Students', num: true, render: (r) => String(r.students) }, { label: 'Each (₦)', num: true, render: (r) => naira(r.each) }, { label: 'Charge (₦)', num: true, render: (r) => naira(r.total) }],

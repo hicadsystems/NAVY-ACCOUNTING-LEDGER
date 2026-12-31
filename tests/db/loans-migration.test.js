@@ -11,6 +11,7 @@ const migrator = require('../../src/db/migrator');
 
 const { db } = h;
 const NEW = '20261231_20';
+const NEXT = '20261231_21'; // what comes after ours changes tables of its own, so ours are measured without it
 let w;
 let first;
 /** Every table that is no loan table and no list of migrations, with its columns and its rows. */
@@ -31,7 +32,7 @@ test.after(h.drop);
 test('up: nothing that was there changes, and no loan is made up', async () => {
   first = await everything();
   assert.deepEqual(await loanTables(), []);
-  await h.upgrade();
+  await h.upgrade({ until: NEXT });
   assert.deepEqual(await everything(), first);
   const made = await loanTables();
   assert.ok(made.includes('loans') && made.includes('loan_types') && made.includes('loan_receipts'), made.join(' '));
@@ -39,6 +40,7 @@ test('up: nothing that was there changes, and no loan is made up', async () => {
 });
 
 test('down and up again with loans in it: the books keep every document, and the check names what the register no longer has', async () => {
+  await h.upgrade(); // the app's own code needs the newest tables
   // required here, as the tables are there only now
   const ledger = require('../../src/modules/ledger/ledger.api'); // eslint-disable-line global-require
   const documents = require('../../src/modules/documents/documents.service'); // eslint-disable-line global-require
@@ -55,9 +57,12 @@ test('down and up again with loans in it: the books keep every document, and the
   assert.deepEqual((await service.check([w.funds.a])).differences, []);
   const before = await everything();
   const shape = await Promise.all((await loanTables()).map(async (t) => Object.values((await db.query(`SHOW CREATE TABLE \`${t}\``))[0])[1].replace(/ AUTO_INCREMENT=\d+/, '')));
-  await migrator.migrateDown(1);
+  await migrator.migrateDown(1); // what came after ours
+  const without = await everything();
+  assert.deepEqual((await loanTables()).length, shape.length);
+  await migrator.migrateDown(1); // ours
   assert.deepEqual(await loanTables(), []);
-  assert.deepEqual(await everything(), before);
+  assert.deepEqual(await everything(), without);
   await h.upgrade();
   assert.deepEqual(await everything(), before);
   assert.deepEqual(await Promise.all((await loanTables()).map(async (t) => Object.values((await db.query(`SHOW CREATE TABLE \`${t}\``))[0])[1].replace(/ AUTO_INCREMENT=\d+/, ''))), shape);

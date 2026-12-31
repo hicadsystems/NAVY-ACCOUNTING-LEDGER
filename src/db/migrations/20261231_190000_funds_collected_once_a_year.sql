@@ -27,7 +27,14 @@ ALTER TABLE contribution_batches
   DROP KEY uq_contribution_batches,
   ADD UNIQUE KEY uq_contribution_batches (source_key, arrears);
 
+-- a month is worked out from what whole batches brought, and once a year from those of a whole year and of the collection before: read from the key alone
+ALTER TABLE contribution_receipts
+  ADD KEY idx_contribution_receipts_batch (batch_id, member_id, amount);
+
 -- DOWN
+ALTER TABLE contribution_receipts
+  DROP KEY idx_contribution_receipts_batch;
+
 -- the arrears of a posting go back into its one batch, so that what came for each member still adds up to what was posted
 INSERT INTO contribution_receipts (batch_id, member_id, amount)
 SELECT o.id, r.member_id, r.amount FROM contribution_batches a JOIN contribution_batches o ON o.source_key = a.source_key AND o.arrears = 0

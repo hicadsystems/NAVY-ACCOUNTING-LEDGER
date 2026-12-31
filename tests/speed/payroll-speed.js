@@ -5,6 +5,8 @@
  * npm run test:speed:payroll: one class of 30,000 members with 200,000 lines in a month, which is every class of the navy
  * in one: half of them from the Navy and half from IPPIS, and 10,000 deductions in both of payroll's tables. Taking it in, or approving it, over a minute, or a page over a second, fails the run. Databases of its own, dropped
  * at the end.
+ *
+ * With --yearly both funds are collected once a year and everybody was collected from in June already: the whole class is collected from a second time.
  */
 const h = require('../db/harness').open('pspeed', { payroll: true });
 const { start, EVERY } = require('../db/api');
@@ -17,6 +19,7 @@ const M = periods.parse('202612').code;
 const WORK_MS = 60000;
 const PAGE_MS = 1000;
 const TIMES = 5;
+const YEARLY = process.argv.includes('--yearly');
 const number = (i) => `NN/${100000 + i}`;
 
 /**
@@ -58,10 +61,23 @@ async function main() {
     for (let i = 0; i < PEOPLE; i += 5000) await db.query('INSERT INTO members (id, service_number, number_key, full_name, surname, other_names, rank_id, class_code) VALUES ?', [people.slice(i, i + 5000)]);
     await db.query("INSERT INTO member_ranks (member_id, from_date, rank_id, rank_text) SELECT id, '1901-01-01', 1, 'SM' FROM members");
     for (const f of [w.funds.a, w.funds.b]) {
-      const set = (await db.query("INSERT INTO contribution_rate_sets (fund_id, from_period, approved_period, status, entered_by, decided_by, decided_at) VALUES (?, '202611', '202611', 'approved', ?, ?, NOW())", [f, w.people.enter.userId, w.people.approve.userId])).insertId;
+      const set = (await db.query("INSERT INTO contribution_rate_sets (fund_id, from_period, approved_period, status, entered_by, decided_by, decided_at) VALUES (?, ?, ?, 'approved', ?, ?, NOW())", [f, YEARLY ? '202601' : '202611', YEARLY ? '202601' : '202611', w.people.enter.userId, w.people.approve.userId])).insertId;
       await db.query('INSERT INTO contribution_rates (set_id, rank_id, amount) VALUES (?, 1, ?)', [set, f === w.funds.a ? '1000.00' : '500.25']);
     }
     await db.query("UPDATE funds SET contributions_due = 'sent' WHERE id = ?", [w.funds.b]);
+    if (YEARLY) {
+      const { credits } = require('../../src/modules/contributions/contributions.credits'); // eslint-disable-line global-require
+      const documents = require('../../src/modules/documents/documents.service'); // eslint-disable-line global-require
+      for (const [f, bank, amount] of [[w.funds.a, w.acc.bankA, '1000.00'], [w.funds.b, w.acc.bankB, '500.25']]) {
+        await db.query("INSERT INTO fund_collections (fund_id, from_year, how, usual_month, created_by) VALUES (?, 2026, 'year', 6, ?)", [f, w.people.enter.userId]);
+        await ledger.transaction(async (tx) => {
+          const sourceKey = `payroll:${f}:5:202606`;
+          const { lines, total } = await credits(tx, w.people.approve, { fundId: f, period: '202606', classCode: '5', sourceKey, items: people.map((p) => ({ memberId: p[0], amount })) });
+          await documents.createPosted(tx, w.people.approve, { fundId: f, kind: 'journal', date: '2026-12-28', reference: 'JUNE', narration: 'June', sourceKey, enteredBy: w.people.enter.userId, enteredAt: null, lines: [{ accountId: bank, debit: total, credit: '0.00', memo: '' }, ...lines] });
+        });
+      }
+      await db.query('ANALYZE TABLE contribution_receipts, contribution_batches, accounts, account_balances, journal_lines');
+    }
     await payroll.make({ people: 30, awkward: false, classes: true });
     const [basic] = await payroll.query("SELECT * FROM py_elementtype WHERE PaymentType = 'BP101'");
     await payroll.query('INSERT INTO py_elementtype SET ?', [{ ...basic, PaymentType: 'BP102', elmDesc: 'ANOTHER PAYMENT' }]);
@@ -109,13 +125,15 @@ async function main() {
       ['Matched, from IPPIS', `${at}/lines?list=matched&from=ippis`], ['Matched, one fund', `${at}/lines?list=matched&fund=${w.funds.b}`], ['Matched, by a number', `${at}/lines?list=matched&q=nn 115000`], ['Matched, by a name', `${at}/lines?list=matched&q=surname77`], ['Matched, nobody found', `${at}/lines?list=matched&q=zzzz`],
       ['Left out, first page', `${at}/lines?list=left-out`], ['Left out, last page', `${at}/lines?list=left-out&page=99999`], ['Left out, by a number', `${at}/lines?list=left-out&q=115000`],
       ['Short', `${at}/against?state=short`], ['Over', `${at}/against?state=over`], ['Missing', `${at}/against?state=missing`], ['Short, a fund of those payroll sends', `${at}/against?state=short&fund=${w.funds.b}`],
+      ...(YEARLY ? [['Collected twice', `${at}/against?state=twice`], ['Collected twice, by a name', `${at}/against?state=twice&q=surname77`]] : []),
       ['By pay code', `${at}/codes`], ['Codes nobody matched', `${at}/codes?unmatched=1`], ['Pay codes', '/api/payroll/codes'],
     ];
     await pages('While it is checked', [...lists, ['What will be posted, last page', `${at}/credits?fund=${w.funds.a}&page=99999`]]);
     await timed('Matching again', WORK_MS, () => ada.post(`${at}/match`, { version: m.version }));
     await timed('Sending', WORK_MS, () => ada.post(`${at}/send`, { version: m.version }));
     m = await get(ben);
-    await timed(`Approving: ${2 * PEOPLE} credits in two funds`, WORK_MS, () => ben.post(`${at}/approve`, { version: m.version, opens: m.opens }));
+    if (YEARLY && Object.values(m.twice).join() !== `${PEOPLE},${PEOPLE}`) throw new Error(JSON.stringify(m.twice));
+    await timed(`Approving: ${2 * PEOPLE} credits in two funds`, WORK_MS, () => ben.post(`${at}/approve`, { version: m.version, opens: m.opens, twice: m.twice }));
     m = await get(ben);
     await db.query('ANALYZE TABLE payroll_lines, payroll_posted, contribution_receipts, accounts, account_balances');
     await pages('Posted', [...lists, ['What was posted, last page', `${at}/credits?posting=${m.postings[0].id}&page=99999`], ['Contribution Generated', `/api/contributions?month=${M}`]]);

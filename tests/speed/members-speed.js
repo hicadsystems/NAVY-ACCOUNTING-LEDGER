@@ -108,6 +108,30 @@ async function main() {
         if (r.status !== 200) throw new Error(`${label}: ${r.status}`);
       }
     }
+    // the same five years in a fund collected once a year. As it is: once in each year, in June. Before that with
+    // a last year in which the pay codes were never switched off, so that everybody came in all twelve months of it
+    await db.query('INSERT INTO fund_collections (fund_id, from_year, how, usual_month, created_by) VALUES (?, 2021, ?, 6, ?)', [w.funds.a, 'year', w.people.enter.userId]);
+    const yearly = async (what) => {
+      for (const who_ of ['sent', 'everyone']) {
+        await db.query('UPDATE funds SET contributions_due = ? WHERE id = ?', [who_, w.funds.a]);
+        for (const [label, url] of [['a month', '/api/contributions?month=202612'], ['the collection', '/api/contributions?month=202606'], ['discrepancies', '/api/contributions/discrepancies?month=202606'], ['one member', `/api/members/${id}/contributions`], ['Dashboard', '/api/dashboard']]) {
+          for (let i = 0; i < 2; i += 1) {
+            const r = await timed(`${what}, ${who_}, ${label}`, PAGE_MS, () => who.get(url));
+            if (r.status !== 200) throw new Error(`${label}: ${r.status} ${JSON.stringify(r.body).slice(0, 200)}`);
+          }
+        }
+      }
+    };
+    // the table is made again after each, as if the rest had never been in it: MySQL goes on clearing away what was deleted while the pages are timed
+    const only = async (which) => {
+      await db.query(`DELETE r FROM contribution_receipts r JOIN contribution_batches b ON b.id = r.batch_id WHERE b.source_key LIKE 'speed:before:%' AND b.period % 100 <> 6 AND ${which}`);
+      await db.query('OPTIMIZE TABLE contribution_receipts');
+    };
+    await only("b.period < '202601'");
+    await yearly('Once a year, not switched off this year');
+    await only('TRUE');
+    await yearly('Once a year');
+    await db.query('DELETE FROM fund_collections');
     await db.query("UPDATE funds SET contributions_due = 'everyone' WHERE id = ?", [w.funds.a]);
     await db.query("DELETE r FROM contribution_receipts r JOIN contribution_batches b ON b.id = r.batch_id WHERE b.source_key LIKE 'speed:before:%'");
     // paper: a whole service in one printout is refused at once; the longest printout there can be is made in a minute

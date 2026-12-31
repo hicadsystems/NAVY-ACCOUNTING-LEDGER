@@ -163,23 +163,25 @@ async function monthRows(month, f, { limit, offset }) {
   return db.query(`${m.sql} SELECT * FROM rows_ ${w.sql} ORDER BY ${month.yearly && f.state === 'different' ? 'again DESC, ' : ''}number_key, id LIMIT ? OFFSET ?`, [...m.params, ...w.params, limit, offset]);
 }
 
-/** The whole month: how many at each state, and the sums of what has been taken in. */
+/** The whole month: how many at each state, and the sums of what has been taken in. In a fund of once a year also `again_from`: [{ period, members }], from which month those collected from twice were collected first. */
 async function monthTotals(month) {
   const m = monthSql(month);
-  return (await db.query(
+  const others = month.yearly ? [...new Set(month.year.map((b) => b.period))].filter((p) => p !== month.period).sort() : [];
+  const totals = (await db.query(
     `${m.sql} SELECT COUNT(*) AS members, COALESCE(SUM(state <> 'not-taken'), 0) AS taken, COALESCE(SUM(state = 'matched'), 0) AS matched, COALESCE(SUM(state = 'short'), 0) AS short,
          COALESCE(SUM(state = 'over'), 0) AS over_, COALESCE(SUM(state = 'missing'), 0) AS missing, COALESCE(SUM(${DIFFERENT}), 0) AS different,
          COALESCE(SUM(again), 0) AS twice, COALESCE(SUM(within), 0) AS within, COALESCE(SUM(state = 'alone'), 0) AS alone, COALESCE(SUM(state = 'counted'), 0) AS counted, COALESCE(SUM(arrears > 0), 0) AS arrears_members, COALESCE(SUM(arrears), 0) AS arrears, COALESCE(SUM(came), 0) AS came,
          COALESCE(SUM(expected), 0) AS expected_all, COALESCE(SUM(IF(state <> 'not-taken', expected, 0)), 0) AS expected, COALESCE(SUM(IF(expected IS NULL, 0, received)), 0) AS received,
-         COALESCE(SUM(difference), 0) AS difference FROM rows_`,
-    m.params
+         COALESCE(SUM(difference), 0) AS difference${others.map((p, i) => `, COALESCE(SUM(again = 1 AND again_from = ?), 0) AS again_${i}`).join('')} FROM rows_`,
+    [...m.params, ...others]
   ))[0];
+  return { ...totals, again_from: others.map((period, i) => ({ period, members: Number.parseInt(totals[`again_${i}`], 10) })).filter((a) => a.members) };
 }
 
-/** From which month those collected from twice were collected first: [{ period, members }]. */
-async function collectedFrom(month) {
+/** Of those collected from twice, how many come to no more than what is due: monthTotals' `within` alone. */
+async function monthWithin(month) {
   const m = monthSql(month);
-  return db.query(`${m.sql} SELECT again_from AS period, COUNT(*) AS members FROM rows_ WHERE again = 1 GROUP BY again_from ORDER BY again_from`, m.params);
+  return Number.parseInt((await db.query(`${m.sql} SELECT COALESCE(SUM(within), 0) AS n FROM rows_`, m.params))[0].n, 10);
 }
 
 /** Members who are due but whose rank has no amount and needs one: [{ rank_name, n }], so that nobody is left out in silence. `classes`: of these alone. */
@@ -209,5 +211,5 @@ async function amountFor(setId, rankId) {
 }
 
 module.exports = {
-  funds, mainCode, sets, lockSet, amounts, setFor, ranks, insertSet, approveSet, rejectSet, countMonth, monthRows, monthTotals, collectedFrom, withoutAmount, memberMonth, amountFor,
+  funds, mainCode, sets, lockSet, amounts, setFor, ranks, insertSet, approveSet, rejectSet, countMonth, monthRows, monthTotals, monthWithin, withoutAmount, memberMonth, amountFor,
 };

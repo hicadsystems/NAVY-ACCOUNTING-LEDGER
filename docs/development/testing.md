@@ -68,6 +68,7 @@ database user must be allowed to create databases. The figures are worked out by
 takes over a second. `npm run test:speed:members` does the same with 30,000 members (a refresh over a minute fails it).
 `npm run test:speed:payroll` takes in and approves one month of 30,000 members and 200,000 lines (about two minutes in all) and fails
 when either takes over a minute or a page over a second.
+`node tests/speed/payroll-speed.js --yearly` does it in two funds of once a year whose year was collected already, so that all 30,000 are collected from twice.
 `npm run test:speed:investments` asks every page of the register with 5,000 investments and 16,000 events, and fails when one takes over a second.
 `npm run test:speed -- --plans` also prints how MySQL answers each query.
 

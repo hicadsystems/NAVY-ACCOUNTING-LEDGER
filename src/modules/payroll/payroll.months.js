@@ -132,11 +132,11 @@ async function collections(m, funds, late) {
 async function get(rawId, user) {
   const m = await find(rawId);
   const [rows, postings, supplements, differences, others, late] = await Promise.all([standing(m.id), repo.postings(m.id), repo.supplements(m.id), repo.differenceCounts(m.id), repo.fundsOf(m.id), repo.arrearsOf(m.id)]);
-  const collected = await collections(m, others, late);
   const waiting = supplements.find((s) => s.status === 'waiting') || null;
   const s = sums(rows);
   const next = waiting ? waiting.number : Math.max(0, ...supplements.map((x) => x.number)) + 1;
-  const posting = ['checking', 'waiting'].includes(m.status) ? await plan(m) : m.status === 'posted' && !m.source && s.toPost.lines ? await plan(m, next) : [];
+  const planned = ['checking', 'waiting'].includes(m.status) ? plan(m) : m.status === 'posted' && !m.source && s.toPost.lines ? plan(m, next) : [];
+  const [collected, posting] = await Promise.all([collections(m, others, late), planned]);
   const banks = await repo.accountsOf([...new Set([...posting.map((p) => p.fundId), ...postings.map((p) => p.fund_id)])]);
   const bankOf = (fundId) => { const b = banks.get(fundId); return b && b.bank_code ? { code: b.bank_code, name: b.bank_name } : null; };
   const problem = (posting.find((p) => p.problem) || {}).problem || null;

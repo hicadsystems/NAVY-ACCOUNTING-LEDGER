@@ -171,9 +171,8 @@ async function yearMonth(f, period, { batches = null, waiting = null, pending = 
   const year = rules.yearOf(period);
   const found = await years.find(f, year, { batches: all, pending });
   const here = [...found.collected.values()].some((m) => m.period === period);
-  const before = here ? await years.findBefore(f, year, { batches: all }) : null;
-  const month = await years.monthOf(f, period, { batches: all, waiting: waiting || await outstanding(), found, before, pending, only });
-  return { month, say: await years.sayOf(f, period, { batches: all, found, late: !!(pending && pending.arrears) }) };
+  const [before, more, say] = await Promise.all([here ? years.findBefore(f, year, { batches: all }) : null, waiting || outstanding(), years.sayOf(f, period, { batches: all, found, late: !!(pending && pending.arrears) })]);
+  return { month: await years.monthOf(f, period, { batches: all, waiting: more, found, before, pending, only }), say };
 }
 
 const signed = (v) => `${v.startsWith('-') ? '' : '+'}${money.format(money.parse(v), { symbol: false })}`;
@@ -196,6 +195,8 @@ const rowShape = (r, yearly = false) => ({
   received: r.state === 'not-taken' ? null : r.received, came: r.came, arrears: r.arrears, difference: r.difference, previous: r.previous, status: r.state, twice: !!r.again, note: noteOf(r, yearly),
 });
 const whole = (n) => Number.parseInt(n, 10);
+/** Where the totals of a month (monthTotals) hold how many members a filter gives; of a state that is not here, and of a search, they are counted. */
+const COUNTED = Object.freeze({ '': 'members', matched: 'matched', short: 'short', over: 'over_', missing: 'missing', different: 'different', twice: 'twice', alone: 'alone', counted: 'counted' });
 /** How many at each state. What only a year has is counted for a fund of once a year, and the arrears where there are any. */
 const countsOf = (t, yearly) => ({
   matched: whole(t.matched), short: whole(t.short), over: whole(t.over_), missing: whole(t.missing), different: whole(t.different),
@@ -203,9 +204,9 @@ const countsOf = (t, yearly) => ({
 });
 
 /** Y4 as it is said: who of the month is collected from twice, and since when. `posted`: the month stands already, so a later one did not come "already". */
-async function againOf(month, totals, posted = false) {
+function againOf(month, totals, posted = false) {
   const n = whole(totals.twice);
-  const again = n ? (await repo.collectedFrom(month)).map((a) => ({ period: a.period, label: periods.label(a.period), members: a.members })) : [];
+  const again = totals.again_from.map((a) => ({ period: a.period, label: periods.label(a.period), members: a.members }));
   const within = whole(totals.within);
   return { members: n, within, months: again, text: rules.againText({ again, within, already: !posted || again.every((a) => a.period < month.period) }) };
 }
@@ -224,12 +225,11 @@ async function monthList(fund, query, state, pageSize = PAGE_SIZE) {
   const { month, say } = yearly ? await yearMonth(taker, period) : { month: await monthOf(taker, period), say: null };
   const f = { state, q: searchText(query.q) };
   // each of these works the month out for every member, so they are asked side by side: the rows of the page asked for,
-  // before it is known that there is such a page, and a count only when some members are left out
-  const some = f.state || f.q;
+  // before it is known that there is such a page, and a count of its own only where the totals do not hold it (COUNTED)
   const asked = paging(Number.MAX_SAFE_INTEGER, query.page, pageSize);
   const read = (at) => repo.monthRows(month, f, { limit: pageSize, offset: at });
-  const [totals, without, counted, first] = await Promise.all([repo.monthTotals(month), repo.withoutAmount(month), some ? repo.countMonth(month, f) : null, read(asked.offset)]);
-  const p = paging(some ? counted : totals.members, query.page, pageSize);
+  const [totals, without, counted, first] = await Promise.all([repo.monthTotals(month), repo.withoutAmount(month), f.q || !COUNTED[f.state] ? repo.countMonth(month, f) : null, read(asked.offset)]);
+  const p = paging(counted === null ? whole(totals[COUNTED[f.state]]) : counted, query.page, pageSize);
   const rows = p.offset === asked.offset ? first : await read(p.offset);
   return {
     ...p,
@@ -239,7 +239,7 @@ async function monthList(fund, query, state, pageSize = PAGE_SIZE) {
       hasAmounts: !!month.setId, who: taker.who, how: yearly ? 'year' : 'month', anySent: month.sent.length > 0 || (yearly && month.year.length > 0), members: totals.members, taken: whole(totals.taken),
       counts: countsOf(totals, yearly), expected: totals.expected, expectedAll: totals.expected_all, received: totals.received, difference: totals.difference, came: totals.came, arrears: totals.arrears,
       withoutAmount: without.map((w) => ({ rank: w.rank_name, members: w.n })),
-      year: say ? { ...say, before: month.beforeYear, twice: await againOf(month, totals, true) } : null,
+      year: say ? { ...say, before: month.beforeYear, twice: againOf(month, totals, true) } : null,
     },
   };
 }
@@ -269,14 +269,17 @@ async function ofTake(fundId, { period, classCode, waits, pending, members }, { 
     Object.assign(month, { taken: waits ? month.taken : [...new Set([...month.taken, classCode])], pending, only });
   }
   const filter = { state, q: searchText(q) };
-  const [totals, total] = await Promise.all([repo.monthTotals(month), repo.countMonth(month, filter)]);
-  const p = paging(total, page, pageSize);
+  // side by side, as in monthList
+  const asked = paging(Number.MAX_SAFE_INTEGER, page, pageSize);
+  const read = (at) => repo.monthRows(month, filter, { limit: pageSize, offset: at });
+  const [totals, counted, first] = await Promise.all([repo.monthTotals(month), filter.q || !COUNTED[state] ? repo.countMonth(month, filter) : null, read(asked.offset)]);
+  const p = paging(counted === null ? whole(totals[COUNTED[state]]) : counted, page, pageSize);
   const { matched, different, ...counts } = countsOf(totals, yearly);
   return {
-    ...p, rows: (await repo.monthRows(month, filter, { limit: p.pageSize, offset: p.offset })).map((r) => rowShape(r, yearly)),
+    ...p, rows: (p.offset === asked.offset ? first : await read(p.offset)).map((r) => rowShape(r, yearly)),
     meta: {
       counts, hasAmounts: !!month.setId, waits: !!waits, how: yearly ? 'year' : 'month',
-      year: say ? { ...say, before: month.beforeYear, collects: month.classes.includes(classCode), twice: await againOf(month, totals) } : null,
+      year: say ? { ...say, before: month.beforeYear, collects: month.classes.includes(classCode), twice: againOf(month, totals) } : null,
     },
   };
 }
@@ -302,14 +305,15 @@ async function ofPosting(fundId, take, { posted = false } = {}) {
   if (!yearly) return { how: 'month', year: null, collects: false, twice: none, notes: [] };
   const year = rules.yearOf(period);
   const batches = await standingBatches(f.id, years.endOf(year));
-  const again = await collectedTwice(f, take, batches);
-  let within = 0;
-  if (again.length) {
-    // how many of them still come to no more than what is due is asked of the whole reckoning, and only then
-    const { month } = await yearMonth(f, period, { batches, pending: { ...pending, classCode, period }, only: { classCode, ...take.members } });
-    within = whole((await repo.monthTotals(month)).within);
-  }
-  const found = await years.find(f, year, { batches, pending: { ...pending, classCode, period }, classes: [classCode] });
+  const due = { ...pending, classCode, period };
+  // how many of those collected from twice still come to no more than what is due is asked of the whole reckoning, and only where the year has another month
+  const other = batches.some((b) => !b.arrears && rules.yearOf(b.period) === year && b.period !== period);
+  const reckon = async () => {
+    const [all, waiting] = await Promise.all([years.find(f, year, { batches, pending: due }), outstanding()]);
+    return { all, within: other ? await repo.monthWithin(await years.monthOf(f, period, { batches, waiting, found: all, before: null, pending: due, only: { classCode, ...take.members } })) : 0 };
+  };
+  const [again, { all, within }] = await Promise.all([collectedTwice(f, take, batches), reckon()]);
+  const found = years.ofClass(all, classCode);
   const say = await years.sayOf(f, period, { batches, found });
   const at = found.collected.get(classCode);
   const collects = !!at && at.period === period;

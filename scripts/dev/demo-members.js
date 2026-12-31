@@ -9,9 +9,10 @@
  *   payroll is read twice, some weeks apart, so that there are changes and a number to settle;
  *   the amounts of each rank are entered by the accountant and approved by the approver, and a later set waits;
  *   the pay codes are matched by the accountant and approved by the approver; one waits and one is left for a person to match;
- *   December is published for five classes and IPPIS for two. Three classes are taken in, sent and approved, a few members short,
- *   over or missing, and payroll changes one of them afterwards; IPPIS of one waits for approval with a gap; the others are
- *   ready to take in, with a line of every kind there is;
+ *   December is published for six classes, one of them without its IPPIS lines yet, and the classes do not all say the same of
+ *   which codes come from IPPIS. Three classes are taken in, sent and approved, a few members short, over or missing, and payroll
+ *   changes one of them afterwards; one waits for approval with a gap to the IPPIS schedule; two are ready to take in, one with a
+ *   line of every kind there is;
  *   beneficiaries are entered for three members: one list in force, one waiting, one that would replace the one in force.
  *
  * Every person in it is invented. Refused outside development, off this machine, and when there are members already.
@@ -95,8 +96,8 @@ async function books(who, funds, payroll) {
 const CODES = [['PR401', 'contribution', 'NVP'], ['PR402', 'contribution', 'DPF'], ['PL501', 'loan', 'WLF'], ['PL502', 'loan', 'WLF'], ['PR301', 'none'], ['PL601', 'none'], ['BP101', 'none']];
 
 /**
- * December in payroll: classes 3, 4 and 5 posted, and 5 changed by payroll since; IPPIS of class 2 waiting for approval; classes 1
- * and 2 and IPPIS of class 1 left to take in. How many contributions were posted.
+ * December in payroll: classes 3, 4 and 5 posted, and 5 changed by payroll since; class 2, whose contributions come from IPPIS, waiting for
+ * approval; classes 1 and 6 left to take in, 6 before its IPPIS lines have come. How many contributions were posted.
  */
 async function december(who, funds, payroll) {
   const { conn, database, months } = payroll;
@@ -104,8 +105,9 @@ async function december(who, funds, payroll) {
   const classOf = new Map((await db.query('SELECT id, class_code FROM members')).map((m) => [m.id, m.class_code]));
   const of = (classCode) => due.filter((r) => classOf.get(r.memberId) === classCode);
   const salary = (r) => ({ number: r.serviceNumber, code: 'BP101', amount: money.toDecimal(money.parse(r.expected) * 40n) });
+  const line = (r, code, amount) => ({ number: r.serviceNumber || r, code, amount });
   async function publish(classCode, rows, more = []) {
-    const lines = [...rows.map((r) => ({ number: r.serviceNumber, code: 'PR401', amount: r.amount || r.expected })), ...of(classCode).map(salary), ...more];
+    const lines = [...rows.map((r) => line(r, 'PR401', r.amount || r.expected)), ...of(classCode).map(salary), ...more];
     const people = [...new Set(lines.map((l) => l.number))].map((number) => ({ number, net: '45000.00' }));
     await months.working(conn, database, classCode, MONTH, lines, people);
     await months.publish(conn, database, { classCode, period: MONTH, staff: people.length, net: `${people.length * 45000}.00` });
@@ -115,38 +117,50 @@ async function december(who, funds, payroll) {
   for (const classCode of ['3', '4', '5']) {
     const rows = of(classCode).map((r, i) => ({ ...r, amount: i === 4 ? half(r.expected) : i === 8 ? money.toDecimal(money.add(money.parse(r.expected), 25000n)) : r.expected })).filter((_, i) => i !== 6);
     await publish(classCode, rows);
+    // their contribution comes from the Navy, and IPPIS brings their pension, which is not the ledger's; the first of class 3 has it in both
+    await months.says(conn, database, classCode, { PR401: 'No' });
+    await months.ippis(conn, database, classCode, MONTH, [...rows.map((r) => line(r, 'PR301', half(r.expected))), ...(classCode === '3' ? [line(rows[0], 'PR401', rows[0].expected)] : [])]);
     taken += rows.length;
   }
   const [a, b, c, d, ...rest] = of('1');
-  const line = (r, code, amount) => ({ number: r.serviceNumber || r, code, amount });
+  await months.says(conn, database, '1', { PR401: 'No', PL502: null });
   await publish('1', [a, { ...b, amount: half(b.expected) }, ...rest], [
-    line(a, 'PR402', half(a.expected)), line(b, 'PR402', half(b.expected)), line(c, 'PR409', '2500.00'), line(d, 'PR402', '-500.00'), line(a, 'PL501', '12000.00'), line(b, 'PL510', '7500.50'), line('NN/00417', 'PR401', '6000.00'),
+    line(a, 'PR402', half(a.expected)), line(c, 'PR409', '2500.00'), line(a, 'PL501', '12000.00'), line(b, 'PL502', '4000.00'), line(b, 'PL510', '7500.50'), line('NN/00417', 'PR401', '6000.00'),
   ]);
+  await months.ippis(conn, database, '1', MONTH, [
+    line(a, 'PR402', half(a.expected)), line(b, 'PR402', half(b.expected)), line(d, 'PR402', '-500.00'), line(c, 'PR401', c.expected), line(d, 'PR401', half(d.expected)), line(a, 'PR301', a.expected),
+  ]);
+  // two codes that are not in use now: one matched long ago, and one nobody has asked for, which Pay Codes shows only when asked
+  for (const classCode of ['1', '2', '3', '4', '5', '6']) {
+    await conn.query(`INSERT INTO \`${months.classDatabase(database, classCode)}\`.py_elementtype (PaymentType, elmDesc, ipis, bpay, yearend, Status) VALUES ('PR405', 'DEPENDANT FUND, JUNE', 'No', 'No', 'No', 'Inactive')`);
+    await months.use(conn, database, classCode, { PL601: 'Inactive' });
+  }
   const [e, ...others] = of('2');
-  await publish('2', others);
-  await months.ippis(conn, database, '2', MONTH, [line(e, 'PR401', e.expected)]);
-  await months.ippis(conn, database, '1', MONTH, [line(c, 'PR401', c.expected), line(d, 'PR401', half(d.expected))]);
+  await publish('2', [e]);
+  await months.ippis(conn, database, '2', MONTH, others.map((r) => line(r, 'PR401', r.expected)));
+  // two of class 2 are paid their Dependant Fund with class 6, from the Navy there
+  await months.says(conn, database, '6', { PR402: 'No' });
+  await months.working(conn, database, '6', MONTH, others.slice(0, 2).map((r) => line(r, 'PR402', half(r.expected))));
+  await months.publish(conn, database, { classCode: '6', period: MONTH, staff: 2, net: '2000.00' });
 
   await taking.lookAt(MONTH);
   const known = new Map((await db.query('SELECT id, code FROM payroll_codes')).map((x) => [x.code, x.id]));
   const welfare = (await db.query("SELECT id FROM funds WHERE code = 'WLF'"))[0];
   const fundIds = { NVP: funds.NVP.id, DPF: funds.DPF.id, WLF: welfare.id };
-  for (const source of ['navy', 'ippis']) {
-    for (const [code, goesTo, fund] of CODES) {
-      const { id } = await codes.enter({ codeId: known.get(code), source, goesTo, fundId: fund ? fundIds[fund] : null, from: '202601' }, who.accountant);
-      await codes.approve(id, who.approver);
-    }
+  for (const [code, goesTo, fund] of CODES) {
+    const { id } = await codes.enter({ codeId: known.get(code), goesTo, fundId: fund ? fundIds[fund] : null, from: '202601' }, who.accountant);
+    await codes.approve(id, who.approver);
   }
-  await codes.enter({ codeId: known.get('PL510'), source: 'navy', goesTo: 'loan', fundId: welfare.id, from: MONTH }, who.accountant);
+  await codes.enter({ codeId: known.get('PL510'), goesTo: 'loan', fundId: welfare.id, from: MONTH }, who.accountant);
   for (const classCode of ['3', '4', '5']) {
-    const { id } = await taking.take({ classCode, source: 'navy', period: MONTH }, who.accountant);
+    const { id } = await taking.take({ classCode, period: MONTH }, who.accountant);
     await work.send(id, { version: (await payrollMonths.get(id, who.accountant)).version }, who.accountant);
     const m = await payrollMonths.get(id, who.approver);
     await work.approve(id, { version: m.version, opens: m.opens }, who.approver);
   }
-  const { id } = await taking.take({ classCode: '2', source: 'ippis', period: MONTH }, who.accountant);
+  const { id } = await taking.take({ classCode: '2', period: MONTH }, who.accountant);
   const version = async () => (await payrollMonths.get(id, who.accountant)).version;
-  await work.outside(id, { version: await version(), total: money.toDecimal(money.add(money.parse(e.expected), 125000n)) }, who.accountant);
+  await work.outside(id, { version: await version(), total: money.toDecimal(others.reduce((sum, r) => money.add(sum, money.parse(r.expected)), 125000n)) }, who.accountant);
   await work.send(id, { version: await version() }, who.accountant);
 
   // payroll changes class 5 after it was posted: one member gives 1,000.00 more

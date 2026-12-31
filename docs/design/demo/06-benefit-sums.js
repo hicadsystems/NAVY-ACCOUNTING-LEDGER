@@ -117,7 +117,7 @@ function loanState(book, l) {
   let owed = l.opening !== null ? l.opening : l.total;
   for (let p = l.from < FIRST_PERIOD ? FIRST_PERIOD : l.from; p <= open; p = period.next(p)) {
     if (owed <= 0n && !s.lines.some((x) => x.period === p)) break;
-    const batch = book.batches.find((b) => b.period === p && b.cls === m.cls && b.source === m.source);
+    const batch = book.batches.find((b) => b.period === p && b.cls === m.cls);
     const got = s.lines.filter((x) => x.period === p);
     const received = sum(got, (x) => x.amount);
     const taken = (batch && batch.status === 'posted') || got.length > 0;

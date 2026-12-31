@@ -337,7 +337,7 @@ function viewRepayments() {
     + toolbar('repay', 'Search name or number', rows.length, ['loan', 'loans'])
     + list('repay', {
       rows, act: 'loan-repayments', emptyIcon: 'database', emptyTitle: 'Nothing Here', emptyText: 'No loan has this status for the month.',
-      columns: [['Service Number', (r) => mono(r.m.svc)], ['Full Name', (r) => esc(memberName(r.m))], ['Loan Type', (r) => esc(loanType(r.l.type).name)], ['Payroll', (r) => (r.batch ? `<span class="text-xs">${esc(SOURCES[r.batch.source])}</span>` : 'N/A')], ['Due (₦)', (r) => amount(r.due), NUM], ['Received (₦)', (r) => (r.state === 'not-yet' ? '-' : amount(r.received) || '0.00'), NUM], ['Status', (r) => monthStatePill(r.state)]],
+      columns: [['Service Number', (r) => mono(r.m.svc)], ['Full Name', (r) => esc(memberName(r.m))], ['Loan Type', (r) => esc(loanType(r.l.type).name)], ['Comes From', (r) => (r.batch ? (throughIppis(BOOK.payCodes.find((c) => c.map && c.map.fund === r.l.fund && c.map.type === 'loan'), r.batch.cls) ? FROM.ippis : FROM.navy) : 'N/A')], ['Due (₦)', (r) => amount(r.due), NUM], ['Received (₦)', (r) => (r.state === 'not-yet' ? '-' : amount(r.received) || '0.00'), NUM], ['Status', (r) => monthStatePill(r.state)]],
       card: (r) => ({ title: memberName(r.m), subtitle: `${r.m.svc} · due ${amount(r.due)}${r.state === 'not-yet' ? '' : ` · received ${amount(r.received) || '0.00'}`}`, aside: monthStatePill(r.state) }),
     })
     + `<div class="mt-4">${openRule('LN8', 'The old system also adds a repayment row by hand, loads outside figures from a file, and lists variances and differences. Here the payroll link brings the deductions; counter payments are recorded or uploaded; short, over and missed show above.')}</div>`;

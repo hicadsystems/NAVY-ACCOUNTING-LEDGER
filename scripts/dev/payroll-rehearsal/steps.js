@@ -19,19 +19,23 @@ const next = (p) => (p.month === 12 ? { year: p.year + 1, month: 1 } : { year: p
 const FIRST = START;
 const SECOND = next(START);
 
-/** What IPPIS sends for a class: two people, one amount with a third decimal, one of nought, and somebody who is not in the class. */
+/**
+ * What IPPIS sends for a class: two people, one amount with a third decimal, one of nought, and somebody who is not in the class. And PR401, which payroll
+ * says does not come from IPPIS: for somebody whose PR401 is among the Navy's own too, and for somebody who has none there.
+ */
 function ippisRows(classCode, { long = false } = {}) {
   const c = Number(classCode);
   const other = classCode === '1' ? '2' : '1';
   return [
-    { number: number(classCode, 1), PR402: 1500 + c, BP300: 90000 },
+    { number: number(classCode, 1), PR402: 1500 + c, PR401: 1111, BP300: 90000 },
     { number: number(classCode, 2), PR402: `${1200 + c}.125`, BP300: 80000 },
     { number: number(classCode, 5), PR402: 0, BP300: 70000 },
+    { number: number(classCode, 8), PR402: 0, PR401: 888, BP300: 65000 },
     { number: number(other, 3), PR402: 999, BP300: 60000 },
     ...(long ? [{ number: number(classCode, 10), PR402: 700, BP300: 50000 }] : []), // for class 6: twelve characters in a column of ten
   ];
 }
-const ippis = (office, classCode, p, options) => month.ippis(office, classCode, { year: p.year, monthName: MONTHS[p.month - 1], codes: ['BP300', 'PR402'], rows: ippisRows(classCode, options) });
+const ippis = (office, classCode, p, options) => month.ippis(office, classCode, { year: p.year, monthName: MONTHS[p.month - 1], codes: ['BP300', 'PR402', 'PR401'], rows: ippisRows(classCode, options) });
 
 async function workAll(office, p, typed) {
   const said = {};

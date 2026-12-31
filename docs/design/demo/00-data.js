@@ -42,7 +42,9 @@ const BANKS = [['Demo Marine Bank', 'DMB', 'Apapa'], ['Harbour Trust Bank', 'HTB
 // the payroll classes (their names come from payroll itself in the app)
 const CLASSES = [[1, 'Officers'], [2, 'Warrant Officers'], [3, 'Rate A'], [4, 'Rate B'], [5, 'Rate C'], [6, 'Trainees']].map(([id, name]) => ({ id, name }));
 const className = (id) => (CLASSES.find((c) => c.id === id) || {}).name || '';
-const SOURCES = { navy: 'Navy Payroll', ippis: 'IPPIS' };
+// where an amount of payroll comes from: IPPIS when payroll says Yes for the pay code, class by class (payCodes[].ippis and .ippisIn), and the Navy in every other case
+const FROM = { navy: 'Navy', ippis: 'IPPIS' };
+const throughIppis = (code, cls) => { return !!(code.ippisIn && cls in code.ippisIn ? code.ippisIn[cls] : code.ippis); };
 
 /* A drawn head and shoulders for the member photos payroll holds: an illustration, never a real face. */
 function portrait(n, female) {
@@ -100,7 +102,6 @@ function buildBook() {
     ['SM', 'AB', 'SM', 'SM', 'AB', 'SM'],
     ['OS', 'OS', 'OS', 'OS'],
   ];
-  const IPPIS_MEMBERS = new Set([3, 9, 20, 25, 33]);
   const members = [];
   RANK_BY_CLASS.forEach((ranks, c) => ranks.forEach((rank) => {
     const i = members.length;
@@ -112,7 +113,6 @@ function buildBook() {
       former: [],
       surname, first, other: i % 3 === 0 ? FIRSTS[(i * 11 + 5) % FIRSTS.length] : '',
       rank, cls: c + 1,
-      source: IPPIS_MEMBERS.has(i) ? 'ippis' : 'navy',
       gender: /^(Amara|Fatima|Halima|Ifeoma|Kemi|Maryam|Ngozi|Patience|Ruth|Victoria|Zainab|Aisha|Chika|Grace|Hauwa|Joy|Ladi|Rahila|Sade|Tola|Vera|Wuraola|Zara)$/.test(first) ? 'Female' : 'Male',
       born: `${1968 + (i * 5) % 30}-${String(1 + (i * 7) % 12).padStart(2, '0')}-${String(1 + (i * 11) % 28).padStart(2, '0')}`,
       joined: `${1995 + (i * 3) % 27}-${String(1 + (i * 5) % 12).padStart(2, '0')}-01`,
@@ -275,16 +275,17 @@ function buildBook() {
   addDoc('DPF', 'receipt', '2026-12-07', 'BA-DPF-12', 'Interest on deposit', [dr('1010-0002', K('22140.00')), cr('4010-0001', K('22140.00'))]);
   addDoc('WLF', 'payment', '2026-12-09', 'DMB-CHG-12', 'Bank charges for the month', [dr('5010-0001', K('1312.75')), cr('1010-0003', K('1312.75'))]);
 
-  // ---- pay codes, matched on a screen -------------------------------------------------------------------
+  // ---- pay codes, matched on a screen. `inactive`: not in use in payroll now, which says nothing of money that was collected -------------------------------------------------------------------
   const payCodes = [
-    { code: 'PR401', desc: 'NAVIP CONTRIBUTION', map: { fund: 'NVP', type: 'contribution' } },
-    { code: 'PR402', desc: 'DEPENDANT FUND CONTR', map: { fund: 'DPF', type: 'contribution' } },
-    { code: 'PL501', desc: 'WELFARE LOAN', map: { fund: 'WLF', type: 'loan' } },
-    { code: 'PL502', desc: 'CAR REFURBISHING LOAN', map: { fund: 'CRF', type: 'loan' } },
-    { code: 'PR409', desc: 'NAVIP ARREARS', map: null },
-    { code: 'PL510', desc: 'SPECIAL LOAN 2026', map: null },
-    { code: 'PR301', desc: 'PENSION', map: 'ignore' },
-    { code: 'PL601', desc: 'HOUSING FUND LOAN', map: 'ignore' },
+    { code: 'PR401', desc: 'NAVIP CONTRIBUTION', map: { fund: 'NVP', type: 'contribution' }, ippis: false, ippisIn: { 5: true } },
+    { code: 'PR402', desc: 'DEPENDANT FUND CONTR', map: { fund: 'DPF', type: 'contribution' }, ippis: true },
+    { code: 'PL501', desc: 'WELFARE LOAN', map: { fund: 'WLF', type: 'loan' }, ippis: false },
+    { code: 'PL502', desc: 'CAR REFURBISHING LOAN', map: { fund: 'CRF', type: 'loan' }, ippis: false },
+    { code: 'PR409', desc: 'NAVIP ARREARS', map: null, ippis: false },
+    { code: 'PL510', desc: 'SPECIAL LOAN 2026', map: null, ippis: false },
+    { code: 'PR301', desc: 'PENSION', map: 'ignore', ippis: true },
+    { code: 'PL601', desc: 'HOUSING FUND LOAN', map: 'ignore', ippis: true, inactive: true },
+    { code: 'PR405', desc: 'DEPENDANT FUND, JUNE', map: null, ippis: false, inactive: true },
   ];
 
   // ---- what each payroll month carries --------------------------------------------------------------------
@@ -303,10 +304,11 @@ function buildBook() {
   // the made-up differences: [period, member index, code, what payroll took ('' = no line)]
   const ODD = [['202608', 7, 'PR401', '2000'], ['202609', 22, 'PL501', '5000'], ['202610', 34, 'PR401', ''], ['202611', 24, 'PR401', '1500'], ['202611', 4, 'PR401', '6000'],
     ['202612', 6, 'PR401', '5000'], ['202612', 13, 'PL501', '10000'], ['202612', 31, 'PR402', '2000'], ['202612', 8, 'PR401', ''], ['202612', 19, 'PL501', '7500'], ['202612', 3, 'PR402', '2000'], ['202612', 15, 'PR401', '2000'], ['202612', 35, 'PR401', '2000'], ['202612', 22, 'PR401', '']];
-  function linesFor(p, cls, source) {
+  function linesFor(p, cls) {
     const lines = [];
-    const push = (svc, name, code, amount) => lines.push({ n: lines.length + 1, svc, name, code, amount });
-    members.filter((m) => m.cls === cls && m.source === source).forEach((m) => {
+    const comesFrom = (code) => (throughIppis(payCodes.find((c) => c.code === code), cls) ? 'ippis' : 'navy');
+    const push = (svc, name, code, amount, from = comesFrom(code)) => lines.push({ n: lines.length + 1, svc, name, code, amount, from });
+    members.filter((m) => m.cls === cls).forEach((m) => {
       const i = m.id - 1;
       const expected = expectedFor(m, p);
       // until payroll learns a new number it can send the old one
@@ -319,36 +321,39 @@ function buildBook() {
       });
       if (active(m, p) && i % 9 === 0) push(svc, name, 'PR301', K('12500.00'));
     });
-    if (p === '202612' && source === 'navy') {
+    if (p === '202612') {
       if (cls === 1) push('NN/9999', 'UNKNOWN PERSON', 'PR401', K('5000.00'));
       if (cls === 3) push('NN/9998', 'ADE TEST', 'PR401', K('1750.00'));
       if (cls === 2) push('NN/9014', 'BASSEY YEMI', 'PR409', K('1500.00'));
       if (cls === 3) push('NN/9029', 'ODILI FEMI', 'PR409', K('875.00'));
       if (cls === 4) push('NN/9032', 'OKAFOR GRACE', 'PL510', K('3000.00'));
+      // in the table their code does not come from: one person has the line that counts too, the other has not
+      if (cls === 2) push(members[13].svc, `${members[13].surname} ${members[13].first}`, 'PR401', rateFor('NVP', members[13].rank, p), 'ippis');
+      if (cls === 3) push(members[22].svc, `${members[22].surname} ${members[22].first}`, 'PR401', rateFor('NVP', members[22].rank, p), 'ippis');
+      // class 1's IPPIS lines have not come yet
+      if (cls === 1) return lines.filter((l) => l.from === 'navy').map((l, i) => ({ ...l, n: i + 1 }));
     }
     return lines;
   }
 
   // ---- the payroll months taken in -------------------------------------------------------------------------
   const batches = [];
-  const hasSource = (cls, source) => members.some((m) => m.cls === cls && m.source === source);
-  ['202607', '202608', '202609', '202610', '202611', '202612'].forEach((p) => CLASSES.forEach(({ id: cls }) => ['navy', 'ippis'].forEach((source) => {
-    if (!hasSource(cls, source)) return;
-    const b = { id: batches.length + 1, period: p, cls, source, status: 'posted', published: dayOf(p, 21), package: `PKG-${p}-${cls}`, takenBy: 'accountant', takenOn: dayOf(p, 22), sentOn: dayOf(p, 22), approvedBy: 'approver', approvedOn: dayOf(p, 23), ippisTotal: null, lines: linesFor(p, cls, source), matched: {}, docs: [], correction: null, withdrawn: null, snapshot: null };
-    if (source === 'ippis') b.ippisTotal = sum(b.lines, (l) => l.amount);
+  ['202607', '202608', '202609', '202610', '202611', '202612'].forEach((p) => CLASSES.forEach(({ id: cls }) => {
+    const b = { id: batches.length + 1, period: p, cls, status: 'posted', published: dayOf(p, 21), package: `PKG-${p}-${cls}`, takenBy: 'accountant', takenOn: dayOf(p, 22), sentOn: dayOf(p, 22), approvedBy: 'approver', approvedOn: dayOf(p, 23), ippisTotal: null, lines: linesFor(p, cls), matched: {}, docs: [], correction: null, withdrawn: null, snapshot: null };
+    const ippis = b.lines.filter((l) => l.from === 'ippis');
+    if (ippis.length) b.ippisTotal = sum(ippis, (l) => l.amount);
     if (p === '202612') {
-      const key = `${source}-${cls}`;
-      const state = { 'navy-1': 'ready', 'navy-2': 'waiting', 'navy-3': 'posted', 'navy-4': 'waiting', 'navy-5': 'ready', 'navy-6': 'unpublished', 'ippis-1': 'ready', 'ippis-3': 'taken', 'ippis-4': 'unpublished' }[key] || 'unpublished';
+      const state = { 1: 'ready', 2: 'waiting', 3: 'posted', 4: 'waiting', 5: 'taken', 6: 'unpublished' }[cls];
       b.status = state;
       if (state === 'ready') Object.assign(b, { takenBy: '', takenOn: '', sentOn: '', approvedBy: '', approvedOn: '', ippisTotal: null });
       if (state === 'unpublished') Object.assign(b, { published: '', package: '', takenBy: '', takenOn: '', sentOn: '', approvedBy: '', approvedOn: '', ippisTotal: null });
-      if (state === 'waiting') Object.assign(b, { takenBy: key === 'navy-4' ? 'admin' : 'accountant', takenOn: '2026-12-22', sentOn: '2026-12-22', approvedBy: '', approvedOn: '' });
+      if (state === 'waiting') Object.assign(b, { takenBy: cls === 4 ? 'admin' : 'accountant', takenOn: '2026-12-22', sentOn: '2026-12-22', approvedBy: '', approvedOn: '' });
       if (state === 'taken') Object.assign(b, { takenOn: '2026-12-23', sentOn: '', approvedBy: '', approvedOn: '', ippisTotal: null });
       if (state === 'posted') Object.assign(b, { takenOn: '2026-12-22', sentOn: '2026-12-22', approvedOn: '2026-12-23' });
     }
-    if (p === '202611' && source === 'ippis' && cls === 1) b.ippisTotal += K('6000.00'); // IPPIS paid a person payroll could not find
+    if (p === '202611' && cls === 1) b.ippisTotal += K('6000.00'); // IPPIS paid a person payroll could not find
     batches.push(b);
-  })));
+  }));
 
   const book = { funds, fundRates, bsLines, mains, accounts, members, rates, loans, loanRates: loanSettings.rates, loanLimits: loanSettings.limits, docs, payCodes, batches, counters, claims: [], claimAmounts: seedClaimAmounts(), payments: [], receipts: [], benChanges: seedBeneficiaryChanges(members), navip: seedNavip(members), stocks: STOCKS, investments: [], investEvents: [], openings: {}, periods: {}, monthEnd: {} };
 
@@ -403,11 +408,11 @@ function buildBook() {
   // payroll months that are posted post their documents now
   batches.filter((b) => b.status === 'posted').forEach((b) => postBatch(book, b, b.approvedBy, b.approvedOn));
   // and two that payroll changed after posting
-  const corrected = batches.find((b) => b.period === '202611' && b.cls === 3 && b.source === 'navy');
+  const corrected = batches.find((b) => b.period === '202611' && b.cls === 3);
   const l18 = corrected.lines.find((l) => l.svc === 'NN/9019' && l.code === 'PR401');
   const l19 = corrected.lines.find((l) => l.svc === 'NN/9020' && l.code === 'PL501');
   corrected.correction = { on: '2026-12-05', package: 'PKG-202611-3B', changes: [{ svc: l18.svc, name: l18.name, code: l18.code, was: l18.amount, now: l18.amount + K('250.00') }, { svc: l19.svc, name: l19.name, code: l19.code, was: l19.amount, now: 0n }] };
-  batches.find((b) => b.period === '202611' && b.cls === 6 && b.source === 'navy').withdrawn = { on: '2026-12-07', reason: 'Payroll withdrew the published month to correct it.' };
+  batches.find((b) => b.period === '202611' && b.cls === 6).withdrawn = { on: '2026-12-07', reason: 'Payroll withdrew the published month to correct it.' };
   refreshFromPayroll(book, at);
   seedWaiting(book);
   return book;
@@ -466,7 +471,7 @@ function refreshFromPayroll(book, at) {
   Object.assign(at(10), { former: [{ svc: at(10).svc, until: '2026-12-28' }], svc: 'NN/8711' });
   // and one person new to payroll, who starts in January
   const added = {
-    id: book.members.length + 1, svc: 'NN/9049', former: [], surname: 'Okonkwo', first: 'Adaobi', other: '', rank: 'OS', cls: 6, source: 'navy', gender: 'Female', born: '', joined: '2027-01-01', left: '',
+    id: book.members.length + 1, svc: 'NN/9049', former: [], surname: 'Okonkwo', first: 'Adaobi', other: '', rank: 'OS', cls: 6, gender: 'Female', born: '', joined: '2027-01-01', left: '',
     phone: '', email: '', address: '', bank: '', account: '', photo: '', dpf: true, beneficiaries: [], spouse: null, children: [], kin: [],
   };
   book.members.push(added);
@@ -498,26 +503,33 @@ function classifyBatch(book, b) {
     const code = book.payCodes.find((c) => c.code === l.code);
     const manual = b.matched[l.n];
     const member = manual ? book.member(manual.member) : book.memberBySvc(l.svc);
+    const says = code ? throughIppis(code, b.cls) : null;
     let state = 'matched';
     if (code && code.map === 'ignore') state = 'ignored';
     else if (!code || !code.map) state = 'code';
+    // THE RULE: with Yes the IPPIS line counts, without it the Navy's. The other is held out, and it says whether the person has the line that counts
+    else if ((l.from === 'ippis') !== says) state = member && b.lines.some((o) => o.from !== l.from && o.code === l.code && book.memberBySvc(o.svc) === member) ? 'both' : 'elsewhere';
     else if (!member) state = 'member';
-    return { ...l, state, member: member || null, map: code && code.map && code.map !== 'ignore' ? code.map : null, former: !!member && !manual && member.svc !== l.svc, manual: manual || null };
+    return { ...l, says, state, member: member || null, map: code && code.map && code.map !== 'ignore' ? code.map : null, former: !!member && !manual && member.svc !== l.svc, manual: manual || null };
   });
   // short and over: what each member should have had, against what this month carries for them
   const differences = [];
-  book.members.filter((m) => m.cls === b.cls && m.source === b.source).forEach((m) => {
+  const noIppis = !b.lines.some((l) => l.from === 'ippis'); // then what comes from IPPIS is still to come, and nobody is short of it
+  book.members.filter((m) => m.cls === b.cls).forEach((m) => {
     const expected = book.expectedFor(m, b.period);
     const got = {};
     lines.filter((l) => l.state === 'matched' && l.member.id === m.id).forEach((l) => { got[l.code] = (got[l.code] || 0n) + l.amount; });
     [...new Set([...Object.keys(expected), ...Object.keys(got)])].forEach((code) => {
+      if (noIppis && throughIppis(book.payCodes.find((c) => c.code === code), b.cls)) return;
       const e = expected[code] || 0n;
       const g = got[code] || 0n;
       if (e !== g) differences.push({ member: m, code, expected: e, received: g, difference: g - e, state: g < e ? 'short' : 'over' });
     });
   });
-  return { lines, differences };
+  return { lines, differences, noIppis };
 }
+/** What of some lines comes from the Navy and what from IPPIS. */
+const partsOf = (lines) => ({ navy: sum(lines.filter((l) => l.from === 'navy'), (l) => l.amount), ippis: sum(lines.filter((l) => l.from === 'ippis'), (l) => l.amount) });
 
 // one balanced posting for each fund the month's matched lines belong to
 function postingFor(book, b) {
@@ -533,8 +545,8 @@ function postingFor(book, b) {
     });
     const total = sum(mine, (l) => l.amount);
     return {
-      fund: f.id, total,
-      lines: [{ acct: f.trustee, dr: total, cr: 0n, memo: `${SOURCES[b.source]} ${className(b.cls)}` }, ...Object.entries(credits).map(([acct, amount]) => ({ acct, dr: 0n, cr: amount, memo: '' }))],
+      fund: f.id, total, ...partsOf(mine),
+      lines: [{ acct: f.trustee, dr: total, cr: 0n, memo: `Payroll ${className(b.cls)}` }, ...Object.entries(credits).map(([acct, amount]) => ({ acct, dr: 0n, cr: amount, memo: '' }))],
     };
   }).filter(Boolean);
 }
@@ -545,8 +557,8 @@ function postBatch(book, b, approver, on) {
     const openOn = book.fund(p.fund).openPeriod;
     // a month that is already closed cannot be posted to: the posting goes to the open month
     const into = b.period < openOn && b.status !== 'posted' ? openOn : b.period;
-    const d = book.addDoc(p.fund, 'payroll', into === b.period ? on : dayOf(into, 28), `${SOURCES[b.source]} ${className(b.cls)} ${period.label(b.period)}`, `${SOURCES[b.source]} deductions, ${className(b.cls)}, ${period.label(b.period)}`, p.lines,
-      { enteredBy: b.takenBy, enteredOn: b.takenOn, sentOn: b.sentOn, approvedBy: approver, approvedOn: on, batch: b.id, sourceKey: `${p.fund} · ${b.source.toUpperCase()} · ${b.cls} · ${b.period}` });
+    const d = book.addDoc(p.fund, 'payroll', into === b.period ? on : dayOf(into, 28), `Payroll, ${className(b.cls)}, ${b.period}`, `Payroll deductions, ${className(b.cls)}, ${period.label(b.period)}`, p.lines,
+      { enteredBy: b.takenBy, enteredOn: b.takenOn, sentOn: b.sentOn, approvedBy: approver, approvedOn: on, batch: b.id, sourceKey: `${p.fund} · ${b.cls} · ${b.period}` });
     b.docs.push(d.id);
   });
   b.snapshot = shot;

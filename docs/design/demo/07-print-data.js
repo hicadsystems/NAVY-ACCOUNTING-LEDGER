@@ -75,20 +75,37 @@ function payrollData(book, x) {
   const posted = x.status === 'posted';
   const docs = posted ? x.docs.map((id) => book.docs.find((d) => d.id === id)) : postingFor(book, x);
   const why = { member: 'No member has this number', code: 'Pay code not matched', ignored: 'Not for the ledger' };
+  const whyOf = (l) => (l.state === 'both' ? `This code comes from ${l.says ? 'IPPIS' : 'the Navy'}, and this person has it there` : l.state === 'elsewhere' ? `This code comes from ${l.says ? 'IPPIS, and IPPIS' : 'the Navy, and the Navy'} has no line for this person` : why[l.state]);
   const out = c.lines.filter((l) => l.state !== 'matched');
   const total = sum(c.lines, (l) => l.amount);
   const matched = sum(c.lines.filter((l) => l.state === 'matched'), (l) => l.amount);
-  const facts = [fact('Source', SOURCES[x.source]), fact('Class', className(x.cls)), fact('Month', period.label(x.period)), fact('Published', x.published, { kind: 'date' }), fact('Package', x.package), fact('Status', posted ? 'Posted' : x.status === 'waiting' ? 'Waiting for Approval' : 'Being Checked')];
-  if (x.source === 'ippis') facts.push(fact('IPPIS Total', x.ippisTotal === null ? '' : dec(x.ippisTotal), { kind: 'money', nowrap: true }), fact('Gap', x.ippisTotal === null ? '' : dec(x.ippisTotal - total), { kind: 'money', nowrap: true }));
+  const facts = [fact('Class', className(x.cls)), fact('Month', period.label(x.period)), fact('Published', x.published, { kind: 'date' }), fact('Package', x.package), fact('Status', posted ? 'Posted' : x.status === 'waiting' ? 'Waiting for Approval' : 'Being Checked')];
+  const ippis = c.lines.filter((l) => l.from === 'ippis');
+  if (ippis.length) facts.push(fact('IPPIS Total', x.ippisTotal === null ? '' : dec(x.ippisTotal), { kind: 'money', nowrap: true }), fact('Gap', x.ippisTotal === null ? '' : dec(x.ippisTotal - sum(ippis, (l) => l.amount)), { kind: 'money', nowrap: true }));
+  // each pay code, what came from the Navy first, with the two sums
+  const codesFrom = (from) => {
+    const mine = c.lines.filter((l) => l.from === from);
+    const rows = [...new Set(mine.map((l) => l.code))].sort().map((code) => {
+      const own = mine.filter((l) => l.code === code);
+      const pc = book.payCodes.find((k) => k.code === code) || {};
+      return { code, description: pc.desc || 'N/A', from: FROM[from], to: !pc.map ? 'Not matched' : pc.map === 'ignore' ? 'Not for the ledger' : own.every((l) => l.state === 'both' || l.state === 'elsewhere') ? 'Held out' : book.fund(pc.map.fund).name, lines: String(own.length), amount: dec(sum(own, (l) => l.amount)) };
+    });
+    return rows.length ? [...rows, { description: `Total from ${from === 'navy' ? 'the Navy' : 'IPPIS'}`, lines: String(mine.length), amount: dec(sum(mine, (l) => l.amount)), sum: true }] : [];
+  };
+  const partsText = (p) => (p.navy && p.ippis ? `, Navy ${naira(p.navy)} and IPPIS ${naira(p.ippis)}` : '');
   return ['payroll-posting-summary', {
-    title: 'PAYROLL POSTING SUMMARY', subtitle: `${SOURCES[x.source]}  |  ${className(x.cls)}  |  ${period.label(x.period)}`,
+    title: 'PAYROLL POSTING SUMMARY', subtitle: `${className(x.cls)}  |  ${period.label(x.period)}`,
     facts,
     summary: [{ label: 'Lines', value: String(c.lines.length) }, { label: 'Total in Payroll', value: money.format(total) }, { label: posted ? 'Posted' : 'To Be Posted', value: money.format(matched) }, { label: 'Not Posted', value: money.format(total - matched) }],
-    funds: docs.map((d) => ({ heading: `${book.fund(d.fund).name}${d.no ? `, ${d.no}` : ''}`, columns: ledgerColumns().filter((k) => k.key !== 'memo'), rows: ledgerRows(book, d.lines), totals: ledgerTotals(d.lines) })),
+    codes: {
+      heading: 'By Pay Code', empty: 'No lines.', rows: [...codesFrom('navy'), ...codesFrom('ippis')], totals: { description: 'Total', lines: String(c.lines.length), amount: dec(total) },
+      columns: [{ label: 'Pay Code', key: 'code', kind: 'code', w: '14%' }, { label: 'Description in Payroll', key: 'description' }, { label: 'From', key: 'from', w: '9%' }, { label: 'Goes To', key: 'to', w: '24%' }, { label: 'Lines', key: 'lines', kind: 'num', w: '10%' }, { label: 'Amount', key: 'amount', kind: 'money', nowrap: true, w: '18%' }],
+    },
+    funds: docs.map((d) => ({ heading: `${book.fund(d.fund).name}${d.no ? `, ${d.no}` : ''}${partsText(partsOf(c.lines.filter((l) => l.state === 'matched' && l.map.fund === d.fund)))}`, columns: ledgerColumns().filter((k) => k.key !== 'memo'), rows: ledgerRows(book, d.lines), totals: ledgerTotals(d.lines) })),
     left: {
       heading: 'Lines Not Posted', empty: 'Every line is posted.',
-      columns: [{ label: 'Service Number', key: 'svc', kind: 'code', w: '14%' }, { label: 'Name in Payroll', key: 'name' }, { label: 'Pay Code', key: 'code', kind: 'code', w: '10%' }, { label: 'Why', key: 'why', w: '26%' }, { label: 'Amount', key: 'amount', kind: 'money', nowrap: true, w: '15%' }],
-      rows: out.map((l) => ({ svc: l.svc, name: l.name, code: l.code, why: why[l.state], amount: dec(l.amount) })),
+      columns: [{ label: 'Service Number', key: 'svc', kind: 'code', w: '14%' }, { label: 'Name in Payroll', key: 'name' }, { label: 'Pay Code', key: 'code', kind: 'code', w: '10%' }, { label: 'From', key: 'from', w: '9%' }, { label: 'Why', key: 'why', w: '26%' }, { label: 'Amount', key: 'amount', kind: 'money', nowrap: true, w: '15%' }],
+      rows: out.map((l) => ({ svc: l.svc, name: l.name, code: l.code, from: FROM[l.from], why: whyOf(l), amount: dec(l.amount) })),
       totals: out.length ? { why: 'Total', amount: dec(total - matched) } : null,
     },
     signatures: [{ role: 'Taken In By', name: userName(x.takenBy) }, { role: 'Approved By', name: userName(x.approvedBy) }],

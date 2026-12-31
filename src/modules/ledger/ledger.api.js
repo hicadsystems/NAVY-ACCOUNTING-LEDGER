@@ -36,7 +36,7 @@
  *   nextNumber(tx, { fundId, kind, date })    the document number: receipt, payment, journal, opening, payroll, investment
  *   holdOpenPeriod(tx, fundId, period)        keeps the month open to the end of the transaction, or throws
  *
- * Source keys: <module>:<what it is>, for example `document:41`, `payroll:NVP:navy:3:202612`. A key is one for the
+ * Source keys: <module>:<what it is>, for example `document:41`, `payroll:NVP:3:202612`. A key is one for the
  * whole ledger, so name the fund in it when the same thing posts to several funds. `reversal:` is the engine's own.
  *
  * Member accounts:

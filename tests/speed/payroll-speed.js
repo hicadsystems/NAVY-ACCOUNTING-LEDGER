@@ -3,7 +3,7 @@
 
 /*
  * npm run test:speed:payroll: one class of 30,000 members with 200,000 lines in a month, which is every class of the navy
- * in one. Taking it in, or approving it, over a minute, or a page over a second, fails the run. Databases of its own, dropped
+ * in one: half of them from the Navy and half from IPPIS, and 10,000 deductions in both of payroll's tables. Taking it in, or approving it, over a minute, or a page over a second, fails the run. Databases of its own, dropped
  * at the end.
  */
 const h = require('../db/harness').open('pspeed', { payroll: true });
@@ -19,17 +19,20 @@ const PAGE_MS = 1000;
 const TIMES = 5;
 const number = (i) => `NN/${100000 + i}`;
 
-/** Seven lines for two of three people and six for the third: 200,000. Two funds for everybody, a loan, and the rest not ours. */
+/**
+ * Seven lines for two of three people and six for the third: 200,000, each with the table it is in. Two funds for everybody, one from IPPIS
+ * and one from the Navy, a loan, the IPPIS deduction once more in the Navy's table for one of three, and the rest not ours.
+ */
 function* allLines() {
   for (let i = 1; i <= PEOPLE; i += 1) {
-    const of = (code, amount) => ({ number: i % 50 ? number(i) : number(i).toLowerCase().replace('/', ' '), code, amount });
-    yield of('PR401', i % 100 === 7 ? '999.50' : '1000.00');
-    yield of('PR402', '500.25');
-    yield of('PL501', '2500.00');
-    yield of('BP101', '90000.00');
-    yield of('PR301', '7200.00');
-    yield of('PL601', '3300.00');
-    if (i % 3) yield of(i % 1000 === 1 ? 'PR409' : 'BP102', '10.00'); // payroll has one line of a code for a person in a month
+    const of = (from, code, amount) => ({ from, number: i % 50 ? number(i) : number(i).toLowerCase().replace('/', ' '), code, amount });
+    yield of('ippis', 'PR401', i % 100 === 7 ? '999.50' : '1000.00');
+    yield of('navy', 'PR402', '500.25');
+    yield of('navy', 'PL501', '2500.00');
+    yield of('navy', 'BP101', '90000.00');
+    yield of('ippis', 'PR301', '7200.00');
+    yield of('ippis', 'PL601', '3300.00');
+    if (i % 3) yield i % 1000 === 1 ? of('navy', 'PR409', '10.00') : i % 3 === 1 ? of('navy', 'PR401', '1000.00') : of('navy', 'BP102', '10.00'); // payroll has one line of a code for a person in a month
   }
 }
 
@@ -65,24 +68,25 @@ async function main() {
     const lines = [...allLines()];
     await payroll.months('bt05', '5', { year: 2026, month: 12, previous: 12 });
     await payroll.months('publish', { classCode: '5', period: M, staff: PEOPLE, net: '1.00' });
-    await payroll.months('history', '5', M, lines);
+    await payroll.months('says', '5', { PR401: 'Yes', PR402: 'No', PL501: 'No', BP101: 'No', PR301: 'Yes', PL601: 'Yes', BP102: 'No' });
+    for (const [table, from] of [['history', 'navy'], ['ippis', 'ippis']]) await payroll.months(table, '5', M, lines.filter((l) => l.from === from));
     app = await start(h);
     const ada = await app.person({ username: 'ada', fund: w.funds.a, may: EVERY });
     const ben = await app.person({ username: 'ben', fund: w.funds.a, may: EVERY });
     await timed('Looking at payroll, every class', WORK_MS, () => ada.post('/api/payroll/look', { period: M }));
     const code = async (name, goesTo, fundId) => {
       const [{ id }] = await db.query('SELECT id FROM payroll_codes WHERE code = ?', [name]);
-      await db.query("INSERT INTO payroll_code_matches (code_id, source, from_period, approved_period, goes_to, fund_id, status, entered_by, decided_by, decided_at) VALUES (?, 'navy', '202601', '202601', ?, ?, 'approved', ?, ?, NOW())", [id, goesTo, fundId, ada.userId, ben.userId]);
+      await db.query("INSERT INTO payroll_code_matches (code_id, from_period, approved_period, goes_to, fund_id, status, entered_by, decided_by, decided_at) VALUES (?, '202601', '202601', ?, ?, 'approved', ?, ?, NOW())", [id, goesTo, fundId, ada.userId, ben.userId]);
     };
     await code('PR401', 'contribution', w.funds.a);
     await code('PR402', 'contribution', w.funds.b);
     await code('PL501', 'loan', w.funds.a);
     for (const c of ['BP101', 'BP102', 'PR301', 'PL601']) await code(c, 'none', null);
 
-    const { id } = await timed(`Taking in ${lines.length} lines of ${PEOPLE} members`, WORK_MS, () => ada.post('/api/payroll/months', { classCode: '5', source: 'navy', period: M }));
+    const { id } = await timed(`Taking in ${lines.length} lines of ${PEOPLE} members`, WORK_MS, () => ada.post('/api/payroll/months', { classCode: '5', period: M }));
     const get = async (who = ada) => (await who.get(`/api/payroll/months/${id}`)).body.data;
     let m = await get();
-    if (m.lines !== 200000 || m.sums.toPost.lines !== 2 * PEOPLE) throw new Error(JSON.stringify([m.lines, m.sums]));
+    if (m.lines !== 200000 || m.sums.toPost.lines !== 2 * PEOPLE || m.sums.otherSide.lines < 9000) throw new Error(JSON.stringify([m.lines, m.sums]));
     await db.query('ANALYZE TABLE members, member_ranks, payroll_lines, payroll_month_codes');
 
     const pages = async (what, list) => {
@@ -102,7 +106,7 @@ async function main() {
     const at = `/api/payroll/months/${id}`;
     const lists = [
       ['Months', `/api/payroll/months?month=${M}`], ['The month', at], ['Matched, first page', `${at}/lines?list=matched`], ['Matched, last page', `${at}/lines?list=matched&page=99999`],
-      ['Matched, one fund', `${at}/lines?list=matched&fund=${w.funds.b}`], ['Matched, by a number', `${at}/lines?list=matched&q=nn 115000`], ['Matched, by a name', `${at}/lines?list=matched&q=surname77`], ['Matched, nobody found', `${at}/lines?list=matched&q=zzzz`],
+      ['Matched, from IPPIS', `${at}/lines?list=matched&from=ippis`], ['Matched, one fund', `${at}/lines?list=matched&fund=${w.funds.b}`], ['Matched, by a number', `${at}/lines?list=matched&q=nn 115000`], ['Matched, by a name', `${at}/lines?list=matched&q=surname77`], ['Matched, nobody found', `${at}/lines?list=matched&q=zzzz`],
       ['Left out, first page', `${at}/lines?list=left-out`], ['Left out, last page', `${at}/lines?list=left-out&page=99999`], ['Left out, by a number', `${at}/lines?list=left-out&q=115000`],
       ['Short', `${at}/against?state=short`], ['Over', `${at}/against?state=over`], ['Missing', `${at}/against?state=missing`], ['Short, a fund of those payroll sends', `${at}/against?state=short&fund=${w.funds.b}`],
       ['By pay code', `${at}/codes`], ['Codes nobody matched', `${at}/codes?unmatched=1`], ['Pay codes', '/api/payroll/codes'],
@@ -116,7 +120,7 @@ async function main() {
     await db.query('ANALYZE TABLE payroll_lines, payroll_posted, contribution_receipts, accounts, account_balances');
     await pages('Posted', [...lists, ['What was posted, last page', `${at}/credits?posting=${m.postings[0].id}&page=99999`], ['Contribution Generated', `/api/contributions?month=${M}`]]);
     await timed('Comparing, nothing changed', WORK_MS, () => ada.post('/api/payroll/compare'));
-    await payroll.query(`UPDATE \`${payroll.database}_5\`.py_payhistory SET amtthismth12 = amtthismth12 + 1 WHERE his_type = 'PR401'`);
+    await payroll.query(`UPDATE \`${payroll.database}_5\`.py_ipis_payhistory SET bpm = bpm + 1 WHERE Type = 'PR401'`);
     const found = await timed(`Comparing, ${PEOPLE} lines changed`, WORK_MS, () => ada.post('/api/payroll/compare'));
     if (found.changed !== 1) throw new Error(JSON.stringify(found));
     await pages('Changed', [['Differences, last page', `${at}/differences?page=99999`]]);

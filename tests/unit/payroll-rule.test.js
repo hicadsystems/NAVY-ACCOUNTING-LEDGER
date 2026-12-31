@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const { scan, applies } = require('../../scripts/checks/payroll');
 const { grants } = require('../../src/modules/payroll-source/payroll.grants');
 const { TABLES } = require('../../src/modules/payroll-source/payroll.columns');
-const { yesNo } = require('../../src/modules/payroll-source/payroll.rules');
+const { isYes, isActive } = require('../../src/modules/payroll-source/payroll.rules');
 const { proposal } = require('../../src/modules/payroll/payroll.choices');
 
 const SOURCE = 'src/modules/payroll-source/payroll.reader.js';
@@ -54,8 +54,11 @@ test('the login is given the listed columns by name, and nothing that is a sign-
   for (const wrong of [{ classes: ['a`b'] }, { database: 'a`b' }, { user: "x'y" }, { host: "h' " }, { database: '' }]) assert.throws(() => grants({ database: 'pay', user: 'reader', host: 'localhost', ...wrong }));
 });
 
-test('a Yes or No of payroll is read whatever its spelling, and anything else is not known', () => {
-  assert.deepEqual(['Yes', ' y ', '1', 'TRUE', 'No', 'N', '0', '', null, 'maybe'].map(yesNo), [true, true, true, true, false, false, false, null, null, null]);
+test('only Yes and 1 are Yes, and a code is in use when it is Active, Yes or 1: spaces and capitals do not matter', () => {
+  assert.deepEqual(['Yes', ' yes ', 'YES', '1', 1].map(isYes), [true, true, true, true, true]);
+  assert.deepEqual(['No', '0', '', ' ', null, undefined, 'maybe', 'Yes?', 'y'].map(isYes), Array(9).fill(false));
+  assert.deepEqual(['Active', 'active ', ' ACTIVE', 'Yes', '1'].map(isActive), Array(5).fill(true));
+  assert.deepEqual(['Inactive', '', null, undefined, '0', 'No', 'XXXXX'].map(isActive), Array(7).fill(false));
 });
 
 test('what a pay code may be is proposed from its first two letters, and nothing for the rest', () => {

@@ -381,6 +381,7 @@ One read-only MySQL login on the **online** server, `SELECT` only.
    from a second read.
 4. On later visits compare again. Withdrawn, rolled back or changed figures are shown to the officer and corrected by
    reversal, never edited (plan section 4).
+   (Since 30 and 31/12/2026: which of 1 and 2 counts is `ipis` of the pay code, Yes for IPPIS and anything else for the Navy; `Status` is of now, not of the month, and decides nothing about a line.)
 5. Never-twice keys must cover the member line (source, period, service number, pay code) as well as the class, because a
    class transfer or a changed number can bring the same line again.
 6. Show every line whose code is not mapped or whose service number is not a member.

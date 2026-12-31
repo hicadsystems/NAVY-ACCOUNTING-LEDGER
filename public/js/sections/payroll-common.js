@@ -30,6 +30,8 @@ export function sum(value, { symbol = true } = {}) {
   if (rest.length <= 2) return formatMoney(value, { symbol });
   return `${formatMoney(whole, { symbol }).replace(/\.00$/, '')}.${rest}`;
 }
+/** How much of a sum comes from where. Said of both, so that nothing from IPPIS is seen as that. */
+export const parts = ({ navy, ippis }) => `Navy ${sum(navy)} · IPPIS ${sum(ippis)}`;
 export const bare = (value) => sum(value, { symbol: false });
 
 /** Runs work under a dialog that says what is going on and cannot be closed: reading or posting a whole class takes a while. */

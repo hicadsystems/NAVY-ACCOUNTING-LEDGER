@@ -10,6 +10,17 @@ Branch `payroll-one-month`, from the latest `origin/main`. Migration block `18` 
 He said it of the Payroll page itself, which shows two boxes for each class, Navy Payroll and IPPIS. So there is **one** month for a class and a period. Where an amount comes
 from is a fact of the **pay code**, payroll's own `py_elementtype.ipis`, never of a person, a class, a month or a match made by our staff.
 
+## Added by the owner on 31/12/2026 (binding; they replace what is below where they differ)
+
+1. **No flag means Navy.** "Any pay code that does not have IPPIS as Yes belongs to Navy." IPPIS only when `py_elementtype.ipis` says Yes (spaces and case ignored; 1 is Yes too). No, empty, NULL, 0, anything
+   else, and a code that is not in the class's list, are the Navy's. There is no code held out for want of a Yes or No, on any screen, print or test. The migration that merges two matches of a code follows the same rule.
+2. **Inactive codes are not brought in.** "Do not port in inactive pay codes where status is not yes (or maybe 1 or 0)." In use is a `Status` of Active, Yes or 1 (spaces and case ignored).
+   - Payroll makes NAVIP (PR308) and Dependant Fund (PR305) Active only for the month they are collected, so the status when we read is not that of the month. **It decides only which codes are on Pay Codes, never whether
+     money that was collected counts**: payroll works an inactive code out to nought, so a line that is not nought was deducted while the code was Active.
+   - On Pay Codes: a code Active in at least one class, or with a match, or that begins with PR or PL and had a line in a month taken in. One that is inactive and there says so, as a fact. **Show Inactive Codes** brings the others, so that one can be matched before its month.
+   - A line of a code that is inactive now is treated like any other. Not matched: PR and PL are Not Matched, counted and named; BP, BT, PT and FP are left out quietly.
+   - The status is kept with the month as a fact. A code switched on or off after a take is no change of the month. IPPIS lines are not touched by it.
+
 ## Read first (binding)
 
 `docs/PLAN.md` (4, 5, 8, 10), `CONVENTIONS.md` whole, `docs/waves/wave-6-payroll-link.md`, `docs/reports/WP6.md`, `docs/reports/WP6R.md`, `docs/legacy/payroll.md` 3.3, 11, 12, `docs/legacy/payroll-codes.md`,

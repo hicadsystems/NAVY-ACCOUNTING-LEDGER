@@ -9,7 +9,9 @@ person approves the month. The old ledger's printouts name the portfolios: NAVIP
 - NAVIP and Dependant Fund are amounts by rank, so what payroll takes can be compared with **Pay Per-Rank**.
 - The first Welfare Loan and the first Car Refurbishing Loan are marked as deducted through IPPIS; NAVIP and Dependant Fund are not.
 - `PR305` and `PR308` stand as Inactive in this export. A real payslip of June 2026 has NAVIP on it, so this copy's status is not what the old payroll does. NAVY-PAYROLL
-  sets an inactive code to nought: with these two as they are, it would take neither.
+  sets an inactive code to nought (`docs/legacy/payroll-structure/hicaddata.sql`, step 4 of `py_updatepayroll_05_optimized` and "Apply inactive status" of
+  `sp_calculate_01_complete_optimized`; only the word Inactive, an empty Status is worked out): with these two as they are, it would take neither. The owner says they are
+  made Active for the month they are collected and Inactive after it (31/12/2026).
 - The `accchart` table in the same export is the chart of an insurance business (premiums, brokers, reinsurance), not that of these funds. It is not used.
 
 | Code | Description | How the amount is found | Status | Through IPPIS | Goes to |

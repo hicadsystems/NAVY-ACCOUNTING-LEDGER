@@ -6,7 +6,7 @@
  *   const books = await open(settings)
  *   books.refresh()                             Refresh From Payroll, and what it says
  *   books.look(period)                          Look at Payroll
- *   books.takeIn(classCode, source, period)     the month, taken in: { id, ... } as its page has it, or { refused }
+ *   books.takeIn(classCode, period)             the month, taken in: { id, ... } as its page has it, or { refused }
  *   books.post(id)                              sent by one, approved by another
  *   books.lines(id), books.balance(fund, member), books.check(), books.compare(), books.close()
  */
@@ -50,14 +50,14 @@ async function open(reader, { period = '202611' } = {}) {
     },
     look: async (month) => { const r = await ada.post('/api/payroll/look', { period: month }); return r.status === 200 ? ok(await ada.get(`/api/payroll/months?month=${month}`)) : { refused: r.body.error.message }; },
     async matchCodes(list) {
-      for (const [code, source, goesTo, fund] of list) {
+      for (const [code, goesTo, fund] of list) {
         const [{ id: codeId }] = await db.query('SELECT id FROM payroll_codes WHERE code = ?', [code]);
-        const { id } = ok(await ada.post('/api/payroll/codes', { codeId, source, goesTo, fundId: fund ? w.funds[fund] : null, from: period }));
+        const { id } = ok(await ada.post('/api/payroll/codes', { codeId, goesTo, fundId: fund ? w.funds[fund] : null, from: period }));
         ok(await ben.post(`/api/payroll/codes/${id}/approve`));
       }
     },
-    async takeIn(classCode, source, month) {
-      const r = await ada.post('/api/payroll/months', { classCode, source, period: month });
+    async takeIn(classCode, month) {
+      const r = await ada.post('/api/payroll/months', { classCode, period: month });
       return r.status === 200 ? page(r.body.data.id) : { refused: r.body.error.message };
     },
     async post(id) { await act(ada, id, 'send'); await act(ben, id, 'approve'); return page(id); },

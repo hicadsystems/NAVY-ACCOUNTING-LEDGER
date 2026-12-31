@@ -56,7 +56,7 @@
       {
         "code": "1020-0001",
         "name": "NHQ Trustee: NAVIP",
-        "debit": "2017500.00",
+        "debit": "2021250.00",
         "credit": ""
       },
       {
@@ -195,7 +195,7 @@
         "code": "2110-NN/9021",
         "name": "Jimoh Vera",
         "debit": "",
-        "credit": "122000.00"
+        "credit": "124000.00"
       },
       {
         "code": "2110-NN/9022",
@@ -225,7 +225,7 @@
         "code": "2110-NN/9026",
         "name": "Nnadi Hauwa",
         "debit": "",
-        "credit": "84000.00"
+        "credit": "85750.00"
       },
       {
         "code": "2110-NN/9027",
@@ -392,8 +392,8 @@
     ],
     "totals": {
       "name": "Total",
-      "debit": "13380202.25",
-      "credit": "13380202.25"
+      "debit": "13383952.25",
+      "credit": "13383952.25"
     }
   },
   "note": ""

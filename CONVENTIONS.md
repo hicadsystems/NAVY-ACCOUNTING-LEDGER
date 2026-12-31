@@ -145,15 +145,20 @@ await ledger.transaction(async (tx) => {
 
 ## Payroll months
 
-- **A month is one class, one source (Navy or IPPIS) and one payroll month**, taken in once payroll has published it. Its lines are kept
+- **A class has one month**, taken in whole once payroll has published it. An amount comes from IPPIS when payroll says
+  Yes for the pay code (`py_elementtype.ipis`, in the class's own list) and from the Navy in every other case. It is kept with the month as it was read (`payroll_month_codes`). It is
+  never a fact of a person, a month or a match. The other table's line is held out and named. Its lines are kept
   here as they were read (`payroll_lines`) and never edited: a wrong line is put right in payroll and the month taken in again.
 - **The rules of a month are together in `payroll.choices.js`.** Another answer from the Navy changes that file and nothing beside it.
 - **Every line has a state and is counted.** One that cannot be posted is held out with its reason in words. None is guessed at,
   rounded or dropped.
-- **A pay code means nothing until two people have said so**, from a month on, for each source. A change never touches a posted month.
+- **A pay code's Status never decides about money**: payroll switches some codes off after the month they are collected. It says only which codes Pay Codes lists.
+- **A pay code means nothing until two people have said so**, from a month on, whichever way its amounts come. A change never touches a posted month.
 - **Posting is one document for each fund**, bank debited and members credited, with the source key
-  `payroll:<fund>:<source>:<class>:<month>`. Every fund of a month is posted in one transaction, or none.
-- **A posted month is put right only by reversing it whole**, never from the Documents page. Lines matched late go as a supplement.
+  `payroll:<fund>:<class>:<month>[:s<supplement>]`. Every fund of a month is posted in one transaction, or none.
+- **A posted month is put right only by reversing it whole**, never from the Documents page. Lines that count late go as a supplement.
+- **A deduction is posted once**: `payroll_posted` holds the member, the payroll month and the code, whichever table the line was in.
+- **Months of before 30/12/2026** were one for the Navy and one for IPPIS (`payroll_months.source`). Those posted stand and can be reversed; nothing new has a source.
 - **Loans join in `payroll.loans.js`** and nowhere else. Until then their lines are listed as waiting.
 - **Reading payroll is never inside a ledger transaction**, and what payroll does not have or does not allow is said, never read as nothing.
 

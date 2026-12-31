@@ -2,23 +2,49 @@
 
 /*
  * The choices of the payroll link, all of them here. The owner agreed to the first ones on 29/12/2026
- * (docs/decisions/Answers.md); the others are working choices nobody has been asked about (docs/reports/WP6.md).
+ * (docs/decisions/Answers.md); the others are working choices nobody has been asked about (docs/reports/WP6.md, WP6P.md).
+ *
+ * THE RULE of 30/12/2026, the owner's: "The IPPIS (Yes or No) is what determines if the amount to be paid or deducted comes from IPPIS or
+ * Navy." A class has one month, and payroll's own Yes or No for a pay code, in the class's own list, says which of payroll's two tables
+ * that code's amounts are taken from. It is never a fact of a person, of a month or of a match made here. comesFrom() says it in words
+ * and payroll.match.repo.js does it, by what was read with the lines: a Yes or No changed later alters nothing that was taken in.
+ *
+ *   Yes (or 1)   the line in the IPPIS table counts          anything else, and a code that is not in the list   the line among the navy's own counts
+ *                The owner, 31/12/2026: "any pay code that does not have IPPIS as Yes belongs to Navy". So it is always known
+ *   The other table's line of the code is held out and named, never dropped and never posted:
+ *     other-side     the person has the line that counts too, so nothing is missing
+ *     side-missing   they have not: payroll has the deduction, but not where the code says. Counted and shown first; it does not stop the month
+ *   A code that is not for the ledger, or that nobody has matched, is said to be that and neither of these. So is a line of the navy's of somebody payroll
+ *   paid nothing (not paid, below): that is asked of the navy's lines alone, for payroll says nothing of net pay beside an IPPIS line, and
+ *   an IPPIS line of somebody with no net pay from the navy counts like any other.
+ *
+ * PAY CODES THAT ARE NOT IN USE, the owner's of 31/12/2026: "Do not port in inactive pay codes". Payroll makes some codes Active only for the
+ * month they are collected (NAVIP, Dependant Fund), so the Status we read is of now and not of the month. It says which codes are on Pay
+ * Codes (payroll.codes.repo.js, LISTED) and never whether money counts: payroll works a code that is not in use out to nought, so
+ * a line that is not nought was deducted while the code was in use, and is treated like any other. Going in or out of use is no change of a month.
  *
  *   Q4  a month is approved once, whole, by a second person: not who took it in, and not who sent it (mayNotApprove).
  *       The tables hold it too: ck_payroll_months_two and ck_payroll_supplements_two
  *   P1  a month is taken in once payroll has published it (payroll-source/payroll.months.js, isPublished)
  *   P5  a month payroll changed or withdrew after it was posted is reversed whole, every fund of it, and taken in again
  *       (payroll.changes.js). Nothing is reversed by itself
- *   Q2  PR codes are contributions and PL codes loans: proposed for a code nobody has matched, never matched by itself (proposal)
- *   P2  whether a code comes through IPPIS is payroll's own word (py_elementtype.ipis), shown on Pay Codes
- *   P3  an IPPIS month may go without the total on its schedule. When it is typed in, the gap is shown and stops nothing
+ *   Q2  PR codes are contributions and PL codes loans: proposed for a code nobody has matched, never matched by itself (proposal).
+ *       A code nobody has matched that begins with BP, BT, PT or FP is pay and no deduction: its lines are not for the ledger, and nobody is asked about them
+ *   P2  whether a code comes from IPPIS is payroll's own word (py_elementtype.ipis), shown on Pay Codes and changed by nobody here
+ *   P3  a month may go without the total on the IPPIS schedule. When it is typed in it is compared with the IPPIS lines alone, and the gap stops nothing
  *
  *   negative lines   what a member's lines give a fund is added up, those below zero with the others. When the sum is
  *                    not above zero none of them is posted: they are held out and named
  *   fractions        a line with more than two decimals is held out and named. Nothing is rounded
  *   two numbers      a line of a member under a second number is the same deduction again, and is held out; the line under
  *                    the number in use stands. Two spellings of ONE number add up
- *   two classes      a line another class of the same source and month holds already is held out: whichever was taken in first
+ *   two classes      a line another class of the same month holds already is held out: whichever was taken in first
+ *   nothing yet      codes of the ledger come from IPPIS and it has no line for the month: that is said before the month is taken in, and the
+ *                    person goes on or waits (noIppis). The month remembers that they went on
+ *   came later       lines that count now and were not there when the month was posted go as a supplement, when nothing that was posted changed
+ *                    or went; otherwise the month is reversed whole (payroll.changes.js)
+ *   before 30/12/2026  Navy Payroll and IPPIS each had its own month. One that was posted stands, is read, printed, compared and reversed, and
+ *                    nothing is added to it. While it stands the class's month is not taken in: it is reversed first (oldMonth)
  *   not paid         payroll keeps the last deductions of people it no longer pays, and its month-end puts them in every month's
  *                    history again. A line of somebody with no net pay in the month is held out and named: nothing was deducted
  *   moved            when payroll moves a person to another class, all their months go with them. What was posted stands, and it is no
@@ -27,10 +53,18 @@
  *   the narration    names the payroll month, and the month it is posted in when that is another one
  */
 const periods = require('../../shared/period');
-const { SOURCES } = require('../payroll-source/payroll.rules');
 
 const OWN_TEXT = 'You took this month in or sent it, so another person must approve it.';
 const mayNotApprove = (m, userId) => m.taken_by === userId || m.sent_by === userId;
+const ADDED_TEXT = 'You took these lines in or sent them, so another person must approve them.';
+const mayNotApproveSupplement = (m, s, userId) => s.sent_by === userId || m.added_by === userId;
+
+/** Which of payroll's tables a code's amounts are taken from: IPPIS when payroll says Yes, and the navy's own in every other case. */
+const comesFrom = (byIppis) => (byIppis === true ? 'ippis' : 'navy');
+const FROM = Object.freeze({ navy: 'Navy', ippis: 'IPPIS' });
+
+const noIppis = (period) => `No IPPIS lines for ${periods.label(period)} yet.`;
+const oldMonth = (label) => `${label} is posted already, from when Navy Payroll and IPPIS each had its own month. Reverse it first, then take the month in.`;
 
 /** Why a line is not posted, by its state. */
 const WHY = Object.freeze({
@@ -43,20 +77,27 @@ const WHY = Object.freeze({
   'not-above-zero': 'The member’s lines do not add up to more than zero',
   fraction: 'More than two decimals',
 });
-const HELD = ['not-paid', 'loan', 'repeated', 'not-above-zero', 'fraction', 'not-ours'];
+// of a line in the table its code does not come from, by the table it is in
+const WHY_SIDE = Object.freeze({
+  'other-side': { navy: 'This code comes from IPPIS, and this person has it there', ippis: 'This code comes from the Navy, and this person has it there' },
+  'side-missing': { navy: 'This code comes from IPPIS, and IPPIS has no line for this person', ippis: 'This code comes from the Navy, and the Navy has no line for this person' },
+});
+const why = (state, source) => (WHY_SIDE[state] ? WHY_SIDE[state][source] : WHY[state] || '');
+// in the order they are listed: what a person must look at first
+const HELD = ['side-missing', 'not-ours', 'loan', 'repeated', 'not-above-zero', 'fraction', 'not-paid', 'other-side'];
 
-const sourceKey = ({ fundCode, source, classCode, period, supplement = 0 }) => `payroll:${fundCode}:${source}:${classCode}:${period}${supplement ? `:s${supplement}` : ''}`;
+const sourceKey = ({ fundCode, classCode, period, supplement = 0 }) => `payroll:${fundCode}:${classCode}:${period}${supplement ? `:s${supplement}` : ''}`;
 
-function wording({ source, className, period, open, supplement = 0 }) {
-  const of = `${SOURCES[source]}, ${className}`;
+function wording({ className, period, open, supplement = 0 }) {
   return {
-    reference: `${of}, ${period}${supplement ? `, supplement ${supplement}` : ''}`.slice(0, 50),
-    narration: `Deductions of ${periods.label(period)}, ${of}${supplement ? `, supplement ${supplement}` : ''}${open !== period ? `, posted in ${periods.label(open)}` : ''}`.slice(0, 200),
+    reference: `Payroll, ${className}, ${period}${supplement ? `, supplement ${supplement}` : ''}`.slice(0, 50),
+    narration: `Payroll deductions of ${periods.label(period)}, ${className}${supplement ? `, supplement ${supplement}` : ''}${open !== period ? `, posted in ${periods.label(open)}` : ''}`.slice(0, 200),
   };
 }
 
 /** What a pay code nobody has matched is taken to be, by its first two letters; null when they say nothing. */
 const PROPOSED = Object.freeze({ PR: 'contribution', PL: 'loan', BP: 'none', BT: 'none', PT: 'none', FP: 'none' });
+const NOT_OURS = Object.keys(PROPOSED).filter((k) => PROPOSED[k] === 'none'); // of pay, not of deductions
 const proposal = (code) => PROPOSED[String(code).slice(0, 2).toUpperCase()] || null;
 
-module.exports = { OWN_TEXT, proposal, mayNotApprove, WHY, HELD, sourceKey, wording };
+module.exports = { OWN_TEXT, ADDED_TEXT, proposal, NOT_OURS, mayNotApprove, mayNotApproveSupplement, comesFrom, FROM, noIppis, oldMonth, why, HELD, sourceKey, wording };

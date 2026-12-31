@@ -1,7 +1,7 @@
 # The payroll login
 
 The ledger reads its members and the months payroll has published from payroll's own databases, with a login that may read
-named columns and do nothing else: 101 of the central database and 33 of each class database, 266 grants for all six. It is set up once, by the two people
+named columns and do nothing else: 102 of the central database and 34 of each class database, 272 grants for all six. It is set up once, by the two people
 who look after the two servers. No real payroll has been connected yet. The steps below were followed against the payroll app itself, run with made-up people
 (`npm run payroll:rehearsal`, `docs/reports/WP6R.md`): every grant was taken and the four questions of step 5 were refused.
 
@@ -65,7 +65,8 @@ The app never asks for more: it names each column, reads inside a read-only tran
    was not sent, and its notices, before trusting the list. Afterwards the nightly run does it (`npm run cron:daily`).
 
 A login made before the payroll months were built has the members' columns only: print the SQL again with `--classes` and run
-it. What is there already is not harmed.
+it. What is there already is not harmed. The same goes for a login made before 31/12/2026, which may not read the `Status` of the pay codes: until it may,
+Pay Codes lists every code, in use or not. The months do not depend on it.
 
 ## The first real month
 
@@ -88,9 +89,10 @@ somebody who knows that class's payroll beside you, and **post nothing until eac
    is among them, stop: their net pay is not where we read it.
 8. **An amount by the year.** In the rehearsal, a deduction typed as a yearly amount grew every month (2,110.00, then 4,220.00). Take one member with such a
    deduction and lay two of their payslips beside each other before anything is posted (`docs/reports/WP6R.md`, for the owner).
-9. **The pay codes.** Two people match each code that is for a fund, for Navy and IPPIS separately. Ask payroll what each
-   one is; never go by its name alone.
-10. **IPPIS.** Ask where it is imported. If online, the next package may overwrite it. Compare its total with the schedule, and its number of people
+9. **The pay codes.** Two people match each code that is for a fund, once, whichever way its amounts come. Ask payroll what each
+   one is; never go by its name alone. NAVIP and Dependant Fund may be Inactive in payroll until the month they are collected: press **Show Inactive Codes** to match them before it.
+10. **IPPIS.** Read each fund's code on Pay Codes: **From IPPIS** is payroll's own word, class by class, and decides which amount is posted: IPPIS's when it says Yes, and the Navy's in every other case, an empty one too. Have payroll confirm it for
+    every code of a fund before anything is sent. Lines **missing where payroll says they come from** mean the Yes or No, or the import, is wrong. Then ask where IPPIS is imported. If online, the next package may overwrite it. Compare its total with the schedule, and its number of people
     with the file: the import leaves out whoever it does not find in the class and gives only their number.
 11. **Then** send it, have it approved by somebody else, look at the documents of each fund, and run `npm run ledger:check`.
 

@@ -5,7 +5,7 @@
  *
  *   await ledger.transaction(async (tx) => {
  *     const { lines, total } = await credits(tx, actor, {
- *       fundId, period: '202612', classCode: '3', sourceKey: 'payroll:NVP:navy:3:202612',
+ *       fundId, period: '202612', classCode: '3', sourceKey: 'payroll:NVP:3:202612',
  *       items: [{ memberId, amount: '2500.00' }],          // one row a member, each above zero
  *     });
  *     await documents.createPosted(tx, actor, { ..., sourceKey, lines: [{ accountId: bank, debit: total, ... }, ...lines] });

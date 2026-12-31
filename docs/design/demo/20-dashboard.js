@@ -5,7 +5,7 @@ const touchesFund = (bt, fund) => classifyBatch(BOOK, bt).lines.some((l) => l.st
 function waitingItems(fund) {
   const items = [];
   BOOK.docs.filter((d) => d.fund === fund && d.status === 'waiting').forEach((d) => items.push({ title: `${KINDS[d.kind]} ${d.no}`, sub: aboutMe(d) ? `About you: ${d.narration}` : d.narration, value: naira(sum(d.lines, (l) => l.dr)), by: d.enteredBy, act: 'doc-open', id: d.id }));
-  BOOK.batches.filter((x) => x.status === 'waiting' && touchesFund(x, fund)).forEach((x) => items.push({ title: `${SOURCES[x.source]} · ${className(x.cls)}`, sub: `${period.label(x.period)} payroll month`, value: naira(sum(postingFor(BOOK, x).filter((p) => p.fund === fund), (p) => p.total)), by: x.takenBy, href: `payroll/batch/${x.id}` }));
+  BOOK.batches.filter((x) => x.status === 'waiting' && touchesFund(x, fund)).forEach((x) => items.push({ title: `Payroll · ${className(x.cls)}`, sub: `${period.label(x.period)} payroll month`, value: naira(sum(postingFor(BOOK, x).filter((p) => p.fund === fund), (p) => p.total)), by: x.takenBy, href: `payroll/batch/${x.id}` }));
   BOOK.rates.filter((r) => r.fund === fund && r.status === 'waiting').forEach((r) => items.push({ title: 'Contribution amounts', sub: `From ${period.label(r.from)}`, value: '', by: r.enteredBy, href: 'contributions/rates' }));
   const me = BOOK.monthEnd[fund];
   if (me && me.status === 'waiting') items.push({ title: 'Month End Processing', sub: `Close ${period.label(me.period)}`, value: '', by: me.enteredBy, href: 'accounts/month-end' });

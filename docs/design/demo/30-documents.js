@@ -63,7 +63,7 @@ function docDialog(d) {
     original ? `<div class="rounded-card bg-info-soft px-4 py-3 text-sm text-info" role="note">Reverses ${link(original, original.no)}. Reason: ${esc(d.reason)}</div>` : '',
     d.status === 'reversed' && reversal ? `<div class="rounded-card bg-info-soft px-4 py-3 text-sm text-info" role="note">Reversed by ${link(reversal, reversal.no)}. Both stay in the books.</div>` : '',
     d.status === 'posted' && reversal ? `<div class="rounded-card bg-warning-soft px-4 py-3 text-sm text-warning" role="note">A reversal is waiting for approval: ${link(reversal, reversal.no)}.</div>` : '',
-    batchRow ? `<div class="rounded-card bg-info-soft px-4 py-3 text-sm text-info" role="note">Posted from payroll: <a class="font-semibold underline underline-offset-2" href="#payroll/batch/${batchRow.id}" data-act="close">${esc(SOURCES[batchRow.source])}, ${esc(className(batchRow.cls))}, ${esc(period.label(batchRow.period))}</a>. It is reversed from there, as one payroll month.</div>` : '',
+    batchRow ? `<div class="rounded-card bg-info-soft px-4 py-3 text-sm text-info" role="note">Posted from payroll: <a class="font-semibold underline underline-offset-2" href="#payroll/batch/${batchRow.id}" data-act="close">${esc(className(batchRow.cls))}, ${esc(period.label(batchRow.period))}</a>. It is reversed from there, as one payroll month.</div>` : '',
     d.module && d.status === 'posted' ? waitingLine(`Posted from ${MODULES[d.module].label}. It is reversed there, so the record and the books stay together.`) : '',
     d.status === 'waiting' && ownEntry(d) ? ownNote('this document') : '',
     d.status === 'waiting' && !ownEntry(d) && aboutMe(d) ? warnLine(ABOUT_TEXT) : '',

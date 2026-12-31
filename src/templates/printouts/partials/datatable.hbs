@@ -5,6 +5,7 @@
   <tbody>
   {{#each rows as |row|}}
     {{#if row.group}}<tr class="group"><td colspan="{{len ../columns}}">{{row.group}}</td></tr>
+    {{else if row.sum}}<tr class="total">{{totalCells row ../columns}}</tr>
     {{else}}<tr{{#if row.struck}} class="struck"{{/if}}>{{rowCells row ../columns @index}}</tr>
     {{/if}}
   {{else}}

@@ -2,7 +2,7 @@
 
 /* Small helpers for reading a request and answering a list or a file, shared by the accounting modules. */
 const periods = require('./period');
-const { validationError } = require('./errors');
+const { conflict, validationError } = require('./errors');
 
 const PAGE_SIZE = 25;
 
@@ -78,4 +78,11 @@ function sendExcel(res, { buffer, fileName }) {
   res.send(Buffer.from(buffer));
 }
 
-module.exports = { PAGE_SIZE, toId, pageNumber, searchText, escapeLike, paging, readFields, throwIf, readReason, readMonth, listAnswer, sendPdf, sendExcel };
+// one printout at most: about 200 pages. A larger list is asked for in parts
+const MOST_PRINTED = 8000;
+/** Refuses a list too long for paper: `what` counts it ('personnel'), `how` says what makes it shorter. */
+function throwIfTooMany(total, what, how) {
+  if (total > MOST_PRINTED) throw conflict(`This list has ${total} ${what}, too many for one printout. ${how}`, 'TOO_MANY');
+}
+
+module.exports = { MOST_PRINTED, throwIfTooMany, PAGE_SIZE, toId, pageNumber, searchText, escapeLike, paging, readFields, throwIf, readReason, readMonth, listAnswer, sendPdf, sendExcel };

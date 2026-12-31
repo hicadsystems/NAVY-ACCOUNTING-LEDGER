@@ -50,14 +50,15 @@ export async function mountRates(outlet, { info, intent = null }) {
     if (!r) { noContributions(outlet, info.title); return; }
     const now = r.inForce;
     const each = r.how === 'year' ? 'Each Year' : 'Each Month';
-    const print = (s, variant = 'blue') => button({ label: 'Print', icon: 'printer', variant, onClick: () => openPdfPreview({ url: `/api/contributions/rates/${s.id}/print`, title: `Pay Per-Rank from ${s.fromLabel}`, filename: `NAVY-LEDGER_${fund.code}_pay-per-rank_${s.from}.pdf` }) });
+    const paper = now || r.waiting || r.sets.find((s) => s.state === 'to-come') || null; // what the page's own Print gives
+    const print = (s, variant = 'blue') => button({ label: 'Print', icon: 'printer', variant, disabled: !s, onClick: () => openPdfPreview({ url: `/api/contributions/rates/${s.id}/print`, title: `Pay Per-Rank from ${s.fromLabel}`, filename: `NAVY-LEDGER_${fund.code}_pay-per-rank_${s.from}.pdf` }) });
     outlet.replaceChildren(
       pageHeader({
         title: info.title, subtitle: `${fund.name}: the ${r.how === 'year' ? 'yearly' : 'monthly'} amount of each rank`,
-        actions: [!r.waiting && can(SCREEN, 'add') ? button({ label: 'Create Pay Per-Rank', icon: 'plus', variant: 'primary', onClick: () => form() }) : null, now ? print(now) : null].filter(Boolean),
+        actions: [!r.waiting && can(SCREEN, 'add') ? button({ label: 'Create Pay Per-Rank', icon: 'plus', variant: 'primary', onClick: () => form() }) : null, print(paper)].filter(Boolean),
       }),
       whoLine(r.who, r.how),
-      r.waiting ? waitingCard(r.waiting) : h('div'),
+      r.waiting ? waitingCard(r.waiting, print) : h('div'),
       h('div', { className: 'grid grid-cols-5 items-start gap-4 phone:grid-cols-1' }, [
         h('div', { className: 'col-span-3 min-w-0 phone:col-span-1', dataset: { inForce: '' } }, card({
           title: now ? `In Force from ${now.fromLabel}` : 'In Force',
@@ -80,7 +81,7 @@ export async function mountRates(outlet, { info, intent = null }) {
     }
   }
 
-  function waitingCard(s) {
+  function waitingCard(s, print) {
     const buttons = [];
     if (can(SCREEN, 'approve')) {
       buttons.push(button({ label: 'Reject', icon: 'x', className: '!text-destructive', onClick: reject }));
@@ -98,7 +99,7 @@ export async function mountRates(outlet, { info, intent = null }) {
     return h('section', { className: 'mb-4 space-y-2 rounded-card border border-warning/40 bg-warning-soft p-4', dataset: { waiting: '' } }, [
       h('p', { className: 'text-sm font-semibold text-warning', text: `New amounts from ${s.fromLabel} are waiting for approval` }),
       h('p', { className: 'flex flex-wrap items-center gap-x-2 text-sm text-warning' }, ['Entered by ', signed(s.enteredBy, s.enteredAt), s.own ? h('span', { text: 'You entered these amounts, so another person must approve them.' }) : null]),
-      h('div', { className: 'flex flex-wrap justify-end gap-2' }, [button({ label: 'See Them', icon: 'eye', onClick: () => open(s) }), ...buttons]),
+      h('div', { className: 'flex flex-wrap justify-end gap-2' }, [button({ label: 'See Them', icon: 'eye', onClick: () => open(s, print) }), ...buttons]),
     ]);
   }
 
@@ -115,7 +116,7 @@ export async function mountRates(outlet, { info, intent = null }) {
         rows: s.amounts, phone: (a) => ({ title: a.rank, amounts: [['Before', was(a)], ['From Then', plain(a.amount)]] }),
       }),
     ]) });
-    dlg.setFooter([button({ label: 'Close', onClick: () => dlg.close() }), approved && print ? print(s) : null].filter(Boolean));
+    dlg.setFooter([button({ label: 'Close', onClick: () => dlg.close() }), s.state !== 'rejected' && print ? print(s) : null].filter(Boolean));
   }
 
   function form() {

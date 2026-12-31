@@ -7,7 +7,7 @@
 const periods = require('../../shared/period');
 const { person } = require('../../shared/person');
 const { notFound } = require('../../shared/errors');
-const { toId, searchText, paging, pageNumber, readMonth } = require('../../shared/request');
+const { toId, searchText, paging, pageNumber, readMonth, MOST_PRINTED, throwIfTooMany } = require('../../shared/request');
 const ledger = require('../ledger/ledger.api');
 const documents = require('../documents/documents.repo');
 const periodsRepo = require('../periods/periods.repo');
@@ -24,12 +24,23 @@ const row = (m) => ({
   id: m.id, serviceNumber: m.service_number, name: m.full_name, rank: m.rank_name, status: m.status, inPayroll: !!m.in_payroll,
 });
 
+const readFilter = (query) => ({ tab: TABS.includes(query.tab) ? query.tab : 'active', classCode: searchText(query.class), q: searchText(query.q) });
+const listRow = (m) => ({ ...row(m), gender: m.gender, accountNumber: m.bank_account, class: m.class_name || m.class_code, toSettle: !!m.to_settle });
+
+/** The whole list the filters ask for, for paper. */
+async function whole(query) {
+  const f = readFilter(query);
+  throwIfTooMany(await repo.count(f), 'personnel', 'Choose a class or search first.');
+  const [rows, classes] = await Promise.all([repo.list(f, { limit: MOST_PRINTED, offset: 0 }), repo.classes()]);
+  return { ...f, className: (classes.find((c) => c.code === f.classCode) || {}).name || '', rows: rows.map(listRow) };
+}
+
 async function list(query) {
-  const f = { tab: TABS.includes(query.tab) ? query.tab : 'active', classCode: searchText(query.class), q: searchText(query.q) };
+  const f = readFilter(query);
   const p = paging(await repo.count(f), query.page);
   return {
     ...p,
-    rows: (await repo.list(f, { limit: p.pageSize, offset: p.offset })).map((m) => ({ ...row(m), gender: m.gender, accountNumber: m.bank_account, class: m.class_name || m.class_code, toSettle: !!m.to_settle })),
+    rows: (await repo.list(f, { limit: p.pageSize, offset: p.offset })).map(listRow),
     meta: { counts: await repo.counts(), classes: await repo.classes(), refreshed: await refreshedOn() },
   };
 }
@@ -148,4 +159,4 @@ const run = (r) => r && {
   left: r.has_left, returned: r.returned, renumbered: r.renumbered, gone: r.gone, problem: r.problem,
 };
 
-module.exports = { list, options, find, get, family, accounts, statement, memberDocuments, notSent, run, row };
+module.exports = { whole, list, options, find, get, family, accounts, statement, memberDocuments, notSent, run, row };

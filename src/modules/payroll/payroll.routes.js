@@ -4,6 +4,7 @@
  * /api/payroll. A payroll month belongs to no fund: one class's month may post to several.
  *
  *   GET  /months                 ?month=       every class, with where its month stands              (payroll.months view)
+ *   GET  /months/print           ?month=       the same on paper                                    (view)
  *   POST /look                   { period }    asks payroll what it has for the month                 (add)
  *   POST /months                 { classCode, period, withoutIppis }   takes it in; asking twice gives the same one. 409 NO_IPPIS when codes of
  *                                the ledger come from IPPIS and it has no line yet, unless withoutIppis: true          (add)
@@ -30,6 +31,7 @@
  *   POST /months/:id/reversal/approve                 Confirm It Is You         /reversal/reject                        (approve)
  *
  *   GET  /codes                  ?state=&q=&page=                                                                       (payroll.codes view)
+ *   GET  /codes/print            ?state=&q=&inactive=   the whole list on paper                                                  (view)
  *   POST /codes                  { codeId, goesTo, fundId, arrears, from }                                                       (edit)
  *   POST /codes/:id/approve      Confirm It Is You      POST /codes/:id/reject { reason }                               (approve)
  */
@@ -40,6 +42,7 @@ const changes = require('./payroll.changes');
 const work = require('./payroll.approve');
 const codes = require('./payroll.codes');
 const print = require('./payroll.print');
+const lists = require('./payroll.lists');
 const { requireAuth, requireConfirmed } = require('../../middleware/auth');
 const { requirePrivilege } = require('../../middleware/access');
 const { asyncHandler, validationError } = require('../../shared/errors');
@@ -54,6 +57,7 @@ const router = express.Router();
 router.use(requireAuth);
 
 router.get('/months', may('view'), answer((req) => months.overview(req.query)));
+router.get('/months/print', may('view'), asyncHandler(async (req, res) => sendPdf(res, await lists.printMonths(req.query, req.user))));
 router.post('/look', may('add'), answer((req) => {
   const period = readMonth(req.body && req.body.period, null, 'period');
   if (!period) throw validationError('Choose the month.', { period: 'Choose the month.' });
@@ -92,6 +96,7 @@ router.post('/months/:id/reversal/approve', may('approve'), requireConfirmed(), 
 router.post('/months/:id/reversal/reject', may('approve'), answer((req) => work.rejectReversal(req.params.id, req.body, req.actor)));
 
 router.get('/codes', mayCodes('view'), list((req) => codes.list(req.query, req.user)));
+router.get('/codes/print', mayCodes('view'), asyncHandler(async (req, res) => sendPdf(res, await lists.printCodes(req.query, req.user))));
 router.post('/codes', mayCodes('edit'), answer((req) => codes.enter(req.body, req.actor)));
 router.post('/codes/:id/approve', mayCodes('approve'), requireConfirmed(), answer((req) => codes.approve(req.params.id, req.actor)));
 router.post('/codes/:id/reject', mayCodes('approve'), answer((req) => codes.reject(req.params.id, req.body, req.actor)));

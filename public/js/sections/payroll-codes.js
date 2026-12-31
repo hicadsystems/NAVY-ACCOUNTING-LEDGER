@@ -13,6 +13,7 @@ import { openDialog } from '../ui/dialog.js';
 import { facts } from '../ui/facts.js';
 import { clearFieldErrors, field, selectInput, setFieldErrors } from '../ui/field.js';
 import { listView } from '../ui/list-view.js';
+import { openPdfPreview } from '../ui/pdf-preview.js';
 import { pageHeader } from '../ui/page-header.js';
 import { pill } from '../ui/pill.js';
 import { inPageTabs } from '../ui/tabs.js';
@@ -65,8 +66,9 @@ export async function mountPayrollCodes(outlet, { info }) {
       said.replaceChildren(...(m.counts.met ? [h('div', { className: 'mb-4' }, note(`${plural(m.counts.met, 'pay code')} met in payroll lines ${m.counts.met === 1 ? 'is' : 'are'} not matched. Their lines are not posted until they are.`))] : []));
     },
   });
+  const print = button({ label: 'Print List', icon: 'printer', variant: 'blue', onClick: () => openPdfPreview({ url: `/api/payroll/codes/print?${encode({ state, q: tb.values().q, inactive: inactive ? '1' : '' })}`, title: 'Pay Codes', filename: 'NAVY-LEDGER_pay-codes.pdf' }) });
   showOthers();
-  outlet.replaceChildren(pageHeader({ title: info.title, subtitle: 'Which payroll deduction belongs to which fund' }), said, tabs.el, tb.el, lv.el);
+  outlet.replaceChildren(pageHeader({ title: info.title, subtitle: 'Which payroll deduction belongs to which fund', actions: [print] }), said, tabs.el, tb.el, lv.el);
 
   function open(c) {
     const dlg = openDialog({ title: `Pay Code ${c.code}`, size: 'lg' });

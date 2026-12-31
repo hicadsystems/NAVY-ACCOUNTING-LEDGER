@@ -15,6 +15,7 @@ import { confirmDialog } from '../ui/confirm.js';
 import { emptyState } from '../ui/empty-state.js';
 import { facts } from '../ui/facts.js';
 import { openDialog } from '../ui/dialog.js';
+import { openPdfPreview } from '../ui/pdf-preview.js';
 import { pageHeader } from '../ui/page-header.js';
 import { statTile } from '../ui/stat-tile.js';
 import { toast } from '../ui/toast.js';
@@ -31,6 +32,7 @@ export async function mountPayrollMonths(outlet, { query = {} }) {
   const body = h('div');
   const look = button({ label: 'Look at Payroll', icon: 'refresh-cw', variant: 'primary', onClick: lookAt });
   const compare = button({ label: 'Compare With Payroll', icon: 'list-checks', onClick: compareAll });
+  const print = button({ label: 'Print List', icon: 'printer', variant: 'blue', onClick: () => openPdfPreview({ url: `/api/payroll/months/print?month=${r.period}`, title: `Payroll Months, ${r.label}`, filename: `NAVY-LEDGER_payroll-months_${r.period}.pdf` }) });
   const may = can(MONTHS, 'add');
   r = await read();
   const head = h('div');
@@ -48,7 +50,7 @@ export async function mountPayrollMonths(outlet, { query = {} }) {
 
   function draw() {
     [look, compare].forEach((b) => { b.disabled = !r.isSetUp; });
-    head.replaceChildren(pageHeader({ title: 'Payroll Months', subtitle: `What payroll has published for ${r.label}, and where each stands`, actions: may ? [compare, look] : null }));
+    head.replaceChildren(pageHeader({ title: 'Payroll Months', subtitle: `What payroll has published for ${r.label}, and where each stands`, actions: may ? [print, compare, look] : [print] }));
     const tile = (label, n, icon_, tone, sub = '') => statTile({ label, value: String(n), icon: icon_, tone, sub });
     body.replaceChildren(h('div', { className: 'space-y-4', dataset: { month: r.period } }, [
       r.isSetUp ? null : note('The payroll connection is not set up on this server, so no month can be taken in.', 'error'),

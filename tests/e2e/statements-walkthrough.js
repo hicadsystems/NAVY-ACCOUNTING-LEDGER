@@ -319,7 +319,7 @@ async function surplus() {
   await who.done('surplus');
 }
 
-const STATEMENT_NAMES = ['Balance Sheet Report', 'Surplus & Deficit Report', 'Trial Balance', 'Trial Balance Report', 'Main Trial Balance Report', 'Audit Trail', 'Chart of Account', 'Document Enquiry'];
+const STATEMENT_NAMES = ['Balance Sheet Report', 'Surplus & Deficit Report', 'Trial Balance', 'Audit Trail', 'Chart of Account', 'Document Enquiry'];
 const NAMES = [...STATEMENT_NAMES, 'Personnel', 'Contribution Generated', 'Discrepancy', 'Pay Per-Rank', 'Payroll Posting Summary', 'Investment Register', 'Stock List', 'Nominal Roll', 'School Summary Reports', 'School Fee', 'Static Table', 'System Audit Trail'];
 const cards = (page) => main(page).locator('section a');
 const names = (page) => cards(page).locator('b').allInnerTexts();
@@ -333,8 +333,8 @@ async function list() {
     await go(who, 'reports');
     await onto(page, () => cards(page).nth(i).click());
     const heading = await main(page).locator('h1').first().innerText();
-    const mode = { 'Trial Balance': 'Main Ledger', 'Trial Balance Report': 'Subsidiary Ledger', 'Main Trial Balance Report': 'Main Ledger' }[name];
-    const want = { 'Trial Balance Report': 'Trial Balance', 'Main Trial Balance Report': 'Trial Balance', 'Audit Trail': 'Account History', 'Payroll Posting Summary': 'Payroll Months', 'Nominal Roll': 'School Reports', 'School Summary Reports': 'School Reports', 'School Fee': 'School Administration', 'Static Table': 'Ranks', 'System Audit Trail': 'Audit Trail' }[name] || name;
+    const mode = { 'Trial Balance': 'Main Ledger' }[name];
+    const want = { 'Audit Trail': 'Account History', 'Payroll Posting Summary': 'Payroll Months', 'Nominal Roll': 'School Reports', 'School Summary Reports': 'School Reports', 'School Fee': 'School Administration', 'Static Table': 'Ranks', 'System Audit Trail': 'Audit Trail' }[name] || name;
     const shown = mode ? await main(page).locator('.custom-dropdown-wrapper[name="mode"] input:not(.custom-dropdown-hidden)').first().inputValue() : undefined;
     same([heading, shown], [want, mode], `list: ${name} opens its page${mode ? ` on ${mode}` : ''}`);
   }

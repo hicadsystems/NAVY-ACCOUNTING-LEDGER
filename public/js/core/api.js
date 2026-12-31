@@ -11,7 +11,7 @@
  * setPageFund(id): the fund the screens are drawn for. Every request carries it (X-Fund), so that the server can refuse
  * one drawn for a fund the session has left. It never chooses the fund: the session does.
  */
-import { saved, working } from './unfinished.js';
+import { letGo, saved, working } from './unfinished.js';
 
 const REQUEST_HEADER = { 'X-Requested-With': 'navy-ledger' };
 const SETUP_CODES = ['PASSWORD_CHANGE_REQUIRED', 'TWO_FACTOR_SETUP_REQUIRED'];
@@ -57,6 +57,12 @@ export class ApiClientError extends Error {
   }
 }
 
+/** The session has ended: nothing typed can be saved any more. */
+function toSignIn() {
+  letGo();
+  window.location.href = '/index.html';
+}
+
 function onSignInPage() {
   return ['/', '/login', '/index.html'].includes(window.location.pathname);
 }
@@ -86,7 +92,7 @@ async function ask(url, options) {
     body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body),
   });
 
-  if (response.status === 401 && !skipAuthRedirect && !onSignInPage()) window.location.href = '/index.html';
+  if (response.status === 401 && !skipAuthRedirect && !onSignInPage()) toSignIn();
 
   const contentType = response.headers.get('content-type') || '';
   const payload = contentType.includes('application/json') ? await response.json() : null;
@@ -97,7 +103,7 @@ async function ask(url, options) {
   if (!response.ok) {
     const errInfo = payload?.error || {};
     if (response.status === 403 && SETUP_CODES.includes(errInfo.code) && !skipAuthRedirect && !onSignInPage()) {
-      window.location.href = '/index.html';
+      toSignIn();
     }
     // a sensitive action: the person confirms who they are and the request goes once more
     if (response.status === 403 && errInfo.code === 'REAUTH_REQUIRED' && !confirmed) {
@@ -138,7 +144,7 @@ async function blobOf(url) {
   });
 
   if (response.status === 401) {
-    window.location.href = '/index.html';
+    toSignIn();
     throw new ApiClientError(401, 'UNAUTHORIZED', 'Session expired.');
   }
 

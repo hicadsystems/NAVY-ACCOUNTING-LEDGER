@@ -170,6 +170,8 @@ test('the printouts: only for whoever may see the page, only of the fund in view
   const urls = ['/api/contributions/print?month=202612', '/api/contributions/discrepancies/print?month=202612', `/api/contributions/rates/${approved.id}/print`, '/api/members/2/statement/print'];
   for (const url of urls) pdf(await ada.get(url));
   no(await ada.get(`/api/contributions/rates/${rejected.id}/print`), 409, 'STATUS_CHANGED');
+  const waiting = sets.find((s) => s.state === 'waiting');
+  if (waiting) assert.match(await pdfText((await ada.get(`/api/contributions/rates/${waiting.id}/print`)).body), /NOT YET APPROVED/);
   const elsewhere = await ada.as(w.funds.b);
   no(await elsewhere.get(`/api/contributions/rates/${approved.id}/print`), 404, 'NOT_FOUND');
   const none = await app.person({ username: 'noprint', fund: w.funds.a, may: ['dashboard.home:view'] });

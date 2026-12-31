@@ -57,6 +57,13 @@ The fund's bank accounts are the **Bank Account** on Fund Type, and those under 
 
  While something is missing, the words under the totals say what it is.
 
+### Print the list of documents {#accounts-print-documents}
+
+1. Open [Document Enquiry](#accounts/documents) and choose the tab, the month and the type. Search if you need to.
+2. Press **Print List**. It has every document of that list, not only the page you see. See [Previewing and Printing](#getting-started-pdf-preview).
+
+To print one document as a voucher, open it and print it there.
+
 ### Correct a draft or a rejected document {#accounts-edit-document needs="accounts.documents edit"}
 
 1. Open the document. If it was rejected, the reason is shown at the top.

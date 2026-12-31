@@ -5,7 +5,7 @@
  *   ?upTo=YYYYMM&mode=year|month&funds=all     (all optional) keeps what is shown, so that Back returns to it
  */
 import { api, downloadFile } from '../core/api.js';
-import { navigate } from '../core/router.js';
+import { redraw } from '../core/router.js';
 import { monthLabel } from '../core/dates.js';
 import { icon } from '../core/icons.js';
 import { cx, h } from '../ui/html.js';
@@ -83,7 +83,7 @@ async function mountStatement(outlet, { info, query = {} }, kind) {
       now.funds = '';
       keep();
       // draws the page again, for that fund; not changed, the box goes back to the fund in view
-      if (!(await changeFund(Number.parseInt(value, 10), { stay: true }))) navigate(window.location.hash);
+      if (!(await changeFund(Number.parseInt(value, 10), { stay: true }))) redraw();
       return;
     }
     if (name === 'fund') now.funds = value === ALL ? ALL : '';

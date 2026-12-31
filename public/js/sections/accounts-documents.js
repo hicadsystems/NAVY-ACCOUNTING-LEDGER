@@ -8,6 +8,7 @@ import { formatMoney } from '../core/money.js';
 import { formatDisplayDate, monthLabel } from '../core/dates.js';
 import { h } from '../ui/html.js';
 import { button } from '../ui/button.js';
+import { openPdfPreview } from '../ui/pdf-preview.js';
 import { pageHeader } from '../ui/page-header.js';
 import { inPageTabs } from '../ui/tabs.js';
 import { toolbar } from '../ui/toolbar.js';
@@ -61,10 +62,11 @@ export async function mountDocuments(outlet, { info, query = {}, intent = null }
       Object.keys(STATUS).filter((k) => k !== 'posted').forEach((k) => tabs.setCount(k, (meta.counts || {})[k] || 0));
     },
   });
+  const print = button({ label: 'Print List', icon: 'printer', onClick: () => { const v = tb.values(); openPdfPreview({ url: `/api/documents/print?${encode({ q: v.q, month: v.month || 'all', kind: v.kind, status })}`, title: 'Document Enquiry', filename: `NAVY-LEDGER_${fund.code}_documents_${v.month || 'all'}.pdf` }); } });
   outlet.replaceChildren(
     pageHeader({
       title: info.title, subtitle: `Receipts, payments and journals of ${fund.name}. ${monthLabel(fund.period)} is open`,
-      actions: can(SCREEN, 'add') ? [add('receipt', 'primary'), add('payment', 'primary'), add('journal', 'blue')] : [],
+      actions: [print, ...(can(SCREEN, 'add') ? [add('receipt', 'primary'), add('payment', 'primary'), add('journal', 'blue')] : [])],
     }),
     tabs.el, tb.el, lv.el
   );

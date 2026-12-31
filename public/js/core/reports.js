@@ -19,8 +19,6 @@ export const REPORTS = [
       report('Balance Sheet Report', 'Assets, liabilities and funds, against the year before', 'reports/balance-sheet'),
       report('Surplus & Deficit Report', 'Income and expenses by month or year', 'reports/surplus'),
       report('Trial Balance', 'Main ledger, subsidiary ledger or one main account', 'accounts/trial-balance'),
-      report('Trial Balance Report', 'Every account of the subsidiary ledger', 'accounts/trial-balance', { mode: 'all' }),
-      report('Main Trial Balance Report', 'The main ledger', 'accounts/trial-balance', { mode: 'main' }),
       report('Audit Trail', 'Account History: one account between two months', 'accounts/history'),
       report('Chart of Account', 'The accounts and balance sheet lines', 'accounts/chart', { tab: 'accounts' }),
       report('Document Enquiry', 'Receipts, payments and journals, with vouchers', 'accounts/documents'),

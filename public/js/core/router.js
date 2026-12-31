@@ -9,10 +9,16 @@
  *     onRouteActivated(route, params, query, path)   before the page draws (the shell redraws its chrome)
  *   navigate('#tables/states')   goes there (draws the page again if already there)
  *   navigate(hash, intent)       and hands the page `intent` once, as ctx.intent: the tab or dialog it was asked for
+ *   navigate(hash, intent, { asked: true })   the person was asked already about what is unfinished
+ *   redraw()                     draws the page in view again, and asks nothing
+ *
+ * When the page has something unfinished (core/unfinished.js), a link, navigate() and the browser's Back and Forward ask
+ * first (ui/leave.js); the page and its address stay as they are until the person says to leave.
  */
 import { clear, el } from './dom.js';
 import { matchPattern, parseHash } from './nav.js';
 import { icon } from './icons.js';
+import { unfinished } from './unfinished.js';
 
 let activeCleanup = null;
 let routeTable = [];
@@ -27,18 +33,64 @@ function matchRoute(hash) {
   return null;
 }
 
-export function navigate(hash, intent = null) {
-  const target = hash.startsWith('#') ? hash : `#${hash}`;
+let passing = null; // the address a move already allowed goes to
+let asking = false;
+
+const isUnfinished = () => { const now = unfinished(); return now.typed || now.saving || now.file; };
+
+/** Asks about what is unfinished, then goes on. Only one question at a time. */
+async function askFirst(go) {
+  if (asking) return;
+  asking = true;
+  try {
+    const { mayLeave } = await import('../ui/leave.js');
+    if (!(await mayLeave({ label: 'Leave This Page', icon: 'log-out' }))) return;
+  } finally { asking = false; }
+  go();
+}
+
+function go(target, intent) {
   pending = intent;
-  if (window.location.hash === target) window.dispatchEvent(new HashChangeEvent('hashchange'));
-  else window.location.hash = target;
+  if (window.location.hash === target) { redraw(); return; }
+  passing = target;
+  window.location.hash = target;
+}
+
+export function redraw() { window.dispatchEvent(new HashChangeEvent('hashchange')); }
+
+export function navigate(hash, intent = null, { asked = false } = {}) {
+  const target = hash.startsWith('#') ? hash : `#${hash}`;
+  if (!asked && isUnfinished()) askFirst(() => go(target, intent));
+  else go(target, intent);
+}
+
+/** A link that nothing on the page has taken care of. A new tab or window leaves nothing. */
+function onLink(e) {
+  const a = e.target instanceof Element && e.target.closest('a[href^="#"]');
+  if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || (a.target && a.target !== '_self')) return;
+  const target = a.getAttribute('href');
+  if (target === window.location.hash || !isUnfinished()) return;
+  e.preventDefault();
+  askFirst(() => go(target, null));
+}
+
+/** Back, Forward or an address typed in: the browser has moved already, so the address is put back while the person is asked. */
+function heldBack(e) {
+  const target = e && e.newURL ? new URL(e.newURL).hash : window.location.hash; // of this move: the next may have begun
+  const allowed = passing !== null && passing === target;
+  passing = null;
+  if (allowed || !e || !e.oldURL || e.oldURL === e.newURL || !isUnfinished()) return false;
+  window.history.pushState(null, '', e.oldURL);
+  askFirst(() => { passing = target; window.history.back(); });
+  return true;
 }
 
 export function startRouter({ routes, outlet, onRouteActivated }) {
   routeTable = routes;
   let navCounter = 0;
 
-  async function resolveCurrentHash() {
+  async function resolveCurrentHash(e) {
+    if (heldBack(e)) return;
     const token = ++navCounter;
     const intent = pending;
     pending = null;
@@ -77,6 +129,7 @@ export function startRouter({ routes, outlet, onRouteActivated }) {
     }
   }
 
+  window.addEventListener('click', onLink);
   window.addEventListener('hashchange', resolveCurrentHash);
   resolveCurrentHash();
 }

@@ -12,6 +12,7 @@
  */
 import { h } from '../ui/html.js';
 import { icon } from './icons.js';
+import { letGo } from './unfinished.js';
 
 let deferred = null;
 let reloading = false;
@@ -68,7 +69,9 @@ function showUpdateBanner(worker) {
   const reload = h('button', {
     type: 'button',
     className: 'inline-flex h-control flex-none items-center justify-center gap-1.5 rounded-ctl bg-gradient-to-b from-primary to-primary-hover px-3.5 text-sm font-medium text-primary-foreground shadow-btn hover:brightness-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/25 phone:h-tap',
-    onClick: () => {
+    onClick: async () => {
+      const { mayLeave } = await import('../ui/leave.js');
+      if (!(await mayLeave({ label: 'Reload Anyway' }))) return;
       reload.disabled = true;
       worker.postMessage({ type: 'SKIP_WAITING' });
     },
@@ -106,6 +109,7 @@ export function registerServiceWorker() {
     controller = navigator.serviceWorker.controller;
     if (reloading || !replaced) return;
     reloading = true;
+    letGo();
     window.location.reload();
   });
   navigator.serviceWorker.register('/sw.js', { scope: '/' }).then((reg) => {

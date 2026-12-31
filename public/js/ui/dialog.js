@@ -152,7 +152,8 @@ export function openDialog({ title = '', body = null, footer = null, size = 'md'
   // links inside (More sheet tiles, "Open Record") close it as they navigate
   panel.addEventListener('click', (e) => {
     const a = e.target.closest('a[href^="#"]');
-    if (a && !a.hasAttribute('data-keep-open')) handle.close();
+    // with something typed in it, the router asks first and closes it when the person goes on
+    if (a && !a.hasAttribute('data-keep-open') && !typedIn(panel)) handle.close();
   });
 
   stack.push(handle);

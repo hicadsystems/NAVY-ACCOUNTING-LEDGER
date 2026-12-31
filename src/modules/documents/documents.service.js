@@ -18,7 +18,7 @@ const periods = require('../../shared/period');
 const { parseIsoDate } = require('../../shared/dates');
 const { person } = require('../../shared/person');
 const { AppError, conflict, forbidden, notFound, validationError } = require('../../shared/errors');
-const { toId, searchText, paging, readReason, readMonth } = require('../../shared/request');
+const { toId, searchText, paging, readReason, readMonth, MOST_PRINTED, throwIfTooMany } = require('../../shared/request');
 const ledger = require('../ledger/ledger.api');
 const repo = require('./documents.repo');
 
@@ -48,6 +48,13 @@ function readFilter(fund, query) {
 const row = (d) => ({
   id: d.id, number: d.number, date: d.document_date, kind: d.kind, kindLabel: KINDS[d.kind], narration: d.narration, reference: d.reference, amount: d.total_debit, status: d.status,
 });
+
+/** The whole list the filters ask for, for paper. */
+async function whole(fund, query) {
+  const f = readFilter(fund, query);
+  throwIfTooMany(await repo.count(fund.id, f), 'documents', 'Choose a month, a type or a status first.');
+  return { ...f, kindLabel: KINDS[f.kind] || '', rows: (await repo.list(fund.id, f, MOST_PRINTED, 0)).map(row) };
+}
 
 async function list(fund, query) {
   const f = readFilter(fund, query);
@@ -442,6 +449,6 @@ async function start(fund) {
   return { period: fund.period, month: periods.label(fund.period), bank: await repo.fundBank(fund.id) };
 }
 
-module.exports = {
+module.exports = { whole,
   KINDS, OWN_TEXT, ABOUT_TEXT, list, get, moreLines, create, update, send, discard, reject, approve, reverse, createPosted, createReversal, dayInOpenMonth, accountOptions, start, row,
 };

@@ -10,10 +10,12 @@
  *                    Dark Mode / Light Mode, User Guide, Download App (only when the browser offers it); Sign Out
  */
 import { api } from '../core/api.js';
+import { letGo } from '../core/unfinished.js';
 import { currentTheme, toggleTheme } from '../core/theme.js';
 import { lockScreen, announceSignOut } from './lock.js';
 import { openChangePassword } from './password.js';
 import { canInstall, promptInstall } from '../core/pwa.js';
+import { mayLeave } from '../ui/leave.js';
 
 let user = null;
 const listeners = new Set();
@@ -42,6 +44,7 @@ export async function signOut() {
     // the session ends on this side either way
   }
   announceSignOut();
+  letGo();
   window.location.href = '/index.html';
 }
 
@@ -57,6 +60,6 @@ export function accountItems() {
     { label: 'User Guide', icon: 'book-open', href: '#guide' },
     canInstall() ? { label: 'Download App', icon: 'download', onSelect: promptInstall } : null,
     { divider: true },
-    { label: 'Sign Out', icon: 'log-out', onSelect: signOut },
+    { label: 'Sign Out', icon: 'log-out', onSelect: async () => { if (await mayLeave({ label: 'Sign Out Anyway', icon: 'log-out' })) signOut(); } },
   ].filter(Boolean);
 }

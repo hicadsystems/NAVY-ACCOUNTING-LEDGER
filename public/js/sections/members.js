@@ -5,6 +5,8 @@
 import { api } from '../core/api.js';
 import { navigate } from '../core/router.js';
 import { h } from '../ui/html.js';
+import { openPdfPreview } from '../ui/pdf-preview.js';
+import { button } from '../ui/button.js';
 import { pageHeader } from '../ui/page-header.js';
 import { inPageTabs } from '../ui/tabs.js';
 import { toolbar } from '../ui/toolbar.js';
@@ -46,5 +48,6 @@ export async function mountMembers(outlet, { info, intent = null }) {
       if (meta.classes.length !== classes) { classes = meta.classes.length; tb.setOptions('class', meta.classes.map((c) => ({ value: c.code, label: c.name }))); }
     },
   });
-  outlet.replaceChildren(pageHeader({ title: info.title, subtitle: 'One record for each person, whatever fund' }), refreshed, tabs.el, tb.el, lv.el);
+  const print = button({ label: 'Print List', icon: 'printer', variant: 'blue', onClick: () => { const v = tb.values(); openPdfPreview({ url: `/api/members/print?${encode({ tab, q: v.q, class: v.class })}`, title: 'Personnel', filename: `NAVY-LEDGER_personnel_${tab}.pdf` }); } });
+  outlet.replaceChildren(pageHeader({ title: info.title, subtitle: 'One record for each person, whatever fund', actions: [print] }), refreshed, tabs.el, tb.el, lv.el);
 }

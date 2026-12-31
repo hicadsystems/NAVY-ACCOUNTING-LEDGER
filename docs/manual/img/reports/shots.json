@@ -1,7 +1,7 @@
 {
   "reports-accounts-dialog": {
     "spec": "ddb6c5e72c3d269a",
-    "source": "4ba61ca8bb92cd81",
+    "source": "755f348b78c7e634",
     "devices": [
       "desktop",
       "phone"
@@ -9,7 +9,7 @@
   },
   "reports-balance-sheet-page": {
     "spec": "8386d2ba59c6d917",
-    "source": "4ba61ca8bb92cd81",
+    "source": "755f348b78c7e634",
     "devices": [
       "desktop",
       "phone"
@@ -25,7 +25,7 @@
   },
   "reports-surplus-page": {
     "spec": "c9559048e6251e26",
-    "source": "4ba61ca8bb92cd81",
+    "source": "755f348b78c7e634",
     "devices": [
       "desktop",
       "phone"

@@ -179,12 +179,14 @@ async function lines(monthId, f, { limit, offset }) {
     skip = 0;
   });
   if (!parts.length) return [];
+  const all = parts.join(' UNION ALL ');
+  const whole = !offset && limit > 1000; // every line, for Excel: there is no page to cut out of them, so they are put in order once and not twice
   return q(
     `SELECT x.*, c.code, c.description, m.service_number, m.full_name, f.name AS fund_name, k.goes_to, o.payroll_number AS other_number, oc.name AS other_class, om.id AS other_month
-       FROM (SELECT * FROM (${parts.join(' UNION ALL ')}) u ORDER BY u.part, u.number_key, u.id LIMIT ?) x
+       FROM (${whole ? all : `SELECT * FROM (${all}) u ORDER BY u.part, u.number_key, u.id LIMIT ?`}) x
        JOIN payroll_codes c ON c.id = x.code_id LEFT JOIN members m ON m.id = x.member_id LEFT JOIN funds f ON f.id = x.fund_id LEFT JOIN payroll_code_matches k ON k.id = x.match_id
        LEFT JOIN payroll_lines o ON o.id = x.repeats_id LEFT JOIN payroll_months om ON om.id = o.month_id LEFT JOIN payroll_classes oc ON oc.code = om.class_code
-      ORDER BY x.part, x.number_key, x.id`,
+      ORDER BY x.part, x.number_key, x.id${whole ? ' LIMIT ?' : ''}`,
     [...params, limit]
   );
 }

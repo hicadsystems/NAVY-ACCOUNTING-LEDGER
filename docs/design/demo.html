@@ -7108,7 +7108,7 @@ function viewMember(id) {
   const mine = userOfMember(m) && userOfMember(m).username === ME.username;
   const body = { details: memberDetails, family: memberFamily, accounts: memberAccountsView, contributions: memberContributions, loans: memberLoans, claims: memberClaims, documents: memberDocuments, school: memberSchool, statement: memberStatement, beneficiaries: memberBeneficiaries }[tab](m);
   return `<a href="#members" class="mb-2 inline-flex items-center gap-1 text-sm font-medium text-secondary hover:underline phone:h-tap">${ic('arrow-left')}Personnel</a>
-    <div class="mb-3 flex items-center gap-4 phone:gap-3">${memberFace(m, 'h-20 w-20 text-2xl phone:h-16 phone:w-16 phone:text-xl')}<div class="min-w-0 flex-1"><h1 class="break-words text-2xl font-semibold tracking-tight">${esc(memberFull(m))}</h1><p class="text-sm text-muted-foreground">${esc(memberLine(m))}</p><div class="mt-1 flex flex-wrap gap-1.5">${memberState(m)}${sourcePill(m)}${toSettle(m) ? pill('Number to Settle', 'warning') : ''}</div></div></div>
+    <div class="mb-3 flex items-center gap-4 phone:gap-3">${memberFace(m, 'h-20 w-20 text-2xl phone:h-16 phone:w-16 phone:text-xl')}<div class="min-w-0 flex-1"><h1 class="break-words text-2xl font-semibold tracking-tight">${esc(memberFull(m))}</h1><p class="text-sm text-muted-foreground">${esc(memberLine(m))}</p><div class="mt-1 flex flex-wrap gap-1.5">${memberState(m)}${toSettle(m) ? pill('Number to Settle', 'warning') : ''}</div></div></div>
     <div class="mb-4">${refreshed()}</div>
     ${mine ? `<div class="mb-4">${waitingLine('This is your own member record. You can read it, but you cannot approve anything about yourself.')}</div>` : ''}
     ${inTabs('mTab', tabs)}${body}`;

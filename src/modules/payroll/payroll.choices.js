@@ -78,8 +78,8 @@ const WHY_SIDE = Object.freeze({
   'side-missing': { navy: 'This code comes from IPPIS, and IPPIS has no line for this person', ippis: 'This code comes from the Navy, and the Navy has no line for this person' },
 });
 const why = (state, source) => (WHY_SIDE[state] ? WHY_SIDE[state][source] : WHY[state] || '');
-// in the order they are listed: what a person must look at first, and last what is as it should be
-const HELD = ['side-missing', 'no-flag', 'not-paid', 'loan', 'repeated', 'not-above-zero', 'fraction', 'other-side', 'not-ours'];
+// in the order they are listed: what a person must look at first
+const HELD = ['side-missing', 'no-flag', 'not-ours', 'loan', 'repeated', 'not-above-zero', 'fraction', 'not-paid', 'other-side'];
 
 const sourceKey = ({ fundCode, classCode, period, supplement = 0 }) => `payroll:${fundCode}:${classCode}:${period}${supplement ? `:s${supplement}` : ''}`;
 

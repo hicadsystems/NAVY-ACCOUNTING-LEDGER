@@ -200,6 +200,8 @@ async function openMonth(who, id, status) {
   await go(who, `payroll/months/${id}`);
   await main(who.page).locator(`[data-payroll-month="${status}"]`).waitFor();
 }
+/** Waits until the list has so many rows. */
+const rows = (page, n) => page.waitForFunction((want) => document.querySelectorAll('#app-main tbody tr').length === want, n);
 const is = (who, status) => main(who.page).locator(`[data-payroll-month="${status}"]`).waitFor();
 
 async function month() {
@@ -225,9 +227,9 @@ async function month() {
 
   // the lists
   await tab(enter, 'Matched');
-  await choose(page, main(page), 'from', 'IPPIS');
-  await visible(main(page), `${fromIppis.length} line`).waitFor();
-  same(await main(page).locator('tbody tr').count(), fromIppis.length, 'month: the list shows the IPPIS lines alone when it is asked to');
+  await choose(page, main(page), 'from', /^\s*IPPIS\s*$/);
+  await rows(page, fromIppis.length);
+  same(await main(page).locator('tbody tr').filter({ hasText: 'IPPIS' }).count(), fromIppis.length, 'month: the list shows the IPPIS lines alone when it is asked to');
   await tab(enter, 'Unmatched');
   await row(enter, 'NN/00417').waitFor();
   same(await main(page).locator('tbody tr').count(), 1, 'month: the number no member has is under Unmatched');
@@ -246,12 +248,12 @@ async function month() {
   await visible(main(page), 'Not for the Ledger').waitFor();
   same(await main(page).locator('tbody tr').first().innerText().then((t) => /Missing Where It Should Be/.test(t)), true, 'month: what is missing where it should be comes first');
   await press(main(page), 'See Them');
-  await visible(main(page), '2 lines').waitFor();
+  await rows(page, 2);
   await main(page).locator('tbody tr').first().click();
   check(/This code comes from the Navy, and the Navy has no line for this person/.test(await dialog(page).innerText()), 'month: and the line says which of the two has none');
   await press(dialog(page), 'Close');
   await choose(page, main(page), 'state', 'Has the Line That Counts Too');
-  await visible(main(page), '1 line').waitFor();
+  await rows(page, 1);
   await choose(page, main(page), 'state', 'Payroll Does Not Say Where From');
   await main(page).locator('tbody tr').filter({ hasText: 'PL502' }).waitFor();
   await choose(page, main(page), 'state', 'Not Above Zero');
@@ -488,9 +490,9 @@ async function away(before) {
   await confirmed(approve, 'Approve and Post', 'approved and posted.');
   const first = plus((await who.api(`/api/payroll/months/${id}`)).data.postings);
 
-  // the IPPIS lines come: the member of class 3 who gave nothing there, and one of the two in both of payroll's tables
+  // the IPPIS lines come: a member who gave nothing in the class they are in, and one of the two in both of payroll's tables
   const [{ number }] = await onServer(`SELECT his_empno AS number FROM \`${dbOf('6')}\`.py_masterpayded LIMIT 1`);
-  const somebody = (await onServer(`SELECT m.service_number AS number FROM \`${DATABASE}\`.members m WHERE m.class_code = '3' AND m.status = 'active' AND NOT EXISTS (SELECT 1 FROM \`${DATABASE}\`.payroll_lines l WHERE l.member_id = m.id AND l.state = 'matched') LIMIT 1`))[0].number;
+  const somebody = (await onServer(`SELECT m.service_number AS number FROM \`${DATABASE}\`.members m WHERE m.class_code IN ('3', '4', '5') AND m.status = 'active' AND NOT EXISTS (SELECT 1 FROM \`${DATABASE}\`.payroll_lines l WHERE l.member_id = m.id AND l.state = 'matched') LIMIT 1`))[0].number;
   await onServer(`INSERT INTO \`${dbOf('6')}\`.py_ipis_payhistory (numb, period, bpc, Type, bpm) VALUES ('${somebody}', '202612', 'PR401', 'PR401', 4321.50), ('${number}', '202612', 'PR402', 'PR402', 1.00)`);
   await openMonth(who, id, 'posted');
   await press(main(page), 'Compare With Payroll');

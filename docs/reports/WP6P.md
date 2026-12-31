@@ -52,10 +52,14 @@ Months not posted go. Up, down and up again was tested on a database made by the
 | `npm run ledger:check`, demo books | 39 entries, 101 lines, 78 balances: no differences |
 | `npm run payroll:rehearsal -- run` | 106 checks, all held. The amounts are those of `WP6R.md`, now 12 months instead of 24 |
 | `docs/design/check-data.js` | every figure agrees |
-| Demo walkthrough, every run | DEMO_RESULT |
+| Demo walkthrough, every run | 37 runs, 21,334 checks, all passed, each under four minutes. See below for two that failed first |
 
 The rehearsal's IPPIS file now also has a code payroll says comes from the Navy: for a person who has it in the Navy too, and for one who has not. In all twelve months both were held
 out, each with its own reason, and no balance moved.
+
+**Two demo checks failed first, and why.** The first time all the demo's runs went together, two of them could not open one payroll page within 8 seconds. Both stalled on it at the same moment, while the
+database tests were run beside them (those took 178 seconds instead of 100). The page was then opened twelve times by itself: 0.53 seconds at most, like the pages beside it. The two runs passed with
+nothing else running, 874 and 820 checks. So it was the busy machine and not the page; nothing was changed for it.
 
 **The fourteen walkthroughs**, each on a database and port of its own, light and dark, 1440 and 390 px:
 

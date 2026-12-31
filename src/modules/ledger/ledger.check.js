@@ -32,6 +32,8 @@ async function run(scope, conn) {
     problems.push(r.reversed ? `${r.fund}, ${r.number}: it is reversed but still holds its source key.` : `${r.fund}, ${r.number}: it stands but its source key is not held.`);
   }
   for (const r of await repo.documents(scope, conn)) problems.push(`${r.fund}, ${r.number}: the document is marked ${r.status}, and the journal does not say the same.`);
+  for (const r of await repo.closedYears(scope, conn)) problems.push(`${r.fund}, ${r.period.slice(0, 4)}: the year is closed, and its income and expense accounts still hold ${naira(r.held)}.`);
+  for (const r of await repo.strayClosings(scope, conn)) problems.push(`${r.fund}, ${r.number}: it closed the year ${r.period.slice(0, 4)}, and the year is not marked closed by it.`);
   if (scope.period) return { problems };
   const n = await repo.counts(scope, conn);
   return { entries: n.entries, lines: n.line_count, balances: n.balances, problems };

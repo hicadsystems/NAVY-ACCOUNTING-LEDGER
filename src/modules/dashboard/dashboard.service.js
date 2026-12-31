@@ -38,10 +38,13 @@ async function figures(fund, user) {
   }));
   // where what waits can be found, each with how many: the figure opens the place when there is one
   const places = [{ name: 'Documents', href: 'accounts/documents?status=waiting', count: await documents.count(fund.id, { status: 'waiting' }) }];
-  const request = can(user, 'accounts.monthend', 'view') ? await periodsRepo.waitingRequest(fund.id) : null;
+  // December waits with its year, on the page of the year
+  const [screen, name, href, what] = periodsService.isDecember(fund.period)
+    ? ['accounts.yearend', 'Year End Processing', 'accounts/year-end', fund.period.slice(0, 4)] : ['accounts.monthend', 'Month End Processing', 'accounts/month-end', periods.label(fund.period)];
+  const request = can(user, screen, 'view') ? await periodsRepo.waitingRequest(fund.id) : null;
   if (request) {
-    items.push({ title: 'Month End Processing', text: `Close ${periods.label(request.period)}`, by: person(request, 'requested'), href: 'accounts/month-end' });
-    places.push({ name: 'Month End Processing', href: 'accounts/month-end', count: 1 });
+    items.push({ title: name, text: `Close ${what}`, by: person(request, 'requested'), href });
+    places.push({ name, href, count: 1 });
   }
   const opening = await openingRepo.live(fund.id);
   if (opening && opening.status === 'waiting' && can(user, 'accounts.opening', 'view')) {

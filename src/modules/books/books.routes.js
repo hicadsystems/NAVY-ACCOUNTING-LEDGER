@@ -4,7 +4,7 @@
  * /api/books, always in the session's fund.
  *
  *   GET /history         ?account=&from=&to=&page=        GET /history/print         (accounts.history view)
- *   GET /trial-balance   ?upTo=&mode=main|all|one&main=&page=   /print   /excel      (accounts.trial view)
+ *   GET /trial-balance   ?upTo=(202612, or 202612-before: before its year was closed)&mode=main|all|one&main=&page=   /print   /excel      (accounts.trial view)
  *   GET /months          the fund's months, the open one first                       (any accounting screen)
  */
 const express = require('express');

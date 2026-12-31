@@ -310,15 +310,20 @@ test('the opening template offers the fund’s own accounts, and is read back on
   assert.deepEqual([read.ok, read.count, read.total], [true, 2, '12.50']);
 });
 
-test('month-end: what waits stops it, two people close it, the next month opens, and nothing is posted to it again', async () => {
+test('December and its year: what waits stops them, two people close them, the next month opens, and nothing is posted to them again', async () => {
+  // December closes with the year (tests/db/year-end.test.js has its figures): the same checks, sent and approved on the page of the year
+  const seen = async (who) => ({ stamp: ok(await who.get('/api/periods/year-end')).closing.stamp });
+  const send = async (who) => who.post('/api/periods/year-end', await seen(who));
+  const approve = async (who) => who.post('/api/periods/year-end/approve', await seen(who));
+  no(await ada.post('/api/periods/month-end'), 409, 'CLOSES_WITH_YEAR');
   const stops = async () => Object.fromEntries(ok(await ada.get('/api/periods/month-end')).checks.map((c) => [c.key, c.count]));
   // one document was rejected in an earlier test: it stops the month until it is discarded
   const waiting = await make(ada, '3.00');
   assert.deepEqual(await stops(), { begun: 0, opening: 0, waiting: 1, draft: 1, balance: 0, rebuild: 0 });
-  no(await ada.post('/api/periods/month-end'), 409, 'MONTH_NOT_READY');
+  no(await send(ada), 409, 'MONTH_NOT_READY');
   ok(await ben.post(`/api/documents/${waiting.id}/approve`, at(waiting)));
   assert.deepEqual(await stops(), { begun: 0, opening: 0, waiting: 0, draft: 1, balance: 0, rebuild: 0 });
-  no(await ada.post('/api/periods/month-end'), 409, 'MONTH_NOT_READY');
+  no(await send(ada), 409, 'MONTH_NOT_READY');
   const [rejected] = ok(await ada.get('/api/documents?status=rejected'));
   ok(await ada.del(`/api/documents/${rejected.id}`, at(ok(await ada.get(`/api/documents/${rejected.id}`)))));
   // opening balances that wait would be loaded a month late: they stop it too
@@ -326,26 +331,26 @@ test('month-end: what waits stops it, two people close it, the next month opens,
   const balances = await excel.buildListWorkbook('Opening Balances', columns, [{ account: '1010-0001', debit: '50.00', credit: '' }, { account: '3010-0001', debit: '', credit: '50.00' }]);
   ok(await ada.file('/api/opening', balances), 201);
   assert.deepEqual(await stops(), { begun: 0, opening: 1, waiting: 0, draft: 0, balance: 0, rebuild: 0 });
-  assert.equal(no(await ada.post('/api/periods/month-end'), 409, 'MONTH_NOT_READY').message, 'December 2026 cannot be closed yet: opening balances waiting for approval (1).');
+  assert.equal(no(await send(ada), 409, 'MONTH_NOT_READY').message, 'December 2026 cannot be closed yet: opening balances waiting for approval (1).');
   ok(await ben.post('/api/opening/reject', { reason: 'Not these' }));
   const me = ok(await ada.get('/api/periods/month-end'));
   assert.equal(me.blocking, 0, JSON.stringify(me.checks));
-  ok(await ada.post('/api/periods/month-end'), 201);
-  no(await cyn.post('/api/periods/month-end'), 409, 'STATUS_CHANGED');
-  no(await ada.post('/api/periods/month-end/approve'), 403, 'SAME_PERSON');
+  ok(await send(ada), 201);
+  no(await send(cyn), 409, 'STATUS_CHANGED');
+  no(await approve(ada), 403, 'SAME_PERSON');
 
   // something new since it was sent: the checks run again at the approval
   const late = await make(ada, '4.00');
-  no(await ben.post('/api/periods/month-end/approve'), 409, 'MONTH_NOT_READY');
+  no(await approve(ben), 409, 'MONTH_NOT_READY');
   ok(await ben.post(`/api/documents/${late.id}/approve`, at(late)));
   ok(await ada.file('/api/opening', balances), 201);
-  no(await ben.post('/api/periods/month-end/approve'), 409, 'MONTH_NOT_READY');
+  no(await approve(ben), 409, 'MONTH_NOT_READY');
   ok(await ben.post('/api/opening/reject', { reason: 'Not these' }));
 
   // twenty documents are entered and approved while the month is closed by ben: all in it, or refused
   const docs = [];
   for (let i = 0; i < 6; i += 1) docs.push(await make(ada, '1.00'));
-  const closing = async () => { for (let i = 0; i < 60; i += 1) { const r = await ben.post('/api/periods/month-end/approve'); if (r.status === 200) return r.body.data; } throw new Error('never closed'); };
+  const closing = async () => { for (let i = 0; i < 60; i += 1) { const r = await approve(ben); if (r.status === 200) return r.body.data; } throw new Error('never closed'); };
   const entering = Array.from({ length: 20 }, () => ada.post('/api/documents', body('2.00', { send: false })));
   const approving = docs.map((d) => cyn.post(`/api/documents/${d.id}/approve`, at(d)));
   const sweeping = (async () => {
@@ -353,7 +358,7 @@ test('month-end: what waits stops it, two people close it, the next month opens,
     for (const r of made) if (r.status === 201) ok(await ada.del(`/api/documents/${r.body.data.id}`, at(r.body.data)));
   })();
   const [closed] = await Promise.all([closing(), sweeping, ...approving]);
-  assert.deepEqual(closed, { closed: 'December 2026', open: 'January 2027' });
+  assert.deepEqual([closed.year, closed.open], ['2026', 'January 2027']);
   for (const p of await Promise.all(approving)) ok(p);
   const [left] = await db.query("SELECT COUNT(*) AS n FROM documents WHERE fund_id = ? AND period = '202612' AND status NOT IN ('posted', 'reversed')", [w.funds.a]);
   assert.equal(left.n, 0, 'a document was left behind in a closed month');

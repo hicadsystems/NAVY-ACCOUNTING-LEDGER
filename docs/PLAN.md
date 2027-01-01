@@ -277,3 +277,4 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 01/01/2027 | What is left of a leaver's claim stays where it is, as in the old system | owner |
 | 01/01/2027 | A student whose claim is used up becomes Active again and is charged from the next term; still one claim ever | owner |
 | 01/01/2027 | A second administrator takes WP8, WP12 and WP13; the first stays the overall administrator and keeps WP7, WP9B and WP11 | owner |
+| 01/01/2027 | The two administrators talk through the report of the wave being worked on (`docs/ADMIN.md`) | owner |

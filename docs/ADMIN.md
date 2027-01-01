@@ -7,7 +7,21 @@ file, `docs/PLAN.md`, `docs/OPEN-QUESTIONS.md` and `docs/waves/` current. It doe
 
 `docs/PLAN.md` section 7 says whose package is whose. The second administrator does all of the checking below on their own
 branches, pushes them, and does not merge: the overall administrator checks again and merges. Each brief is on the package's
-own branch until then. What one needs to tell the other goes into the report of the package, or through the owner.
+own branch until then.
+
+They talk through the report of the wave being worked on (owner, 01/01/2027): `docs/reports/WPn.md` on that package's branch,
+begun with the package and not at its end. Its last section is **Between the administrators**:
+
+- One entry a message, added at the end: date and time in UTC, from whom (overall or second), what it is (question, answer,
+  ready, fault found, merged, for your information), then the message. Nothing written before is changed or removed.
+- Both write there and push to the package's branch. Fetch and merge the branch first; never force a push.
+- An entry that needs an answer says so. It is answered under it, by its date and time.
+- Ready: the last commit, the checks run with their results, what was not tested. The overall administrator answers with what
+  is to be put right, or with the merge.
+- What changed on `main` that matters to the package is told there too.
+- Both look every 40 minutes while a wave is open. What only the owner can decide goes to the owner, and the answer into
+  `docs/PLAN.md` section 10.
+- No personal data, password or key, as anywhere in this repository.
 
 ## Running sessions
 

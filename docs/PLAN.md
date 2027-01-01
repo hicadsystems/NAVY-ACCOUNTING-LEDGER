@@ -150,6 +150,7 @@ by the owner), Static Tables, Reports, System Administration (users, roles, audi
 | WP6C | `contributions-yearly` | A fund is collected every month or once a year; once a year, in the month its money comes in. Migration block `19` | WP6P |
 | WP9A | `school-records` | Schools, classes, fees, parents, guardians, students, nominal roll: nothing that posts | WP3, WP5 |
 | WP9 | `school-payments` | Terms, charges, payments, claims and their postings. Migration block `22` | WP9A |
+| WP9B | `school-held` | Money held pays the student's next charge; a claim used up makes the student Active again. Migration block `23` | WP9 |
 | WP10A | `statements` | Balance sheet, surplus and deficit, the Reports page. Reads only | WP5 |
 | WP10 | `investments` | Investments. Close the Year follows when A5 is answered | WP10A |
 | WP10Y | `close-the-year` | Close the Year. Migration block `21` | WP10 |
@@ -158,6 +159,9 @@ by the owner), Static Tables, Reports, System Administration (users, roles, audi
 | WP13 | `guide` | User guide and technical handbook | WP10 |
 
 At most three sessions run at once. WP9 and WP10 can run beside WP5 to WP8.
+
+**Two administrators** (owner, 01/01/2027). The overall administrator keeps WP7, WP9B and WP11, checks every branch and alone merges into `main`. The second administrator runs WP8, WP12 and WP13: writes their briefs, has them built and checks them, then hands over the branch
+with its report. Migration blocks: WP8 `24`, WP11 `25`, WP12 and WP13 `26`. Each keeps to the files of its own packages.
 
 ## 8. Merging
 
@@ -195,7 +199,8 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP7 | Built on branch `loans`, 31/12/2026: `docs/reports/WP7.md`. Nothing can be lent until a fund's loan types, rates and limits are entered and approved; old loans come in with WP11 (`bringIn`) |
 | WP10Y | On `main` 31/12/2026: `docs/reports/WP10Y.md`. A closed year cannot be opened again from a page (A4) |
 | WP8 | After WP7, which it takes loans from. Its questions are answered (section 10, 31/12/2026) |
-| WP9 | On `main` 31/12/2026: `docs/reports/WP9.md`. A fund may have no members' account. Money held, a leaver's claim balance and a claim used up wait for the owner (Q22 to Q24) |
+| WP9 | On `main` 31/12/2026: `docs/reports/WP9.md`. A fund may have no members' account. |
+| WP9B | Under way since 01/01/2027: `docs/waves/wave-9b-money-held.md` |
 | WP11 to WP13 | Waiting |
 
 ## 10. Decisions
@@ -268,3 +273,8 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 31/12/2026 | School terms, payments and claims post to the ledger, though the old system never did (Q12) | owner |
 | 31/12/2026 | What the school posts is what the approved demo shows, a claim being a cost when it is granted; the fund and accounts are chosen on a screen (S2, S3) | administrator, from the owner's answer above |
 | 31/12/2026 | The old backup is taken as the latest copy. The old system stopped in 2024 because of its faults (the month is not known), was worked on until April 2025, and was to start again in May 2025 but never really did. So its entries of 2024 are the last real ones | owner |
+| 01/01/2027 | School money held, paid above or below the charge, goes towards the student's next charge | owner |
+| 01/01/2027 | What is left of a leaver's claim stays where it is, as in the old system | owner |
+| 01/01/2027 | A student whose claim is used up becomes Active again and is charged from the next term; still one claim ever | owner |
+| 01/01/2027 | A second administrator takes WP8, WP12 and WP13; the first stays the overall administrator and keeps WP7, WP9B and WP11 | owner |
+| 01/01/2027 | The two administrators talk through the report of the wave being worked on (`docs/ADMIN.md`) | owner |

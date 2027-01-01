@@ -43,14 +43,15 @@ function jobs() {
 }
 
 /**
- * What a search shows, the best first and one line for each name: the job or screen of exactly that name, then
+ * What a search shows, the best first and one line for each name: the page the menu calls exactly that, before a tab of
+ * the same name (Reports is a page, and a tab of Loan Processing); the job or screen of exactly that name, then
  * of exactly that other name, then names that begin with it, hold it, or have it among their other names.
  */
 function found(all, typed) {
   const q = searchKey(typed);
   const rank = ({ label, also = [] }) => {
     const name = searchKey(label.split(' · ').pop());
-    if (name === q) return 0;
+    if (name === q) return searchKey(label) === q ? -1 : 0;
     if (also.some((x) => searchKey(x) === q)) return 1;
     if (name.startsWith(q)) return 2;
     if (searchKey(label).includes(q)) return 3;

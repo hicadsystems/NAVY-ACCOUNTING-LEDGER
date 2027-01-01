@@ -17,6 +17,7 @@ const openingRepo = require('../opening/opening.repo');
 const fundsRepo = require('../funds/funds.repo');
 const contributions = require('../contributions/contributions.service');
 const investments = require('../investments/investments.service');
+const loans = require('../loans/loans.service');
 const { waitingCount: investmentsWaiting } = require('../investments/investments.repo');
 const school = require('../school/money.reports');
 
@@ -62,6 +63,10 @@ async function figures(fund, user) {
     places.push({ name: 'School', href: 'school', count: waits.length });
   }
 
+  const lent = await loans.waiting(fund.id, user, WAITING_SHOWN);
+  items.push(...lent.items);
+  places.push(...lent.places);
+
   let monthEnd = null;
   if (can(user, 'accounts.monthend', 'view')) {
     // the balances are not worked out here: everybody opens this page. Month End Processing works them out, and so does the night
@@ -93,7 +98,7 @@ async function get(user) {
   if (!fund) return { fund: null };
   const base = { fund: fund.name, year: fund.period.slice(0, 4), month: periods.label(fund.period), investments: can(user, INVESTMENTS, 'view') ? await investments.dueSoon(fund.id) : null,
     notes: can(user, 'contributions.monthly', 'view') ? [await contributions.yearLine(fund.id)].filter(Boolean) : [] }; // a fund collected once a year that has had nothing yet
-  if (!can(user, 'accounts.documents', 'view')) return { ...base, figures: null };
+  if (!can(user, 'accounts.documents', 'view')) return { ...base, figures: null, loans: await loans.figures(fund, user) };
   return { ...base, figures: await figures(fund, user) };
 }
 

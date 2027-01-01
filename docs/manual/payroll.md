@@ -94,7 +94,7 @@ Only matched lines are posted. The others stop nothing: they are shown, and they
 2. Open **Unmatched**. A number may belong to a member the ledger has not read yet. Read the members on [Refresh From Payroll](#members/refresh), then press **Match Again**.
 3. Open **Short**, **Over** and **Missing**. What payroll took is what is posted. A mistake is corrected in payroll.
 4. If a note says that lines are missing where payroll says they come from, press **See Them**. The Navy has the deduction and IPPIS does not, or the other way round. Ask payroll which is right. Nothing is posted for them until payroll is corrected and the month is taken in again.
-5. Open **Posting** and read what each fund will be posted. The money goes into the fund's **NHQ Trustee Account** on Fund Type, and each member is credited. The bank account does not move until the money is transferred to it by a journal.
+5. Open **Posting** and read what each fund will be posted. The money goes into the fund's **NHQ Trustee Account** on Fund Type, and each member is credited: a contribution on the contribution account, a loan repayment on the loan account. The bank account does not move until the money is transferred to it by a journal.
 
 To start again, press **Discard**. Nothing was posted, and the month can be taken in again.
 
@@ -107,6 +107,16 @@ NAVIP and the Dependant Fund are collected [once a year](#contributions-once-a-y
 3. If the money was really deducted, go on. It is not held out: it is posted to each member's account.
 
 The person who approves is told again before anything is posted.
+
+### When more is deducted than a member owes {#payroll-above-owed}
+
+A month with loan repayments says at its top when payroll deducted more for loans than the members owe, with the fund, the amount and how many members. Nothing stops the month, and no money is left out.
+
+1. Press **See Them** in the note. Each member is listed with what was deducted and what is owed.
+2. Ask payroll to end the deduction if the loan is repaid.
+3. If the money was really deducted, go on. It is posted, and what is above stands in credit on the member's loan account. It goes to their next loan.
+
+The person who approves is told the amount again before anything is posted.
 
 ### Enter the IPPIS total {#payroll-ippis-total needs="payroll.months add"}
 
@@ -184,7 +194,7 @@ Payroll has many codes that are not in use. The page leaves them out, unless one
 
 A code nobody has matched stops nothing. Its lines are left out, and the page shows how many there are and what they come to.
 
-Loan repayments are not posted yet. Their lines wait under **Left Out** as **Waiting for Loans**.
+A loan repayment is posted to the member's loan account when the month is approved, and [Loan Repayment](#loans/repayments) shows it. Lines of a month that was taken in before loans were in the ledger wait under **Left Out** as **Waiting for Loans**. Press **Match Again** on that month, and they can be posted as [a supplement](#payroll-supplement).
 
 ### Print the pay codes {#payroll-print-codes}
 

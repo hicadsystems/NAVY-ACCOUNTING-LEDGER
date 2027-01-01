@@ -20,6 +20,7 @@ const { person } = require('../../shared/person');
 const { AppError, conflict, forbidden, notFound, validationError } = require('../../shared/errors');
 const { toId, searchText, paging, readReason, readMonth, MOST_PRINTED, throwIfTooMany } = require('../../shared/request');
 const ledger = require('../ledger/ledger.api');
+const loans = require('../loans/loans.documents');
 const repo = require('./documents.repo');
 
 const KINDS = Object.freeze({ receipt: 'Receipt', payment: 'Payment', journal: 'Journal', opening: 'Opening Balances', payroll: 'Payroll', investment: 'Investment', closing: 'Year End', school: 'School' });
@@ -89,6 +90,7 @@ async function get(fund, rawId, user) {
   const banks = open ? await repo.banksAmong(fund.id, [...new Set((canEdit ? lines : await repo.lines(id)).map((l) => l.account_id))]) : [];
   const bankMissing = open && !banks.length ? bankText(d.kind) : null;
   const reversal = d.reversal_id ? { id: d.reversal_id, number: d.reversal_number, status: d.reversal_status } : null;
+  const from = ['receipt', 'payment', 'journal'].includes(d.kind) ? await loans.ofDocument(id) : null;
   return {
     ...row(d),
     fund: fund.name, month: periods.label(d.period), version: d.version,
@@ -101,10 +103,11 @@ async function get(fund, rawId, user) {
     reverses: d.reverses_id ? { id: d.reverses_id, number: d.original_number, reason: d.reversal_reason } : null,
     reversal,
     own: d.entered_by === user.id || d.changed_by === user.id,
+    from: from && { what: from.what, id: from.id, label: from.label }, // the loan, payment or repayment it came from
     aboutMe: user.memberId ? await repo.touchesMember(id, user.memberId) : false,
     canSend: d.status === 'draft' && !difference && !bankMissing && money.parse(d.total_debit) > 0n,
     canEdit,
-    canReverse: d.status === 'posted' && !d.reverses_id && !reversal && ENTERED.includes(d.kind),
+    canReverse: d.status === 'posted' && !d.reverses_id && !reversal && ENTERED.includes(d.kind) && !from,
     lineCount: await repo.countLines(id),
     lines: lines.map(lineShape),
   };
@@ -359,6 +362,7 @@ async function reverse(fund, rawId, body, actor) {
       if (d.reverses_id) throw conflict('A reversal is not itself reversed. Enter a new document instead.', 'IS_A_REVERSAL');
       if (d.kind === 'closing') throw conflict(`${d.number} closed the year ${d.document_date.slice(0, 4)}, so it is not reversed. A correction goes to the open month.`, 'NOT_FROM_HERE');
       if (!ENTERED.includes(d.kind)) throw conflict(`${KINDS[d.kind]} are not reversed from here.`, 'NOT_FROM_HERE');
+      if (await loans.ofDocument(d.id, tx.connection)) throw conflict('This came from loans, so it is reversed there: Batch Approval for what was paid out, the loan’s own page for a repayment.', 'NOT_FROM_HERE');
       if (date.value < d.document_date) throw validationError('A reversal is not dated before the document it reverses.', { date: 'Not before the date of the document.' });
       await ledger.holdOpenPeriod(tx, fund.id, fund.period);
       const number = await ledger.nextNumber(tx, { fundId: fund.id, kind: 'journal', date: date.value });

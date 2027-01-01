@@ -15,7 +15,7 @@
  * Lanes, side by side, each on a class of its own (what demo:members leaves in December):
  *   month      class 1: one box, one list with the Navy's lines and the IPPIS lines, agreeing with payroll line by line; what is held
  *              out because payroll says its code comes from elsewhere; on paper and in Excel, sent, rejected, sent again and approved by
- *              a second person; two funds posted; a pay code matched after that, and the supplement
+ *              a second person; three funds posted, the loan deductions among them, with what is above what is owed said first; a pay code matched after that, and the supplement
  *   ippis      class 2, whose contributions come from IPPIS: the total on the schedule, the gap, sent back, and approved with the gap in view
  *   changed    class 4: payroll changes it after it was posted; the difference; a reversal refused, asked again, approved;
  *              taken in again. Then payroll withdraws class 5
@@ -58,6 +58,7 @@ let twoStep;
 let browser;
 let failures = 0;
 let passes = 0;
+const refusals = []; // what the server refused, wanted or not: printed when a check fails, so that a lane that stops says why
 function check(ok, label, detail = '') {
   if (ok) passes += 1; else failures += 1;
   console.log(`  ${ok ? 'ok  ' : 'FAIL'}  ${label}${!ok && detail !== '' ? `: ${detail}` : ''}`);
@@ -95,6 +96,7 @@ async function person(username, { viewport = DESKTOP, theme = 'light', fund = 'N
   const errors = [];
   const page = await context.newPage();
   page.setDefaultTimeout(12000);
+  page.on('response', async (r) => { if (r.status() >= 400) refusals.push(`${username} ${r.status()} ${new URL(r.url()).pathname} ${(await r.text().catch(() => '')).slice(0, 200)}`); });
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
   page.on('console', (m) => {
     if (m.type() !== 'error') return;
@@ -166,12 +168,18 @@ const pdfShown = async (who, label) => {
 // ---- lanes ----
 
 const tab = async (who, name) => { await main(who.page).getByRole('tab', { name, exact: false }).first().click(); await drawn(who.page); };
-/** A button that asks who it is first, then what the page says of it. */
-async function confirmed(who, name, said) {
+/**
+ * The lanes post to the same funds, and the server refuses a posting when contributions of the fund came in while it began ("came in just
+ * now"). So they take turns: one posts, from its button to what the page says of it, and then the next.
+ */
+let turn = Promise.resolve();
+const posting = (work) => { const mine = turn.then(work); turn = mine.catch(() => {}); return mine; };
+/** A button that posts: it asks who it is first, then what the page says of it. */
+const confirmed = (who, name, said) => posting(async () => {
   await press(main(who.page), name);
   await confirmIdentity(who.page);
   return toast(who.page, said);
-}
+});
 /** A button that asks for a reason in a dialog, whose own button is `go`. */
 async function because(who, name, reason, said, go = name) {
   await press(main(who.page), name);
@@ -217,15 +225,21 @@ async function month() {
   // class 1 says No to IPPIS for PR401 and Yes for PR402: one comes from the Navy and the other from IPPIS
   const fromNavy = navy.filter((l) => l.code === 'PR401' && l.number !== 'NN/00417');
   const fromIppis = ippisLines.filter((l) => l.code === 'PR402' && !l.amount.startsWith('-'));
-  const ours = [...fromNavy, ...fromIppis];
+  // PL501 and PL502 are repayments of loans; payroll has neither Yes nor No for PL502: it is the Navy's, like PL501
+  const repaid = navy.filter((l) => ['PL501', 'PL502'].includes(l.code));
+  const ours = [...fromNavy, ...repaid, ...fromIppis];
   await go(enter, 'payroll/months');
   same(await main(page).locator('[data-grid] [data-class]').count(), 6, 'months: one box for each class');
   const id = await takeIn(enter, '1');
   const url = `/api/payroll/months/${id}`;
   const text = await main(page).innerText();
   check(text.includes(naira(plus(lines))) && text.includes(`${lines.length}`), 'month: every line of payroll is in, and the total is payroll’s own', `${lines.length} lines, ${naira(plus(lines))}`);
-  check(text.includes(naira(plus(ours))), 'month: what will be posted is each contribution from where payroll says it comes', naira(plus(ours)));
-  check(text.includes(`Navy ${naira(plus(fromNavy))} · IPPIS ${naira(plus(fromIppis))}`), 'month: and how much of it comes from each', `${naira(plus(fromNavy))}, ${naira(plus(fromIppis))}`);
+  check(text.includes(naira(plus(ours))), 'month: what will be posted is each contribution from where payroll says it comes, and the loan deductions', naira(plus(ours)));
+  check(text.includes(`Navy ${naira(plus([...fromNavy, ...repaid]))} · IPPIS ${naira(plus(fromIppis))}`), 'month: and how much of it comes from each', `${naira(plus([...fromNavy, ...repaid]))}, ${naira(plus(fromIppis))}`);
+  // nobody has a loan in this demo, so all of it is above what is owed: said before anything is posted, with the names
+  await press(main(page).locator('[data-over="16000.00"]'), 'See Them');
+  check(/NN\/90002 · Deducted 12,000\.00, owes 0\.00/.test(await dialog(page).innerText()), 'month: money above what is owed on loans is named, person by person');
+  await press(dialog(page), 'Close');
   await shot(enter, 'month-checking');
 
   // the lists
@@ -250,15 +264,13 @@ async function month() {
   await tab(enter, 'Left Out');
   await visible(main(page), 'Not for the Ledger').waitFor();
   same(await main(page).locator('tbody tr').first().innerText().then((t) => /Missing Where It Should Be/.test(t)), true, 'month: what is missing where it should be comes first');
-  await press(main(page), 'See Them');
+  await main(page).getByRole('note').filter({ hasText: 'missing where payroll says' }).getByRole('button', { name: 'See Them' }).click();
   await rows(page, 2);
   await main(page).locator('tbody tr').first().click();
   check(/This code comes from the Navy, and the Navy has no line for this person/.test(await dialog(page).innerText()), 'month: and the line says which of the two has none');
   await press(dialog(page), 'Close');
   await choose(page, main(page), 'state', 'Has the Line That Counts Too');
   await rows(page, 1);
-  await choose(page, main(page), 'state', 'Waiting for Loans');
-  await main(page).locator('tbody tr').filter({ hasText: 'PL502' }).waitFor(); // payroll has neither Yes nor No for it: it is the Navy's, like PL501
   await choose(page, main(page), 'state', 'Not Above Zero');
   await main(page).locator('tbody tr').filter({ hasText: '-500.00' }).waitFor();
   same(await main(page).locator('tbody tr').count(), 1, 'month: a line below zero is held out and named');
@@ -266,7 +278,7 @@ async function month() {
   await main(page).locator('tfoot').getByText(naira(plus(lines)).slice(1)).first().waitFor();
   check(true, 'month: the sums of the pay codes come to the total');
   await tab(enter, 'Posting');
-  same(await main(page).locator('[data-posting][data-posted="0"]').count(), 2, 'month: it will post in two funds');
+  same(await main(page).locator('[data-posting][data-posted="0"]').count(), 3, 'month: it will post in three funds');
   await shot(enter, 'month-posting');
   await press(main(page), 'Print Summary');
   await pdfShown(enter, 'month: the Payroll Posting Summary opens as a PDF');
@@ -292,7 +304,7 @@ async function month() {
   await is(approve, 'posted');
   await shot(approve, 'month-posted');
   const done = (await enter.api(url)).data;
-  same([done.postings.length, plus(done.postings)].join(), `2,${plus(ours)}`, 'month: posted in two funds, to the kobo');
+  same([done.postings.length, plus(done.postings)].join(), `3,${plus(ours)}`, 'month: posted in three funds, to the kobo');
 
   // the document says where it came from, and the member's fund that is of those payroll sends has people due now
   await openMonth(enter, id, 'posted');
@@ -358,7 +370,7 @@ async function month() {
   await confirmed(approve, 'Approve Supplement', 'Supplement 1 approved and posted.');
   await approve.page.locator('[data-supplement]').waitFor({ state: 'detached' });
   const after = (await enter.api(url)).data;
-  same([after.postings.length, plus(after.postings) - plus(ours)].join(), '3,250000', 'month: the supplement posts the arrears alone: 2,500.00');
+  same([after.postings.length, plus(after.postings) - plus(ours)].join(), '4,250000', 'month: the supplement posts the arrears alone: 2,500.00');
   await visible(main(page), 'NAVIP: ₦2,500.00 of arrears, 1 member.').waitFor();
   same((await enter.api('/api/contributions?month=202612')).meta.arrears, '2500.00', 'month: they are shown on Contribution Generated and not set against anybody’s amount');
   await Promise.all([enter.done('month, accountant'), approve.done('month, approver')]);
@@ -511,11 +523,13 @@ async function year() {
   await approve.page.locator('[data-list="twice"] .desk\\:hidden b').first().waitFor();
   await shot(approve, 'twice-waiting');
   same((await H(approve).call('POST', `/api/payroll/months/${id}/approve`, { version: (await approve.api(`/api/payroll/months/${id}`)).data.version, opens: data.opens })).status !== 200, true, 'year: approved without being shown it, it is refused');
-  await press(main(approve.page), 'Approve and Post');
-  await visible(dialog(approve.page), told).waitFor();
-  await shot(approve, 'twice-confirm');
-  await confirmIdentity(approve.page);
-  await toast(approve.page, 'approved and posted.');
+  await posting(async () => {
+    await press(main(approve.page), 'Approve and Post');
+    await visible(dialog(approve.page), told).waitFor();
+    await shot(approve, 'twice-confirm');
+    await confirmIdentity(approve.page);
+    await toast(approve.page, 'approved and posted.');
+  });
   await is(approve, 'posted');
 
   // June is the collection now, and December the second one
@@ -723,6 +737,7 @@ async function walk() {
   }
   const seconds = (Date.now() - STARTED) / 1000;
   check(seconds <= 300, 'the walk-through runs within 5 minutes', `${seconds.toFixed(1)} s`);
+  if (failures) console.log(`\nThe server refused:\n  ${refusals.join('\n  ')}`);
   console.log(`\n${passes} passed, ${failures} failed\nTotal time: ${seconds.toFixed(1)} s`);
   process.exit(failures ? 1 : 0);
 }

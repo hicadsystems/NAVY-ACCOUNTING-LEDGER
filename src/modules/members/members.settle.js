@@ -29,6 +29,7 @@ const payroll = require('../payroll/payroll.repo');
 const beneficiaries = require('./beneficiaries.repo');
 const repo = require('./members.runs.repo');
 const students = require('../school/students.service');
+const loans = require('../loans/loans.api');
 const register = require('./members.refresh.repo');
 const links = require('./members.links.repo');
 
@@ -175,6 +176,7 @@ async function join(tx, actor, s, asked, other) {
   await payroll.giveLines(newer.id, older.id, conn);
   await beneficiaries.giveSets(newer.id, older.id, conn);
   await students.giveStudents(newer.id, older.id, conn);
+  await loans.giveLoans(tx, newer.id, older.id);
   await register.joinMembers(older, newer, current, clock.today(), conn);
   await links.moveUser(newer.id, older.id, conn);
   await repo.closeAfterJoin(older.id, newer.id, conn);

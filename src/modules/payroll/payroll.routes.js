@@ -23,9 +23,11 @@
  *   POST /months/:id/new-lines   { version }            what came after it was posted, for a supplement                  (add)
  *   POST /months/:id/discard     { version }                                                                            (add)
  *   POST /months/:id/send        { version }     POST /months/:id/supplement  { version }                               (edit)
- *   POST /months/:id/approve     { version, opens, twice }   Confirm It Is You  /reject { version, reason }             (approve)
+ *   POST /months/:id/approve     { version, opens, twice, over }   Confirm It Is You  /reject { version, reason }             (approve)
  *                                twice: { fundId: members }, as GET /months/:id gave it. 409 COLLECTED_ALREADY when members are collected from a
  *                                second time in the year and the count is not the one sent
+ *                                over: { fundId: amount }, the same way. 409 ABOVE_OWED when more is deducted for loans than the members owe and the
+ *                                sum is not the one sent
  *   POST /months/:id/supplement/approve               the same                  /supplement/reject                      (approve)
  *   POST /months/:id/reversal    { version, reason }    asks for the whole month to be reversed                         (edit)
  *   POST /months/:id/reversal/approve                 Confirm It Is You         /reversal/reject                        (approve)

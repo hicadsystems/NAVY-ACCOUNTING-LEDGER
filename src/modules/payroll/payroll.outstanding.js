@@ -25,4 +25,18 @@ async function outstanding({ period = null } = {}, conn = null) {
   return out;
 }
 
-module.exports = { outstanding };
+/**
+ * For Loan Repayment: the classes whose month is posted with every loan repayment in it, as 'class:period', of `period` alone or of one class.
+ * A month with loan lines still to be posted, from before loans had joined, is not among them.
+ */
+async function loansTaken({ period = null, classCode = null } = {}, conn = null) {
+  const rows = await db.query(
+    `SELECT m.class_code, m.period FROM payroll_months m WHERE m.live IS NOT NULL AND m.status = 'posted' ${period ? 'AND m.period = ?' : ''} ${classCode ? 'AND m.class_code = ?' : ''}
+        AND NOT EXISTS (SELECT 1 FROM payroll_lines l WHERE l.month_id = m.id AND l.state = 'loan')
+        AND NOT EXISTS (SELECT 1 FROM payroll_lines l JOIN payroll_code_matches k ON k.id = l.match_id WHERE l.month_id = m.id AND l.state = 'matched' AND l.posting_id IS NULL AND k.goes_to = 'loan')`,
+    [period, classCode].filter(Boolean), conn
+  );
+  return new Set(rows.map((r) => `${r.class_code}:${r.period}`));
+}
+
+module.exports = { outstanding, loansTaken };

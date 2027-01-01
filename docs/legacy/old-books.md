@@ -21,6 +21,10 @@ capital. NAVIP and Dependant Fund are only names beside it, with no books of the
 apart by main account: 1410 welfare, 1420 NAVIP and DF, 1430 car loan, 1440 school; 1510 and 1530 loans; 2100-0002 NAVIP
 contributions, 2100-0003 DF contributions; 3200 and 3300 capital and surplus of each. The banks (1300) are shared.
 
+**Nothing in the old system divides the banks**, neither its code and procedures nor its figures. It cannot be worked out from the rest
+either: for each of NAVIP with DF, car loan, welfare and school, what its investments and loans come to is more than its own
+contributions or capital, so its share of the banks would be below zero. The general capital and surplus carry the difference.
+
 **No member has a NAVIP or Dependant Fund balance.** Each is one sum for everybody.
 
 ## The chart

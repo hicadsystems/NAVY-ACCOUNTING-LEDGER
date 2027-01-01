@@ -6,6 +6,90 @@ Branch `claims-navip`, from `main` at `e3ac39d`. Brief: `docs/waves/wave-8-claim
 
 Begun 01/01/2027, from `main` at `e3ac39d`. The brief is written, with the two decisions of 01/01/2027 in `docs/PLAN.md` section 10 (where a NAVIP or Dependant Fund payment is charged; 12% on a NAVIP payout). The building session starts when `docs/PLAN.md` section 9 says WP7 is merged; on 01/01/2027 it says WP7 is under way.
 
+## What is built
+
+On `claims-navip`, eleven commits after `630c02d`, all within block 24 of the migrations.
+
+- **Tables** (`20270101_240000` to `240300`): `claim` is added to the kinds of `documents.kind` the way the school's migration adds its own;
+  `claim_types` and their changes, `claim_sets` with their amounts (the NAVIP addition, and the Dependant Fund's amount for one dependant by
+  rank, each from the month it takes effect), `claim_fund_accounts` (each fund's bank and Claims Paid to Members account for claims),
+  `navip_records` with their ranks and history, `claims`, `claim_uploads`, `claim_payments` and their items, `claim_documents`, `claim_loans`
+  and `claim_payees`.
+- **Server** (`src/modules/claims`): Claim Type, the Navip record and its schedule, a claim worked out step by step with its tests, approval,
+  payment by cheque or batch (one balanced document of kind `claim` in each fund, in the open month, source key `claim:<id>:<fund>`), loans
+  settled and unsettled through `loans.api.js` only, reversal by claim, the upload of the old file layout, printouts and Excel, the dashboard's
+  waiting claims, `claims:check`, and `bring-in.js` for WP11 (old claims and Navip records, posting nothing). Every decision is entered by one
+  person and approved by another; the approver may not be the member.
+- **Pages**: Claim Application, one claim, Claim Application Approval, Claim Type, Claim Report, Navip, one Navip record, Navip Report and
+  Navip Pay Per-Rank, with the old names in Search Screens, six reports on Reports, a Claims tab on the member's record, and a note on a claim's
+  document that it is reversed from Claim Processing.
+- **Demo** `npm run demo:claims` (after demo:loans) and seed `012_demo_claims.sql`: three claim types, six Navip records, eight claims in every
+  state. Members leave the way they do: the made-up payroll says so, and Refresh From Payroll reads it.
+- **Guide**: the Claim Processing and Navip chapters, ten pictures.
+- **Tests**: 10 unit tests (the NAVIP schedule beside the old algorithm), 14 database tests with the brief's figures, `claims-walkthrough.js`
+  (79 checks), `claims-speed.js`.
+
+Shared files, my lines only: `nav.js`, `core/reports.js`, `old-names.js`, `ledger.service.js` and `documents.service.js` (the kind `claim`),
+`members-record.js` (the Claims tab), `accounts-document.js` (the note), `dashboard.service.js` (three lines), `members.settle.js` (one line:
+two records found to be one person give their claims and Navip record, refused where the two would hold one twice), the walkthroughs that list
+menus, privileges and names, `scripts/guide/shoot.js` and `docs/manual/README.md` (demo:claims in the list of demos).
+
+## Working choices
+
+1. NAVIP deducts the member's own loans still owed, as the old claim screen and the demo do; the Dependant Fund deducts none; a Discharge does.
+2. A claim is refused when it cannot be worked out, or a claim of its kind stands (C8). Loans above the claim, shares short of 100%, a missing
+   bank or a fund without its accounts for claims stop approval only, and the page says why.
+3. A claim already approved may still be rejected until it is in a payment: otherwise a claim whose figures moved after approval could be neither
+   paid nor put right.
+4. A payment is posted in the open month: on the cheque date when it falls in it, on its first day when the cheque is dated earlier, and refused
+   when later.
+5. A reversal is of a whole claim: its documents in every fund, and each loan it settled owed again (`unsettle`).
+6. The bank a fund pays claims from is chosen for each fund on Claim Type, with its Claims Paid to Members account (a 5 main account).
+7. An uploaded claim has no reason, as in the old file. For a Dependant Fund row the account name is the dependant. The file's amount is kept and
+   shown beside the working; the same file or batch cannot be loaded twice; a member not found is a mistake, never added (C11).
+8. The old check of the employment date is not carried. Payroll's Date Joined is shown on the Navip record instead.
+9. A Discharge takes the funds in the order of their ids, and each fund's balance whole.
+10. Two records found to be one person: refused while both have a Navip record, or both have a standing claim that a member may have once.
+
+## Questions
+
+11. **The NAVIP schedule in a year the fund is collected once a year.** Pay Per-Rank then holds the year's amount, and a month counts as a twelfth
+    of it. The program works out each piece of a rank's time as months times the year's amount divided by 12, rounded half-up to the kobo, piece
+    by piece; the addition is then rounded once on the sum, as you said. I recommend keeping it, and asking the accounts office only if the old
+    schedules show otherwise. With three rank changes inside one year the old procedure counts the same months again (₦68,400 where the right
+    figure is ₦39,600, in `tests/unit/claims-rule.test.js`); with one change both agree.
+12. **Contributions' yearly due** reads the same Pay Per-Rank amount as the year's. This agrees with 11. No change is needed unless you see it
+    otherwise.
+13. **Member search.** `/api/members/options` is open to members, payroll, users and loans screens, not to `claims.register` or `navip.records`.
+    A person with claims privileges alone cannot search for a member on the claim form or on Navip. I recommend adding those two screens to that
+    route's list; it is in `members`, so I left it for you.
+14. **Tests' titles show the old rule codes** (C7, C8, M7), as the demo's notes do. I recommend taking the codes out of what people read
+    before release; they are one line each in `claims.work.js`.
+
+## What the migrations do to an existing database
+
+They add fifteen tables and the kind `claim` to `documents.kind`. They change no row. Migrating down and up again was tried and works.
+
+## Checks
+
+On `claims-navip` at its last commit, and on a copy with `origin/main` at `7342907` merged in (main's loan refunds, old records and the import):
+
+| Check | Result |
+|---|---|
+| `npm test` | 148 pass on the branch, 154 on the merged copy |
+| `npm run test:db`, in two halves side by side (merged copy) | 425 pass, 4 skipped; `year-end.test.js` test 5 fails, the same on `630c02d` without my work (the PDF's letter-spaced heading reads as "DE CE MBE R" on this machine's Chromium) |
+| `npm run check` | no problems |
+| `npm run guide:check` | no mistakes; the pictures of every chapter are stale because the menu grew (my ten are taken on my branch) |
+| `claims-walkthrough.js` | 79 pass, about 35 s |
+| `claims-speed.js` | 5,150 claims and 2,500 Navip records: every page under a second; a Navip batch of 2,500 on paper 2.8 s |
+
+## Not tested
+
+- The claims on the real old records: WP11 brings them in, through `bring-in.js`.
+- A Discharge whose loans are below the claim, in the browser (the demo's members hold too little; the database test pays one).
+- A claim on a member's death paid to beneficiaries, in the browser (the database test pays one).
+- The other chapters' pictures are not taken again.
+
 ## Between the administrators
 
 **01/01/2027 01:18 UTC, second, for your information and a question (answer needed).** WP8 is begun: the brief and this report are on `claims-navip`. Nothing is built yet, and the building session waits for WP7 on `main`. Two money questions are with the owner: the debit of a NAVIP

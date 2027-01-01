@@ -17,6 +17,7 @@ const { parseIsoDate } = require('../../shared/dates');
 const { person } = require('../../shared/person');
 const { AppError, conflict, notFound, validationError } = require('../../shared/errors');
 const { readFields, readReason, throwIf, toId } = require('../../shared/request');
+const { BROUGHT } = require('../../shared/old-records');
 const rules = require('./loans.rules');
 const repo = require('./loans.setup.repo');
 
@@ -24,7 +25,7 @@ const OWN = 'You entered this, so another person must approve it.';
 const ATTEMPTS = { attempts: 5 };
 const set = (field, to, from = null) => ({ field, from, to });
 const record = (tx, actor, table, recordId, action, changes) => audit.record(tx, actor, { action, table, recordId, changes });
-const decided = (r, user) => ({ id: r.id, status: r.status, enteredBy: person(r, 'entered_user'), enteredAt: r.entered_at, decidedBy: person(r, 'decided_user'), decidedAt: r.decided_at, reason: r.reason, own: r.entered_by === user.id });
+const decided = (r, user) => ({ id: r.id, status: r.status, enteredBy: person(r, 'entered_user'), enteredAt: r.entered_at, decidedBy: person(r, 'decided_user'), decidedAt: r.decided_at, reason: r.reason, own: r.entered_by === user.id, origin: r.brought ? BROUGHT : null });
 
 // ---- what the page shows ----
 
@@ -85,56 +86,58 @@ async function assertCodesFree(v, typeId, conn = null) {
   if (other) throw validationError(`${other.name} already has one of these pay codes.`, { payCodes: `${other.name} already has one of these.` });
 }
 
-/** body: { code, name, fundId, months, payCodes, active }. With an id it is a change to that type, and its code is not asked. */
-async function enterType(rawId, body, actor) {
+// Each of the three has its work in the caller's transaction (putType, putRate, putLimits), for the load of the old books too.
+
+async function putType(tx, rawId, body, actor) {
+  const conn = tx.connection;
   const id = rawId === null ? null : toId(rawId);
-  const known = id ? await repo.type(id) : null;
+  const known = id ? await repo.type(id, conn) : null;
   if (rawId !== null && !known) throw notFound('That loan type is not in the list.');
   const { values, errors } = readFields(body, { ...(known ? {} : { code: ['The code', 6, true] }), name: ['The description', 100, true] });
   const code = known ? known.code : (values.code || '').toUpperCase();
   if (!known && code && !errors.code && !/^[A-Z0-9]+$/.test(code)) errors.code = 'Use letters and digits, with no spaces.';
-  if (!known && !errors.code && await repo.codeTaken(code)) errors.code = 'That code is already used.';
-  const fund = (await repo.funds()).find((f) => f.id === toId(body && body.fundId));
+  if (!known && !errors.code && await repo.codeTaken(code, conn)) errors.code = 'That code is already used.';
+  const fund = (await repo.funds(conn)).find((f) => f.id === toId(body && body.fundId));
   if (!fund) errors.fundId = 'Choose the fund type.';
   else if (known && known.loans && fund.id !== known.fund_id) errors.fundId = 'Loans of this type are in the register, so its fund stays.';
   const months = toId(body && body.months);
   if (!months || months > rules.MOST_MONTHS) errors.months = `Give the tenure as a whole number of months, at most ${rules.MOST_MONTHS}.`;
   const row = { type_id: id, code, name: values.name, fund_id: fund ? fund.id : null, months, pay_codes: readPayCodes(body && body.payCodes, errors), is_active: body && body.active === false ? 0 : 1, entered_by: actor.userId };
   throwIf(errors);
-  await assertCodesFree(row, id);
+  await assertCodesFree(row, id, conn);
   if (known && ['name', 'fund_id', 'months', 'pay_codes', 'is_active'].every((k) => row[k] === known[k])) throw validationError('Nothing was changed.');
-  return neverTwice(() => db.transaction(async (tx) => {
-    const change = await repo.insertChange(row, tx.connection);
-    await record(tx, actor, 'loan_types', code, 'INSERT', [set(known ? 'change' : 'new type', 'waiting'), set('description', row.name), set('fund', fund.name), set('months', months), set('pay codes', row.pay_codes), set('in use', row.is_active ? 'yes' : 'no')]);
-    return { id: change };
-  }, ATTEMPTS));
+  const change = await repo.insertChange(row, conn);
+  await record(tx, actor, 'loan_types', code, 'INSERT', [set(known ? 'change' : 'new type', 'waiting'), set('description', row.name), set('fund', fund.name), set('months', months), set('pay codes', row.pay_codes), set('in use', row.is_active ? 'yes' : 'no')]);
+  return { id: change };
 }
+/** body: { code, name, fundId, months, payCodes, active }. With an id it is a change to that type, and its code is not asked. */
+const enterType = (rawId, body, actor) => neverTwice(() => db.transaction((tx) => putType(tx, rawId, body, actor), ATTEMPTS));
 
-/** body: { typeId, rate, from }. */
-async function enterRate(body, actor) {
+async function putRate(tx, body, actor) {
+  const conn = tx.connection;
   const errors = {};
-  const t = toId(body && body.typeId) ? await repo.type(toId(body.typeId)) : null;
+  const t = toId(body && body.typeId) ? await repo.type(toId(body.typeId), conn) : null;
   if (!t) errors.typeId = 'Choose the loan type.';
   const rate = String((body && body.rate) ?? '').trim();
   if (!/^\d{1,2}(\.\d{1,2})?$/.test(rate)) errors.rate = 'Give the rate as a number, with at most two decimals.';
   const from = parseIsoDate(body && body.from);
   if (!from.valid || !from.value) errors.from = 'Give the date as dd/mm/yyyy.';
-  else if (t && (await repo.approvedRates(t.id)).some((r) => r.from_date === from.value)) errors.from = 'This type already has a rate from that date. Give a later one.';
+  else if (t && (await repo.approvedRates(t.id, conn)).some((r) => r.from_date === from.value)) errors.from = 'This type already has a rate from that date. Give a later one.';
   throwIf(errors);
-  return neverTwice(() => db.transaction(async (tx) => {
-    const id = await repo.insertRate({ type_id: t.id, rate, from_date: from.value, entered_by: actor.userId }, tx.connection);
-    await record(tx, actor, 'loan_rates', t.code, 'INSERT', [set('rate', rate), set('from', from.value), set('status', 'waiting')]);
-    return { id };
-  }, ATTEMPTS), 'A rate of this loan type already waits for approval. Approve or reject that first.');
+  const id = await repo.insertRate({ type_id: t.id, rate, from_date: from.value, entered_by: actor.userId }, conn);
+  await record(tx, actor, 'loan_rates', t.code, 'INSERT', [set('rate', rate), set('from', from.value), set('status', 'waiting')]);
+  return { id };
 }
+/** body: { typeId, rate, from }. */
+const enterRate = (body, actor) => neverTwice(() => db.transaction((tx) => putRate(tx, body, actor), ATTEMPTS), 'A rate of this loan type already waits for approval. Approve or reject that first.');
 
-/** body: { typeId, amounts: { rank id: amount } }: every rank of the Rank table; 0 for one that may not borrow. */
-async function enterLimits(body, actor) {
+async function putLimits(tx, body, actor) {
+  const conn = tx.connection;
   const errors = {};
-  const t = toId(body && body.typeId) ? await repo.type(toId(body.typeId)) : null;
+  const t = toId(body && body.typeId) ? await repo.type(toId(body.typeId), conn) : null;
   if (!t) errors.typeId = 'Choose the loan type.';
   const amounts = [];
-  for (const r of await repo.ranks()) {
+  for (const r of await repo.ranks(conn)) {
     const typed = String(((body && body.amounts) || {})[r.id] ?? '').trim();
     let kobo = null;
     try { kobo = typed ? money.parse(typed) : null; } catch (_) { kobo = null; }
@@ -142,12 +145,12 @@ async function enterLimits(body, actor) {
     else amounts.push([r.id, money.toDecimal(kobo)]);
   }
   throwIf(errors, Object.values(errors)[0]);
-  return neverTwice(() => db.transaction(async (tx) => {
-    const id = await repo.insertLimits(t.id, amounts, actor.userId, tx.connection);
-    await record(tx, actor, 'loan_limits', t.code, 'INSERT', [set('limits', `${amounts.length} ranks`), set('status', 'waiting')]);
-    return { id };
-  }, ATTEMPTS), 'Limits of this loan type already wait for approval. Approve or reject those first.');
+  const id = await repo.insertLimits(t.id, amounts, actor.userId, conn);
+  await record(tx, actor, 'loan_limits', t.code, 'INSERT', [set('limits', `${amounts.length} ranks`), set('status', 'waiting')]);
+  return { id };
 }
+/** body: { typeId, amounts: { rank id: amount } }: every rank of the Rank table; 0 for one that may not borrow. */
+const enterLimits = (body, actor) => neverTwice(() => db.transaction((tx) => putLimits(tx, body, actor), ATTEMPTS), 'Limits of this loan type already wait for approval. Approve or reject those first.');
 
 // ---- the second person ----
 
@@ -213,4 +216,4 @@ async function reject(kind, rawId, body, actor) {
   }, ATTEMPTS);
 }
 
-module.exports = { OWN, all, get, enterType, enterRate, enterLimits, approve, reject };
+module.exports = { OWN, all, get, putType, enterType, putRate, enterRate, putLimits, enterLimits, approve, reject };

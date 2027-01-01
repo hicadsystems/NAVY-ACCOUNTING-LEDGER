@@ -20,7 +20,10 @@ const KINDS = [['member', 'A Member'], ['civilian', 'A Civilian'], ['none', 'Not
 const section = (title, ...body) => h('fieldset', { className: 'space-y-3 rounded-card border border-border/70 p-4' }, [h('legend', { className: 'px-1 text-sm font-semibold', text: title }), ...body]);
 
 export async function studentForm(options, { student = null, memberId = null } = {}) {
-  const s = student || { parentStatus: '', boarding: 'day' };
+  const s = student || { parentStatus: '', boarding: 'day', enrolledOn: options.today };
+  // what the old books left blank may stay so while another thing is changed; once it is given it is asked for like the rest
+  const may = (label, blank) => (student && blank ? label : `${label} *`);
+  const blankHint = (blank, hint = '') => (student && blank ? { hint: [hint, 'The old record does not say.'].filter(Boolean).join(' ') } : { hint });
   const mayAdd = can('school.parents', 'add');
   let kind = s.parent ? s.parent.kind : student ? 'none' : 'member';
   let member = s.parent && s.parent.kind === 'member' ? s.parent : null;
@@ -43,7 +46,7 @@ export async function studentForm(options, { student = null, memberId = null } =
     member: h('div', { className: 'space-y-3' }, [field({ label: 'Parent Name *', control: memberBox.el, hint: 'The parent’s details come from payroll and cannot be changed here.' }), kids]),
     civilian: h('div', { className: 'space-y-3' }, [field({ label: 'Parent Name *', control: personBox.el }), wantNew('A new parent, not in the list', 'newParent'), newParent]),
     none: h('div', { className: 'space-y-3' }, [
-      select('Parental Status *', 'givenStatus', options.parentStatuses, s.parent ? '' : s.parentStatus, { hint: 'It decides the school fee until the parent is linked.' }),
+      select(may('Parental Status', !s.parent && !s.parentStatus), 'givenStatus', options.parentStatuses, s.parent ? '' : s.parentStatus, blankHint(!s.parent && !s.parentStatus, 'It decides the school fee until the parent is linked.')),
       field({ label: 'Guardian Name', optional: true, hint: 'A guardian is recorded only while no parent is.', control: guardianBox.el }), wantNew('A new guardian, not in the list', 'newGuardian'), newGuardian,
     ]),
   };
@@ -53,7 +56,7 @@ export async function studentForm(options, { student = null, memberId = null } =
 
   // ---- the child and the school ----
 
-  const born = date(`Date of Birth${student && !s.birthDate ? '' : ' *'}`, 'birthDate', s.birthDate, student && !s.birthDate ? { hint: 'The old record holds an age only.' } : {});
+  const born = date(`Date of Birth${student && !s.birthDate ? '' : ' *'}`, 'birthDate', s.birthDate, student && !s.birthDate ? { hint: s.age === null ? 'The old record does not say, and has no age.' : 'The old record holds an age only.' } : {});
   const age = h('p', { className: 'mt-1 text-xs text-muted-foreground', role: 'status' });
   born.appendChild(age);
   const form = h('form', { className: 'space-y-4', novalidate: true, autocomplete: 'off' }, [
@@ -61,13 +64,13 @@ export async function studentForm(options, { student = null, memberId = null } =
     section('Student', grid(
       text('Registration Number *', 'regNumber', s.regNumber, { maxlength: 30, disabled: !!student, hint: student ? 'A registration number is never changed.' : '' }), text('Surname *', 'surname', s.surname, { maxlength: 100 }),
       text('First Name *', 'firstName', s.firstName, { maxlength: 100 }), text('Middle Name', 'middleName', s.middleName, { maxlength: 100, optional: true }),
-      select('Sex *', 'gender', options.genders, s.gender), born,
+      select(may('Sex', !s.gender), 'gender', options.genders, s.gender, blankHint(!s.gender)), born,
       text('Phone Number', 'phone', s.phone, { type: 'tel', maxlength: 30, optional: true }), text('Email', 'email', s.email, { type: 'email', maxlength: 150, optional: true }),
     )),
     section('School', grid(
       select('School *', 'schoolId', usable(options.schools, s.schoolId), s.schoolId), h('div', { dataset: { classes: '' } }),
       text('Class Category', 'classCategory', s.classCategory, { maxlength: 50, optional: true, hint: 'For example Science or Arts' }), select('Day or Boarding *', 'boarding', options.boarding, s.boarding),
-      date('Enrolment Date *', 'enrolledOn', s.enrolledOn || options.today),
+      date(may('Enrolment Date', !s.enrolledOn), 'enrolledOn', s.enrolledOn, blankHint(!s.enrolledOn)),
     )),
   ]);
   const input = (name) => form.querySelector(`[name="${name}"]`);

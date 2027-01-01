@@ -198,6 +198,8 @@ What payroll deducted is reversed with its [payroll month](#payroll-reverse-mont
 
 What may be borrowed, at what rate, and how much by rank. Every change on this page takes a second person. Until then the old one is in force.
 
+What was brought in from the old system waits here too, and says so beside **Where It Is From**. A loan type from there has no pay codes yet.
+
 ![The loan types](shot:loans-types-page)
 
 ### Create a loan type {#loans-create-type needs="loans.types add"}

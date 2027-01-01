@@ -21,7 +21,7 @@ import { toast } from '../ui/toast.js';
 import { toolbar } from '../ui/toolbar.js';
 import { listView } from '../ui/list-view.js';
 import { NUM, encode, lineTable, mono, note, plural, signed, tileRow } from './accounts-common.js';
-import { excelButton, grid, orNone, printButton, read, select, send, text, two } from './school-common.js';
+import { excelButton, grid, notGiven, orNone, printButton, read, select, send, text, two } from './school-common.js';
 import { BASE, documentsOf, naira, paperNotes, paperPill, reverseButton, some, studentSelect, tabAsked, takeFile, waitingCard } from './school-money.js';
 
 const SCREEN = 'school.claims';
@@ -180,7 +180,7 @@ export async function mountClaims(outlet, { info, intent = null, query = {} }) {
       seen.replaceChildren(h('div', { className: 'space-y-3' }, [
         go.disabled ? note('There is nothing to pay for this school this term.') : null,
         lineTable({
-          columns: [{ label: 'Student', render: (x) => two(x.name, x.regNumber) }, { label: 'Parent', className: 'break-words', render: (x) => orNone(x.parent) }, { label: 'Sex', render: (x) => (x.sex === 'male' ? 'Male' : 'Female') }, { label: 'Age', render: (x) => orNone(x.age) }, { label: 'Class', render: (x) => x.class }, { label: 'Amount (₦)', num: true, render: (x) => naira(x.left) }, { label: 'School Fee (₦)', num: true, render: (x) => some(x.fee) },
+          columns: [{ label: 'Student', render: (x) => two(x.name, x.regNumber) }, { label: 'Parent', className: 'break-words', render: (x) => orNone(x.parent) }, { label: 'Sex', render: (x) => x.sex }, { label: 'Age', render: (x) => notGiven(x.age) }, { label: 'Class', render: (x) => x.class }, { label: 'Amount (₦)', num: true, render: (x) => naira(x.left) }, { label: 'School Fee (₦)', num: true, render: (x) => some(x.fee) },
             { label: 'To Pay (₦)', num: true, render: (x) => naira(x.toPay) }, { label: 'Remark', className: 'max-w-[12rem] break-words', render: (x) => x.why }],
           rows: r.rows, none: 'No student of this school is on claim.', foot: ['Total', '', '', '', '', naira(r.totals.left), naira(r.totals.fee), naira(r.totals.toPay), ''],
           phone: (x) => ({ title: x.name, subtitle: [x.regNumber, x.class, x.why].filter(Boolean).join(' · '), amounts: [['Amount', naira(x.left)], ['School Fee', some(x.fee)], ['To Pay', naira(x.toPay)]] }),

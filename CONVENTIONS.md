@@ -41,9 +41,9 @@ public/
   css/                       input.css (the design tokens) and the built output.css
 docs/                        PLAN.md, waves/, reports/, design/, manual/ (the User Guide), development/, runbooks/
 scripts/                     check.js, checks/, build-icons.js, cron/, backup/, admin-*.js, key-generate.js,
-                             dev/ (sign-in for walkthroughs), guide/ (the guide's pictures), docs-book/
+                             dev/ (sign-in for walkthroughs), guide/ (the guide's pictures), docs-book/, import/ (the old books)
 storage/                     uploaded documents, development mail, the key file and backups (not in Git)
-tests/                       unit/ (npm test), e2e/ (walkthroughs in a browser)
+tests/                       unit/ (npm test), e2e/ (walkthroughs in a browser), import/ (needs a SQL Server)
 ```
 
 ## Money
@@ -160,6 +160,19 @@ await ledger.transaction(async (tx) => {
   them back, unless a term has charged them since (`deductions.service.js`). Whatever gives a student a standing from a claim asks what is left, never whether a claim stands.
 - **The school agrees with the ledger** (`school:check`, and on the Overview's own figures). Each school has an account under Premiums Due and each student on
   claim one under Claim Balances, opened by the posting. A record that stood before the program comes through `bring-in.js`, which posts nothing.
+
+## The old books
+
+- **`scripts/import` brings them in**, in three commands (`docs/runbooks/old-records.md`). The old database is read in one file (`old.repo.js`), by named columns, as text, and only when it
+  cannot be written to; the load reads the folder and never that database. The screen gets counts; what has a name, a number or an amount goes into the folder alone.
+- **A step calls the module's own function**, the one the page uses, in the step's transaction (`chart.addMain`, `setup.addSchool`, `loans.setup.putType`), so the page's rules refuse a row in the
+  page's words. A later part of the old books (balances, loans) is one more file in `scripts/import/steps/` and a line in `STEPS` of `load.js`.
+- **`old_records` says which record each old one is** (`src/shared/old-records.js`). What is in it is never added again or compared again, so a person may change or delete what came in. `fund_code` of a main
+  account is the fund its balances go to.
+- **What the old books do not say is left blank, by the load alone** (`blanks` of the upload's `readRow`): sex, age, enrolment date and parental status may be NULL, and everything that shows one says
+  `NOT_GIVEN` of `school.rules.js` (on a page `notGiven()` of `school-common.js`). A form may leave such a blank as it is, and never empties what is given. The words of a parental status are in
+  `scripts/import/parental-status.js`.
+- **What came in says so:** an actor with `origin` puts it on every audit row, and a page that shows who entered something shows `BROUGHT` when `old_records` has it.
 
 ## Payroll months
 
@@ -400,6 +413,7 @@ The owner's rule (29/12/2026): every upload has a designed `.xlsx` template and 
 
 - `npm test`: unit tests (Node's runner, `tests/unit/`). `npm run test:db`: the engine and its routes against a real
   MySQL, in databases of their own. `npm run test:speed`: the books with 200,000 lines; `test:speed:members`: 30,000 members; `test:speed:statements`: the statements over both; `test:speed:payroll`: a payroll month of 30,000 members and 200,000 lines; `test:speed:investments`: 5,000 investments; `test:speed:loans`: 5,000 loans. Every money rule has a test.
+- `npm run test:import`: the old database read from a real SQL Server, named by `TEST_OLD_DB_*`; it skips, and says so, without one. `test:speed:import`: 15,000 old students.
 - `npm run ledger:check`: every balance worked out again from the journal; also every night.
 - `npm run check` (`scripts/check.js`) fails on a stored procedure, function, trigger or view; a generated column; `parseFloat`,
   `Number(` or `toFixed` in money code, or `decimalNumbers: true`; a hex or literal white colour in `public/`; an inline

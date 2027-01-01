@@ -48,6 +48,9 @@ const classes = (conn = null) => db.query(
 );
 const findClass = async (id, conn = null, lock = '') => (await db.query(`SELECT id, name, level, position, is_active FROM school_classes WHERE id = ?${lock ? ` FOR ${lock}` : ''}`, [id], conn))[0] || null;
 const insertClass = async (row, by, conn) => (await db.query('INSERT INTO school_classes (name, level, position, created_by) VALUES (?, ?, ?, ?)', [row.name, row.level, row.position, by], conn)).insertId;
+const orderOf = (level, conn) => db.query('SELECT id, name, position FROM school_classes WHERE level = ? ORDER BY position FOR UPDATE', [level], conn);
+/** Every class of the level from this place on, one place later. */
+const moveOn = (level, position, conn) => db.query('UPDATE school_classes SET position = position + 1 WHERE level = ? AND position >= ? ORDER BY position DESC', [level, position], conn);
 const updateClass = (id, row, conn) => db.query('UPDATE school_classes SET name = ?, position = ? WHERE id = ?', [row.name, row.position, id], conn);
 const useClass = (id, active, conn) => db.query('UPDATE school_classes SET is_active = ? WHERE id = ?', [active ? 1 : 0, id], conn);
 
@@ -78,6 +81,6 @@ const approveAmount = (id, by, conn) => db.query("UPDATE school_amounts SET stat
 const rejectAmount = (id, by, reason, conn) => db.query("UPDATE school_amounts SET status = 'rejected', waiting_kind = NULL, decided_by = ?, decided_at = NOW(), reason = ? WHERE id = ?", [by, reason, id], conn);
 
 module.exports = {
-  countSchools, schools, allSchools, findSchool, states, insertSchool, updateSchool, useSchool, classes, findClass, insertClass, updateClass, useClass,
+  countSchools, schools, allSchools, findSchool, states, insertSchool, updateSchool, useSchool, classes, findClass, orderOf, moveOn, insertClass, updateClass, useClass,
   fees, feeSessions, findFee, insertFee, updateFee, amounts, amountFor, lockAmount, approvedFrom, insertAmount, approveAmount, rejectAmount,
 };

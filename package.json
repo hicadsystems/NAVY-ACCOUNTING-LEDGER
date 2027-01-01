@@ -12,6 +12,7 @@
     "dev": "node --watch src/server.js",
     "test": "node --test tests/unit/*.test.js",
     "test:db": "node --test tests/db/*.test.js",
+    "test:import": "node --test tests/import/*.test.js",
     "test:speed": "node tests/speed/ledger-speed.js",
     "test:speed:members": "node tests/speed/members-speed.js",
     "test:speed:loans": "node tests/speed/loans-speed.js",
@@ -20,6 +21,7 @@
     "test:speed:investments": "node tests/speed/investments-speed.js",
     "test:speed:school": "node tests/speed/school-speed.js",
     "test:speed:school-money": "node tests/speed/school-money-speed.js",
+    "test:speed:import": "node tests/speed/old-books-speed.js",
     "check": "node scripts/check.js",
     "migrate": "node migrate.js up",
     "migrate:make": "node migrate.js make",
@@ -44,6 +46,9 @@
     "investments:check": "node scripts/investments-check.js",
     "loans:check": "node scripts/loans-check.js",
     "school:check": "node scripts/school-check.js",
+    "import:read": "node scripts/import/index.js read",
+    "import:try": "node scripts/import/index.js try",
+    "import:load": "node scripts/import/index.js load",
     "payroll:grants": "node scripts/payroll-grants.js",
     "payroll:made-up": "node scripts/dev/made-up-payroll.js",
     "payroll:rehearsal": "node scripts/dev/payroll-rehearsal/index.js",
@@ -80,6 +85,7 @@
     "docx": "9.5.1",
     "lucide-static": "1.49.0",
     "marked": "15.0.12",
+    "mssql": "12.8.9",
     "tailwindcss": "3.4.19"
   }
 }

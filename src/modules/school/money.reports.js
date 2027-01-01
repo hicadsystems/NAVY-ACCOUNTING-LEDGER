@@ -23,7 +23,7 @@ const rules = require('./money.rules');
 const students = require('./students.service');
 const terms = require('./terms.service');
 const termsRepo = require('./terms.repo');
-const { LEVELS, SCHEME_NAME, ageOn } = require('./school.rules');
+const { GENDERS, LEVELS, NOT_GIVEN, SCHEME_NAME, ageOn } = require('./school.rules');
 
 const MOST_PAPER = 8000;
 const MOST_EXCEL = 60000;
@@ -225,7 +225,7 @@ async function claimRows(query) {
   const f = claims.readList(query);
   const day = clock.today();
   const rows = (await claimsRepo.onClaim({ schoolId: f.schoolId, session: term.session, term: term.term, termId: term.id })).map((r) => ({
-    regNumber: r.reg_number, name: r.full_name, surname: r.surname, sex: r.gender === 'male' ? 'Male' : 'Female', age: String(ageOn({ birthDate: r.birth_date, ageGiven: r.age_given, ageGivenOn: r.age_given_on }, day) ?? ''), parent: r.parent_name || '', class: r.class_name, school: r.school_name, level: LEVELS[r.level],
+    regNumber: r.reg_number, name: r.full_name, surname: r.surname, sex: GENDERS[r.gender] || NOT_GIVEN, age: String(ageOn({ birthDate: r.birth_date, ageGiven: r.age_given, ageGivenOn: r.age_given_on }, day) ?? NOT_GIVEN), parent: r.parent_name || '', class: r.class_name, school: r.school_name, level: LEVELS[r.level],
     claim: r.amount, fee: r.fee, left: r.claim_left,
   }));
   return { term, rows, totals: { claim: sum(rows, 'claim'), fee: sum(rows, 'fee'), left: sum(rows, 'left') } };

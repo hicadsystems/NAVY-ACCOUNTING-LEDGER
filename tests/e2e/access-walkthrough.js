@@ -34,6 +34,8 @@ const PERSONNEL = { 'members.register': ['view'], 'members.refresh': ['view', 'a
   'payroll.months': ['view', 'add', 'edit', 'approve'], 'payroll.codes': ['view', 'edit', 'approve'], 'investments.register': ['view', 'add', 'edit', 'approve'] };
 // loans
 const LOANS = { 'loans.register': ['view', 'add', 'approve'], 'loans.payments': ['view', 'add', 'approve'], 'loans.repayments': ['view', 'add', 'approve'], 'loans.types': ['view', 'add', 'edit', 'approve'], 'loans.reports': ['view'] };
+// claims and NAVIP
+const CLAIMS = { 'claims.register': ['view', 'add', 'approve'], 'claims.payments': ['view', 'add', 'approve'], 'claims.types': ['view', 'add', 'edit', 'approve'], 'claims.reports': ['view'], 'navip.records': ['view', 'add', 'edit'], 'navip.reports': ['view'] };
 // and the school's
 const SCHOOL = { 'school.home': ['view'], 'school.students': ['view', 'add', 'edit'], 'school.payments': ['view', 'add', 'approve'], 'school.claims': ['view', 'add', 'approve'], 'school.parents': ['view', 'add', 'edit'], 'school.setup': ['view', 'add', 'edit', 'approve'], 'school.terms': ['view', 'add', 'approve'], 'school.reports': ['view'] };
 const ADMIN_TABS = ['users', 'roles', 'password', 'audit', 'settings'];
@@ -263,17 +265,17 @@ async function adminDesktop(browser, theme) {
   const everyTable = [...TABLES, 'bank'];
   const lookOnly = Object.fromEntries([['dashboard.home', ['view']], ...everyTable.map((t) => [`tables.${t}`, ['view']])]);
   // of the accounting, personnel, contribution, payroll, loan and school screens, the actions among `actions` that a screen has
-  const accounting = (actions, screens = { ...ACCOUNTING, ...PERSONNEL, ...LOANS, ...SCHOOL }) => Object.fromEntries(Object.entries(screens).map(([s, all]) => [s, all.filter((a) => actions.includes(a))]));
+  const accounting = (actions, screens = { ...ACCOUNTING, ...PERSONNEL, ...LOANS, ...CLAIMS, ...SCHOOL }) => Object.fromEntries(Object.entries(screens).map(([s, all]) => [s, all.filter((a) => actions.includes(a))]));
   const statements = { 'reports.statements': ['view'] };
   const approving = allRoles.find((r) => r.name === 'Approving Officer');
   check(approving && flat(approving.privileges) === flat({ ...lookOnly, ...accounting(['view', 'approve']), ...statements }), 'the Approving Officer role also views the accounts, personnel and statements and approves, and enters nothing', approving && flat(approving.privileges));
-  for (const [name, own, also] of [['Loans Officer', accounting(['view', 'add', 'edit'], LOANS), ', enters loans and approves none'], ['School Officer', accounting(['view', 'add', 'edit'], SCHOOL), ', enters the school’s records and approves nothing']]) {
+  for (const [name, own, also] of [['Loans Officer', accounting(['view', 'add', 'edit'], { ...LOANS, ...CLAIMS }), ', enters loans and claims and approves none'], ['School Officer', accounting(['view', 'add', 'edit'], SCHOOL), ', enters the school’s records and approves nothing']]) {
     const role = allRoles.find((r) => r.name === name);
     check(role && flat(role.privileges) === flat({ ...lookOnly, 'members.register': ['view'], ...own }), `the ${name} role views the dashboard, the static tables and the members only${also}`, role && flat(role.privileges));
   }
   const keeper = Object.fromEntries([['dashboard.home', ['view']], ...everyTable.map((t) => [`tables.${t}`, ['view', 'add', 'edit', 'delete']])]);
   const accountant = allRoles.find((r) => r.name === 'Accountant');
-  check(accountant && flat(accountant.privileges) === flat({ ...keeper, ...accounting(['view', 'add', 'edit', 'delete'], { ...ACCOUNTING, ...PERSONNEL, ...LOANS }), ...statements }), 'the Accountant role also keeps the static tables, the accounts and personnel, views the statements, and approves nothing', accountant && flat(accountant.privileges));
+  check(accountant && flat(accountant.privileges) === flat({ ...keeper, ...accounting(['view', 'add', 'edit', 'delete'], { ...ACCOUNTING, ...PERSONNEL, ...LOANS, ...CLAIMS }), ...statements }), 'the Accountant role also keeps the static tables, the accounts and personnel, views the statements, and approves nothing', accountant && flat(accountant.privileges));
   const auditor = allRoles.find((r) => r.name === 'Auditor');
   check(auditor && flat(auditor.privileges) === flat(Object.fromEntries(screens.map((s) => [s.screen, ['view']]))), 'the Auditor role views every screen and changes nothing', auditor && flat(auditor.privileges));
 

@@ -107,12 +107,14 @@ const texts = async (locator) => (await locator.allTextContents()).map((t) => t.
 
 // ---- the menu -----------------------------------------------------------------------------------------------
 
-const RAIL = ['Overview', 'Dashboard', 'Accounting', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Benefits', 'Loan Processing', 'Investment Register', 'School', 'School', 'Period and Reports', 'Period Processing', 'Reports', 'Administration', 'Static Table', 'System Administration'];
+const RAIL = ['Overview', 'Dashboard', 'Accounting', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Benefits', 'Loan Processing', 'Claim Processing', 'Navip', 'Investment Register', 'School', 'School', 'Period and Reports', 'Period Processing', 'Reports', 'Administration', 'Static Table', 'System Administration'];
 const DOCUMENT_TABS = ['Document Enquiry', 'Chart of Account', 'Account History', 'Trial Balance', 'Fund Type'];
 const PERSONNEL_TABS = ['Personnel', 'Refresh From Payroll'];
 const CONTRIBUTION_TABS = ['Contribution Generated', 'Discrepancy', 'Pay Per-Rank'];
 const PAYROLL_TABS = ['Months', 'Pay Codes'];
 const LOAN_TABS = ['Loan Register', 'Batch Approval', 'Loan Repayment', 'Loan Type', 'Reports'];
+const CLAIM_TABS = ['Claim Application', 'Claim Application Approval', 'Claim Type', 'Claim Report'];
+const NAVIP_TABS = ['Navip', 'Navip Report', 'Pay Per-Rank'];
 const INVESTMENT_TABS = ['Investment Register', 'Stock List'];
 const PERIOD_TABS = ['Open Balance', 'Month End Processing', 'Year End Processing'];
 const TAB_ROWS = [
@@ -121,6 +123,8 @@ const TAB_ROWS = [
   ['contributions/monthly', CONTRIBUTION_TABS],
   ['payroll/months', PAYROLL_TABS],
   ['loans', LOAN_TABS],
+  ['claims', CLAIM_TABS],
+  ['navip', NAVIP_TABS],
   ['investments', INVESTMENT_TABS],
   ['accounts/opening', PERIOD_TABS],
   ['tables/rank', ['Rank', 'States', 'Local Government', 'Relationship', 'Bank']],
@@ -130,7 +134,9 @@ const TITLES = [
   ['accounts/documents', 'Document Enquiry'], ['accounts/chart', 'Chart of Account'], ['accounts/history', 'Account History'], ['accounts/trial-balance', 'Trial Balance'], ['accounts/funds', 'Fund Type'],
   ['members', 'Personnel'], ['members/refresh', 'Refresh From Payroll'], ['contributions/monthly', 'Contribution Generated'], ['contributions/discrepancies', 'Discrepancy'], ['contributions/rates', 'Pay Per-Rank'],
   ['payroll/months', 'Payroll Months'], ['payroll/codes', 'Pay Codes'],
-  ['loans', 'Loan Register'], ['loans/payments', 'Batch Approval'], ['loans/repayments', 'Loan Repayment'], ['loans/types', 'Loan Type'], ['loans/reports', 'Loan Reports'], ['investments', 'Investment Register'], ['investments/shares', 'Stock List'],
+  ['loans', 'Loan Register'], ['loans/payments', 'Batch Approval'], ['loans/repayments', 'Loan Repayment'], ['loans/types', 'Loan Type'], ['loans/reports', 'Loan Reports'],
+  ['claims', 'Claim Application'], ['claims/payments', 'Claim Application Approval'], ['claims/types', 'Claim Type'], ['claims/reports', 'Claim Report'], ['navip', 'Navip'], ['navip/schedule', 'Navip Report'], ['navip/amounts', 'Navip Pay Per-Rank'],
+  ['investments', 'Investment Register'], ['investments/shares', 'Stock List'],
   ['accounts/opening', 'Open Balance'], ['accounts/month-end', 'Month End Processing'], ['accounts/year-end', 'Year End Processing'],
   ['reports', 'Reports'], ['reports/balance-sheet', 'Balance Sheet Report'], ['reports/surplus', 'Surplus & Deficit Report'],
 ];
@@ -238,6 +244,19 @@ const SEARCHES = [
   [['Loan Summary'], 'Loan Processing · Loan Summary', 'loans/reports', { tab: 'Loan Summary' }],
   [['Loan Position', 'Loan Account'], 'Loan Processing · Loan Position', 'loans/reports', { tab: 'Loan Position' }],
   [['Loan Register Report'], 'Loan Processing · Loan Register Report', 'loans/reports', { tab: 'Loan Register' }],
+  // no claim type is approved in this database: claims-walkthrough.js opens the forms
+  [['Claim Application', 'Claim Register'], 'Claim Processing · Claim Application', 'claims', {}],
+  [['Claim Application Upload', 'Claim Upload'], 'Claim Processing · Claim Application Upload', 'claims', {}],
+  [['Claim Approval', 'Pending Claim'], 'Claim Processing · Claim Approval', 'claims', { tab: 'Claim Approval' }],
+  [['Claim Reversal'], 'Claim Processing · Claim Reversal', 'claims', { tab: 'Paid' }],
+  [['Claim Application Approval'], 'Claim Processing · Claim Application Approval', 'claims/payments', {}],
+  [['Claim Type', 'Cliam Type'], 'Claim Processing · Claim Type', 'claims/types', { tab: 'Claim Type' }],
+  [['Claim Report By Date'], 'Claim Processing · Claim Report By Date', 'claims/reports', { tab: 'Claim Report By Date' }],
+  [['Claim Report By Personnel', 'Personel Claim'], 'Claim Processing · Claim Report By Personnel', 'claims/reports', { tab: 'Claim Report By Personnel' }],
+  [['Navips'], 'Navip · Navip', 'navip', {}],
+  [['Navip Report'], 'Navip · Navip Report', 'navip/schedule', { tab: 'By Batch' }],
+  [['Navip Claim Report By Date'], 'Navip · Navip Claim Report By Date', 'navip/schedule', { tab: 'Claim Report By Date' }],
+  [['Payperrank Navip'], 'Navip · Payperrank Navip', 'navip/amounts', {}],
   // this fund has no investment accounts yet, so the two forms stay shut here: investments-walkthrough.js opens them
   [['Investment Register: Money Market', 'Create Investment Register Money Market'], 'Investment Register · Investment Register: Money Market', 'investments', {}],
   [['Investment Register: Capital Market', 'Create Investment Capital Market', 'Registra'], 'Investment Register · Investment Register: Capital Market', 'investments', {}],

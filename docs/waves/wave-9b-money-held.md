@@ -33,7 +33,16 @@ Asked what becomes of money held when a parent pays too much or too little, the 
 4. `bring-in.js`: money held of a student as it stands, posting nothing, for WP11.
 5. The demo seed, the School chapter of the guide and its pictures.
 
-Left out, for the owner is still being asked: whether a student whose claim is used up becomes Active again.
+## A claim used up (owner, 01/01/2027: "Yes")
+
+Asked whether a student goes back to Active and starts paying again once their claim is used up, the owner agreed. The old database has the step (`sr_MigrateclaimToRegular`), and nothing in the old application ran it.
+
+- When the approval of a school fee takes the last of a claim, the student becomes Active in the same transaction, with an event that says why. They are charged from the next term that is initiated, not for the one already running.
+- The claim stays on record as used up, with its history. One claim a student, ever: they cannot claim again.
+- Reversing that fee puts the student back On Claim. If the student was charged by a term since, the reversal is refused and names that term.
+- Only an On Claim student changes: one who left stays Inactive, and one taken back is On Claim only while something is left. Look at every place that sets On Claim from a granted claim, `putBack` in `terms.repo.js` among them.
+- Students whose claim was used up before this become Active by the migration, each with its event; the way back restores them.
+- By hand: a claim ending exactly at nil, one ending in the middle of a fee, the fee reversed before and after a new term, a leaver, a new session, a claim brought in with nothing left.
 
 ## Tests and finish
 

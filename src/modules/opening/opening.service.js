@@ -5,6 +5,8 @@
  * anything is saved; a second person approves; it loads completely or not at all, through the posting engine as an
  * entry like any other, dated the first day of the open month.
  *
+ * Those worked out from payroll's history wait here in the same way; the office may add to them (opening.history.js).
+ *
  * A member's balance is given by the main account and the service number, 2110-NN/1234, however the number is
  * written. The member has to be in the register; an account that is not open yet is opened when the file is sent.
  */
@@ -20,6 +22,8 @@ const { keyOf } = require('../../shared/service-number');
 const ledger = require('../ledger/ledger.api');
 const documents = require('../documents/documents.service');
 const members = require('../members/members.repo');
+const loans = require('../loans/loans.api');
+const history = require('./opening.history');
 const repo = require('./opening.repo');
 
 const COLUMNS = [
@@ -36,6 +40,7 @@ const MAX_ROWS = 60000;
 const LOOK_UP = 1000; // members looked for at once
 const PAGE = 25;
 const OWN_TEXT = 'You entered these balances, so another person must approve them.';
+const HAND_TEXT = 'You entered or changed these balances, so another person must approve them.';
 const ABOUT_TEXT = 'Your own member account is among these balances, so another person must approve them.';
 
 const blank = (v) => (v === '0.00' ? '' : v);
@@ -49,12 +54,24 @@ async function state(fund, user, query = {}) {
   }
   const p = paging(await repo.countLines(o.id), query.page, PAGE);
   const out = { status: o.status, file: o.file_name, total: o.total, enteredBy: person(o, 'entered'), enteredAt: o.entered_at, own: o.entered_by === user.id, aboutMe: user.memberId ? await repo.touchesMember(o.id, user.memberId) : false, count: p.total, page: p.page, totalPages: p.totalPages, pageSize: PAGE };
-  out.lines = (await repo.lines(o.id, { limit: PAGE, offset: p.offset })).map((l) => ({ code: l.code, name: l.name, debit: blank(l.debit), credit: blank(l.credit) }));
+  out.lines = (await repo.lines(o.id, { limit: PAGE, offset: p.offset })).map((l) => ({ code: l.code, name: l.name, debit: blank(l.debit), credit: blank(l.credit), ...(l.part === 'office' ? { officeId: l.id } : {}), ...(l.part === 'own' || l.part === 'unnamed' ? { part: l.part } : {}) }));
+  if (o.origin === 'payroll') Object.assign(out, { version: o.version, hand: await repo.hadAHand(o.id, user.id), worked: await worked(o) });
   if (o.status === 'loaded') {
     const asAt = periods.previous(o.document_date.slice(0, 7).replace('-', ''));
     Object.assign(out, { documentId: o.document_id, number: o.document_number, approvedBy: person(o, 'approved'), approvedAt: o.decided_at, asAt: `the end of ${periods.label(asAt)}` });
   }
   return out;
+}
+
+/** What a batch of payroll's comes to, part by part, for whoever approves it. */
+async function worked(o) {
+  const parts = new Map((await repo.byPart(o.id)).map((r) => [r.part, r]));
+  const of = (part, side) => { const r = parts.get(part); return { count: r ? Number.parseInt(r[`${side}s`], 10) : 0, amount: r ? r[side] : '0.00' }; };
+  const own = parts.get('own');
+  return {
+    contributions: of('member', 'credit'), loans: { ...of('member', 'debit'), loans: await repo.countLoans(o.id) }, unnamed: of('unnamed', 'credit').amount, office: { debit: of('office', 'debit'), credit: of('office', 'credit') },
+    own: own ? { amount: own.credit === '0.00' ? own.debit : own.credit, side: own.credit === '0.00' ? 'debit' : 'credit' } : { amount: '0.00', side: 'credit' },
+  };
 }
 
 async function template(fund) {
@@ -200,10 +217,13 @@ async function takeWaiting(tx, fund) {
   return o;
 }
 
-async function approve(fund, user, actor) {
+async function approve(fund, user, actor, body = {}) {
   return ledger.transaction(async (tx) => {
     const o = await takeWaiting(tx, fund);
     if (o.entered_by === actor.userId) throw new AppError(403, 'SAME_PERSON', OWN_TEXT);
+    if (await repo.hadAHand(o.id, actor.userId, tx.connection)) throw new AppError(403, 'SAME_PERSON', HAND_TEXT);
+    // one of payroll's can change while it is being looked at; a file cannot
+    if (o.origin === 'payroll' && body.version !== o.version) throw conflict(history.CHANGED, 'STATUS_CHANGED');
     if (user.memberId && await repo.touchesMember(o.id, user.memberId, tx.connection)) throw forbidden(ABOUT_TEXT, 'OWN_RECORD');
     const lines = await repo.lines(o.id, {}, tx.connection);
     const made = await documents.createPosted(tx, actor, {
@@ -212,6 +232,9 @@ async function approve(fund, user, actor) {
       lines: lines.map((l) => ({ accountId: l.account_id, debit: l.debit, credit: l.credit, memo: '' })),
     });
     await repo.markLoaded(o.id, actor.userId, made.id, tx.connection);
+    // what the members owe is on their accounts now, so their loans may stand in the register
+    const running = await history.loansOf(o.id, tx.connection);
+    if (running.length) await loans.bringInAll(tx, actor, running.map((l) => ({ ...l, enteredBy: o.entered_by })));
     await audit.record(tx, actor, { action: 'UPDATE', table: 'opening_balances', recordId: fund.code, changes: [{ field: 'status', from: 'waiting', to: 'loaded' }, { field: 'document', from: null, to: made.number }] });
     return { number: made.number };
   });
@@ -226,4 +249,4 @@ async function reject(fund, body, actor) {
   });
 }
 
-module.exports = { state, template, check, send, approve, reject };
+module.exports = { state, template, check, send, approve, reject, add: history.add, remove: history.remove };

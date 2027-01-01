@@ -28,6 +28,7 @@ const { hold, reckon } = require('./loans.money');
 const NOT_THERE = 'That loan is not in this fund.';
 const CHANGED = 'Someone else changed this loan after you opened it. Load the page again.';
 const OWN = 'You entered this, so another person must approve it.';
+const AT_ONCE = 500; // loans brought in by one query
 const ABOUT_ME = 'This is a loan of your own. Another person must approve it.';
 const set = (field, to, from = null) => ({ field, from, to });
 const record = (tx, actor, number, action, changes) => audit.record(tx, actor, { action, table: 'loans', recordId: number, changes });
@@ -70,10 +71,10 @@ async function check(fund, body) {
   return { ...r.terms, rate: rules.rateText(r.terms.rate), rateFrom: r.rateFrom, months: a.months, tests: r.tests, passes: !r.failed.length };
 }
 
-/** Free application numbers for these applications, in order: the second of a member, type and month is ...-2. */
-async function numbersFor(list, conn) {
+/** Free application numbers for these applications, in order: the second of a member, type and month is ...-2. `others` are taken too. */
+async function numbersFor(list, conn, others = []) {
   const starts = list.map((a) => rules.applicationNumber(a.member.service_number, a.type.code, a.appliedOn || clock.today()));
-  const used = new Set();
+  const used = new Set(others);
   for (let i = 0; i < starts.length; i += 200) (await repo.numbersLike(starts.slice(i, i + 200), conn)).forEach((n) => used.add(n));
   return starts.map((start) => {
     let number = start;
@@ -231,34 +232,63 @@ async function rejectStop(fund, rawId, body, actor, user) {
 // ---- those that were there before the register ----
 
 /**
- * A loan as it stands in the old books: in the register, with nothing posted, in the caller's transaction: { id, number }. It is for the
- * load of the old books (and the demo's), and no screen has it. What is owed must already be on the member's loan account by the
- * opening balances; the check says when it is not.
- *   { memberId, typeId, amount, rate, months, owed, effectiveOn, paidOn, firstPeriod, batch, number, remarks }
- * paidOn is effectiveOn when it is not known, and firstPeriod the month after it. The interest is the rate once on the amount.
+ * Loans as they stand in the old books: in the register, with nothing posted, in the caller's transaction: [{ id, number }], in the order
+ * given. It is for the load of the old books and for opening balances, and no screen has it. What is owed must already be on the members'
+ * loan accounts by the opening balances; the check says when it is not.
+ *   [{ memberId, typeId, amount, rate, months, owed, effectiveOn, paidOn, firstPeriod, batch, number, remarks, enteredBy }]
+ * enteredBy is who entered what the actor approves, when that is another person. paidOn is effectiveOn when it is not known, and firstPeriod the month after it. The interest is the rate once on the amount. A number that
+ * another loan has is not taken: the loan gets one of its own.
  */
-async function bringIn(tx, actor, v) {
+async function bringInAll(tx, actor, list) {
   const conn = tx.connection;
-  const [member, type] = [await repo.member(v.memberId, conn), await setup.type(v.typeId, conn)];
-  if (!member || !type) throw notFound('Give the member and the loan type.');
-  const owed = money.parse(v.owed);
-  if (owed < 0n) throw validationError('What is owed cannot be below nothing. Money above what was owed is brought in by the opening balance.');
-  const terms = termsOf(v.amount, v.rate, v.months);
-  const paidOn = v.paidOn || v.effectiveOn;
-  await hold(tx, type.fund_id, [member.id]);
-  const open = await ledger.openPeriod(type.fund_id, conn);
-  if (!open) throw conflict('The fund has no open month.', 'PERIOD_NOT_OPEN');
-  const number = v.number || (await numbersFor([{ member, type, appliedOn: v.effectiveOn }], conn))[0];
-  const id = await repo.insert({
-    member_id: member.id, fund_id: type.fund_id, type_id: type.id, origin: 'brought', application_number: number, rank_id: member.rank_id, applied_on: v.effectiveOn, effective_on: v.effectiveOn, batch: v.batch || '', remarks: v.remarks || '',
-    amount: v.amount, rate: terms.rate, interest: terms.interest, total: terms.total, months: v.months, monthly: terms.monthly, status: owed > 0n ? 'paid' : 'repaid', entered_by: actor.userId, decided_by: actor.userId, decided_at: repo.NOW,
-    paid_on: paidOn, first_period: v.firstPeriod || periods.next(rules.periodOf(paidOn)), brought_owed: money.toDecimal(owed), brought_period: open, owed: money.toDecimal(owed), receipts_before: await receipts.newestReceipt(type.fund_id, member.id, conn),
-  }, conn);
-  await reckon(tx, type.fund_id, [member.id]);
-  await record(tx, actor, number, 'INSERT', [set('brought in', 'with the opening balances'), set('member', member.service_number), set('amount', v.amount), set('owed', money.toDecimal(owed))]);
-  return { id, number };
+  const types = new Map();
+  for (const id of new Set(list.map((v) => v.typeId))) types.set(id, await setup.type(id, conn));
+  const members = new Map();
+  const ids = [...new Set(list.map((v) => v.memberId))];
+  for (let i = 0; i < ids.length; i += AT_ONCE) for (const m of await repo.members(ids.slice(i, i + AT_ONCE), conn)) members.set(m.id, m);
+  for (const id of ids) if (!members.get(id) || members.get(id).status === 'joined') members.set(id, await repo.member(id, conn));
+  const rows = list.map((v) => {
+    const [member, type] = [members.get(v.memberId), types.get(v.typeId)];
+    if (!member || !type) throw notFound('Give the member and the loan type.');
+    const owed = money.parse(v.owed);
+    if (owed < 0n) throw validationError('What is owed cannot be below nothing. Money above what was owed is brought in by the opening balance.');
+    return { v, member, type, owed: money.toDecimal(owed), terms: termsOf(v.amount, v.rate, v.months), paidOn: v.paidOn || v.effectiveOn };
+  });
+  const given = rows.map((r) => r.v.number).filter(Boolean);
+  const taken = new Set();
+  for (let i = 0; i < given.length; i += AT_ONCE) (await repo.numbersAmong(given.slice(i, i + AT_ONCE), conn)).forEach((n) => taken.add(n.toUpperCase()));
+  for (const r of rows) {
+    if (!r.v.number || taken.has(r.v.number.toUpperCase())) continue;
+    r.number = r.v.number;
+    taken.add(r.number.toUpperCase());
+  }
+  const without = rows.filter((r) => !r.number);
+  (await numbersFor(without.map((r) => ({ member: r.member, type: r.type, appliedOn: r.v.effectiveOn })), conn, taken)).forEach((n, i) => { without[i].number = n; });
+
+  for (const fundId of [...new Set(rows.map((r) => r.type.fund_id))].sort((a, b) => a - b)) {
+    const own = rows.filter((r) => r.type.fund_id === fundId);
+    const memberIds = own.map((r) => r.member.id);
+    await hold(tx, fundId, memberIds);
+    const open = await ledger.openPeriod(fundId, conn);
+    if (!open) throw conflict('The fund has no open month.', 'PERIOD_NOT_OPEN');
+    const newest = await receipts.newestReceipts(fundId, [...new Set(memberIds)], conn);
+    for (let i = 0; i < own.length; i += AT_ONCE) {
+      await repo.insertMany(own.slice(i, i + AT_ONCE).map(({ v, member, type, owed, terms, paidOn, number }) => ({
+        member_id: member.id, fund_id: fundId, type_id: type.id, origin: 'brought', application_number: number, rank_id: member.rank_id, applied_on: v.effectiveOn, effective_on: v.effectiveOn, batch: v.batch || '', remarks: v.remarks || '',
+        amount: v.amount, rate: terms.rate, interest: terms.interest, total: terms.total, months: v.months, monthly: terms.monthly, status: owed === '0.00' ? 'repaid' : 'paid', entered_by: v.enteredBy || actor.userId, decided_by: actor.userId, decided_at: repo.NOW,
+        paid_on: paidOn, first_period: v.firstPeriod || periods.next(rules.periodOf(paidOn)), brought_owed: owed, brought_period: open, owed, receipts_before: newest.get(member.id) || 0,
+      })), conn);
+    }
+    await reckon(tx, fundId, memberIds);
+  }
+  const idOf = new Map();
+  for (let i = 0; i < rows.length; i += AT_ONCE) (await repo.idsOf(rows.slice(i, i + AT_ONCE).map((r) => r.number), conn)).forEach((l) => idOf.set(l.application_number, l.id));
+  for (const r of rows) await record(tx, actor, r.number, 'INSERT', [set('brought in', 'with the opening balances'), set('member', r.member.service_number), set('amount', r.v.amount), set('owed', r.owed)]);
+  return rows.map((r) => ({ id: idOf.get(r.number), number: r.number }));
 }
+/** One of them: { id, number }. */
+const bringIn = async (tx, actor, v) => (await bringInAll(tx, actor, [v]))[0];
 
 module.exports = {
-  STOPS, OWN, ABOUT_ME, BATCH, readAmount, readDate, check, numbersFor, rowOf, once, apply, assessLoan, refuseOwn, approve, reject, stopProblem, enterStop, approveStop, rejectStop, bringIn, rateFor,
+  STOPS, OWN, ABOUT_ME, BATCH, readAmount, readDate, check, numbersFor, rowOf, once, apply, assessLoan, refuseOwn, approve, reject, stopProblem, enterStop, approveStop, rejectStop, bringIn, bringInAll, rateFor,
 };

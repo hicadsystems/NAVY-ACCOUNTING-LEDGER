@@ -13,10 +13,16 @@ const { key } = require('./tidy');
 const WORDS = Object.freeze({
   CIVILAIN: 'Civilians', CIVLIAN: 'Civilians', CIVILAN: 'Civilians', CILIVIAN: 'Civilians',
   OFF: 'Officers',
-  NCO: null, MDCO: null, MBCO: null, ASOL: null, NAVY: null, D: null, CB: null, CD: null, ARMY: null,
+  // the owner, 01/01/2027. NNSS Abeokuta writes NCO where others write Rating, and NNPS Calabar A/SOL for an Army soldier. NNSS Ojo
+  // writes day or boarding with it: MD and MB are the services' own, CO is commissioned; CD and CB are Civilian
+  NCO: 'Ratings', ASOL: 'Ratings', MDCO: 'Officers', MBCO: 'Officers', CD: 'Civilians', CB: 'Civilians',
+  NAVY: null, D: null, ARMY: null,
 });
 
 /** 'Ratings', 'Officers' or 'Civilians', or '' when the word does not say which. */
 const read = (text) => readParentStatus(text) || WORDS[key(text)] || '';
 
-module.exports = { WORDS, read };
+/** Whether the word says the student boards. */
+const boards = (text) => ['MBCO', 'CB'].includes(key(text));
+
+module.exports = { WORDS, read, boards };

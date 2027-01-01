@@ -114,7 +114,7 @@ function read(ctx, old, at) {
   if (gone) wrong.push(gone);
   if (left && r.row && r.row.enrolled_on && left.on < r.row.enrolled_on) wrong.push('The day the student left is before the day the student started.');
   const blanks = blanksOf(old, r.blank);
-  return { old, lacks: blanks.labels, regKey: rules.regKey(old.Reg_Number), number: tidy.text(old.Reg_Number), name: r.shown.name, wrong, notes: [...blanks.notes, ...(note ? [note] : [])], row: r.row && { ...r.row, left } };
+  return { old, lacks: blanks.labels, regKey: rules.regKey(old.Reg_Number), number: tidy.text(old.Reg_Number), name: r.shown.name, wrong, notes: [...blanks.notes, ...(note ? [note] : [])], row: r.row && { ...r.row, left, boarding: parentalStatus.boards(old.ParentalStatus) ? 'boarding' : r.row.boarding } };
 }
 
 async function run(ctx, say) {

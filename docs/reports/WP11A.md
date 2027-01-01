@@ -64,6 +64,9 @@ On the pages:
 
 ### The words the owner is asked about
 
+**Answered on 01/01/2027:** `NCO` and `A/SOL` are Ratings, `MDCO` and `MBCO` Officers, `CD` and `CB` Civilians; the B in `MBCO` and `CB` is a boarder. `Navy`, `D` and `Army` stay
+blank and the schools fill them in. What follows is as it was before the answer.
+
 `NCO`, `MDCO`, `MBCO`, `A/SOL`, `Navy`, `D`, `CB`, `CD`, `Army`. They are in one table, `scripts/import/parental-status.js`, and an answer is one line there. A word that is
 not in the table is blank too, and is counted at the head of the list, so none is missed. **Answers should come before the load that is kept:** a student who is in is not
 changed by a later load, and would be put right on the page.

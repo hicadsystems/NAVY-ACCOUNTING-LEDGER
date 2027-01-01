@@ -196,12 +196,13 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP6C | On `main` 31/12/2026: `docs/reports/WP6C.md` |
 | WP9A | On `main`, 29/12/2026. The owner confirmed parental status from the payroll class and the session from September; uploaded students start as Day until told otherwise |
 | WP10 | On `main`, 29/12/2026, without Close the Year (A5). Nothing can be placed until a fund's four investment accounts are chosen and approved; old deposits and shares come in with WP11 (`bringIn`) |
-| WP7 | Under way since 31/12/2026: `docs/waves/wave-7-loans.md` |
+| WP7 | On `main` 01/01/2027: `docs/reports/WP7.md`. Nothing can be lent until a fund's loan types, rates and limits are approved. Money above what a member owes stays in credit for their next loan; giving it back is not built (Q25) |
 | WP10Y | On `main` 31/12/2026: `docs/reports/WP10Y.md`. A closed year cannot be opened again from a page (A4) |
-| WP8 | After WP7, which it takes loans from. Its questions are answered (section 10, 31/12/2026) |
+| WP8 | May be built: WP7, which it takes loans from, is on `main` (`loans.api.js`: `owes`, `settle`, `unsettle`). Its questions are answered (section 10, 31/12/2026 and 01/01/2027) |
 | WP9 | On `main` 31/12/2026: `docs/reports/WP9.md`. A fund may have no members' account. |
 | WP9B | Under way since 01/01/2027: `docs/waves/wave-9b-money-held.md` |
-| WP11 to WP13 | Waiting |
+| WP11 | Under way since 01/01/2027: the old books are read (`docs/legacy/old-books.md`); Q1 and Q26 wait for the owner and the accounts office. What waits for no answer is WP11A: `docs/waves/wave-11a-old-setup-and-school.md` |
+| WP12, WP13 | Waiting |
 
 ## 10. Decisions
 
@@ -280,3 +281,5 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 01/01/2027 | The two administrators talk through the report of the wave being worked on (`docs/ADMIN.md`) | owner |
 | 01/01/2027 | Where a NAVIP or Dependant Fund payment is charged: to the member's own contribution account until it is at nil, and what is paid above that to the fund's cost account, Claims Paid to Members. Where the account holds more than the payment, the rest stays on it. Approval of these payments is not held back for an answer | the first part owner, 31/12/2026; the cost account from the approved demo; the two put together, administrator |
 | 01/01/2027 | A NAVIP payout is the schedule's sum (months in each rank at the amount then in force) plus 12%, as the old NAVIP schedule (`NavipRepository.cs:124-130`), kept as a dated setting a second person approves. The old claim screen's 10% (`ClaimTypeRepository.cs:170-172`) is not carried: it was put on one month's amount for the rank, not on the schedule. This replaces "keep both" for C4 | administrator, from the rule that we do as the old code does |
+| 01/01/2027 | The new books begin the day after the funds are credited | owner |
+| 01/01/2027 | What each member has in NAVIP and the Dependant Fund, and owes on loans, is worked out from the payroll's history; what cannot be named to a person is kept in one sum (Q8) | owner |

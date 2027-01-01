@@ -31,6 +31,8 @@ const documents = require('../../src/modules/documents/documents.service');
 let day = '2026-12-31';
 clock.today = () => day;
 
+const { dayOf } = require('../../src/shared/printouts'); // a closing carries the day it was really made, not the day set above
+
 const { db } = h;
 let w;
 let app;
@@ -274,7 +276,7 @@ test('what was closed: the list, one year, and its printout', async () => {
   no(await fund.beta.ada.get('/api/periods/years/2026'), 404, 'NOT_FOUND');
   const text = await pdfText((await ada.get('/api/periods/years/2026/print')).body);
   assert.match(text, /WHAT WAS CLOSED/);
-  for (const has of ['₦1,184.31', '(₦50.25)', '₦234.57', 'SURPLUS OF 2026 ₦949.74', 'Closed On 31/12/2026', '3010-0001 Accumulated Surplus', y.number, 'ada person', 'ben person']) assert.ok(text.includes(has), `${has} in ${text}`);
+  for (const has of ['₦1,184.31', '(₦50.25)', '₦234.57', 'SURPLUS OF 2026 ₦949.74', `Closed On ${dayOf(y.closedAt)}`, '3010-0001 Accumulated Surplus', y.number, 'ada person', 'ben person']) assert.ok(text.includes(has), `${has} in ${text}`);
   assert.ok(ok(await ada.get('/api/periods/closed')).find((m) => m.month === 'December 2026').withYear);
   assert.match(await pdfText((await ada.get(`/api/documents/${y.documentId}/print`)).body), /YEAR END JOURNAL VOUCHER/);
 });

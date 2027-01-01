@@ -107,11 +107,12 @@ const texts = async (locator) => (await locator.allTextContents()).map((t) => t.
 
 // ---- the menu -----------------------------------------------------------------------------------------------
 
-const RAIL = ['Overview', 'Dashboard', 'Accounting', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Benefits', 'Investment Register', 'School', 'School', 'Period and Reports', 'Period Processing', 'Reports', 'Administration', 'Static Table', 'System Administration'];
+const RAIL = ['Overview', 'Dashboard', 'Accounting', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Benefits', 'Loan Processing', 'Investment Register', 'School', 'School', 'Period and Reports', 'Period Processing', 'Reports', 'Administration', 'Static Table', 'System Administration'];
 const DOCUMENT_TABS = ['Document Enquiry', 'Chart of Account', 'Account History', 'Trial Balance', 'Fund Type'];
 const PERSONNEL_TABS = ['Personnel', 'Refresh From Payroll'];
 const CONTRIBUTION_TABS = ['Contribution Generated', 'Discrepancy', 'Pay Per-Rank'];
 const PAYROLL_TABS = ['Months', 'Pay Codes'];
+const LOAN_TABS = ['Loan Register', 'Batch Approval', 'Loan Repayment', 'Loan Type', 'Reports'];
 const INVESTMENT_TABS = ['Investment Register', 'Stock List'];
 const PERIOD_TABS = ['Open Balance', 'Month End Processing', 'Year End Processing'];
 const TAB_ROWS = [
@@ -119,6 +120,7 @@ const TAB_ROWS = [
   ['members', PERSONNEL_TABS],
   ['contributions/monthly', CONTRIBUTION_TABS],
   ['payroll/months', PAYROLL_TABS],
+  ['loans', LOAN_TABS],
   ['investments', INVESTMENT_TABS],
   ['accounts/opening', PERIOD_TABS],
   ['tables/rank', ['Rank', 'States', 'Local Government', 'Relationship', 'Bank']],
@@ -127,7 +129,8 @@ const TAB_ROWS = [
 const TITLES = [
   ['accounts/documents', 'Document Enquiry'], ['accounts/chart', 'Chart of Account'], ['accounts/history', 'Account History'], ['accounts/trial-balance', 'Trial Balance'], ['accounts/funds', 'Fund Type'],
   ['members', 'Personnel'], ['members/refresh', 'Refresh From Payroll'], ['contributions/monthly', 'Contribution Generated'], ['contributions/discrepancies', 'Discrepancy'], ['contributions/rates', 'Pay Per-Rank'],
-  ['payroll/months', 'Payroll Months'], ['payroll/codes', 'Pay Codes'], ['investments', 'Investment Register'], ['investments/shares', 'Stock List'],
+  ['payroll/months', 'Payroll Months'], ['payroll/codes', 'Pay Codes'],
+  ['loans', 'Loan Register'], ['loans/payments', 'Batch Approval'], ['loans/repayments', 'Loan Repayment'], ['loans/types', 'Loan Type'], ['loans/reports', 'Loan Reports'], ['investments', 'Investment Register'], ['investments/shares', 'Stock List'],
   ['accounts/opening', 'Open Balance'], ['accounts/month-end', 'Month End Processing'], ['accounts/year-end', 'Year End Processing'],
   ['reports', 'Reports'], ['reports/balance-sheet', 'Balance Sheet Report'], ['reports/surplus', 'Surplus & Deficit Report'],
 ];
@@ -157,7 +160,7 @@ async function menu() {
   await phone.page.locator('#bottom-bar button').last().click();
   const sheet = phone.page.locator('#overlay-root [role="dialog"]');
   await sheet.waitFor();
-  same(await texts(sheet.locator('a')), ['Home', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Investment Register', 'School', 'Period Processing', 'Reports', 'Static Table', 'System Administration'], 'menu, 390 px: More lists the modules in the menu’s order');
+  same(await texts(sheet.locator('a')), ['Home', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Loan Processing', 'Investment Register', 'School', 'Period Processing', 'Reports', 'Static Table', 'System Administration'], 'menu, 390 px: More lists the modules in the menu’s order');
   await shot(phone, 'menu-more');
   await phone.done('menu, 390 px');
 
@@ -169,6 +172,7 @@ async function menu() {
   // whoever may see Contribution Generated may see Discrepancy: one privilege
   same(screens('Contribution'), ['Contribution Generated', 'Pay Per-Rank'], 'Manage Roles: the screens of Contribution');
   same(screens('Payroll'), [...PAYROLL_TABS].sort(), 'Manage Roles: the screens of Payroll');
+  same(screens('Loan Processing'), LOAN_TABS.map((t) => (t === 'Reports' ? 'Loan Reports' : t)).sort(), 'Manage Roles: the screens of Loan Processing');
   same(screens('Period Processing'), [...PERIOD_TABS].sort(), 'Manage Roles: the screens of Period Processing');
   same(screens('Reports'), ['Balance Sheet, Surplus and Deficit'], 'Manage Roles: the statements are under Reports');
   check(screens('Static Table').length === 5, 'Manage Roles: the static tables are under Static Table');
@@ -213,6 +217,27 @@ const SEARCHES = [
   [['Create Payperrank'], 'Contribution · Create Payperrank', 'contributions/rates', {}],
   [['Contribution Update'], 'Payroll · Contribution Update', 'payroll/months', {}],
   [['Loan Update'], 'Payroll · Loan Update', 'payroll/months', {}],
+  // this fund has no loan type yet, so the application form stays shut here: loans-walkthrough.js opens it
+  [['Loan Register'], 'Loan Processing · Loan Register', 'loans', { tab: 'Approve Loan' }],
+  [['Loan Application', 'Loan Application Register List'], 'Loan Processing · Loan Application', 'loans', {}],
+  [['Loan Application Upload', 'Loan Upload'], 'Loan Processing · Loan Application Upload', 'loans', { dialog: 'Loan Application Upload' }],
+  [['Approve Loan', 'Loan Approval'], 'Loan Processing · Approve Loan', 'loans', { tab: 'Approve Loan' }],
+  [['Loan Register Progressing'], 'Loan Processing · Loan Register Progressing', 'loans', { tab: 'Loan Register Progressing' }],
+  [['Loan Enquiry'], 'Loan Processing · Loan Enquiry', 'loans', { tab: 'Loan Enquiry' }],
+  [['Batch Approval'], 'Loan Processing · Batch Approval', 'loans/payments', {}],
+  [['Loan Repayment', 'Generate Repayment'], 'Loan Processing · Loan Repayment', 'loans/repayments', { tab: 'All' }],
+  [['Loan Repayment Upload', 'Loan Disc Upload'], 'Loan Processing · Loan Repayment Upload', 'loans/repayments', { dialog: 'Loan Repayment Upload' }],
+  [['Loan Discrepancy'], 'Loan Processing · Loan Discrepancy', 'loans/repayments', { tab: 'Loan Discrepancy' }],
+  [['Loan Reversal'], 'Loan Processing · Loan Reversal', 'loans/repayments', { tab: 'Outside Payroll' }],
+  [['Loan Type', 'Loan Type List'], 'Loan Processing · Loan Type', 'loans/types', { tab: 'Loan Type' }],
+  [['Create Loan Type'], 'Loan Processing · Create Loan Type', 'loans/types', { dialog: 'Create Loan Type' }],
+  [['Review Loan Type'], 'Loan Processing · Review Loan Type', 'loans/types', { tab: 'Review Loan Type' }],
+  [['Loan Per Rank', 'LoanPerRank List'], 'Loan Processing · Loan Per Rank', 'loans/types', { tab: 'Loan Per Rank' }],
+  [['Batch List'], 'Loan Processing · Batch List', 'loans/reports', { tab: 'Batch List' }],
+  [['Receivable List', 'Loan Receivable'], 'Loan Processing · Receivable List', 'loans/reports', { tab: 'Receivable List' }],
+  [['Loan Summary'], 'Loan Processing · Loan Summary', 'loans/reports', { tab: 'Loan Summary' }],
+  [['Loan Position', 'Loan Account'], 'Loan Processing · Loan Position', 'loans/reports', { tab: 'Loan Position' }],
+  [['Loan Register Report'], 'Loan Processing · Loan Register Report', 'loans/reports', { tab: 'Loan Register' }],
   // this fund has no investment accounts yet, so the two forms stay shut here: investments-walkthrough.js opens them
   [['Investment Register: Money Market', 'Create Investment Register Money Market'], 'Investment Register · Investment Register: Money Market', 'investments', {}],
   [['Investment Register: Capital Market', 'Create Investment Capital Market', 'Registra'], 'Investment Register · Investment Register: Capital Market', 'investments', {}],
@@ -258,7 +283,8 @@ async function search() {
       // the page in view is marked, so that what is read next is the page drawn after the choice
       await page.evaluate(() => { document.querySelector('#app-main h1').dataset.before = '1'; });
       await options.nth(at).click();
-      await page.waitForFunction((hash) => location.hash === `#${hash}` && !document.querySelector('#app-main h1[data-before]'), route);
+      // a page may write the tab it opened on into its address (loans/reports?report=position)
+      await page.waitForFunction((hash) => (location.hash === `#${hash}` || location.hash.startsWith(`#${hash}?`)) && !document.querySelector('#app-main h1[data-before]'), route);
       await drawn(page);
       const said = [];
       if (want.tab) {

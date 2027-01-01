@@ -195,7 +195,8 @@ function parseShot(id, lines, firstLine) {
       if (value === 'both') spec.devices = [...DEVICES];
       else if (DEVICES.includes(value)) spec.devices = [value];
       else problems.push(`${at}: device is both, desktop or phone`);
-    } else if (key === 'session') {
+    } else if (key === 'fund') spec.fund = value;
+    else if (key === 'session') {
       if (value === 'own') spec.session = 'own';
       else problems.push(`${at}: session is own (a picture that locks or ends the session signs in on its own)`);
     } else if (key === 'do' || key === 'marks' || key === 'sources') {

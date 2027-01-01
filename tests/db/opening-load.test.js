@@ -8,12 +8,14 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
 const { spawn } = require('node:child_process');
+const ExcelJS = require('exceljs');
 const h = require('./harness').open('openload');
 const { start, EVERY } = require('./api');
 const cases = require('../fixtures/opening-cases');
 const P = require('../fixtures/payroll-history');
 const F = require('../fixtures/old-books-folder');
 const load = require('../../scripts/import/load');
+const settled = require('../../scripts/import/history/settled');
 const clock = require('../../src/shared/clock');
 const ledger = require('../../src/modules/ledger/ledger.api');
 const loansService = require('../../src/modules/loans/loans.service');
@@ -62,6 +64,7 @@ test('the first day is asked for, and the month before it has to be in the files
   for (const begins of ['15/12/2026', 'soon', '31/02/2026']) await assert.rejects(run({ begins }, false), /first day of a month/);
   await assert.rejects(run({ begins: '01/02/2027' }, false), /begin in 02\/2027, and 01\/2027 is not in payroll’s history, which ends in 12\/2026/);
   await assert.rejects(run({ ...ALL, unnamed: '3010-0009' }, false), /Write --unnamed as/);
+  await assert.rejects(run({ ...ALL, lost: '2024-10' }, false), /Write --lost as months/);
   // the Navy's last month is in the second file: without it the load stops and says so
   const second = folder.read('payroll-history-2.csv');
   folder.write('payroll-history-2.csv', `${P.HEADINGS.join(',')}\r\n`);
@@ -175,6 +178,58 @@ test('loaded, the figures wait for a second person: nothing is posted and no loa
   assert.deepEqual(told(again.rows, 'Added'), []);
   assert.deepEqual(told(again.rows, 'There Already'), [`Old Claim ${TT(4)}`, `Old Claim ${TT(5)}`, 'Old Claim tt 1006', 'Opening Balances ALP', 'Opening Balances BET'].sort());
   assert.deepEqual(await F.sizes(db), sizes);
+});
+
+test('what the accounts office says was paid, or is owed no more, is left out; taken back, it returns', async () => {
+  const mark = async (marks) => {
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(folder.read(settled.FILE));
+    let heads = null;
+    wb.worksheets[0].eachRow((row) => {
+      if (!heads) { if (String(row.getCell(1).value) === 'Fund') heads = row.values; return; }
+      const said = marks[`${row.getCell(heads.indexOf('Service Number')).value} ${row.getCell(heads.indexOf('What')).value}`];
+      if (said !== undefined) row.getCell(heads.indexOf('Settled')).value = said;
+    });
+    folder.write(settled.FILE, Buffer.from(await wb.xlsx.writeBuffer()));
+  };
+  const asked = async () => (await sheet(settled.FILE, 'Settled')).map((r) => [r['Service Number'], r.What, r['Last Deduction'], r.Amount, r.Settled]);
+  // nobody from whom payroll deducted anything in the last twelve months is asked of, nor a loan still deducted
+  const loan10 = 'Welfare Loan of 10/01/2025';
+  const all = [
+    [TT(1), 'Contributions', '05/2021', '34000'], [TT(3), 'Contributions', '05/2022', '20000'], [TT(4), 'Contributions', '05/2019', '25000'], ['XX/1', 'Contributions', '05/2022', '3000.5'], ['XX/2', 'Contributions', '05/2022', '600'],
+    [TT(10), loan10, '06/2025', '106400'], [TT(2), 'Contributions', '05/2023', '7500'], [TT(6), 'Contributions', '05/2018', '5000'],
+  ];
+  assert.deepEqual(await asked(), all.map((r) => [...r, '']));
+
+  await mark({ [`${TT(1)} Contributions`]: 'Yes', 'XX/1 Contributions': 'yes ', [`${TT(10)} ${loan10}`]: 'YES', [`${TT(3)} Contributions`]: 'perhaps', [`${TT(4)} Contributions`]: 'No' });
+  const r = await run();
+  assert.deepEqual(told(r.rows, 'Added'), ['Opening Balances ALP']);
+  assert.match(r.screen, /For the accounts office, in settled\.xlsx: 8 to look at, 3 of them settled/);
+  assert.match(why(r.rows, 'Refused', 'Settled', TT(3)), /Settled takes Yes, or nothing/);
+  let s = ok(await ada.get('/api/opening'));
+  // 109,000.00 less 34,000.00; 683,066.56 less 106,400.00; 3,600.50 less 3,000.50
+  assert.deepEqual([s.worked.contributions, s.worked.loans, s.worked.unnamed], [{ count: 3, amount: '75000.00' }, { count: 4, amount: '576666.56', loans: 4 }, '600.00']);
+  assert.match((await sheet(r.name, 'Contributions')).find((c) => c['Service Number'] === TT(1)).Note, /says it was paid: ₦?34,000\.00 is left out/);
+  const look = (await sheet(r.name, 'Loans to Look At')).find((l) => l['Service Number'] === TT(10));
+  assert.deepEqual([look['Brought In'], look.Why], ['No', 'The accounts office says it is settled. Not brought in.']);
+  // what was said stays in the file, and saying it again changes nothing
+  assert.deepEqual((await asked()).map((x) => x[4]), ['Yes', 'perhaps', 'No', 'yes', '', 'YES', '', '']);
+  assert.deepEqual(told((await run()).rows, 'Added'), []);
+
+  // payroll deducted from one of them again: what was said of an older month holds no more, and is not lost
+  P.csv(path.join(folder.dir, 'payroll-history-9.csv'), [P.row({ number: TT(1), period: '202205', code: 'PR308', amount: '1' })]);
+  const later = await run({ ...ALL }, false);
+  assert.match(why(later.rows, 'Refused', 'Settled', TT(1)), /No such row comes out of payroll’s history now/);
+  assert.deepEqual((await asked()).filter((x) => x[0] === TT(1)).map((x) => [x[2], x[4]]).sort(), [['05/2021', 'Yes'], ['05/2022', '']]);
+  folder.drop('payroll-history-9.csv');
+
+  // October 2024, lost: member 16 was deducted in September and not in November, so nothing is counted
+  assert.match((await run({ ...ALL, lost: '10/2024' }, false)).text, /Lost months, counted as deducted for a loan deducted before and after: 10\/2024: 0 deductions/);
+
+  folder.drop(settled.FILE);
+  assert.deepEqual(told((await run()).rows, 'Added'), ['Opening Balances ALP']);
+  s = ok(await ada.get('/api/opening'));
+  assert.deepEqual([s.worked.contributions.amount, s.worked.loans.amount, s.worked.unnamed], ['109000.00', '683066.56', '3600.50']);
 });
 
 test('a newer file takes the place of what waits, and the office’s own lines stay', async () => {

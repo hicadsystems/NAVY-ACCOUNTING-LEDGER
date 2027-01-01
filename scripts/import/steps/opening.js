@@ -27,6 +27,7 @@ const people = require('../history/people');
 const reader = require('../history/read');
 const { SOURCES } = require('../history/take');
 const lists = require('../history/lists');
+const settled = require('../history/settled');
 const tidy = require('../tidy');
 
 const AGAIN = 'Then run the load again.';
@@ -160,6 +161,7 @@ function headOf(ctx, r, notLent) {
   }
   const quiet = history.quiet(history.last);
   if (quiet.length) out.push([`With nothing in ${reader.shown(history.last)}, though they had in the year before`, quiet.map((q) => `${q.payroll || 'no class'} (${SOURCES[q.source]})`).join(', ')]);
+  if (history.lost.length) out.push(['Lost months, counted as deducted for a loan deducted before and after', `${history.lost.map(reader.shown).join(', ')}: ${r.filled} deductions`]);
   const counted = [
     [r.after, 'Deductions of later months, left out'], [history.rounded, 'Loan deductions of a part of a kobo, taken to the nearest kobo'], [r.differ.length, 'Deductions that differ between two classes'], [r.both, 'Deductions that differ between IPPIS and the Navy’s payroll, IPPIS’s taken'],
     [[...r.funds.values()].reduce((n, f) => n + f.finished, 0), 'Loans repaid in full before the books begin, not brought in'], [notLent, 'Loans of the old register that were never paid out, not brought in'],
@@ -184,6 +186,12 @@ async function run(ctx, say) {
   const ratesOf = (id) => allRates.filter((r) => r.type_id === id);
   const inUse = new Map(types.map((t) => [t.id, { id: t.id, name: t.name, fundId: t.fund_id, months: t.months, rates: ratesOf(t.id).filter((r) => r.status === 'approved') }]));
   const r = figures.work({ history, members, goes, types: inUse, register, paid: ctx.claims.paid });
+  const names = new Map();
+  for (const id of r.funds.keys()) names.set(id, (await openingRepo.fundAccounts(id, conn)).name);
+  // what the accounts office said was paid, or is owed no more, is left out of everything below
+  const office = settled.apply(r, names, ctx.settled, history.last);
+  office.wrong.forEach(({ row, why }) => say.refused('Settled', row.number, row.name, `${row.fund}, ${row.what}: ${why}`));
+  ctx.toSettle = office.rows;
   const used = new Set([...[...goes.values()].map((g) => g.typeId), ...[...register.values()].flatMap((m) => [...m.keys()])]);
 
   for (const d of r.differ) say.differs('Deduction in Two Classes', d.number, d.who ? d.who.name : '', `${d.code} of ${reader.shown(d.month)} is ${money.format(d.taken)} in ${d.from || 'one class'} and ${money.format(d.other)} in ${d.by || 'another'}. The first counts: it is the class the member was in last.`);
@@ -192,12 +200,10 @@ async function run(ctx, say) {
   const begins = reader.periodOf(history.begins);
   for (const [fundId, f] of [...r.funds].sort((a, b) => a[0] - b[0])) await enter(ctx, say, fundId, f, { begins, rates: allRates.filter((x) => used.has(x.type_id) && inUse.get(x.type_id) && inUse.get(x.type_id).fundId === fundId) });
 
-  const names = new Map();
-  for (const id of r.funds.keys()) names.set(id, (await openingRepo.fundAccounts(id, conn)).name);
-  ctx.heads.set(title, headOf(ctx, r, not));
+  ctx.heads.set(title, [...headOf(ctx, r, not), [`In ${settled.FILE} for the accounts office`, String(office.rows.length)], ['Of them settled, and left out', String(office.settled)]]);
   ctx.sheets.set(title, lists.of(r, names, { begins, files: history.files }));
   const count = (k) => [...r.funds.values()].reduce((n, f) => n + f[k].length, 0);
-  ctx.counts.set(title, [`From payroll’s history: ${count('contributions')} balances of contributions, ${count('loans')} loans, ${count('look')} loans to look at, ${[...r.funds.values()].reduce((n, f) => n + f.numbers, 0)} contributions of numbers that are no member’s.`]);
+  ctx.counts.set(title, [`From payroll’s history: ${count('contributions')} balances of contributions, ${count('loans')} loans, ${count('look')} loans to look at, ${[...r.funds.values()].reduce((n, f) => n + f.numbers, 0)} contributions of numbers that are no member’s.`, `For the accounts office, in ${settled.FILE}: ${office.rows.length} to look at, ${office.settled} of them settled`]);
 }
 
 module.exports = { title: 'Opening Balances', run };

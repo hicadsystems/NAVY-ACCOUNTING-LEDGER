@@ -12,6 +12,7 @@
  *
  *   --begins dd/mm/yyyy          the first day of the new books
  *   --unnamed ABC=3010-0009      for each fund, the account for the one sum of the numbers that are no member's; commas between funds
+ *   --lost 07/2024,10/2024       months IPPIS's file is gone of: a loan deducted before and after one counts as deducted in it too
  *
  * The screen shows counts and nothing of a person. Exits 1 when something has to be looked at before going on.
  */
@@ -50,7 +51,7 @@ async function read() {
   return true;
 }
 async function bringIn(keep) {
-  const r = await load.run({ folder: folders.open(option('folder')), username: option('as'), keep, say, begins: option('begins'), unnamed: option('unnamed') });
+  const r = await load.run({ folder: folders.open(option('folder')), username: option('as'), keep, say, begins: option('begins'), unnamed: option('unnamed'), lost: option('lost') });
   return !r.stops && !r.failed;
 }
 

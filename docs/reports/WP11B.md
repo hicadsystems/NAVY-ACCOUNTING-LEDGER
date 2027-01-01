@@ -150,5 +150,21 @@ many as IPPIS has in that month. The old backup holds **no claim at all**, so wo
 have no date and are listed. The Navy's payroll ends in October 2026 and the load rightly refused a later first day. 37 seconds.
 
 Two things are for the owner: the members who stopped contributing years ago and may have been paid without a record, and the loans whose deductions
-stopped before the end (610, of which 249 lack one or two months). IPPIS has nothing for October 2024 and much too little for July 2024; the two months
-are to be asked of payroll.
+stopped before the end (610, of which 249 lack one or two months). IPPIS has nothing for October 2024 and much too little for July 2024 (see below).
+
+### The owner's answers, 01/01/2027, and `settled.xlsx`
+
+Both as recommended: everybody's contributions come in and the accounts office marks who was paid already; a loan whose deductions stopped is still owed, and
+the office looks the list through. There was no way to mark either: Take Out on Open Balance is for the lines the office added itself. So the load now writes
+`settled.xlsx` into the folder, reads it back with the office's Yes, and leaves those out (`scripts/import/history/settled.js`; runbook, step E). No page,
+no table and no migration. Tested in `tests/db/opening-load.test.js`, figures by hand.
+
+A balance marked as paid leaves no claim behind, since nobody knows its date or amount: if such a person ever applies, the contribution account at nothing is
+what tells the approver.
+
+### The two lost months of IPPIS
+
+The owner says what is not in payroll's database can hardly be had any more. The loans themselves say what happened: car loans that ran through July and
+October 2024 without a record in either ended after exactly 24 calendar months, like the others, so payroll took them as deducted. `--lost 07/2024,10/2024`
+counts such a month for a loan deducted in the month before and in the month after it. It lessens what members owe, so it is off until the owner agrees.
+On the real files it would touch some 98 loans, about 70 of which would then be repaid in full.

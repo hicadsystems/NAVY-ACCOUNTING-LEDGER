@@ -19,12 +19,16 @@
  *   counted only  of that last, all but a run of one amount that is not finished and went on into the last two years: amounts that change
  *                 every month (the car loan's) and old ones are tens of thousands, and no loan could be told from them
  *
- *   work({ register, deductions, months, rates, source, last })
+ *   lost months   named by whoever runs the load (--lost): months of IPPIS whose file is gone for good. When an amount was deducted in the month
+ *                 before one and in the month after it, and nothing of the type is recorded in it, it counts as deducted then too
+ *
+ *   work({ register, deductions, months, rates, source, last, lost })
  *     register     [{ number, batch, date, amount, state: 'running' | 'stopped' | 'closed', note }]
  *     deductions   [{ month, kobo, source, lent }] of this type, in the order of the months (read.js)
  *     rates        [{ from_date, rate }] approved       source(name) → { first, last, absent }       last: the last month of the history
- *   → { bring: [{ number, batch, amount, rate, months, owed, monthly, taken, effectiveOn, firstPeriod, from: 'register' | 'payroll', whole }],
- *       look: [{ what, amount, months, from, to, why, brought }], finished, unlent: { sum, months } | null }
+ *   → { bring: [{ number, batch, amount, rate, months, owed, monthly, taken, effectiveOn, firstPeriod, from: 'register' | 'payroll', whole, stopped, until,
+ *                 told }],   `stopped`: its deductions ended early or never began; `until`: the last month deducted, or null; `told`: its row of `look`
+ *       look: [{ what, amount, months, from, to, why, brought }], finished, unlent: { sum, months } | null, filled: how many lost months counted }
  */
 const money = require('../../../src/shared/money');
 const rules = require('../../../src/modules/loans/loans.rules');
@@ -60,14 +64,28 @@ function workedBack(monthly, rates, months) {
   return { amount: exact(rates[0]), rate: rates[0], whole: false };
 }
 
-function work({ register = [], deductions, months, rates, source, last }) {
+/** The deductions with those of the lost months put in, in the order of the months. */
+function withLost(list, lost) {
+  const added = [];
+  for (const m of lost) {
+    if (list.some((d) => d.month === m)) continue;
+    for (const d of list.filter((x) => x.month === m - 1)) {
+      const same = list.find((x) => x.month === m + 1 && near(x.kobo, d.kobo, NAIRA));
+      if (same && [d, same].some((x) => x.source === 'ippis')) added.push({ ...d, month: m, source: 'ippis' });
+    }
+  }
+  return { list: added.length ? [...list, ...added].sort((a, b) => a.month - b.month) : list, filled: added.length };
+}
+
+function work({ register = [], deductions, months, rates, source, last, lost = [] }) {
   const [bring, look] = [[], []];
   let finished = 0;
   const absent = (name, m) => { const s = source(name); return !s || s.absent.has(m); };
   /** The months between two deductions in which there should have been one. */
   const missing = (from, to, name) => { let n = 0; for (let m = from + 1; m < to && n <= GAP; m += 1) if (!absent(name, m)) n += 1; return n; };
   const ended = (d) => missing(d.month, last + 1, d.source) > GAP;
-  const left = deductions.filter((d) => d.kobo > 0n).map((d) => ({ ...d, used: false }));
+  const { list: taken, filled } = withLost(deductions.filter((d) => d.kobo > 0n), lost);
+  const left = taken.map((d) => ({ ...d, used: false }));
   const back = deductions.filter((d) => d.kobo < 0n);
   const tell = (what, list, amount, why, brought = false) => look.push({ what, amount, months: list.length, from: list.length ? shown(list[0].month) : '', to: list.length ? shown(list.at(-1).month) : '', why, brought });
   if (back.length) tell('Given back', back, total(back), 'Payroll has amounts below nothing here. They are not counted among the months deducted.');
@@ -97,8 +115,8 @@ function work({ register = [], deductions, months, rates, source, last }) {
     }
     take();
     const notes = [r.note, !own.length && 'Payroll never deducted it, so all of it is owed.', own.length && ended(own.at(-1)) && `The deductions stopped in ${shown(own.at(-1).month)}. What is left is still owed.`].filter(Boolean);
-    bring.push({ number: r.number, batch: r.batch, amount: r.amount, rate: rate.rate, months, owed, monthly: t.monthly, taken: own.length, effectiveOn: r.date, firstPeriod: periodOf(due), from: 'register', whole: true });
-    if (notes.length) tell(name, own, owed, notes.join(' '), true);
+    bring.push({ number: r.number, batch: r.batch, amount: r.amount, rate: rate.rate, months, owed, monthly: t.monthly, taken: own.length, effectiveOn: r.date, firstPeriod: periodOf(due), from: 'register', whole: true, stopped: !own.length || ended(own.at(-1)), until: own.length ? own.at(-1).month : null });
+    if (notes.length) { tell(name, own, owed, notes.join(' '), true); bring.at(-1).told = look.at(-1); }
   }
 
   // ---- runs of one amount ----
@@ -129,11 +147,11 @@ function work({ register = [], deductions, months, rates, source, last }) {
       const owed = t.total - t.monthly * BigInt(run.length);
       const next = ended(run.at(-1)) && runs.find((o) => o !== whole && o[0].month > run.at(-1).month && o[0].month <= run.at(-1).month + GAP + 1);
       const notes = [!w.whole && `The amount lent, worked back, is ${naira(w.amount)}: not a whole number of hundreds.`, ended(run.at(-1)) && `The deductions stopped in ${shown(run.at(-1).month)}. What is left is still owed.`, next && `Deductions of ${naira(next[0].kobo)} began in ${shown(next[0].month)}: it may be the same loan, changed.`].filter(Boolean);
-      bring.push({ number: null, batch: '', amount: w.amount, rate: w.rate, months, owed, monthly: t.monthly, taken: run.length, effectiveOn: day, firstPeriod: periodOf(run[0].month), from: 'payroll', whole: w.whole });
-      if (notes.length) tell(name, run, owed, notes.join(' '), true);
+      bring.push({ number: null, batch: '', amount: w.amount, rate: w.rate, months, owed, monthly: t.monthly, taken: run.length, effectiveOn: day, firstPeriod: periodOf(run[0].month), from: 'payroll', whole: w.whole, stopped: ended(run.at(-1)), until: run.at(-1).month });
+      if (notes.length) { tell(name, run, owed, notes.join(' '), true); bring.at(-1).told = look.at(-1); }
     }
   }
-  return { bring, look, finished, unlent };
+  return { bring, look, finished, unlent, filled };
 }
 
 module.exports = { work, workedBack };

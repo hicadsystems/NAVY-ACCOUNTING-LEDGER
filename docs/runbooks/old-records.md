@@ -220,6 +220,9 @@ npm run import:try -- --folder ~/old-books --as your.name --begins 01/02/2027 --
 `--begins` is the first day of the new books. `--unnamed` names, for each fund, the account for the numbers that are no member's: the fund's code, `=`, the
 account. The dates and accounts here are examples. Two million rows take about a minute, and the screen says how many it has read.
 
+`--lost 07/2024,10/2024` is for months of IPPIS whose file is gone for good: a loan deducted in the month before and in the month after such a month counts as deducted in it
+too. It lessens what members owe, so it is used only for the months the owner has agreed to, which the first sheet then names.
+
 Without `--begins` the history is left alone and the rest of the load runs as always.
 
 The list has four more sheets. Look at them in this order:
@@ -242,12 +245,31 @@ Compare the totals of each fund with the old books before you go on.
 
 The same command with `import:load`. Nobody should be working in the ledger. Old claims come in first, then a batch for each fund.
 
-### E. The accounts office adds the rest
+### E. The accounts office says who was paid already
+
+Payroll's history cannot tell who was paid out when they left, and the old books hold no claim. So every try and every load writes **`settled.xlsx`** into
+the folder, with:
+
+- the contributions of each person from whom payroll deducted nothing at all in the last twelve months;
+- each loan that is brought in though its deductions stopped early, or never began.
+
+1. Give the file to the accounts office by hand or by a way only they can read: it holds names, service numbers and money.
+2. They write **Yes** under **Settled** beside what was paid out already, or is owed no more. Left empty, the contributions are still held and the loan is
+   still owed. They may write what they know under **Remarks**, and change nothing else.
+3. Put it back in the folder under the same name and run `import:load` again, before anybody approves. What is settled is left out, and the new figures
+   take the place of those that wait. The file is written again with all that was said in it.
+
+The first sheet of the list says how many were asked of and how many are settled. Yes beside a person from whom payroll has deducted again since is refused and
+listed, and stays in the file. To take a Yes back, empty the cell and load again.
+
+**Do not approve before this file has come back.** After the approval it changes nothing, and a correction is a journal.
+
+### F. The accounts office adds the rest
 
 On **Open Balance**, in each fund, somebody presses **Add Account** for every bank, investment and other sum owed, as it stood the day
 before the books begin. The fund's own balance is worked out again each time. Compare it with the old books.
 
-### F. Approve
+### G. Approve
 
 Somebody who neither ran the load nor added an account presses **Approve and Load**. A person whose own account is among the balances cannot approve
 either. With some 40,000 lines it takes up to half a minute. The loans enter the register at the same moment.
@@ -259,7 +281,7 @@ either. With some 40,000 lines it takes up to half a minute. The loans enter the
 Put the new file in the folder beside the others and load again, with the same `--begins`. The new figures take the place of those that wait, and what the
 office added stays. Running it with nothing new changes nothing. A fund that is approved is not touched.
 
-### G. Check
+### H. Check
 
 ```bash
 npm run ledger:check

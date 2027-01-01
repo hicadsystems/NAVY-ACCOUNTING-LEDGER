@@ -107,7 +107,7 @@ const changedSince = (termId, conn = null) => one(
 async function putBack(termId, { day, by, session }, conn) {
   await db.query('UPDATE school_students s JOIN school_term_students t ON t.student_id = s.id SET s.class_id = t.from_class_id, s.version = s.version + 1 WHERE t.term_id = ? AND t.to_class_id IS NOT NULL', [termId], conn);
   await db.query(
-    `UPDATE school_students s JOIN school_term_students t ON t.student_id = s.id LEFT JOIN school_claims c ON c.live_student_id = s.id AND c.status = 'granted'
+    `UPDATE school_students s JOIN school_term_students t ON t.student_id = s.id LEFT JOIN school_claims c ON c.live_student_id = s.id AND c.status = 'granted' AND c.amount > c.used_before + c.paid_out
         SET s.status = IF(c.id IS NULL, 'active', 'on_claim'), s.left_on = NULL, s.left_reason = NULL, s.version = s.version + 1 WHERE t.term_id = ? AND t.to_class_id IS NULL`,
     [termId],
     conn

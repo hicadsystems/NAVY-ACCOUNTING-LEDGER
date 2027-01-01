@@ -156,6 +156,8 @@ await ledger.transaction(async (tx) => {
 - **Money held pays the student's next charge.** What an upload holds stays in its rows, on the account it was posted to. Each use of it is a row of `school_held_uses`, made and posted with the term
   that made the charge and ended with that term's reversal (`held.repo.js`); what is left is worked out from them, never stored. Who is asked to pay and what a file is set against is the charge less
   what was paid of it, never the charge alone. A row nobody matched is of no student and stays held.
+- **On Claim means something is left of the claim.** The deduction that takes the last of it makes the student Active in the same transaction, and its reversal puts
+  them back, unless a term has charged them since (`deductions.service.js`). Whatever gives a student a standing from a claim asks what is left, never whether a claim stands.
 - **The school agrees with the ledger** (`school:check`, and on the Overview's own figures). Each school has an account under Premiums Due and each student on
   claim one under Claim Balances, opened by the posting. A record that stood before the program comes through `bring-in.js`, which posts nothing.
 

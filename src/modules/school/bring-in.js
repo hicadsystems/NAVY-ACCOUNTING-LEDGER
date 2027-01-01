@@ -73,7 +73,7 @@ async function claim(tx, actor, v) {
     number, student_id: s.id, school_id: s.school_id, class_id: s.class_id, term_id: v.termId || null, origin: 'brought', basis: v.basis || 'other', reason: v.reason, amount: v.amount, used_before: v.usedBefore || '0.00', account_id: accountId, status: 'granted', created_by: actor.userId,
   }, conn);
   await accountsRepo.updateDesk({ claims: desk.claims + 1 }, conn);
-  if (s.status === 'active') await students.update(s.id, { status: 'on_claim' }, conn);
+  if (s.status === 'active' && money.parse(v.amount) > money.parse(v.usedBefore || '0.00')) await students.update(s.id, { status: 'on_claim' }, conn);
   await audit.record(tx, actor, { action: 'INSERT', table: 'school_claims', recordId: number, changes: [set('brought in', 'with the old records'), set('student', `${s.full_name}, ${s.reg_number}`), set('amount', v.amount), set('used before', v.usedBefore || '0.00')] });
   return { id, number };
 }

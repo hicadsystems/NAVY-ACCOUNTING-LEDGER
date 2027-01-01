@@ -273,7 +273,7 @@ async function update(rawId, body, { user, actor }) {
   });
 }
 
-/** Leaving, and coming back. A student on claim leaves too: what is left of the claim stands, and coming back they are on claim again. */
+/** Leaving, and coming back. A student on claim leaves too: what is left of the claim stands, and coming back they are on claim again while something is left of it. */
 async function setStatus(rawId, body, { actor }) {
   return inTransaction(async (tx) => {
     await desk(tx.connection); // a term, a claim and this change a student's standing one after the other

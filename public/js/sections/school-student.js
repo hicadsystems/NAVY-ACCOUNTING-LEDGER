@@ -113,7 +113,7 @@ export async function mountStudent(outlet, { params, query = {} }) {
     if (!c) return card({ body: emptyState({ icon: 'graduation-cap', title: 'No Claim', text: 'A claim is entered under Student Claims, Initiate Claim.' }) });
     if (c.status !== 'granted') return note(['The claim ', can('school.claims') ? link : c.number, ` for ${formatMoney(c.amount)} waits for approval.`]);
     return h('div', { className: 'space-y-4' }, [
-      s.status === 'left' ? note('The student has left. What is left of the claim stays until a person decides about it.', 'info') : null, claimTiles(c), paidTable(money.paid, c.paidOut), can('school.claims') ? h('p', { className: 'text-sm' }, ['Claim ', h('span', { className: 'text-secondary' }, link), ` was granted for ${c.basis.toLowerCase()}.`]) : null,
+      s.status === 'left' ? note('The student has left. What is left of the claim stays until a person decides about it.', 'info') : null, s.status === 'active' && c.usedUp ? note('The claim is used up, so the student is Active and is charged from the next term that starts. A student has one claim, ever.', 'info') : null, claimTiles(c), paidTable(money.paid, c.paidOut), can('school.claims') ? h('p', { className: 'text-sm' }, ['Claim ', h('span', { className: 'text-secondary' }, link), ` was granted for ${c.basis.toLowerCase()}.`]) : null,
     ]);
   }
 

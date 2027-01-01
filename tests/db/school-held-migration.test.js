@@ -72,7 +72,7 @@ test('up, down and up again on money already held: no row is changed and the tab
 });
 /** Down to before this migration, whatever came after it. */
 async function back() {
-  const after = (await db.query('SELECT name FROM migrations WHERE name >= ?', [NEW])).length;
+  const after = (await db.query('SELECT DISTINCT batch FROM migrations WHERE name >= ?', [NEW])).length;
   await migrator.migrateDown(after);
 }
 

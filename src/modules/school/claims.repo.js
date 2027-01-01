@@ -19,7 +19,8 @@ const CLAIM = `p.*, ${LEFT} AS claim_left, s.full_name, s.reg_number, s.surname,
   c.name AS class_name, t.session, t.term, ${PEOPLE}`;
 const FROM = `school_claims p JOIN school_students s ON s.id = p.student_id JOIN school_schools h ON h.id = p.school_id JOIN school_classes c ON c.id = p.class_id JOIN school_schools nh ON nh.id = s.school_id JOIN school_classes nc ON nc.id = s.class_id
   LEFT JOIN school_terms t ON t.id = p.term_id ${JOINS}`;
-const SHOW = { standing: "p.status IN ('waiting', 'granted') AND s.status <> 'left'", over: "(p.status = 'reversed' OR (p.status = 'granted' AND s.status = 'left'))", rejected: "p.status = 'rejected'", all: '1 = 1' };
+const STANDS = `(p.status = 'waiting' OR (p.status = 'granted' AND ${LEFT} > 0))`;
+const SHOW = { standing: `${STANDS} AND s.status <> 'left'`, over: `(p.status = 'reversed' OR (p.status = 'granted' AND (s.status = 'left' OR ${LEFT} = 0)))`, rejected: "p.status = 'rejected'", all: '1 = 1' };
 
 function claimFilter({ show = 'standing', schoolId, onClaim, q }) {
   const parts = [SHOW[show]];
@@ -102,7 +103,7 @@ async function insertRows(deductionId, rows, by, conn) {
     await db.query('INSERT INTO school_deduction_rows (deduction_id, claim_id, fee, amount, remark, once_term_id, created_by) VALUES ?', [rows.slice(i, i + 500).map((r) => [deductionId, r.claimId, r.fee ?? null, r.amount, r.remark || '', r.onceTermId ?? null, by])], conn);
   }
 }
-const ROW = `r.id, r.claim_id, r.fee, r.amount, r.remark, p.account_id, p.number AS claim_number, p.reversal_by, ${LEFT} AS claim_left, s.id AS student_id, s.full_name, s.reg_number, s.member_id`;
+const ROW = `r.id, r.claim_id, r.fee, r.amount, r.remark, p.account_id, p.number AS claim_number, p.reversal_by, ${LEFT} AS claim_left, s.id AS student_id, s.full_name, s.reg_number, s.member_id, s.status AS student_status`;
 const rowsOf = (deductionId, conn = null) => db.query(`SELECT ${ROW} FROM school_deduction_rows r JOIN school_claims p ON p.id = r.claim_id JOIN school_students s ON s.id = p.student_id WHERE r.deduction_id = ? ORDER BY s.full_name, r.id`, [deductionId], conn);
 const voucherTaken = (voucher, conn = null) => one('SELECT id FROM school_deductions WHERE live_voucher = ?', [voucher], conn);
 const fileTaken = (termId, hash, conn = null) => one('SELECT voucher FROM school_deductions WHERE term_id = ? AND live_hash = ?', [termId, hash], conn);
@@ -123,6 +124,13 @@ const laterOn = (deductionId, conn = null) => one(
   [deductionId],
   conn
 );
+/** The first student of a deduction whom a term approved after it charged: { full_name, reg_number, session, term }, or null. */
+const chargedSince = (deductionId, conn = null) => one(
+  `SELECT s.full_name, s.reg_number, t.session, t.term FROM school_deductions d JOIN school_deduction_rows r ON r.deduction_id = d.id JOIN school_claims p ON p.id = r.claim_id JOIN school_students s ON s.id = p.student_id
+     JOIN school_charges c ON c.student_id = s.id AND c.is_live = 1 JOIN school_terms t ON t.id = c.term_id AND t.document_id > d.document_id WHERE d.id = ? ORDER BY t.document_id DESC, s.full_name LIMIT 1`,
+  [deductionId],
+  conn
+);
 /** What waits on these tabs: { claims, deductions }. */
 const waiting = (conn = null) => one(
   "SELECT (SELECT COUNT(*) FROM school_claims WHERE status = 'waiting' OR (status = 'granted' AND reversal_by IS NOT NULL)) AS claims, (SELECT COUNT(*) FROM school_deductions WHERE status = 'waiting' OR (status = 'posted' AND reversal_by IS NOT NULL)) AS deductions",
@@ -131,5 +139,5 @@ const waiting = (conn = null) => one(
 );
 
 module.exports = {
-  countClaims, claims, findClaim, ofStudent, insertClaim, live, lockClaims, deductionsOn, students, onClaim, schoolsOnClaim, countDeductions, deductions, findDeduction, insertDeduction, insertRows, rowsOf, voucherTaken, fileTaken, paidFrom, take, free, laterOn, waiting,
+  countClaims, claims, findClaim, ofStudent, insertClaim, live, lockClaims, deductionsOn, students, onClaim, schoolsOnClaim, countDeductions, deductions, findDeduction, insertDeduction, insertRows, rowsOf, voucherTaken, fileTaken, paidFrom, take, free, laterOn, chargedSince, waiting,
 };

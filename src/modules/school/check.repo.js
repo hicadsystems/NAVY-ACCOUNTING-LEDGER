@@ -46,7 +46,7 @@ const CHECKS = [
   ['A deduction is not the sum of its rows', `SELECT d.voucher AS what, d.total AS has, SUM(r.amount) AS told FROM school_deductions d JOIN school_deduction_rows r ON r.deduction_id = d.id WHERE d.status = 'posted' GROUP BY d.id, d.voucher, d.total HAVING d.total <> SUM(r.amount)`],
   ['A term is not the sum of its charges', `SELECT CONCAT(t.session, ' term ', t.term) AS what, t.charged_total AS has, COALESCE(c.total, 0.00) AS told FROM school_terms t LEFT JOIN (SELECT term_id, SUM(amount) AS total FROM school_charges WHERE is_live = 1 GROUP BY term_id) c ON c.term_id = t.id
     WHERE t.status IN ('current', 'past') AND t.charged_total <> COALESCE(c.total, 0.00)`],
-  ['A student is On Claim without a claim, or has one and is Active', `SELECT CONCAT(s.full_name, ', ', s.reg_number) AS what, NULL AS has, NULL AS told FROM school_students s LEFT JOIN school_claims c ON c.live_student_id = s.id AND c.status = 'granted' WHERE (s.status = 'on_claim') <> (c.id IS NOT NULL) AND s.status <> 'left'`],
+  ['A student is On Claim with nothing left of a claim, or something is left and the student is Active', `SELECT CONCAT(s.full_name, ', ', s.reg_number) AS what, NULL AS has, NULL AS told FROM school_students s LEFT JOIN school_claims c ON c.live_student_id = s.id AND c.status = 'granted' AND c.amount > c.used_before + c.paid_out WHERE (s.status = 'on_claim') <> (c.id IS NOT NULL) AND s.status <> 'left'`],
 ];
 /** [{ why, what, has, told }], what is wrong inside the records themselves. */
 async function broken(conn = null) {

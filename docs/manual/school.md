@@ -199,7 +199,7 @@ A part of the charge can be paid: the rest stays owed.
 
 ### Put a student on claim {#school-claims-initiate needs="school.claims add"}
 
-A student has one claim. The amount follows the level of the school, primary or secondary.
+A student has one claim, ever: when it is used up there is no second one. The amount follows the level of the school, primary or secondary.
 
 1. Open [Student Claims](#school/claims) and press **Initiate Claim**.
 2. Type the student's number or name and choose the student.
@@ -226,6 +226,8 @@ A fee is never more than what is left: the remark says when a claim runs out, or
 
 When a claim is approved its whole sum is set aside, and the student's status becomes **On Claim**.
 
+When a school fee takes the last of a claim, the student becomes **Active** again at once and is charged from the next term that starts, not for the present one. The page says who, before you approve. The claim stays on record as **Used Up**: on **Claim Payment Proposal**, choose **No Longer on Claim** to see it. A student who has left stays **Inactive**.
+
 ### See one student's claim {#school-claims-status}
 
 1. Open [Student Claims](#school/claims) and press **Claim Status**.
@@ -234,7 +236,7 @@ When a claim is approved its whole sum is set aside, and the student's status be
 
 ## Reverse a mistake {#school-reversal}
 
-Nothing that was posted is changed or deleted. It is reversed whole, by the opposite posting, and the last thing done is reversed first. If something was done after it, the page says what to reverse first. An upload whose held money paid a later charge waits until that term is reversed: the page names the term, and the money is then held again.
+Nothing that was posted is changed or deleted. It is reversed whole, by the opposite posting, and the last thing done is reversed first. If something was done after it, the page says what to reverse first. An upload whose held money paid a later charge waits until that term is reversed: the page names the term, and the money is then held again. A school fee that used up a claim is the same: once a term has charged the student, that term is reversed first, and the student is then **On Claim** again.
 
 ### Ask for a reversal {#school-reversal-ask needs="school.payments add"}
 

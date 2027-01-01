@@ -17,7 +17,7 @@
  *   payments   a file with mistakes; the right one, each difference settled, posted, and reversed (desktop light)
  *   late       a school that sent nothing; a defaulter pays later (phone dark)
  *   claims     a claim granted, a school's fees paid from it, the claim's status on paper; both reversed (desktop dark)
- *   files      claims by file, one granted and one rejected; fees by file (phone light)
+ *   files      claims by file, one granted and one rejected; fees by file, to the last of a claim (phone light)
  *   reports    every list on paper and in Excel, as the Auditor; the old names in Search Screens
  * Last: a file with money below and above the charge is posted; the second term, stopped by its checks, put right and started,
  * with that money paying of its charge; the file is not reversed while the term stands; the term reversed; every page and tab at 1440 and 390 px,
@@ -442,6 +442,28 @@ async function files() {
   await opened(boss.page, `Voucher ${voucher}`);
   await approve(boss, { scope: dialog(boss.page) });
   same((await of(a)).left, '174999.50', 'files: what is left of the claim, to the kobo');
+
+  // the rest of it: the page says who is Active again before the approval, and the claim is then used up
+  await go(who, 'school/claims?tab=deductions');
+  await press(main(page), 'Reimbursement Upload');
+  await opened(page, 'Reimbursement Upload');
+  await page.locator('#school-file').setInputFiles(await book('fees.xlsx', ['Reg_Number', 'Amount'], [{ Reg_Number: a.regNumber, Amount: 174999.5 }]));
+  await page.getByText('No mistakes.').waitFor();
+  await fillIn(dialog(page), { voucher: 'FEES/0002' });
+  await press(dialog(page), 'Send for Approval');
+  await toast(page, 'sent for approval.');
+  const last = (await who.api(`${S}/deductions?q=${encodeURIComponent('FEES/0002')}`)).data[0];
+  await go(boss, `school/claims?deduction=${last.id}`);
+  await opened(boss.page, 'Voucher FEES/0002');
+  await visible(dialog(boss.page), 'It takes the last of the claim of').waitFor();
+  await shot(boss, 'claim-ends');
+  await approve(boss, { scope: dialog(boss.page) });
+  await go(who, `school/claims/${(await of(a)).id}`);
+  await visible(main(page), 'Used Up').waitFor();
+  await go(who, `school/students/${a.id}?tab=claim`);
+  await visible(main(page), 'The claim is used up, so the student is Active').waitFor();
+  await shot(who, 'claim-used-up');
+  same((await who.api(`${S}/students/${a.id}`)).data.status, 'active', 'files: a claim used up makes the student Active again');
   await who.done('files, the school');
   await boss.done('files, the approver');
 }

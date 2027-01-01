@@ -45,6 +45,9 @@ export async function openDocument(id, { onChange = () => {} } = {}) {
   // and a document of the school's says which record it was posted for, when the person may see that record
   let school = null;
   if (d.kind === 'school') { try { school = (await api.get(`/api/school/documents/${d.id}`)).data; } catch (_) { school = null; } }
+  // and a claim's says which claim it paid
+  let claim = null;
+  if (d.kind === 'claim') { try { claim = (await api.get(`/api/claims/documents/${d.id}`)).data; } catch (_) { claim = null; } }
   const dlg = openDialog({ title: `${d.kindLabel} ${d.number}`, size: '2xl' });
   draw();
 
@@ -57,6 +60,7 @@ export async function openDocument(id, { onChange = () => {} } = {}) {
       investment && note(['Posted from the Investment Register: ', h('a', { href: `#investments/${investment.id}`, className: 'font-semibold underline underline-offset-2', text: investment.voucher, onClick: () => dlg.close() }), '. It is reversed from there.'], 'info'),
       d.kind === 'closing' && note(['It closed the year ', can('accounts.yearend') ? h('a', { href: '#accounts/year-end', className: 'font-semibold underline underline-offset-2', text: d.date.slice(0, 4), onClick: () => dlg.close() }) : d.date.slice(0, 4), ', taking income and expenses to the Surplus Account. It is never edited or reversed: a correction goes to the open month.'], 'info'),
       school && note(['Posted from the School: ', h('a', { href: `#${school.href}`, className: 'font-semibold underline underline-offset-2', text: school.label, onClick: () => dlg.close() }), '. It is reversed from there.'], 'info'),
+      claim && claim.href && note(['Posted from Claim Processing: ', h('a', { href: `#${claim.href}`, className: 'font-semibold underline underline-offset-2', text: claim.label || claim.number, onClick: () => dlg.close() }), '. It is reversed from there.'], 'info'),
       d.status === 'rejected' && note(`Rejected: ${d.rejectReason}`, 'error'),
       d.reverses && note(['Reverses ', link(d.reverses), `. Reason: ${d.reverses.reason}`], 'info'),
       d.status === 'reversed' && d.reversal && note(['Reversed by ', link(d.reversal), '. Both stay in the books.'], 'info'),

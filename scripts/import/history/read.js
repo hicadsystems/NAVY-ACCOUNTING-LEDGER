@@ -11,6 +11,8 @@
  *   history.codes                  the codes met
  *   history.numbers                the service numbers met, by their key: [{ key, text }]
  *   history.months(source)         { first, last, absent: Set } in months (monthOf), or null when that source is not in the files
+ *   history.has(source, month)     whether that source has anything in a month
+ *   history.after(month)           how many rows are of a later month
  *   history.quiet(month)           the classes with nothing in a month, though they had something in the twelve before it
  *   history.people(idOf)           one after another { key, text, id, deductions, differ, both }: idOf(key) says which numbers are one
  *                                  person; `deductions` are those of sort() below
@@ -114,7 +116,7 @@ async function read(folder, { say = () => {} } = {}) {
       seen.get(when).add(k);
     }
     rows += inFile;
-    say(`${name}: ${inFile} rows read`);
+    say(`${name}: ${inFile} row${inFile === 1 ? '' : 's'} read`);
   }
   if (codes.list.length > 250 || classes.list.length > 250) throw new Refusal('These files have hundreds of codes or classes, so they are not payroll’s history as payroll-history.sql makes it.');
   return open({ rows, files, bad, numbers: numbers.list, classes: classes.list, codes: codes.list, perMonth, number: number.done(), month: month.done(), kobo: kobo.done(), code: code.done(), cls: cls.done(), source: source.done(), file: file.done(), lent: lent.done() });
@@ -132,6 +134,8 @@ function open(h) {
     for (let m = first; m < last; m += 1) if (!seen.has(m)) absent.add(m);
     return { first, last, absent };
   }
+  const has = (source, month) => h.perMonth[SOURCES.indexOf(source)].has(month);
+  const after = (month) => h.month.reduce((n, m) => (m > month ? n + 1 : n), 0);
   function quiet(at) {
     const out = [];
     h.perMonth.forEach((seen, s) => {
@@ -166,13 +170,13 @@ function open(h) {
       yield { ...list[p], ...settle(rows, h.classes) };
     }
   }
-  return { rows: h.rows, files: h.files, bad: h.bad, codes: h.codes, numbers: h.numbers.map((text, i) => ({ key: keys[i], text })), months, quiet, people };
+  return { rows: h.rows, files: h.files, bad: h.bad, codes: h.codes, numbers: h.numbers.map((text, i) => ({ key: keys[i], text })), months, has, after, quiet, people };
 }
 
 /**
  * One person's rows as deductions, one for a code and month however often it is there:
  *   { deductions: [{ code, month, kobo, source, lent }] in the order of the months, differ: [{ code, month, taken, other, from, by }], both }
- * IPPIS's counts before payroll's own (`both`: in how many the two differ). Of the same one in several classes, that of the class the
+ * IPPIS's counts before payroll's own (`both`: [{ code, month }] where the two differ). Of the same one in several classes, that of the class the
  * person was in last counts: the class whose rows go on longest; of two that end together, the one that begins later, and then the later
  * file's. Where copies differ they are in `differ`.
  */
@@ -186,7 +190,7 @@ function settle(rows, classes) {
   const groups = new Map();
   for (const r of rows) { const k = `${r.month} ${r.code}`; if (groups.has(k)) groups.get(k).push(r); else groups.set(k, [r]); }
   const [deductions, differ] = [[], []];
-  let both = 0;
+  const both = [];
   for (const g of groups.values()) {
     let best = null;
     if (g.length > 1) {
@@ -194,7 +198,7 @@ function settle(rows, classes) {
       [best] = g;
       const other = g.find((r) => r.source === best.source && r.kobo !== best.kobo);
       if (other) differ.push({ code: best.code, month: best.month, taken: best.kobo, other: other.kobo, from: classes[best.cls], by: classes[other.cls] });
-      if (best.source === IPPIS) { const own = g.find((r) => r.source !== IPPIS); if (own && own.kobo !== best.kobo) both += 1; }
+      if (best.source === IPPIS) { const own = g.find((r) => r.source !== IPPIS); if (own && own.kobo !== best.kobo) both.push({ code: best.code, month: best.month }); }
     } else [best] = g;
     deductions.push({ code: best.code, month: best.month, kobo: best.kobo, source: SOURCES[best.source], lent: g.some((r) => r.lent) });
   }

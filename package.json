@@ -23,6 +23,7 @@
     "test:speed:school-money": "node tests/speed/school-money-speed.js",
     "test:speed:claims": "node tests/speed/claims-speed.js",
     "test:speed:import": "node tests/speed/old-books-speed.js",
+    "test:speed:opening": "node tests/speed/opening-speed.js",
     "check": "node scripts/check.js",
     "migrate": "node migrate.js up",
     "migrate:make": "node migrate.js make",

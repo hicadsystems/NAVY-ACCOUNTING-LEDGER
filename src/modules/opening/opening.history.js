@@ -25,6 +25,7 @@ const repo = require('./opening.repo');
 
 const CHANGED = 'Someone else changed these balances after you opened them. Load the page again.';
 const ROW = Object.freeze({ own: 1, unnamed: 2, office: 10, member: 1000 }); // where each part's lines start; a fund has far under 900 accounts to add
+const MOST = 64000; // members' balances in a fund: one posting holds 65,000 lines (ledger.service.js), and the office's come to these
 const set = (field, to, from = null) => ({ field, from, to });
 const sides = (kobo) => (kobo > 0n ? { debit: money.toDecimal(kobo), credit: '0.00' } : { debit: '0.00', credit: money.toDecimal(-kobo) });
 
@@ -138,4 +139,4 @@ const loansOf = async (openingId, conn) => (await repo.loans(openingId, conn)).m
   memberId: l.member_id, typeId: l.type_id, number: l.number, amount: l.amount, rate: l.rate, months: l.months, owed: l.owed, effectiveOn: l.effective_on, firstPeriod: l.first_period, batch: l.batch, remarks: l.remarks,
 }));
 
-module.exports = { bring, add, remove, loansOf, CHANGED };
+module.exports = { bring, add, remove, loansOf, CHANGED, MOST };

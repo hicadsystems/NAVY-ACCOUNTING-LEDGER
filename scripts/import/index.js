@@ -8,6 +8,11 @@
  *   npm run import:try  -- --folder <folder> --as <user name>    the whole load, taken back
  *   npm run import:load -- --folder <folder> --as <user name>    the same, kept
  *
+ * With payroll's history in the folder, try and load also take
+ *
+ *   --begins dd/mm/yyyy          the first day of the new books
+ *   --unnamed ABC=3010-0009      for each fund, the account for the one sum of the numbers that are no member's; commas between funds
+ *
  * The screen shows counts and nothing of a person. Exits 1 when something has to be looked at before going on.
  */
 const db = require('../../src/db');
@@ -45,7 +50,7 @@ async function read() {
   return true;
 }
 async function bringIn(keep) {
-  const r = await load.run({ folder: folders.open(option('folder')), username: option('as'), keep, say });
+  const r = await load.run({ folder: folders.open(option('folder')), username: option('as'), keep, say, begins: option('begins'), unnamed: option('unnamed') });
   return !r.stops && !r.failed;
 }
 

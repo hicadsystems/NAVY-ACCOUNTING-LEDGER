@@ -119,7 +119,7 @@ test('one deduction for a code and month: IPPIS before payroll, and of two class
   assert.deepEqual(r.deductions.map((d) => [d.month, d.code, d.kobo]), [[88, 'PR308', 500n], [100, 'PR308', 700n], [100, 'PR317', 9n], [112, 'PR308', 500n]]);
   assert.deepEqual(r.differ, [{ code: 'PR308', month: 100, taken: 700n, other: 500n, from: 'two', by: 'one' }]);
   const both = settle([row({ lent: true }), row({ source: 1, kobo: 501n }), row({ month: 101 }), row({ month: 101, source: 1 })], classes);
-  assert.deepEqual([both.both, both.differ, both.deductions.map((d) => [d.kobo, d.source, d.lent])], [1, [], [[501n, 'ippis', true], [500n, 'ippis', false]]]);
+  assert.deepEqual([both.both.length, both.differ, both.deductions.map((d) => [d.kobo, d.source, d.lent])], [1, [], [[501n, 'ippis', true], [500n, 'ippis', false]]]);
   // the same class twice, in an older and a newer file: the newer
   assert.equal(settle([row({}), row({ file: 1, kobo: 800n })], classes).deductions[0].kobo, 800n);
 });

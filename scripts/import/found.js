@@ -22,13 +22,13 @@ function open() {
   };
   const count = (result, step = null) => rows.filter((r) => r.result === result && (!step || r.step === step)).length;
 
-  /** The list as a workbook. `title` says whether it was tried or kept; `steps` are the titles. */
-  async function book({ title, by, steps, about = [] }) {
+  /** The list as a workbook. `title` says whether it was tried or kept; `steps` are the titles; `sheets` are what a step lists besides. */
+  async function book({ title, by, steps, about = [], sheets = [] }) {
     const order = Object.keys(RESULT);
     const sorted = [...rows].sort((a, b) => order.indexOf(a.result) - order.indexOf(b.result) || steps.indexOf(a.step) - steps.indexOf(b.step));
-    return Buffer.from(await excel.buildExportWorkbook('Old Books', {
-      title, by, about: [...about, ...order.map((r) => [RESULT[r], String(count(r))])], columns: COLUMNS, rows: sorted.map((r) => ({ ...r, result: RESULT[r.result] })),
-    }));
+    return Buffer.from(await excel.buildExportSheets([{
+      sheetName: 'Old Books', title, by, about: [...about, ...order.map((r) => [RESULT[r], String(count(r))])], columns: COLUMNS, rows: sorted.map((r) => ({ ...r, result: RESULT[r.result] })),
+    }, ...sheets.map((s) => ({ by, ...s }))]));
   }
   /** Lines of counts for the screen: no name, number or amount is among them. */
   function lines(steps) {

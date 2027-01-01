@@ -123,7 +123,7 @@ test('a try says what would come of every row, shows counts alone and keeps noth
   ].sort());
   // what stays behind is counted and says why
   const behind = rows.filter((r2) => r2.step === 'Left Behind');
-  assert.ok(behind.length === 14 && behind.every((r2) => r2.result === 'Not Brought In' && /^\d+ in the old books\. .+\.$/.test(r2.why)));
+  assert.ok(behind.length === 13 && behind.every((r2) => r2.result === 'Not Brought In' && /^\d+ in the old books\. .+\.$/.test(r2.why)));
   // every refused, waiting and differing row has a reason in words
   assert.ok(rows.filter((r2) => ['Refused', 'Waits', 'Differs', 'Not Brought In'].includes(r2.result)).every((r2) => /\S \S+ \S/.test(r2.why)));
   assert.match(why(rows, 'Refused', 'School', 'S02'), /Here the code S02 is NNSS Abeokuta/);

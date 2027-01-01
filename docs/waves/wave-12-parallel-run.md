@@ -40,7 +40,7 @@ Nothing starts until every line below is true and the overall administrator has 
 | 3 | Q27 answered. **True since 01/01/2027** (`docs/PLAN.md` section 10): Navy, D and Army stay Not Given for the schools to fill in | owner |
 | 4 | WP11 loaded on the live server: the chart, loan set-up, school, members, loans, investments and the opening balances, each step approved by a second person. The load's Excel list has no refused row that nobody has dealt with | overall administrator, accounts office |
 | 5 | The opening balances of each fund, to the kobo, each equal to its own source: members' contributions and loans to payroll's history as WP11 brings it in; investments to the certificates; anything else owed to or by a fund to the office's signed list; each bank to the figure the office entered (line 2). Each fund's own balance (capital and surplus) is what is left. The head of accounts checks the ledger's opening Trial Balance against these and signs it (owner, 01/01/2027) | accounts office |
-| 6 | `ledger:check`, `loans:check`, `school:check` and `investments:check` end with no difference | the owner's team |
+| 6 | `ledger:check`, `loans:check`, `school:check`, `investments:check` and `claims:check` end with no difference | the owner's team |
 | 7 | WP8 (claims and NAVIP) is on `main` and on the server, so a claim of the month is paid in both. **On `main` since 01/01/2027**; on the server with the rest | overall administrator, the owner's team |
 | 8 | Q3 is seen: a month published by Payslip Sync has reached the online server | owner |
 | 9 | The payroll month of the run was worked out by the old payroll, not by NAVY-PAYROLL (Q19) | owner |
@@ -82,7 +82,7 @@ looks (`docs/PLAN.md` section 10, 28/12/2026). The administrators enter nothing 
 **Each Friday**, and on the last working day of the month
 
 The Auditor sets the two side by side (section 5, A, B and F) and writes every difference in the log (section 6). The owner's team runs the
-four checks of line 6 on the server and sends the results to the accounts office: counts and the exit code only.
+five checks of line 6 on the server and sends the results to the accounts office: counts and the exit code only.
 
 **When payroll publishes the month**
 
@@ -146,12 +146,12 @@ exist, and a working sheet shows each:
 |---|---|
 | Each bank account | The cash book's closing balance for that bank, and the bank statement's, with the timing items of the log between them. A bank shared by funds is checked over all of them together (E) |
 | Members' contributions, NAVIP and the Dependant Fund | The opening balance, plus payroll's schedules of the month for those codes, less the claims paid (A) |
-| Members' loans | The opening balance, plus the loans granted (their forms) and the refunds paid (their approved refund papers), less payroll's schedules of the loan codes and the loans settled by claims; Loan Position, Receivable List and `loans:check` |
+| Members' loans | The opening balance, plus the loans granted (their forms) and the refunds paid (their approved refund papers), less payroll's schedules of the loan codes and the loans settled by claims; Loan Position, Receivable List and `loans:check`. A member whom the Navy's payroll still deducts PL311 from, with no car loan held, stands in credit by what came: counted and added up by itself, and no refund of it is entered until the office has said what it is (`docs/PLAN.md` section 10) |
 | Investments | The certificates and the bank's advice of what was placed, earned and matured |
 | School accounts | The school's schedules and payment advice; `school:check` |
 | Every other account | The opening balance, plus the month's vouchers and journal vouchers of that account, added up by hand |
 | Each fund's own balance (capital and surplus) | What is left once all the above are equal; the Trial Balance must still balance, and `ledger:check` end with no difference |
-| The four checks of section 2, line 6 | No difference |
+| The five checks of section 2, line 6 | No difference |
 
 The Balance Sheet Report and Surplus & Deficit Report are then checked to add up from that Trial Balance, line by line.
 
@@ -229,7 +229,7 @@ load and the days since are run again. Who may decide that: the owner alone.
 
 - The second administrator keeps this plan and `docs/reports/WP12.md`, reads every entry there, and takes to the owner what only the owner decides.
 - The overall administrator says in the report when each line of section 2 that is theirs is true, merges a fix, and has it deployed.
-- The owner's team runs the live server: its backups, its restores and the four checks.
+- The owner's team runs the live server: its backups, its restores and the five checks.
 - Neither enters anything, sees a real record, or connects to payroll or the live server's database.
 
 ## 10. What this run does not cover

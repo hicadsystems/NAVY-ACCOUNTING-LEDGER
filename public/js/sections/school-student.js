@@ -18,7 +18,7 @@ import { openDialog } from '../ui/dialog.js';
 import { inPageTabs } from '../ui/tabs.js';
 import { toast } from '../ui/toast.js';
 import { lineTable, note } from './accounts-common.js';
-import { date, loadOptions, read, readDate, select, send, statusPill, text } from './school-common.js';
+import { date, loadOptions, notGiven, read, readDate, select, send, statusPill, text } from './school-common.js';
 import { face, memberLink } from './members-common.js';
 import { claimTiles, paidTable } from './school-claims.js';
 import { naira, some, tabAsked } from './school-money.js';
@@ -90,8 +90,8 @@ export async function mountStudent(outlet, { params, query = {} }) {
       ]) : null,
       h('div', { className: 'grid grid-cols-2 items-start gap-4 phone:grid-cols-1' }, [
         card({ title: 'Student', body: facts([
-          ['Registration Number', s.regNumber], ['Surname', s.surname], ['First Name', s.firstName], ['Middle Name', s.middleName], ['Parental Status', s.parentStatusLabel], ['Date of Birth', formatDisplayDate(s.birthDate)], ['Age', s.age === null ? '' : String(s.age)], ['Sex', s.genderLabel],
-          ['Email', s.email], ['Phone Number', s.phone], ['Class', s.class], ['School', s.school], ['Class Category', s.classCategory], ['Day or Boarding', s.boardingLabel], ['Status', s.statusLabel], ['Enrolment Date', formatDisplayDate(s.enrolledOn)],
+          ['Registration Number', s.regNumber], ['Surname', s.surname], ['First Name', s.firstName], ['Middle Name', s.middleName], ['Parental Status', s.parentStatusLabel], ['Date of Birth', formatDisplayDate(s.birthDate) || (s.age === null ? notGiven(null) : '')], ['Age', String(notGiven(s.age))], ['Sex', s.genderLabel],
+          ['Email', s.email], ['Phone Number', s.phone], ['Class', s.class], ['School', s.school], ['Class Category', s.classCategory], ['Day or Boarding', s.boardingLabel], ['Status', s.statusLabel], ['Enrolment Date', notGiven(formatDisplayDate(s.enrolledOn))],
           ...(s.status === 'left' ? [['Exit Date', formatDisplayDate(s.leftOn)], ['Exit Reason', s.leftReason]] : []),
         ]) }),
         h('div', { className: 'min-w-0 space-y-4' }, [

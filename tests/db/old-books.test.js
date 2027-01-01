@@ -106,16 +106,16 @@ test('a try says what would come of every row, shows counts alone and keeps noth
     'Balance Sheet Line D1', 'Balance Sheet Line D1', 'Balance Sheet Line E-1', 'Main Account 1470', 'Main Account 1480', 'Main Account 1480', 'Main Account 1490', 'Main Account 1495', 'Main Account AB12',
     'Account 1300-0003', 'Account 1300-0003', 'Account 1300-0009', 'Account 1410-12', 'Account 1420-0001', 'Account 1470-0001', 'Account 1510-0001',
     'Loan Type 30', 'Interest Rate 20', 'Interest Rate 30', 'Interest Rate 40', 'Interest Rate 40', 'Interest Rate 50', 'Interest Rate 77', 'Limits by Rank 40', 'Limits by Rank 77',
-    'School T21', 'School S02', 'Class 13', 'School Fee 4', 'School Fee 5', 'School Fee 6', 'School Fee 7', 'School Fee 8', 'Guardian 2',
-    'Student mu/ 0006', ...S(6, 7, 8, 10, 19, 20, 22, 23), ...C(16, 17, 21, 99),
+    'School T21', 'School S02', 'Class 13', 'School Fee 4', 'School Fee 5', 'School Fee 7', 'School Fee 8', 'Guardian 2',
+    'Student mu/ 0006', ...S(6, 10, 19, 20, 22), ...C(16, 17, 21, 99),
   ].sort());
   assert.deepEqual(told(rows, 'Waits'), ['Loan Type 50', 'Interest Rate 10', 'Interest Rate 10', 'Interest Rate 20', 'Limits by Rank 10', 'Limits by Rank 20', 'Parent', 'Parent TT/1001', 'Parent TT/9999', ...C(11, 12, 13, 14)].sort());
   assert.deepEqual(told(rows, 'Differs'), ['Bank 055', 'Bank 058', 'Bank 070', 'State ABJ', 'State NA', 'Local Government L07', 'Sub Type 4', 'Main Account 1420', 'Interest Rate 10', 'Interest Rate 20', 'School S01', 'School PX9', ...C(15)].sort());
-  assert.deepEqual(told(rows, 'Not Brought In'), ['Rank 23', 'Account Type 1', 'Account Type 2', 'Sub Type Z', 'Main Account 1460', 'Account 1460-0001', 'Members’ Accounts 1510', 'Members’ Accounts 1530', 'Fee of a Class 1', 'School Fee 3', 'Session and Term', 'Parent'].sort());
+  assert.deepEqual(told(rows, 'Not Brought In'), ['Rank 23', 'Account Type 1', 'Account Type 2', 'Sub Type Z', 'Main Account 1460', 'Account 1460-0001', 'Members’ Accounts 1510', 'Members’ Accounts 1530', 'Fee of a Class 1', 'School Fee 3', 'School Fee 6', 'Session and Term', 'Parent'].sort());
   assert.deepEqual(told(rows, 'Added'), [
     'Rank 5', 'Bank 011', 'Bank 055', 'Bank', 'State XX', 'Local Government L07', 'Local Government L07', 'Balance Sheet Line A1', 'Balance Sheet Line A2', 'Balance Sheet Line A3', 'Balance Sheet Line C1',
     'Main Account 1300', 'Main Account 1410', 'Main Account 1420', 'Main Account 1510', 'Main Account 1530', 'Main Account 3200', 'Account 1300-0001', 'Account 1300-0002', 'Account 1410-0007', 'Account 3200-0001',
-    'Loan Type 10', 'Loan Type 20', 'Loan Type 40', 'School T20', 'School Fee 1', 'School Fee 2', 'Guardian 1', 'Guardian 3', ...S(1, 2, 3, 4, 5, 9, 11, 12, 13, 14, 15, 16, 17, 18, 21),
+    'Loan Type 10', 'Loan Type 20', 'Loan Type 40', 'School T20', 'School Fee 1', 'School Fee 2', 'Guardian 1', 'Guardian 3', ...S(1, 2, 3, 4, 5, 7, 8, 9, 11, 12, 13, 14, 15, 16, 17, 18, 21, 23),
   ].sort());
   assert.deepEqual(told(rows, 'There Already'), [
     'Rank 1', 'Rank 2', 'Rank 3', 'Rank 4', 'Rank 21', 'Rank 22', 'Bank 044', 'Bank 058', 'Bank 070', 'State LA', 'State NA', 'State ABJ', 'State RI', 'Local Government L01', 'Local Government N01', 'Sub Type 1',
@@ -168,8 +168,8 @@ test('loaded: each record by the pages’ rules, saying where it is from and who
   assert.ok(s12.guardian_id && s12.old_parent_name === 'Trader Bisi');
   assert.deepEqual([s18.phone, s18.email, s18.given_status], [null, null, 'Officers']);
   assert.equal((await one("SELECT COUNT(*) AS n FROM school_students WHERE status = 'on_claim'")).n, 0); // no claim is in yet
-const link = ok(await ada.get('/api/school/students?tab=link'));
-  assert.deepEqual(link.map((s) => s.regNumber).sort(), [2, 3, 5, 11, 12, 13, 15, 16, 17, 18, 21].map((n) => `MU/${String(n).padStart(4, '0')}`)); // 1 is linked, 4 has a guardian, 9 and 14 have left
+  const link = ok(await ada.get('/api/school/students?tab=link'));
+  assert.deepEqual(link.map((s) => s.regNumber).sort(), [2, 3, 5, 7, 8, 11, 12, 13, 15, 16, 17, 18, 21, 23].map((n) => `MU/${String(n).padStart(4, '0')}`)); // 1 is linked, 4 has a guardian, 9 and 14 have left
 
   // where it is from
   const history = await db.query('SELECT what, reason, happened_on FROM school_student_events WHERE student_id = ? ORDER BY id', [s9.id]);

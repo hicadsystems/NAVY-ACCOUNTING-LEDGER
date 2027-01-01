@@ -102,7 +102,7 @@ test('a step that fails in the middle leaves nothing of itself, keeps those befo
 
   r = await run();
   assert.deepEqual([r.kept, r.failed, folder.has('problem.txt')], [true, false, false]);
-  assert.equal(await students(), 15);
+  assert.equal(await students(), 18);
   assert.ok(r.rows.filter((x) => x.result === 'Added').every((x) => x.step === 'Students'));
 });
 

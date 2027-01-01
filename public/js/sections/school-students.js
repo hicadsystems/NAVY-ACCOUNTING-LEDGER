@@ -15,13 +15,16 @@ import { pill } from '../ui/pill.js';
 import { toolbar } from '../ui/toolbar.js';
 import { listView } from '../ui/list-view.js';
 import { NUM, encode, mono, note, plural } from './accounts-common.js';
-import { clipped, loadOptions, muted, orNone, printButton, statusPill, two } from './school-common.js';
+import { clipped, loadOptions, muted, notGiven, orNone, printButton, statusPill, two } from './school-common.js';
 import { some, tabAsked } from './school-money.js';
 import { linkDialog, personForm } from './school-people.js';
 import { studentForm } from './school-student-form.js';
 import { uploadStudents } from './school-upload.js';
 
 const TABS = [['current', 'Existing Students', 'school.students'], ['former', 'Former Students', 'school.students'], ['claim', 'Student on Claim', 'school.students'], ['parents', 'Parent', 'school.parents'], ['guardians', 'Guardian', 'school.parents'], ['link', 'To Link', 'school.students']];
+
+/** What the old books left blank, for a school to fill in. */
+const LACKS = [['any', 'Something Not Given'], ['gender', 'Sex Not Given'], ['age', 'Age Not Given'], ['enrolledOn', 'Enrolment Date Not Given'], ['parentStatus', 'Parental Status Not Given']].map(([value, label]) => ({ value, label }));
 
 /** The parent of a student in a list: linked, an old name only, or nobody. */
 const parentCell = (s) => (s.parentName ? s.parentName : h('span', { className: 'inline-flex flex-wrap items-center gap-1.5' }, [s.oldParentName || null, pill(s.oldParentName ? 'Name Only' : 'No Parent Linked', 'warning')]));
@@ -31,6 +34,7 @@ export async function mountStudents(outlet, { info, intent = null, query = {} })
   const seen = TABS.filter(([, , screen]) => can(screen));
   let tab = tabAsked(seen, intent, query, seen[0][0]);
   let schoolId = (intent && intent.schoolId) || '';
+  let lacks = '';
   let list = null;
   let bar = null;
   const leftOf = h('p', { className: 'mb-3 text-sm font-semibold tabular-nums', role: 'status' });
@@ -54,7 +58,7 @@ export async function mountStudents(outlet, { info, intent = null, query = {} })
     actions.replaceChildren(...[
       students && can('school.students', 'add') ? button({ label: 'New Student', icon: 'plus', variant: 'primary', onClick: create }) : null,
       students && can('school.students', 'add') ? button({ label: 'New Student Upload', icon: 'upload', onClick: upload }) : null,
-      ['current', 'former', 'claim'].includes(tab) ? printButton('Print List', 'Students', () => `/api/school/students/print?${encode({ tab, q: bar.values().q, schoolId: bar.values().schoolId })}`, 'students') : null,
+      ['current', 'former', 'claim'].includes(tab) ? printButton('Print List', 'Students', () => `/api/school/students/print?${encode({ tab, q: bar.values().q, schoolId: bar.values().schoolId, lacks: bar.values().lacks })}`, 'students') : null,
       !students && can('school.parents', 'add') ? button({ label: role === 'parent' ? 'Add New Parent' : 'Add New Guardian', icon: 'plus', variant: 'primary', onClick: () => person(role) }) : null,
     ].filter(Boolean));
   }
@@ -63,8 +67,8 @@ export async function mountStudents(outlet, { info, intent = null, query = {} })
     const students = ['current', 'former', 'claim', 'link'].includes(tab);
     bar = toolbar({
       search: { placeholder: students ? 'Student Number / Name' : 'Name', name: 'q' }, noun: { parents: ['parent', 'parents'], guardians: ['guardian', 'guardians'] }[tab] || ['student', 'students'],
-      filters: students ? [{ name: 'schoolId', label: 'School', options: options.schools.map((s) => ({ value: s.id, label: s.name })), value: String(schoolId), placeholder: 'All Schools', width: 'w-60' }] : [],
-      onChange: (v) => { if (students) schoolId = v.schoolId; list.reload({ resetPage: true }); },
+      filters: students ? [{ name: 'schoolId', label: 'School', options: options.schools.map((s) => ({ value: s.id, label: s.name })), value: String(schoolId), placeholder: 'All Schools', width: 'w-60' }, { name: 'lacks', label: 'Not Given', options: LACKS, value: lacks, placeholder: 'All Details', width: 'w-60' }] : [],
+      onChange: (v) => { if (students) ({ schoolId, lacks } = v); list.reload({ resetPage: true }); },
     });
     list = { current: studentList, former: studentList, claim: claimList, link: linkList, parents: peopleList, guardians: peopleList }[tab]();
     leftOf.textContent = '';
@@ -84,7 +88,7 @@ export async function mountStudents(outlet, { info, intent = null, query = {} })
     const former = tab === 'former';
     return listView({
       columns: [
-        { key: 'regNumber', label: 'Registration Number', render: (s) => mono(s.regNumber) }, { key: 'name', label: 'Full Name' }, { key: 'parent', label: 'Parent Name', render: parentCell }, { key: 'genderLabel', label: 'Gender' }, { key: 'age', label: 'Age' },
+        { key: 'regNumber', label: 'Registration Number', render: (s) => mono(s.regNumber) }, { key: 'name', label: 'Full Name' }, { key: 'parent', label: 'Parent Name', render: parentCell }, { key: 'genderLabel', label: 'Gender' }, { key: 'age', label: 'Age', render: (s) => notGiven(s.age) },
         { key: 'class', label: 'Class' }, { key: 'school', label: 'School' },
         former ? { key: 'left', label: 'Left', render: (s) => two(s.leftReason, formatDisplayDate(s.leftOn)) } : { key: 'status', label: 'Status', render: statusPill },
       ],

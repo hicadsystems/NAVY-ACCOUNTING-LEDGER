@@ -19,6 +19,8 @@ export const loadOptions = async () => (await api.get('/api/school/options')).da
 export const usable = (rows, chosen = null) => rows.filter((r) => r.active || r.id === chosen).map((r) => ({ value: r.id, label: r.active ? r.name : `${r.name} (Inactive)` }));
 export const statusPill = (s) => pill(s.statusLabel, { active: 'success', on_claim: 'info', left: 'neutral' }[s.status]);
 export const orNone = (v) => v || 'N/A';
+/** For what the old books may have left blank: sex, age, enrolment date, parental status. */
+export const notGiven = (v) => (v === null || v === undefined || v === '' ? 'Not Given' : v);
 export const muted = (text) => h('span', { className: 'text-muted-foreground', text });
 /** A line with a smaller one under it, for a cell of a list. */
 export const two = (top, under) => h('span', { className: 'block min-w-0' }, [h('span', { className: 'block', text: top }), under ? h('span', { className: 'block text-xs font-normal text-muted-foreground', text: under }) : null]);

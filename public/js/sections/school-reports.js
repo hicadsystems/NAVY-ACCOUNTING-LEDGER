@@ -17,7 +17,7 @@ import { chargesTable, heldTable } from './school-student.js';
 import { claimTiles, paidTable } from './school-claims.js';
 import { studentSelect, tabAsked } from './school-money.js';
 import { encode, lineTable, mono } from './accounts-common.js';
-import { excelButton, loadOptions, orNone, printButton, statusPill } from './school-common.js';
+import { excelButton, loadOptions, notGiven, orNone, printButton, statusPill } from './school-common.js';
 
 const TABS = [['roll', 'Nominal Roll'], ['record', 'Students Fin Record'], ['summary', 'School Summary Reports']];
 const ELSEWHERE = [
@@ -56,8 +56,8 @@ export async function mountSchoolReports(outlet, { info, intent = null, query = 
     });
     const lv = listView({
       columns: [
-        { key: 'regNumber', label: 'Registration Number', render: (s) => mono(s.regNumber) }, { key: 'name', label: 'Full Name' }, { key: 'parentName', label: 'Parent Name', render: (s) => orNone(s.parentName || s.oldParentName) }, { key: 'genderLabel', label: 'Gender' }, { key: 'age', label: 'Age' },
-        { key: 'school', label: 'School Name' }, { key: 'levelLabel', label: 'School Type' }, { key: 'class', label: 'Class' }, { key: 'parentStatusLabel', label: 'Parent Status', render: (s) => orNone(s.parentStatusLabel) }, { key: 'status', label: 'Status', render: statusPill },
+        { key: 'regNumber', label: 'Registration Number', render: (s) => mono(s.regNumber) }, { key: 'name', label: 'Full Name' }, { key: 'parentName', label: 'Parent Name', render: (s) => orNone(s.parentName || s.oldParentName) }, { key: 'genderLabel', label: 'Gender' }, { key: 'age', label: 'Age', render: (s) => notGiven(s.age) },
+        { key: 'school', label: 'School Name' }, { key: 'levelLabel', label: 'School Type' }, { key: 'class', label: 'Class' }, { key: 'parentStatusLabel', label: 'Parent Status' }, { key: 'status', label: 'Status', render: statusPill },
       ],
       load: ({ page }) => api.get(`/api/school/reports/roll?${encode({ ...tb.values(), page })}`), onPick: can('school.students') ? (s) => navigate(`school/students/${s.id}`) : null,
       card: { avatar: (s) => s.name, title: (s) => s.name, subtitle: (s) => `${s.regNumber} · ${s.class} · ${s.school}`, aside: statusPill },

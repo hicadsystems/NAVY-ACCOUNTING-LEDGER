@@ -31,7 +31,7 @@ async function main() {
       const r = await load.run({ folder, username: 'enter', keep, say: () => {} });
       const ms = Number.parseInt(String((process.hrtime.bigint() - from) / 1000000n), 10);
       const [{ n }] = await db.query('SELECT COUNT(*) AS n FROM school_students');
-      if (ms > LIMIT_MS || r.failed || n !== (keep ? 15015 : 0)) slow += 1;
+      if (ms > LIMIT_MS || r.failed || n !== (keep ? 15018 : 0)) slow += 1;
       console.log(`${label.padEnd(14)} ${String(ms).padStart(7)} ms, ${n} students in the ledger`);
     }
   } finally {

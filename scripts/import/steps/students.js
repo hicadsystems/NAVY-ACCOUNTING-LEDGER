@@ -9,6 +9,7 @@ const clock = require('../../../src/shared/clock');
 const { keyOf } = require('../../../src/shared/service-number');
 const origins = require('../../../src/shared/old-records');
 const membersRepo = require('../../../src/modules/members/members.repo');
+const parentalStatus = require('../parental-status');
 const bringIn = require('../../../src/modules/school/bring-in.students');
 const people = require('../../../src/modules/school/people.service');
 const peopleRepo = require('../../../src/modules/school/people.repo');
@@ -16,6 +17,7 @@ const rules = require('../../../src/modules/school/school.rules');
 const studentsRepo = require('../../../src/modules/school/students.repo');
 const upload = require('../../../src/modules/school/upload.service');
 const tidy = require('../tidy');
+const { YOUNGEST, OLDEST } = require('../../../src/modules/school/students.service');
 const { bring, TAKEN_AWAY } = require('../bring');
 
 const { key } = tidy;
@@ -82,26 +84,42 @@ function leaving(old, today) {
   return { left: { on, reason } };
 }
 
-/** Each old student through the upload's rules: { old, number, name, wrong, notes, row }. */
+const STATUS = 'parental status';
+// what may be left blank: the key of upload.service, what the list calls it, what the old record has, and why that is not taken
+const MAY_LACK = [
+  ['sex', 'sex', (s) => s.Sex, 'is not M or F'], ['age', 'age', (s) => (tidy.text(s.Age) === '0' ? '' : s.Age), `is not an age from ${YOUNGEST} to ${OLDEST}`], ['started', 'commencement date', (s) => tidy.shownDate(tidy.date(s.CommencementDate) || ''), 'is after today'],
+  ['status', STATUS, (s) => s.ParentalStatus, 'does not say which of ours'], ['phone', 'phone number', (s) => s.PhoneNumber, 'is not valid'], ['email', 'e-mail address', (s) => s.Email, 'is not valid'],
+];
+/** What the list says of the blanks: what the old books do not say, and what they say that is not taken. */
+function blanksOf(old, blank) {
+  const all = MAY_LACK.filter(([k]) => blank.includes(k)).map(([, label, of, why]) => ({ label, said: tidy.text(of(old)), why }));
+  const silent = all.filter((b) => !b.said).map((b) => b.label);
+  return { labels: all.map((b) => b.label), notes: [...(silent.length ? [`Not given in the old books: ${silent.join(', ')}.`] : []), ...all.filter((b) => b.said).map((b) => `Left blank: the ${b.label} “${b.said}” ${b.why}.`)] };
+}
+// a letter typed twice says what one does
+const sexOf = (text) => (/^(m+|f+)$/i.test(tidy.text(text)) ? tidy.text(text)[0] : text);
+
+/** Each old student through the upload's rules, with what the old books do not say left blank: { old, number, name, wrong, notes, lacks, row }. */
 function read(ctx, old, at) {
   const school = ctx.schoolOf.get(old.SchoolId);
   const cls = ctx.classOf.get(old.ClassId);
   const r = upload.readRow({
-    reg: tidy.text(old.Reg_Number), surname: old.Surname, first: old.FirstName, middle: tidy.filled(old.MiddleName), sex: old.Sex, birth: '', age: /^[1-9]\d*$/.test(tidy.text(old.Age)) ? tidy.text(old.Age) : '',
-    category: tidy.filled(old.ClassCategory), status: old.ParentalStatus, school: school ? school.code : '', started: tidy.date(old.CommencementDate) || '', cls: cls ? cls.name : '', phone: tidy.filled(old.PhoneNumber), email: tidy.filled(old.Email),
+    reg: tidy.text(old.Reg_Number), surname: old.Surname, first: old.FirstName, middle: tidy.filled(old.MiddleName), sex: sexOf(old.Sex), birth: '', age: tidy.text(old.Age) === '0' ? '' : tidy.text(old.Age),
+    category: tidy.filled(old.ClassCategory), status: parentalStatus.read(old.ParentalStatus), school: school ? school.code : '', started: tidy.date(old.CommencementDate) || '', cls: cls ? cls.name : '', phone: tidy.filled(old.PhoneNumber), email: tidy.filled(old.Email),
   }, at);
   const wrong = r.wrong.filter((w) => !(/^The (school|class) is needed\.$/).test(w));
   if (!school) wrong.push(old.SchoolId ? 'The student’s school did not come in.' : 'The student has no school.');
   if (!cls) wrong.push(old.ClassId ? 'The student’s class did not come in.' : 'The student has no class.');
   const { left, wrong: gone, note } = leaving(old, at.today);
   if (gone) wrong.push(gone);
-  if (left && r.row && left.on < r.row.enrolled_on) wrong.push('The day the student left is before the day the student started.');
-  return { old, regKey: rules.regKey(old.Reg_Number), number: tidy.text(old.Reg_Number), name: r.shown.name, wrong, notes: note ? [note] : [], row: r.row && { ...r.row, left } };
+  if (left && r.row && r.row.enrolled_on && left.on < r.row.enrolled_on) wrong.push('The day the student left is before the day the student started.');
+  const blanks = blanksOf(old, r.blank);
+  return { old, lacks: blanks.labels, regKey: rules.regKey(old.Reg_Number), number: tidy.text(old.Reg_Number), name: r.shown.name, wrong, notes: [...blanks.notes, ...(note ? [note] : [])], row: r.row && { ...r.row, left } };
 }
 
 async function run(ctx, say) {
   const today = clock.today();
-  const at = { today, schools: new Map([...ctx.schoolOf.values()].map((s) => [s.code.toLowerCase(), s])), classes: [...new Set(ctx.classOf.values())] };
+  const at = { today, blanks: true, schools: new Map([...ctx.schoolOf.values()].map((s) => [s.code.toLowerCase(), s])), classes: [...new Set(ctx.classOf.values())] };
   const all = ctx.old.sr_StudentRecord.map((s) => read(ctx, s, at));
   const count = new Map();
   all.forEach((s) => count.set(s.regKey, (count.get(s.regKey) || 0) + 1));
@@ -130,7 +148,7 @@ async function run(ctx, say) {
   for (const s of coming) {
     const parent = parentOf.get(s.old.Parentid);
     const guardian = guardianOf.get(s.old.Guardianid);
-    if (parent && parent.member) { s.row.member_id = parent.member.id; s.row.member_name = parent.member.full_name; s.notes.push('Linked to the member.'); }
+    if (parent && parent.member) { s.row.member_id = parent.member.id; s.row.member_name = parent.member.full_name; s.notes.push(`Linked to the member${s.lacks.includes(STATUS) ? ', whose class gives the parental status' : ''}.`); s.lacks = s.lacks.filter((l) => l !== STATUS); }
     else {
       if (parent) { s.row.old_parent_name = parent.name; s.notes.push(s.row.left ? 'The parent’s name is kept with the student.' : 'The parent’s name goes to To Link.'); }
       if (guardian) { s.row.guardian_id = guardian; s.notes.push('With the guardian.'); }
@@ -145,6 +163,11 @@ async function run(ctx, say) {
     tell(s, 'added', s.notes.join(' '));
   }
   await origins.keep('student', keep, ctx.actor.userId, ctx.conn);
+
+  // for the head of the list: how many lack what, and the words of the parental status nobody has explained yet
+  const many = (texts) => { const n = new Map(); texts.forEach((t) => n.set(t, (n.get(t) || 0) + 1)); return [...n].sort((a, b) => b[1] - a[1]).map(([t, c]) => `${t}: ${c}`).join(', '); };
+  const words = coming.filter((s) => s.lacks.includes(STATUS)).map((s) => tidy.text(s.old.ParentalStatus).toUpperCase()).filter(Boolean);
+  if (coming.length) ctx.heads = [['Students added without', many(coming.flatMap((s) => s.lacks)) || 'Nothing is missing'], ...(words.length ? [['Parental status, words not known', many(words)]] : [])];
 }
 
 module.exports = { title: 'Students', run };

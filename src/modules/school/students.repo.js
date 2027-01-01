@@ -1,6 +1,7 @@
 'use strict';
 
 /* The students and their history. */
+const clock = require('../../shared/clock');
 const db = require('../../db');
 const { escapeLike } = require('../../shared/request');
 const { words } = require('../../shared/service-number');
@@ -25,13 +26,18 @@ const FROM = `school_students s JOIN school_schools h ON h.id = s.school_id JOIN
 // nobody is linked yet; a guardian's student only while an old record names a parent
 const TO_LINK = "s.member_id IS NULL AND s.parent_id IS NULL AND (s.guardian_id IS NULL OR s.old_parent_name IS NOT NULL) AND s.status <> 'left'";
 
+// what the old books did not say and nobody has filled in yet; one that is shown as Not Given is found here
+const LACKS = {
+  gender: 's.gender IS NULL', age: 'COALESCE(f.birth_date, s.birth_date) IS NULL AND s.age_given IS NULL', enrolledOn: 's.enrolled_on IS NULL', parentStatus: `(${STATUS}) IS NULL`,
+};
+
 const SORTS = {
   name: 's.full_name', reg: 's.reg_key', school: 'h.name', class: 'h.level, c.position',
   // youngest first: by the date of birth, or by the day an age given puts it at
   age: 'COALESCE(f.birth_date, s.birth_date, DATE_SUB(s.age_given_on, INTERVAL s.age_given YEAR)) DESC',
 };
 
-function filter({ status, schoolId, classId, parentStatus, toLink, q }) {
+function filter({ status, schoolId, classId, parentStatus, lacks, toLink, q }) {
   const parts = [];
   const params = [];
   const add = (sql, ...values) => { parts.push(sql); params.push(...values); };
@@ -41,6 +47,7 @@ function filter({ status, schoolId, classId, parentStatus, toLink, q }) {
   if (schoolId) add('s.school_id = ?', schoolId);
   if (classId) add('s.class_id = ?', classId);
   if (parentStatus) add(`${STATUS} = ?`, parentStatus);
+  if (lacks) add(`(${(lacks === 'any' ? Object.values(LACKS) : [LACKS[lacks]]).map((l) => `(${l})`).join(' OR ')})`);
   const names = words(q);
   if (names.length) {
     const any = names.map((w) => `%${escapeLike(w)}%`);
@@ -101,8 +108,8 @@ async function insertMany(rows, { by, what, reason }, conn) {
     const part = rows.slice(i, i + 500);
     await db.query(`INSERT INTO school_students (${WRITTEN.join(', ')}, created_by) VALUES ?`, [part.map((r) => [...WRITTEN.map(valueOf(r)), by])], conn);
     await db.query(
-      "INSERT INTO school_student_events (student_id, kind, happened_on, what, reason, created_by) SELECT id, 'enrolled', enrolled_on, ?, ?, ? FROM school_students WHERE reg_key IN (?)",
-      [what, reason, by, part.map((r) => r.reg_key)],
+      "INSERT INTO school_student_events (student_id, kind, happened_on, what, reason, created_by) SELECT id, 'enrolled', COALESCE(enrolled_on, ?), ?, ?, ? FROM school_students WHERE reg_key IN (?)",
+      [clock.today(), what, reason, by, part.map((r) => r.reg_key)],
       conn
     );
   }

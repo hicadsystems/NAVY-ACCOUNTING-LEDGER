@@ -129,6 +129,21 @@ const createClass = (body, actor) => save(CLASS_KEYS, async (tx) => {
   await audit.record(tx, actor, { action: 'INSERT', table: 'school_classes', recordId: row.name, after: row });
   return { id };
 });
+/** A class put in just before another of its level, whose place and those after it move on by one. For the load of the old books, in its transaction. */
+async function addClassBefore(tx, { name, level, beforeId }, actor) {
+  const conn = tx.connection;
+  const order = await repo.orderOf(level, conn);
+  const at = order.find((c) => c.id === beforeId).position;
+  const free = at > 1 && !order.some((c) => c.position === at - 1);
+  const row = readClass({ name, level, position: String(free ? at - 1 : at) });
+  const moved = free ? [] : order.filter((c) => c.position >= at);
+  if (moved.some((c) => c.position >= 99)) throw conflict('There is no place left before this class. Change the order of the classes first.');
+  if (moved.length) await repo.moveOn(level, at, conn);
+  const id = await repo.insertClass(row, actor.userId, conn);
+  await audit.record(tx, actor, { action: 'INSERT', table: 'school_classes', recordId: row.name, after: row });
+  if (moved.length) await audit.record(tx, actor, { action: 'UPDATE', table: 'school_classes', recordId: `Order of ${rules.LEVELS[level]}`, changes: moved.map((c) => ({ field: c.name, from: c.position, to: c.position + 1 })) });
+  return { id };
+}
 const changeClass = (rawId, actor, work) => save(CLASS_KEYS, async (tx) => {
   const old = await lockClass(rawId, tx.connection);
   await work(old, tx.connection);
@@ -259,5 +274,5 @@ async function rejectAmounts(rawId, body, actor) {
 }
 
 module.exports = {
-  KINDS, options, schools, schoolShape, addSchool, createSchool, updateSchool, useSchool, classes, createClass, updateClass, useClass, fees, feeShape, addFee, createFee, updateFee, amounts, enterAmounts, approveAmounts, rejectAmounts,
+  KINDS, options, schools, schoolShape, addSchool, createSchool, updateSchool, useSchool, classes, addClassBefore, createClass, updateClass, useClass, fees, feeShape, addFee, createFee, updateFee, amounts, enterAmounts, approveAmounts, rejectAmounts,
 };

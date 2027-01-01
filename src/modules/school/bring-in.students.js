@@ -2,14 +2,15 @@
 
 /*
  * The students of the old books, many at once, in the caller's transaction. For the load of the old records (scripts/import);
- * no page has it. Each row is one that upload.service's readRow has passed, with what an upload cannot say besides:
+ * no page has it. Each row is one that upload.service's readRow has passed, with the sex, the age, the
+ * day of starting and the parental status left empty where the old books do not say, and with what an upload cannot say besides:
  *
  *   member_id          the parent, whose service number the old record has
  *   guardian_id        a guardian, when no parent is linked
  *   old_parent_name    the parent's name as the old record has it: To Link takes over from there
  *   left: { on, reason }   the student has left; `reason` is one of school.rules EXIT_REASONS
  *
- * The first line of each one's history says where it is from. Nothing of money is touched: claims come through bring-in.js.
+ * The first line of each one's history says where it is from, on the day the student started or, when that is not given, today. Nothing of money is touched: claims come through bring-in.js.
  */
 const audit = require('../../shared/audit');
 const db = require('../../db');

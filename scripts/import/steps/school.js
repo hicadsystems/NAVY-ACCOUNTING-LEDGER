@@ -50,8 +50,12 @@ async function schools(ctx, say) {
 // "PRY 1", "Pri. 1" and "Primary 1" are one class, and so are "SSS 1" and "SS 1"
 const classKey = (name) => key(name).replace(/^(PRIMARY|PRY|PRI|BASIC)(?=\d)/, 'PRIMARY').replace(/^(JSS|JS)(?=\d)/, 'JSS').replace(/^(SSS|SS)(?=\d)/, 'SS');
 
+// the classes before Primary 1, in the old order. They alone are added, for they alone have a place that is known
+const NURSERY = ['Creche', 'KG', 'NUR 1', 'NUR 2'];
+const FIRST = 'PRIMARY1';
+
 async function classes(ctx, say) {
-  const here = await repo.classes(ctx.conn);
+  let here = await repo.classes(ctx.conn);
   const rows = ctx.old.sr_ClassRecord.map((c) => ({ oldKey: c.id, what: 'Class', number: c.id, name: tidy.text(c.ClassName), level: levelOf(c.SchoolType), fee: c.Schoolfee, help: '' }));
   for (const r of rows) {
     const { kobo, wrong } = tidy.tryAmount(r.fee);
@@ -62,7 +66,15 @@ async function classes(ctx, say) {
       const same = here.filter((c) => classKey(c.name) === classKey(row.name) && (!row.level || c.level === row.level));
       return same.length === 1 ? { id: same[0].id, why: key(same[0].name) === key(row.name) ? '' : `It is ${same[0].name} here.` } : null;
     },
-    add: () => { throw setupNeeded(); },
+    add: async (row) => {
+      const at = row.level === 'primary' ? NURSERY.findIndex((n) => key(n) === key(row.name)) : -1;
+      const next = at < 0 ? null : [...NURSERY.slice(at + 1).map(key), FIRST].map((k) => here.find((c) => c.level === row.level && classKey(c.name) === k)).find(Boolean);
+      if (!next) throw setupNeeded();
+      const made = await setup.addClassBefore(ctx.tx, { name: NURSERY[at], level: row.level, beforeId: next.id }, ctx.actor);
+      row.note = `It comes before ${next.name}.`;
+      here = await repo.classes(ctx.conn);
+      return made.id;
+    },
   });
   const now = new Map(here.map((c) => [c.id, c]));
   ctx.classOf = new Map([...ids].map(([old, c]) => [old, now.get(c.id)]));
@@ -84,7 +96,7 @@ async function fees(ctx, say) {
     const v = { session: sessionOf(f.Period), term: termOf(f.term), level: levelOf(f.ClassCategory), parentStatus: rules.readParentStatus(f.ParentStatus), boarding: Object.keys(rules.BOARDING).find((b) => key(b) === key(f.Type)) };
     const row = { what: 'School Fee', number: f.id, name: [f.Period, f.term, f.ClassCategory, f.ParentStatus, f.Type].map(tidy.text).filter(Boolean).join(', '), ...v, ...tidy.tryAmount(f.Amount) };
     const unread = [['session', v.session], ['term', v.term], ['class category', v.level], ['parental status', v.parentStatus], ['day or boarding', v.boarding]].filter(([, x]) => !x).map(([label]) => label);
-    if (given(f.School) || given(f.Class)) say.refused(row.what, row.number, row.name, 'It is of one school or class. A fee here is by level, parental status and day or boarding, the same in every school.');
+    if (given(f.School) || given(f.Class)) say.out(row.what, row.number, row.name, `It is of one school or class. A fee here is by level, parental status and day or boarding, the same in every school. The fees of today are entered on ${PAGE}.`);
     else if (unread.length) say.refused(row.what, row.number, row.name, `Its ${unread.join(', ')} cannot be read.`);
     else if (row.wrong) say.refused(row.what, row.number, row.name, row.wrong);
     else rows.push({ ...row, oldKey: `${v.session} ${v.term} ${v.level} ${v.parentStatus} ${v.boarding}` });

@@ -119,4 +119,37 @@ function students(tables, n) {
   return tables;
 }
 
-module.exports = { books, students, ACCOUNTS_OF_MEMBERS };
+/**
+ * What the first try on the real old books found, each on rows of its own (docs/waves/wave-11a-old-setup-and-school.md): MU/0040 on. The
+ * classes before Primary 1 are 14 to 17. Almost no student has a commencement date, so these have none unless a row says so.
+ */
+const NONE = '0001-01-01';
+function blanks(tables) {
+  const more = (table, rows) => { const from = tables[table].length; tables[table].push(...full(table, rows).map((r, i) => ({ ...r, id: String(from + 1 + i) }))); };
+  more('sr_ClassRecord', ['CRECHE', 'KG', 'NUR 1', 'NUR 2'].map((ClassName) => ({ ClassName, SchoolType: 'Primary', Schoolfee: '0.0000' })));
+  const lacking = (n, rest) => student(n, { CommencementDate: NONE, SchoolId: '2', ClassId: '7', ...rest });
+  more('sr_StudentRecord', [
+    lacking(40, { Sex: '', Age: '0', ParentalStatus: 'NCO', ClassId: '14', Parentid: '2' }), lacking(41, { Sex: 'MM', ParentalStatus: 'CIVILAIN', ClassId: '15' }), lacking(42, { Sex: ' F', ParentalStatus: 'CIVLIAN', ClassId: '16' }),
+    lacking(43, { Sex: ' M', ParentalStatus: 'civilan', ClassId: '17' }), lacking(44, { Sex: 'X', Age: '45', ParentalStatus: 'CILIVIAN' }), lacking(45, { Age: 'ten', ParentalStatus: 'OFF', CommencementDate: '2099-01-01' }),
+    ...['MDCO', 'MBCO', 'A/SOL', 'Navy', 'D', 'CB', 'CD', 'Army', 'Zzz', ''].map((ParentalStatus, i) => lacking(46 + i, { ParentalStatus })),
+    lacking(56, { PhoneNumber: 'call me', Email: 'not an address' }), lacking(57, { Surname: '' }), lacking(58, { FirstName: ' ' }), lacking(59, { ParentalStatus: 'NCO', Parentid: '1' }),
+    lacking(60, { Sex: '', Age: '0', ParentalStatus: 'NCO', ExitDate: '2023-07-21', ExitReason: 'Graduated' }), lacking(61, { Sex: '', Age: '0', ParentalStatus: 'NCO', ClaimAmount: '150000.0000', ClaimDate: '2022-10-04' }),
+  ]);
+  more('sr_SchoolFeeTB', Array.from({ length: 12 }, (_, i) => ({ Period: '2022/2023', term: '1', [i % 2 ? 'School' : 'Class']: '2', ClassCategory: 'Primary', ParentStatus: 'Rating', Type: 'Day', Amount: '30000.00' })));
+  return tables;
+}
+
+/** 12,712 students with the blanks in the numbers of the first try, and no other row of a student. */
+function shaped(tables) {
+  const WORDS = ['NCO', 'MDCO', 'MBCO', 'A/SOL', 'Navy', 'D', 'CB', 'CD', 'Army', 'Xyz'];
+  tables.sr_StudentRecord = [];
+  tables.sr_ClaimRecord = [];
+  blanks(tables);
+  tables.sr_StudentRecord = full('sr_StudentRecord', Array.from({ length: 12712 }, (_, i) => student(20000 + i, {
+    SchoolId: '2', ClassId: String(i < 1220 ? 14 + (i % 4) : 7 + (i % 6)), CommencementDate: i < 12709 ? NONE : '2021-09-13', Surname: i >= 12000 && i < 12016 ? '' : `Family${i}`,
+    ...(i < 470 ? { Sex: i % 2 ? '' : '?' } : {}), ...(i >= 400 && i < 469 ? { Age: '0' } : {}), ...(i >= 1000 && i < 1500 ? { ParentalStatus: WORDS[i % 10] } : {}), ...(i >= 2000 && i < 2004 ? { PhoneNumber: 'call me' } : {}),
+  })));
+  return tables;
+}
+
+module.exports = { books, blanks, shaped, students, ACCOUNTS_OF_MEMBERS };

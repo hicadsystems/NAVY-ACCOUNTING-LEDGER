@@ -25,7 +25,7 @@ const rules = require('./money.rules');
 const setup = require('./setup.repo');
 const students = require('./students.repo');
 const terms = require('./terms.service');
-const { LEVELS, SCHEME_NAME, ageOn } = require('./school.rules');
+const { GENDERS, LEVELS, NOT_GIVEN, SCHEME_NAME, ageOn } = require('./school.rules');
 
 const SCREEN = 'school.claims';
 const TABLE = 'school_deductions';
@@ -58,14 +58,15 @@ async function keepVoucher(desk, voucher, conn) {
 
 // ---- Claim School Reimbursement ----
 
+const NO_STATUS = 'The parental status is not given, so the school fee is not known. Enter it on Student Records.';
 /** Every student on claim in the school with the term's fee and what is taken: [{ ..., toPay, why }]. */
 async function planOf(school, term, conn = null) {
   const today = clock.today();
   return (await repo.onClaim({ schoolId: school.id, session: term.session, term: term.term, termId: term.id }, conn)).map((r) => {
     const t = rules.toTake({ fee: r.fee === null ? null : kobo(r.fee), free: r.reversal_by ? 0n : kobo(r.free), done: !!r.done });
     return {
-      claimId: r.claim_id, number: r.number, studentId: r.student_id, regNumber: r.reg_number, name: r.full_name, parent: r.parent_name || null, sex: r.gender, age: ageOn({ birthDate: r.birth_date, ageGiven: r.age_given, ageGivenOn: r.age_given_on }, today), class: r.class_name,
-      left: r.claim_left, fee: r.fee, toPay: money.toDecimal(t.amount), why: r.reversal_by ? 'The reversal of the claim waits for approval.' : t.why,
+      claimId: r.claim_id, number: r.number, studentId: r.student_id, regNumber: r.reg_number, name: r.full_name, parent: r.parent_name || null, sex: GENDERS[r.gender] || NOT_GIVEN, age: ageOn({ birthDate: r.birth_date, ageGiven: r.age_given, ageGivenOn: r.age_given_on }, today), class: r.class_name,
+      left: r.claim_left, fee: r.fee, toPay: money.toDecimal(t.amount), why: r.reversal_by ? 'The reversal of the claim waits for approval.' : !r.done && !r.parent_status ? NO_STATUS : t.why,
     };
   });
 }

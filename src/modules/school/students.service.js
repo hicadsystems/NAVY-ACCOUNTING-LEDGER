@@ -29,6 +29,7 @@ const OLDEST = 30;
 const PROPOSALS = 6;
 const FOUND = 10;
 const TABS = { current: { status: 'current' }, former: { status: 'left' }, claim: { status: 'on_claim' }, link: { toLink: true } };
+const LACKS = { any: 'Something Not Given', gender: 'Sex', age: 'Age', enrolledOn: 'Enrolment Date', parentStatus: 'Parental Status' };
 const has = (map, key) => Object.prototype.hasOwnProperty.call(map, String(key));
 const shown = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 
@@ -39,11 +40,11 @@ function shape(r, today = clock.today()) {
   const status = rules.parentStatus({ memberId: r.member_id, classCode: r.class_code, parentId: r.parent_id, givenStatus: r.given_status });
   return {
     id: r.id, version: r.version, regNumber: r.reg_number, name: r.full_name, surname: r.surname, firstName: r.first_name, middleName: r.middle_name || '',
-    gender: r.gender, genderLabel: rules.GENDERS[r.gender], birthDate: r.birth_date, age: rules.ageOn({ birthDate: r.birth_date, ageGiven: r.age_given, ageGivenOn: r.age_given_on }, today),
+    gender: r.gender, genderLabel: rules.GENDERS[r.gender] || rules.NOT_GIVEN, birthDate: r.birth_date, age: rules.ageOn({ birthDate: r.birth_date, ageGiven: r.age_given, ageGivenOn: r.age_given_on }, today),
     phone: r.phone || '', email: r.email || '', schoolId: r.school_id, school: r.school_name, level: r.level, levelLabel: rules.LEVELS[r.level],
     classId: r.class_id, class: r.class_name, classCategory: r.class_category || '', boarding: r.boarding, boardingLabel: rules.BOARDING[r.boarding],
     status: r.status, statusLabel: rules.STUDENT_STATUS[r.status], enrolledOn: r.enrolled_on, leftOn: r.left_on, leftReason: rules.EXIT_REASONS[r.left_reason] || '',
-    parentStatus: status, parentStatusLabel: rules.PARENT_STATUSES[status] || '', oldParentName: r.old_parent_name || '', childKey: r.child_key,
+    parentStatus: status, parentStatusLabel: rules.PARENT_STATUSES[status] || rules.NOT_GIVEN, oldParentName: r.old_parent_name || '', childKey: r.child_key,
     parentName: r.member_name || (r.parent_id ? personName(r.parent_surname, r.parent_others) : ''),
     parent: r.member_id
       ? { kind: 'member', id: r.member_id, name: r.member_name, serviceNumber: r.service_number, rank: r.member_rank || '', phone: r.member_phone || '', email: r.member_email || '', address: '' }
@@ -56,7 +57,7 @@ function shape(r, today = clock.today()) {
 
 function readFilter(query) {
   const tab = has(TABS, query.tab) ? query.tab : 'current';
-  const f = { ...TABS[tab], q: searchText(query.q), schoolId: toId(query.schoolId), classId: toId(query.classId), parentStatus: has(rules.PARENT_STATUSES, query.parentStatus) ? query.parentStatus : '' };
+  const f = { ...TABS[tab], q: searchText(query.q), schoolId: toId(query.schoolId), classId: toId(query.classId), parentStatus: has(rules.PARENT_STATUSES, query.parentStatus) ? query.parentStatus : '', lacks: has(LACKS, query.lacks) ? query.lacks : '' };
   if (tab === 'current' && ['active', 'on_claim'].includes(query.status)) f.status = query.status;
   return { tab, f };
 }
@@ -171,7 +172,9 @@ async function readParent(tx, body, errors, { old = null, user, actor }) {
     row.parent_id = await people.chosen(tx, sent, 'parent', errors, { user, actor });
   } else {
     row.given_status = has(rules.PARENT_STATUSES, sent.givenStatus) ? sent.givenStatus : null;
-    if (!row.given_status) errors.givenStatus = 'Choose the parental status.';
+    // one the old books left blank may stay so while another thing is changed
+    const blank = old && !old.given_status && !old.member_id && !old.parent_id && !sent.givenStatus;
+    if (!row.given_status && !blank) errors.givenStatus = 'Choose the parental status.';
     if (sent.guardian && (sent.guardian.id || sent.guardian.surname || sent.guardian.otherNames)) row.guardian_id = await people.chosen(tx, sent.guardian, 'guardian', errors, { user, actor });
   }
   return { row, child };
@@ -184,9 +187,10 @@ async function read(tx, body, { old = null, user, actor }) {
   if (old) { delete errors.regNumber; v.regNumber = old.reg_number; } // a number is never changed
   if (v.phone && !PHONE.test(v.phone)) errors.phone = 'Enter a valid phone number.';
   if (v.email && !EMAIL.test(v.email)) errors.email = 'Enter a valid e-mail address.';
-  if (!has(rules.GENDERS, body.gender)) errors.gender = 'Choose the sex.';
+  // what the old books left blank may stay so while another thing is changed; what is given is never emptied
+  if (!has(rules.GENDERS, body.gender) && !(old && !old.gender && !body.gender)) errors.gender = 'Choose the sex.';
   if (!has(rules.BOARDING, body.boarding)) errors.boarding = 'Choose Day or Boarding.';
-  const enrolled = readDay(body.enrolledOn, 'enrolledOn', 'Enrolment date', errors, { today });
+  const enrolled = readDay(body.enrolledOn, 'enrolledOn', 'Enrolment date', errors, { today, required: !(old && !old.enrolled_on) });
 
   const school = await setup.findSchool(toId(body.schoolId) || 0, conn, 'SHARE');
   const cls = await setup.findClass(toId(body.classId) || 0, conn, 'SHARE');
@@ -197,13 +201,13 @@ async function read(tx, body, { old = null, user, actor }) {
   if (school && cls && school.level !== cls.level) errors.classId = `${cls.name} is not a class of a ${school.level} school.`;
 
   const { row: parent, child } = await readParent(tx, body, errors, { old, user, actor });
-  // payroll's child keeps payroll's date of birth; a student whose old record holds an age only keeps it until the date is known
+  // payroll's child keeps payroll's date of birth; a student whose old record holds an age only, or nothing, keeps that until the date is known
   const ageOnly = old && !old.birth_date;
   const birth = child && child.birth_date ? child.birth_date : readDay(body.birthDate, 'birthDate', 'Date of birth', errors, { today, required: !ageOnly });
   checkAge(birth, enrolled || today, 'birthDate', errors);
   throwIf(errors);
   const row = {
-    reg_number: v.regNumber, reg_key: rules.regKey(v.regNumber), surname: v.surname, first_name: v.firstName, middle_name: v.middleName || null, gender: body.gender,
+    reg_number: v.regNumber, reg_key: rules.regKey(v.regNumber), surname: v.surname, first_name: v.firstName, middle_name: v.middleName || null, gender: body.gender || null,
     birth_date: birth, age_given: birth ? null : old.age_given, age_given_on: birth ? null : old.age_given_on, phone: v.phone || null, email: v.email || null,
     school_id: school.id, class_id: cls.id, class_category: v.classCategory || null, boarding: body.boarding, enrolled_on: enrolled, old_parent_name: old ? old.old_parent_name : null, ...parent,
   };
@@ -241,9 +245,9 @@ async function create(body, { user, actor }) {
 
 // what the history says of a change: [label, the value of a student as shown]
 const TOLD = [
-  ['Surname', (s) => s.surname], ['First Name', (s) => s.firstName], ['Middle Name', (s) => s.middleName], ['Sex', (s) => s.genderLabel], ['Date of Birth', (s) => shown(s.birthDate)], ['Phone Number', (s) => s.phone],
+  ['Surname', (s) => s.surname], ['First Name', (s) => s.firstName], ['Middle Name', (s) => s.middleName], ['Sex', (s) => s.genderLabel], ['Date of Birth', (s) => shown(s.birthDate) || (s.age === null ? rules.NOT_GIVEN : '')], ['Phone Number', (s) => s.phone],
   ['Email', (s) => s.email], ['School', (s) => s.school], ['Class', (s) => s.class], ['Class Category', (s) => s.classCategory], ['Day or Boarding', (s) => s.boardingLabel],
-  ['Parent', (s) => s.parentName], ['Parental Status', (s) => s.parentStatusLabel], ['Guardian', (s) => (s.guardian ? s.guardian.name : '')], ['Enrolment Date', (s) => shown(s.enrolledOn)],
+  ['Parent', (s) => s.parentName], ['Parental Status', (s) => s.parentStatusLabel], ['Guardian', (s) => (s.guardian ? s.guardian.name : '')], ['Enrolment Date', (s) => shown(s.enrolledOn) || rules.NOT_GIVEN],
 ];
 const changesOf = (before, after) => TOLD.filter(([, of]) => of(before) !== of(after)).map(([label, of]) => `${label}: ${of(before) || 'nothing'} to ${of(after) || 'nothing'}`);
 
@@ -328,4 +332,4 @@ async function giveStudents(fromId, toId_, conn) {
   await repo.giveStudents(fromId, toId_, conn);
 }
 
-module.exports = { shape, find, list, get, ofMember, memberOptions, proposals, create, update, setStatus, linkParent, giveStudents, refused, inTransaction, readDay, YOUNGEST, OLDEST, FIELDS };
+module.exports = { shape, find, list, get, ofMember, memberOptions, proposals, create, update, setStatus, linkParent, giveStudents, refused, inTransaction, readDay, YOUNGEST, OLDEST, FIELDS, LACKS };

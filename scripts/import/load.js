@@ -96,7 +96,7 @@ async function load({ folder, username, keep, say }) {
   const how = keeping ? (failed ? `Kept up to the step before ${failed.step.title}, which failed` : 'Kept') : NOTHING_KEPT;
   folder.write(list, await all.book({
     title: keep ? 'The Load of the Old Books' : 'A Try of the Load of the Old Books', by: username, steps: TITLES,
-    about: [['What was done', how], ['The old books were read on', readOn], ['Funds in the fund file', [...given].map(([f, n]) => `${f}: ${n} main account${n === 1 ? '' : 's'}`).join(', ') || 'None is written']],
+    about: [['What was done', how], ['The old books were read on', readOn], ['Funds in the fund file', [...given].map(([f, n]) => `${f}: ${n} main account${n === 1 ? '' : 's'}`).join(', ') || 'None is written'], ...(ctx.heads || [])],
   }));
   say('');
   all.lines(TITLES).forEach(say);

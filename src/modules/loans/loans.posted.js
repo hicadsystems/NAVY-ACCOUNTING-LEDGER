@@ -1,12 +1,12 @@
 'use strict';
 
 /*
- * What a payment and a repayment outside payroll have in common:
+ * What a payment, a repayment outside payroll and a refund have in common:
  *
  *   waiting -> posted -> reversed        rejected frees what it held, and it is entered again
  *
  * One person enters it. Another approves it, and that posts one document in the fund's open month. A reversal is asked for by one person
- * and approved by another: the opposite entry, whole. Nobody approves one with their own loan in it.
+ * and approved by another: the opposite entry, whole. Nobody approves one with their own loan or money in it.
  *
  *   machine({ table, log, own, whatOf, willPost, post, freed, mayReverse, reversed })
  *

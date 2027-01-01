@@ -137,6 +137,30 @@ test('the month reversed and taken in again: every loan as before, then as after
   assert.deepEqual([await trustee(), await onAccount(3), await owed(loan['1WL']), await owed(loan['5CAR'])], ['23033.35', '-666.67', '107333.33', '733.33']);
 });
 
+test('the month is not reversed under a refund of what it brought: it says which to reverse first', async () => {
+  const refund = async (who, rid, what, body) => { const r = ok(await who.get(`/api/loans/refunds/${rid}`)); return who.post(`/api/loans/refunds/${rid}/${what}`, { version: r.version, seen: r.posts && r.posts.seen, open: r.openPeriod, ...body }); };
+  const ask = async (chequeNumber) => ok(await ada.post('/api/loans/refunds', { memberId: 3, amount: '666.67', bankAccountId: w.acc.bankA, chequeNumber, chequeDate: '2026-12-28' }), 201).id;
+  const says = (r) => { no(r, 409, 'REFUND_STANDS'); assert.match(r.body.error.message, /666\.67 of this money was refunded to MEMBER3 Test, TT\/1002.*on Loan Refund first/); };
+  // the bank has nothing in it yet
+  const fund = (sourceKey, debit, credit) => ledger.transaction((tx) => documents.createPosted(tx, w.people.approve, { fundId: w.funds.a, kind: 'journal', date: '2026-12-01', reference: 'BANK', narration: 'Money in the bank', sourceKey, enteredBy: w.people.enter.userId, lines: [{ accountId: debit, debit: '1000.00', credit: '0.00' }, { accountId: credit, debit: '0.00', credit: '1000.00' }] }));
+  await fund('test:bank', w.acc.bankA, w.acc.surplus);
+  const one = await ask('100001');
+  ok(await refund(ben, one, 'approve'));
+  says(await act(ada, id, 'reversal', { reason: 'Payroll changed it' }));
+  ok(await refund(ada, one, 'reversal', { reason: 'Given by mistake' }));
+  ok(await refund(ben, one, 'reversal/approve'));
+  // asked for while nothing stood in the way, and a refund approved before the second person came to it
+  ok(await act(ada, id, 'reversal', { reason: 'Payroll changed it' }));
+  const two = await ask('100002');
+  ok(await refund(ben, two, 'approve'));
+  says(await act(ben, id, 'reversal/approve'));
+  assert.deepEqual([await trustee(), await onAccount(3), await owed(loan['1WL'])], ['23033.35', '0.00', '107333.33'], 'nothing of the month is reversed');
+  ok(await refund(ada, two, 'reversal', { reason: 'Given by mistake' }));
+  ok(await refund(ben, two, 'reversal/approve'));
+  ok(await act(ben, id, 'reversal/reject', { reason: 'It was right' }));
+  assert.equal(await onAccount(3), '-666.67');
+});
+
 test('lines that waited in a month posted before loans had joined go as a supplement', async () => {
   // class 4 as the older version left it: posted, and its loan line waiting
   await p.months('history', '4', M, [line('TT/1010', 'PL501', '1000.00'), line('TT/1010', 'PL502', '5.00')]);

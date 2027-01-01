@@ -114,7 +114,7 @@ A month with loan repayments says at its top when payroll deducted more for loan
 
 1. Press **See Them** in the note. Each member is listed with what was deducted and what is owed.
 2. Ask payroll to end the deduction if the loan is repaid.
-3. If the money was really deducted, go on. It is posted, and what is above stands in credit on the member's loan account. It goes to their next loan.
+3. If the money was really deducted, go on. It is posted, and what is above stands in credit on the member's loan account. It goes to their next loan, or is given back with [Loan Refund](#loans/refunds).
 
 The person who approves is told the amount again before anything is posted.
 
@@ -173,6 +173,8 @@ A posted month is put right by reversing all of it and taking it in again.
 2. Give the reason, and press **Send Reversal for Approval**.
 
 A second person presses **Approve Reversal**. Every fund of the month is then reversed into its open month. After that, take the month in again from [Months](#payroll/months).
+
+A month is not reversed while loan money it brought stands refunded. The message names the refund: reverse it on [Loan Refund](#loans-reverse-refund) first.
 
 Months posted before 30 December 2026 were two for each class, one from the Navy and one from IPPIS. They stay as they were posted. To take such a month in again, reverse each of them first.
 

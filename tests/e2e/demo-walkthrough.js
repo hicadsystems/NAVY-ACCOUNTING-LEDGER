@@ -209,7 +209,7 @@ const NO_DIALOG = new Set(['admin/password', 'admin/settings', 'guide', 'guide/g
   // nothing is taken in and no pay code is known until payroll is read; payroll-walkthrough.js opens these
   'payroll/months', 'payroll/codes',
   // no loan type and no loan until npm run demo:loans; loans-walkthrough.js opens these. Loan Type has its Create
-  'loans', 'loans/payments', 'loans/repayments', 'loans/reports', 'school', 'school/reports',
+  'loans', 'loans/payments', 'loans/repayments', 'loans/refunds', 'loans/reports', 'school', 'school/reports',
   // nothing can be placed until the fund's accounts are set and approved; investments-walkthrough.js opens every dialog of it
   'investments',
   // no term is charged and nobody is on claim until the school's accounts are set, and School Administration opens on Initiate Term, a form in the

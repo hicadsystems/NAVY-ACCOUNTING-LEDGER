@@ -99,6 +99,18 @@ test('above what is owed it stands in credit, and a loan paid out later takes it
   assert.equal(text(divide([], receipts).credit), '1200.00');
 });
 
+test('what was refunded of a receipt counts for nothing more: no later loan takes it, and the rest stays in credit', () => {
+  const first = loan(1, '1000.00', '500.00', 2);
+  const later = loan(2, '600.00', '300.00', 2, { firstPeriod: '202704' });
+  const receipts = (refunded) => [came(1, '202701', '500.00'), came(2, '202702', '700.00', { refunded: k(refunded) })];
+  const all = divide([first, later], receipts('200.00'));
+  assert.deepEqual([all.owed.get(1), text(all.owed.get(2)), all.credit, partsOf(all, 2)], [0n, '600.00', 0n, [[1, '500.00']]]);
+  const part = divide([first], receipts('50.05'));
+  assert.deepEqual([text(part.credit), partsOf(part, 2)], ['149.95', [[1, '500.00'], [null, '149.95']]]);
+  // somebody with no loan at all
+  assert.equal(text(divide([], [came(1, '202701', '10.00', { refunded: k('9.99') })]).credit), '0.01');
+});
+
 test('two loans: the oldest first up to its instalment, then the next, and what is left to the oldest', () => {
   const loans = [loan(1, '12000.00', '1000.00', 12), loan(2, '6000.00', '500.00', 12)];
   assert.deepEqual(partsOf(divide(loans, [came(1, '202701', '1500.00')]), 1), [[1, '1000.00'], [2, '500.00']]);

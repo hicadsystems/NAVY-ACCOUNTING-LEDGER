@@ -47,7 +47,7 @@ export async function mountRepayments(outlet, { info, query = {}, intent = null 
       num('due', 'Due (₦)', (r) => figure(r.due)), num('came', 'Received (₦)', (r) => (r.state === 'not-taken' ? '-' : figure(r.came))), { key: 'state', label: 'Status', render: (r) => statePill(r.state) },
     ],
     autoLoad: false, load: ({ page }) => api.get(`${BASE}/repayments?${encode({ ...now, page })}`), rowKey: (r) => `${r.id || 'over'}-${r.memberId}`,
-    onPick: can('loans.register') ? (r) => { if (r.id) openLoan(r, 'repayment'); else toast('This is above what the member owes. It is on no loan: it stands in credit on their loan account, and goes to their next loan.', 'info'); } : null,
+    onPick: can('loans.register') ? (r) => { if (r.id) openLoan(r, 'repayment'); else toast('This is above what the member owes. It is on no loan: it stands in credit on their loan account, and goes to their next loan or is given back with Loan Refund.', 'info'); } : null,
     card: { title: (r) => r.name, subtitle: (r) => `${r.serviceNumber} · ${r.type}`, body: (r) => `Due ${figure(r.due)}${r.state === 'not-taken' ? '' : ` · received ${figure(r.came)}`}`, aside: (r) => statePill(r.state) },
     empty: { icon: 'database', title: 'Nothing Here', text: 'No loan has this status for the month.' },
     onLoaded: ({ meta, error }) => { if (!error && !left) { if (now.tab !== 'outside') tb.setCount(meta.total); figures(meta); } },

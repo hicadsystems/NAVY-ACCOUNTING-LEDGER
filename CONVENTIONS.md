@@ -218,6 +218,9 @@ await ledger.transaction(async (tx) => {
   what is owed stays in credit on the account and is taken up by the next loan. The person who approves has seen it.
 - **The order of the locks**: the fund's waiting payments, the payment, the members' standing in the order of their ids, the loans, the ledger.
 - **A mistake is reversed whole**, a payment only while nothing is repaid on its loans; never from the Documents page.
+- **Money in credit is refunded in `loans.refunds.js`**, all or a part, never while a loan of the member in that fund is owed or on its way. The source key
+  is `loan-refund:<id>`. A refund is taken from receipts (`loan_refund_parts`), the oldest first, and they count without it. Before a receipt is reversed,
+  `mayGiveBack` refuses while a refund of it stands. In the order of the locks, waiting refunds come after waiting payments and before the members' standing.
 - **Other modules use `loans.api.js` alone**: `owes`, `settle` and `unsettle` for claims, `bringIn` for old loans, which posts nothing.
 
 ## Backend layering

@@ -1,8 +1,9 @@
 # WP11A: the old chart, loan set-up and school records
 
-Branch `data-import`, from `main` of 01/01/2027 (`ccbf4cd`), last merged with `main` at `26e1f2a`, with WP9B. No pull request. Migration `20270101_250000`.
+Branch `data-import`, from `main` of 01/01/2027 (`ccbf4cd`), last merged with `main` at `26e1f2a`, with WP9B. No pull request. Migrations `20270101_250000` and `20270101_250100`.
 
-It was built and tested on made-up rows alone. **The real old records have not been read by it.**
+It was built and tested on made-up rows alone. The administrator then ran the reading and the try on the real old records: both worked, in seconds, and
+no student could come in. [What was changed for that](#after-the-first-try-on-the-real-old-records) **has not been tried on the real old records yet.**
 
 ## What was done against the brief
 
@@ -30,12 +31,56 @@ It was built and tested on made-up rows alone. **The real old records have not b
 | `tables.service` | `add`, `every` |
 | `chart.service` | `addLine`, `addMain`, `addAccount`; the two last take a number that is given |
 | `loans.setup` | `putType`, `putRate`, `putLimits`; the page shows where an item is from |
-| `school/setup.service` | `addSchool`, `addFee` |
+| `school/setup.service` | `addSchool`, `addFee`, `addClassBefore` |
 | `school/people.service` | `enter` |
 | `school/bring-in.students.js`, `students.repo` | `students`, `charged`; `leaveMany` |
 | `shared/audit.js` | An actor may have an `origin`, put on each of their audit rows |
 
 **One new dependency, for development alone:** `mssql`, the SQL Server driver, for `import:read`. The server never installs it (`npm ci --omit=dev`).
+
+## After the first try on the real old records
+
+The old books leave blank what our upload asks for. Nobody is refused for that any more, and nothing is guessed: what is missing is left blank, shown as
+*Not Given*, and listed. **This is for the load alone.** The page for a new student and New Student Upload ask for everything, as before (tested).
+
+| Found | Now |
+|---|---|
+| No commencement date, or one after today | Blank. The history begins on the day of the load |
+| Sex empty or not readable | Blank. A letter typed twice, or with spaces, is read |
+| No age, one that is not a number, or one outside 2 to 30 | Blank |
+| Parental status misspelt, or `OFF` | Read as what it is |
+| Parental status by a word that does not say which of ours | Blank, with the old word in the list. Each word is counted at the head of the list |
+| A phone number or an e-mail address that is not valid | Left out, and listed |
+| No surname or no first name | Refused, as before |
+| Creche, KG, NUR 1, NUR 2 | Added before Primary 1, known by name alone; the later classes move down the order. A child moves up through them to Primary 1. Any other class that is not here is refused, as before |
+| A fee of one school or class | Left out, not refused |
+| The two that stopped the load were demonstration accounts | The runbook says how to practise on a ledger without the demonstration data. It was done as written, but for the refresh from payroll |
+
+On the pages:
+
+- Every page, list, printout and Excel file says *Not Given*. Two places said *Female* for a student without a sex, and are right now: the list of claims with its Excel file, and the window that pays school fees.
+- **Student Records** has a filter: something not given, or the sex, the age, the enrolment date or the parental status alone. **Print List** takes it over.
+- Another thing of such a student can be changed without filling in the blanks. What is given cannot be emptied.
+
+### The words the owner is asked about
+
+`NCO`, `MDCO`, `MBCO`, `A/SOL`, `Navy`, `D`, `CB`, `CD`, `Army`. They are in one table, `scripts/import/parental-status.js`, and an answer is one line there. A word that is
+not in the table is blank too, and is counted at the head of the list, so none is missed. **Answers should come before the load that is kept:** a student who is in is not
+changed by a later load, and would be put right on the page.
+
+### What a parental status that is not given does
+
+| Where the program reads it | What happens |
+|---|---|
+| The charge of a term | Nothing. It is by level, primary or secondary. Who is charged, and how much, is the same |
+| A claim, and its amount | Nothing. It is by level too, and the claim comes in like any other |
+| The school fee paid from a claim | The fee is by parental status, so none is known and nothing is paid. The remark says why. It is paid once the status is given (tested) |
+| The overview | A line *Not Given* beside the three, so the lines still add up to all students |
+| The roll | The student is in it, as *Not Given*. Filtered to one parental status, the student is not |
+| Linking the parent | A member's payroll class gives the status, a civilian parent makes it Civilians. Either fills the blank |
+
+A child of a member whose payroll class is not known here has no parental status either. That was so before; the list and the remark now say it, and that Personnel has to be
+refreshed from payroll.
 
 ## What the accounts office has to know
 
@@ -64,7 +109,9 @@ Each can be changed if the owner says otherwise.
 | Something rejected by the second person | Not entered again by the next load |
 | A school here at another level | Stops the load. Another address, phone or e-mail is listed only |
 | A school without an address | Refused by the page's rule, and its students wait for it |
-| A class that is not here | Refused: its place in the order is not known |
+| A class that is not here | Refused: its place in the order is not known. The four classes before Primary 1 are the exception |
+| A commencement date after today | Blank, and listed with the date the old books have |
+| Left before the commencement date, when both are given | Refused, as the page does |
 | A student's class | By the class number of the old record, which the old program moves up, not by its text |
 | A student without a date of birth | The age is kept, as of the day of the load |
 | Whether a student has left | By the exit date. Marked as left with neither a day nor a reason: refused |
@@ -76,11 +123,15 @@ Each can be changed if the owner says otherwise.
 
 - Pay codes of the loan types: the old books have none. The second person gives them.
 - A fee of one school or one class: a fee here is the same in every school.
+- What nine words of the parental status stand for (above).
 - A rate with no review behind it: the day it starts is not known.
 
-## What the migration does to an existing database
+## What the migrations do to an existing database
 
-It adds one table, `old_records`, which says which record here each old one is. Nothing else is changed. The way back drops the table: the records that came in stay, but the next load would have to match them again by number and name, and would not know what a person changed since.
+`20270101_250000` adds one table, `old_records`, which says which record here each old one is. Nothing else is changed. The way back drops the table: the records that came in stay, but the next load would have to match them again by number and name, and would not know what a person changed since.
+
+`20270101_250100` lets the sex and the commencement date of a student be empty, and the age together with its day. No row is changed, and what is given is still checked. The way back
+is refused, with nothing changed, while a student lacks one of them (tested up, down and up again).
 
 ## Checks
 
@@ -106,6 +157,7 @@ Seconds of each walkthrough, four at a time: access 110 s, demo 54 s, installabl
 | File | Cases, by hand on made-up rows |
 |---|---|
 | `tests/db/old-books.test.js` (7) | A folder in the repository or open to others; each step added, there already, differing and refused; tried, loaded, loaded again; corrected by a person in between; approvals and the runs after them; the chart to several funds; a claim with something left, used up, of one who left, and of one charged since; a parent in the register and one not; nothing of a person on the screen |
+| `tests/db/old-books-blank.test.js` (8) | Each row of the table above; 12,712 students of that shape tried; the classes and who moves up to which; *Not Given* in every list, page, printout and workbook; the filter; changed with blanks left, filled in, never emptied; the new-student page and the upload as strict as before; a claim of a student with blanks, the charge of a term and the school fee; the migration both ways |
 | `tests/db/old-books-differs.test.js` (4) | Seven things entered differently stop the load and are listed, then put right; a step that fails in the try and in the middle of the load; one set of books; a fund given later; a folder that is not whole; two loads at once |
 | `tests/import/read.test.js` (3) | A sign-in that can write refused; every value read as it stands; no member's account and no password in any file; files for that person alone; the fund file kept |
 | `tests/unit/old-books-tidy.test.js` (4) | Spaces, dates nobody gave, amounts to the kobo |
@@ -114,6 +166,6 @@ The walkthroughs first stopped on this machine, because the encryption key that 
 
 ## Not verified
 
-- **The real old records.** What is refused there, and how much, is known after the first `import:try`.
+- **The real old records with these changes.** They were tried once, before them. What is still refused is known after the next `import:try`.
 - **The real backup.** The runbook's restore was done with a small made-up backup of the same structure. The size and the time of the real one are not known.
 - Windows with WSL: the runbook was run on Linux alone.

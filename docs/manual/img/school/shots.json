@@ -1,7 +1,7 @@
 {
   "school-admin-accounts-set": {
     "spec": "f861c19e26a9adcf",
-    "source": "5435ae123646e551",
+    "source": "821eda0e3cc2852b",
     "devices": [
       "desktop",
       "phone"
@@ -9,7 +9,7 @@
   },
   "school-admin-amount-list": {
     "spec": "fa239c35123ee77c",
-    "source": "5435ae123646e551",
+    "source": "821eda0e3cc2852b",
     "devices": [
       "desktop",
       "phone"
@@ -17,7 +17,7 @@
   },
   "school-admin-fee-list": {
     "spec": "89a0be9ca9611f74",
-    "source": "5435ae123646e551",
+    "source": "821eda0e3cc2852b",
     "devices": [
       "desktop",
       "phone"
@@ -25,7 +25,7 @@
   },
   "school-admin-schools": {
     "spec": "a097b4ac5377bea2",
-    "source": "5435ae123646e551",
+    "source": "821eda0e3cc2852b",
     "devices": [
       "desktop",
       "phone"
@@ -33,7 +33,7 @@
   },
   "school-admin-term-preview": {
     "spec": "e0e6b7e5e44c19de",
-    "source": "5435ae123646e551",
+    "source": "821eda0e3cc2852b",
     "devices": [
       "desktop",
       "phone"
@@ -65,7 +65,7 @@
   },
   "school-overview-page": {
     "spec": "e83b5e5c6a5e2194",
-    "source": "58c2e34b04610877",
+    "source": "cd900936d9c36729",
     "devices": [
       "desktop",
       "phone"
@@ -73,7 +73,7 @@
   },
   "school-payments-differences": {
     "spec": "36780962698d2331",
-    "source": "99478809f875f6fa",
+    "source": "487131c1af4e5b20",
     "devices": [
       "desktop",
       "phone"
@@ -81,7 +81,7 @@
   },
   "school-payments-uploads": {
     "spec": "af6c0e556e392d6e",
-    "source": "99478809f875f6fa",
+    "source": "487131c1af4e5b20",
     "devices": [
       "desktop",
       "phone"
@@ -89,7 +89,7 @@
   },
   "school-payments-waiting": {
     "spec": "d14dd3f03b892392",
-    "source": "99478809f875f6fa",
+    "source": "487131c1af4e5b20",
     "devices": [
       "desktop",
       "phone"
@@ -97,7 +97,7 @@
   },
   "school-reports-roll": {
     "spec": "08ba7d8c21d558e2",
-    "source": "2a4a8487f01173a9",
+    "source": "615d5ec8957766d9",
     "devices": [
       "desktop",
       "phone"
@@ -105,6 +105,14 @@
   },
   "school-student-form": {
     "spec": "2bce0dad94358162",
+    "source": "d5bfa97bff5ec9de",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "school-student-held": {
+    "spec": "8c4ef860b0294ce6",
     "source": "d5bfa97bff5ec9de",
     "devices": [
       "desktop",

@@ -394,7 +394,8 @@ seed. A table holding money or a rate is a module's own screen, not a Static Tab
 ## Excel
 
 The owner's rule (29/12/2026): every upload has a designed `.xlsx` template and every export the same care. One form for all, in
-`src/shared/excel.js`; a module never styles a workbook of its own.
+`src/shared/excel.js`; a module never styles a workbook of its own. The same holds for a workbook made by
+hand for an office: it is built with these functions, in this design, upload or export (owner, 01/01/2027).
 
 - **A template** is `buildTemplateWorkbook(sheetName, columns, notes, { title, about, examples })`, downloaded from the page that takes
   the file. The sheet to fill has NAVY-PAYROLL's heading (the owner, 30/12/2026): the navy's band, a grey band that says what it is, a gap, the columns on row 4, and rows to fill from row 5. Each column says `header`, `required`, `kind` (`money`, `number`, `date`) or

@@ -41,7 +41,7 @@
   },
   "school-claims-list": {
     "spec": "48ce76a8dcb5e5b6",
-    "source": "a58338d4535deb61",
+    "source": "a6d708b19e5ba9de",
     "devices": [
       "desktop",
       "phone"
@@ -49,7 +49,7 @@
   },
   "school-claims-pay-window": {
     "spec": "3b26d5019cebed13",
-    "source": "a58338d4535deb61",
+    "source": "a6d708b19e5ba9de",
     "devices": [
       "desktop",
       "phone"
@@ -97,7 +97,7 @@
   },
   "school-reports-roll": {
     "spec": "08ba7d8c21d558e2",
-    "source": "615d5ec8957766d9",
+    "source": "f1362d8e0acdf2d8",
     "devices": [
       "desktop",
       "phone"

@@ -1,6 +1,6 @@
 # WP9B: money held pays the next charge, and a claim used up
 
-Branch `school-held`, from `main` of 01/01/2027, last merged with `main` at `bcdf22d`. No pull request. Migrations `20270101_230000` and `20270101_230100`.
+Branch `school-held`, from `main` of 01/01/2027, last merged with `main` at `b8d9a02`, with loans. No pull request. Migrations `20270101_230000` and `20270101_230100`.
 
 ## What was done against the brief
 
@@ -63,32 +63,30 @@ All in `tests/db/school-money.test.js`, where the old rules were stated. None wa
 
 ## Checks run
 
-On this machine (4 cores, MySQL 8), on the code of `35bbb02`, with `main` merged:
+On this machine (4 cores, MySQL 8), on the code of `0c5514b`, after the last merge of `main`:
 
-    npm test                 pass 126, fail 0
-    npm run test:db          tests 355, pass 351, fail 1, skipped 3   (run in two halves; the 3 are backup tests that need a MariaDB client)
-    npm run check            no problems (FORBIDDEN_WORDS was not set, so no names were checked)
-    npm run guide:check      12 chapters, 54 sections, 152 tasks, 90 pictures, none to take again
+    npm test                 pass 139, fail 0
+    npm run test:db          tests 382, pass 379, fail 0, skipped 3   (run in two halves; the 3 are backup tests that need a MariaDB client)
+    npm run check            1384 files, no problems (FORBIDDEN_WORDS was not set, so no names were checked)
+    npm run guide:check      13 chapters, 60 sections, 168 tasks, 102 pictures, none to take again
     school:check             no differences    (the demo's books: 17 schools, 5 claims, 550.00 held)
-    ledger:check             57 entries, 161 lines, 124 balances: no differences
+    ledger:check             63 entries, 182 lines, 139 balances: no differences
+    loans:check              10 loan accounts: no differences
 
-**The one that fails is not of this package, and fails on `main` too.** `tests/db/year-end.test.js`, "what was closed: the list, one year, and its printout", expects "Closed On 31/12/2026" on the paper. The closing is dated by the
-database's own clock, so the test passes only on that day. It was run on `main` alone with the same result. It is left as it is, since `periods` is not to be touched here: the day of the closing has to be set in the test.
-
-Every walk-through, each with its own database and server, in light and dark, none over five minutes:
+Every walk-through, each with its own database and server, none over five minutes:
 
 | | Passed | Failed | | Passed | Failed |
 |---|---|---|---|---|---|
-| School's money | 67 | 0 | Profile | 179 | 0 |
-| School | 59 | 0 | Access | 222 | 0 |
-| Ledger | 142 | 0 | Security | 259 | 0 |
-| Members | 86 | 0 | Static Tables | 863 | 0 |
-| Payroll | 88 | 0 | System Administration | 326 | 0 |
-| Investments | 65 | 0 | Names | 231 | 0 |
-| Statements | 93 | 0 | Demo | 56 | 0 |
-| Installable | all | 0 | | | |
+| School's money | 67 | 0 | Access | 222 | 0 |
+| School | 59 | 0 | Security | 259 | 0 |
+| Ledger | 142 | 0 | Static Tables | 863 | 0 |
+| Loans | 84 | 0 | System Administration | 326 | 0 |
+| Members | 86 | 0 | Names | 299 | 0 |
+| Payroll | 89 | 0 | Statements | 101 | 0 |
+| Investments | 65 | 0 | Demo | 56 | 0 |
+| Profile | 179 | 0 | Installable | all | 0 |
 
-**Speed**, 5,000 students (`npm run test:speed:school-money`): a term with money held of all, 4,700 charged, is approved and posted in 0.4 s; a new session, 3,918 charged, in 0.6 s. Every page is within one second.
+**Speed**, 5,000 students (`npm run test:speed:school-money`): a term with 5,000 charged is approved and posted in 0.2 s; one with money held of all, 4,700 charged, in 0.4 s; a new session, 3,918 charged, in 0.6 s. Every page is within one second.
 
 ## Not checked
 
@@ -105,8 +103,8 @@ Every walk-through, each with its own database and server, in light and dark, no
 
 ## Between the administrators
 
-**01/01/2027 01:27 UTC, from the WP9B session: ready.** The code is `35bbb02`; only this report came after it. Checks as above. To decide or know:
+**01/01/2027 01:39 UTC, from the WP9B session: ready.** The code is `0c5514b`; only this report came after it. Checks as above. To know or decide:
 
-1. `tests/db/year-end.test.js` fails on `main` since midnight of 01/01/2027. It needs a small correction there, by whoever has `periods`.
-2. Students whose claim is used up are charged from the next term once the migration has run. Tell the school before its next Initiate Term.
-3. A claim reversed before any fee was paid from it still leaves room for another. If "one claim ever" is meant to cover that too, say so: it is one line.
+1. Students whose claim is used up are charged from the next term once the migration has run. Tell the school before its next Initiate Term.
+2. A claim reversed before any fee was paid from it still leaves room for another. If "one claim ever" is meant to cover that too, say so: it is a small change. (Needs an answer only if so.)
+3. The last merge clashed only in guide pictures. They were taken again from the merged program.

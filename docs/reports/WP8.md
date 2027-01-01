@@ -4,7 +4,7 @@ Branch `claims-navip`, from `main` at `e3ac39d`. Brief: `docs/waves/wave-8-claim
 
 ## State
 
-Begun 01/01/2027, from `main` at `e3ac39d`. The brief is written, with the two decisions of 01/01/2027 in `docs/PLAN.md` section 10 (where a NAVIP or Dependant Fund payment is charged; 12% on a NAVIP payout). The building session starts when `docs/PLAN.md` section 9 says WP7 is merged; on 01/01/2027 it says WP7 is under way.
+Begun 01/01/2027, from `main` at `e3ac39d`; built on 01/01/2027 from `630c02d`, the branch as the overall administrator pushed it. Ready to be checked and merged: it comes as one patch file, with every check below run on the branch with `main` at `7342907` merged in.
 
 ## What is built
 
@@ -31,8 +31,13 @@ On `claims-navip`, eleven commits after `630c02d`, all within block 24 of the mi
 
 Shared files, my lines only: `nav.js`, `core/reports.js`, `old-names.js`, `ledger.service.js` and `documents.service.js` (the kind `claim`),
 `members-record.js` (the Claims tab), `accounts-document.js` (the note), `dashboard.service.js` (three lines), `members.settle.js` (one line:
-two records found to be one person give their claims and Navip record, refused where the two would hold one twice), the walkthroughs that list
-menus, privileges and names, `scripts/guide/shoot.js` and `docs/manual/README.md` (demo:claims in the list of demos).
+two records found to be one person give their claims and Navip record, refused where the two would hold one twice) and `tests/db/settle.test.js`
+(its two tables), the walkthroughs that list menus, modules, privileges, reports and names (access, demo, names, statements, system-admin),
+`scripts/guide/shoot.js` and `docs/manual/README.md` (demo:claims in the list of demos).
+
+Merging `main` at `7342907` gives four clashes, each a list where both sides added a line: `package.json` (scripts), `demo-walkthrough.js` and
+`names-walkthrough.js` (loan refunds beside claims), and `tests/db/settle.test.js` (`loan_refunds.member_id` beside `claims.member_id`). Keep both
+sides in each.
 
 ## Working choices
 
@@ -77,18 +82,21 @@ On `claims-navip` at its last commit, and on a copy with `origin/main` at `73429
 | Check | Result |
 |---|---|
 | `npm test` | 148 pass on the branch, 154 on the merged copy |
-| `npm run test:db`, in two halves side by side (merged copy) | 425 pass, 4 skipped; `year-end.test.js` test 5 fails, the same on `630c02d` without my work (the PDF's letter-spaced heading reads as "DE CE MBE R" on this machine's Chromium) |
+| `npm run test:db`, in two halves side by side (merged copy) | 425 pass, 4 skipped; `year-end.test.js` test 5 fails, the same on `630c02d` without my work (the PDF's letter-spaced heading reads as "DE CE MBE R" on this machine's Chromium). `claims` and `settle` run again after the last change: 23 pass |
 | `npm run check` | no problems |
 | `npm run guide:check` | no mistakes; the pictures of every chapter are stale because the menu grew (my ten are taken on my branch) |
-| `claims-walkthrough.js` | 79 pass, about 35 s |
+| Every walkthrough, four at a time, each with its own database and port (merged copy) | all 17 pass: access 222, claims 79, demo 56, installable, investments 65, ledger 142, loans 97, members 86, names 346, payroll 89, profile 179, school 59, school-money 67, security 259, statements 106, static-tables 863, system-admin 326. Each under 5 minutes |
+| The screens at 1440 and 390 px, light and dark | every claims and Navip page and its dialogs, in the claims walkthrough: no browser errors, nothing scrolls sideways |
 | `claims-speed.js` | 5,150 claims and 2,500 Navip records: every page under a second; a Navip batch of 2,500 on paper 2.8 s |
+
+This machine has no `mysqldump`: the profile walkthrough's backup ran through the database container's own, by a wrapper outside the repository.
 
 ## Not tested
 
 - The claims on the real old records: WP11 brings them in, through `bring-in.js`.
 - A Discharge whose loans are below the claim, in the browser (the demo's members hold too little; the database test pays one).
 - A claim on a member's death paid to beneficiaries, in the browser (the database test pays one).
-- The other chapters' pictures are not taken again.
+- The other chapters' pictures are not taken again: every one is stale since the menu has two more modules. `npm run guide:shots -- --stale` after the merge retakes them.
 
 ## Between the administrators
 

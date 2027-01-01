@@ -203,6 +203,10 @@ test('payroll’s lines and what stands posted follow the member; one deduction 
   const doc2 = await post([[33, 'contribution', null, '1.00']]);
   const second = (await db.query("INSERT INTO payroll_postings (month_id, fund_id, source_key, document_id, member_count, amount) VALUES (?, ?, 'x:z', ?, 1, 7)", [await month('8'), w.funds.a, doc2.id])).insertId;
   await db.query("INSERT INTO payroll_posted (source, period, member_id, code_id, posting_id, amount) VALUES ('navy', '202612', 30, 903, ?, 7), ('ippis', '202612', 31, 903, ?, 7)", [posting, second]);
+  // a loan that waits with a fund's opening balances goes to the one that stays
+  const type = (await db.query("INSERT INTO loan_types (code, name, months, fund_id) VALUES ('W1', 'Waiting Loan', 24, ?)", [w.funds.b])).insertId;
+  const opening = (await db.query("INSERT INTO opening_balances (fund_id, live_fund_id, file_name, origin, figures_hash, total, entered_by) VALUES (?, ?, 'Payroll', 'payroll', REPEAT('a', 64), 1, ?)", [w.funds.b, w.funds.b, w.people.enter.userId])).insertId;
+  await db.query("INSERT INTO opening_loans (opening_id, member_id, type_id, amount, rate, months, owed, effective_on, first_period) VALUES (?, 31, ?, 1, 0, 24, 1, '2026-01-01', '202601')", [opening, type]);
   const q = await ask(30);
   ok(await ada.post(`/api/members/settle/${q.id}`, { answer: 'same', otherId: 31, reason: 'Same person', version: q.version }));
   ok(await ben.post(`/api/members/settle/${q.id}/approve`, { version: (await question(30)).version }));
@@ -211,6 +215,7 @@ test('payroll’s lines and what stands posted follow the member; one deduction 
   await db.transaction((tx) => payroll.markReversed(posting, doc.id, tx.connection));
   assert.deepEqual((await db.query('SELECT code_id, posting_id, place FROM payroll_posted')).map((r) => [r.code_id, r.posting_id, r.place]), [[903, second, 0]], 'the one that is left stands against another');
   assert.deepEqual((await db.query('SELECT DISTINCT member_id FROM payroll_lines')).map((r) => r.member_id), [30]);
+  assert.deepEqual((await db.query('SELECT member_id FROM opening_loans')).map((r) => r.member_id), [30]);
 });
 
 test('every table that points at a member is one the joining knows', async () => {
@@ -219,6 +224,6 @@ test('every table that points at a member is one the joining knows', async () =>
     'accounts.member_id', 'beneficiary_sets.member_id', 'claims.member_id', 'contribution_receipts.member_id', 'loan_receipts.member_id', 'loan_refunds.member_id', 'loan_repayment_items.member_id', 'loan_standings.member_id', 'loans.member_id', 'member_family.member_id', 'member_numbers.member_id',
     'member_ranks.member_id', // the older record's own, with today's rank added
     'member_refresh_changes.member_id', // history: what a refresh said of each number then
-    'member_settlements.member_id', 'member_settlements.other_id', 'member_settlements.suggested_id', 'members.joined_into_id', 'navip_records.member_id', 'payroll_lines.member_id', 'payroll_posted.member_id', 'school_students.member_id', 'users.member_id',
+    'member_settlements.member_id', 'member_settlements.other_id', 'member_settlements.suggested_id', 'members.joined_into_id', 'navip_records.member_id', 'opening_loans.member_id', 'payroll_lines.member_id', 'payroll_posted.member_id', 'school_students.member_id', 'users.member_id',
   ], 'a new table points at members: handle it in members.settle.js join(), then add it here');
 });

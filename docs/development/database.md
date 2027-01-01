@@ -22,7 +22,7 @@ is the place to read its columns.
 | Audit, settings, jobs | `audit_trail`, `settings`, `job_runs` |
 | Static Tables | `ref_rank`, `ref_state`, `ref_local_government`, `ref_relationship`, `ref_bank` |
 | The ledger (written only by `src/modules/ledger`) | `journal_entries`, `journal_lines`, `account_balances`, `ledger_source_keys`, `ledger_checks` |
-| Funds, chart, documents, periods | `funds`, `fund_periods`, `fund_rates`, `fund_collections`, `main_accounts`, `accounts`, `balance_sheet_lines`, `documents`, `document_lines`, `document_numbers`, `month_end_requests`, `opening_balances`, `opening_balance_lines` |
+| Funds, chart, documents, periods | `funds`, `fund_periods`, `fund_rates`, `fund_collections`, `main_accounts`, `accounts`, `balance_sheet_lines`, `documents`, `document_lines`, `document_numbers`, `month_end_requests`, `opening_balances`, `opening_balance_lines`, `opening_hands`, `opening_loans` |
 | Members (written only by the refresh) | `members`, `member_numbers`, `member_ranks`, `member_family`, `member_refreshes`, `member_refresh_changes`, `member_settlements`, `beneficiaries`, `beneficiary_sets` |
 | Contributions | `contribution_rate_sets`, `contribution_rates`, `contribution_batches`, `contribution_receipts` |
 | Payroll | `payroll_classes`, `payroll_codes`, `payroll_class_codes`, `payroll_code_matches`, `payroll_months`, `payroll_month_codes`, `payroll_lines`, `payroll_seen`, `payroll_seen_codes`, `payroll_differences`, `payroll_postings`, `payroll_posted`, `payroll_supplements` |

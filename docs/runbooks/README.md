@@ -11,7 +11,7 @@ For looking after a running system, and for finding where to look when something
 | [Uploads and storage](storage-and-uploads.md) | Files on disk: what they are, how to back them up, a full disk |
 | [Keys, mail and backups](keys-mail-and-backups.md) | Making and keeping the keys, the first administrator, somebody locked out, mail, the nightly jobs, restoring a backup |
 | [The payroll login](payroll-login.md) | Letting the ledger read its members from payroll, or a refresh that does not work |
-| [The old records](old-records.md) | Bringing in the old system's chart, loan set-up, schools, students and claims |
+| [The old records](old-records.md) | Bringing in the old system's chart, loan set-up, schools, students and claims, and members' balances and loans worked out from payroll's history |
 
 ## Rules that always apply
 

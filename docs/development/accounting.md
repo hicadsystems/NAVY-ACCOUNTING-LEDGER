@@ -30,7 +30,7 @@ payroll, investment, closing, school and claim (`documents.service.js` `KINDS`).
 | Module | What posts, on approval | Source key | A mistake is reversed on |
 |---|---|---|---|
 | `documents` | A receipt, payment or journal typed on Document Processing | `document:<id>` | Document Enquiry |
-| `opening` | A fund's opening balances from a file, once, dated the first day of the open month | `opening:<fund>` | Not reversed: it loads once, and a mistake found afterwards is put right with a journal |
+| `opening` | A fund's opening balances, from a file or worked out from payroll's history by the load of the old records with what the accounts office adds (`opening.history.js`), once, dated the first day of the open month | `opening:<fund>` | Not reversed: it loads once, and a mistake found afterwards is put right with a journal |
 | `payroll` | A payroll month: one document for each fund, the trustee account debited, members' contribution and loan accounts credited (`contributions.credits.js`, `payroll.loans.js`) | `payroll:<fund>:<class>:<month>[:s<n>]` | The month's page, whole |
 | `loans` | A batch of loans paid out (the loan accounts debited with amount and interest; the bank and interest account credited); a counter repayment; a refund of money in credit | `loan-payment:<id>`, `loan-repayment:<id>`, `loan-refund:<id>` | Loan Processing |
 | `claims` | A paid claim: for each fund its money comes from, one document (see below) | `claim:<claim>:<fund code>`; a loan of another fund `claim-loan:...` | Claim Application Approval, whole |
@@ -94,7 +94,8 @@ The host's cron runs `npm run cron:daily` once a day (`scripts/cron/daily.js`). 
 ## What stood before the program
 
 The old records (WP11, `docs/runbooks/old-records.md`) come in through one function for each module that posts nothing,
-since their money is in the opening balances already: `loans.api.js` `bringIn`, `investments.work.js` `bringIn`,
+since their money is in the opening balances already: `loans.api.js` `bringIn` and, for the loans behind a fund's opening balances at their
+approval, `bringInAll`; `investments.work.js` `bringIn`,
 `src/modules/school/bring-in.js` and `src/modules/claims/bring-in.js`. What came in is marked in `old_records` and
 shows as brought in wherever the page says who entered it.
 
@@ -113,6 +114,7 @@ npm run demo:school         # schools, fees and students
 npm run demo:school-money   # a School Scheme Fund, a term started, payments, claims
 npm run demo:year-end       # a Sports Fund whose 2026 is ready to be closed
 npm run demo:claims         # claim types, NAVIP records, claims paid, waiting and approved
+npm run demo:opening        # a Comfort Fund whose opening balances, out of payroll's history, wait
 ```
 
 Each refuses a database that is not for development, or one that has what it would make already.

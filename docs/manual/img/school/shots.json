@@ -1,7 +1,7 @@
 {
   "school-admin-accounts-set": {
     "spec": "f861c19e26a9adcf",
-    "source": "247dffa26bd74d4b",
+    "source": "aaeee6299c8d4bc6",
     "devices": [
       "desktop",
       "phone"
@@ -9,7 +9,7 @@
   },
   "school-admin-amount-list": {
     "spec": "fa239c35123ee77c",
-    "source": "247dffa26bd74d4b",
+    "source": "aaeee6299c8d4bc6",
     "devices": [
       "desktop",
       "phone"
@@ -17,7 +17,7 @@
   },
   "school-admin-fee-list": {
     "spec": "89a0be9ca9611f74",
-    "source": "247dffa26bd74d4b",
+    "source": "aaeee6299c8d4bc6",
     "devices": [
       "desktop",
       "phone"
@@ -25,7 +25,7 @@
   },
   "school-admin-schools": {
     "spec": "a097b4ac5377bea2",
-    "source": "247dffa26bd74d4b",
+    "source": "aaeee6299c8d4bc6",
     "devices": [
       "desktop",
       "phone"
@@ -33,7 +33,7 @@
   },
   "school-admin-term-preview": {
     "spec": "e0e6b7e5e44c19de",
-    "source": "247dffa26bd74d4b",
+    "source": "aaeee6299c8d4bc6",
     "devices": [
       "desktop",
       "phone"
@@ -41,7 +41,7 @@
   },
   "school-claims-list": {
     "spec": "48ce76a8dcb5e5b6",
-    "source": "8ed62c82f0c1ec5d",
+    "source": "dd776a393021f83c",
     "devices": [
       "desktop",
       "phone"
@@ -49,7 +49,7 @@
   },
   "school-claims-pay-window": {
     "spec": "3b26d5019cebed13",
-    "source": "8ed62c82f0c1ec5d",
+    "source": "dd776a393021f83c",
     "devices": [
       "desktop",
       "phone"
@@ -57,7 +57,7 @@
   },
   "school-link-window": {
     "spec": "efabe977068f9c39",
-    "source": "c29fe45f7ff14c60",
+    "source": "b6bc40c90d4ebbb0",
     "devices": [
       "desktop",
       "phone"
@@ -65,7 +65,7 @@
   },
   "school-overview-page": {
     "spec": "e83b5e5c6a5e2194",
-    "source": "4a2a5f0aa465db08",
+    "source": "513b566a343e5f5b",
     "devices": [
       "desktop",
       "phone"
@@ -73,7 +73,7 @@
   },
   "school-payments-differences": {
     "spec": "36780962698d2331",
-    "source": "819911692a04be01",
+    "source": "f44f5ac066cc5b05",
     "devices": [
       "desktop",
       "phone"
@@ -81,7 +81,7 @@
   },
   "school-payments-uploads": {
     "spec": "af6c0e556e392d6e",
-    "source": "819911692a04be01",
+    "source": "f44f5ac066cc5b05",
     "devices": [
       "desktop",
       "phone"
@@ -89,7 +89,7 @@
   },
   "school-payments-waiting": {
     "spec": "d14dd3f03b892392",
-    "source": "819911692a04be01",
+    "source": "f44f5ac066cc5b05",
     "devices": [
       "desktop",
       "phone"
@@ -97,7 +97,7 @@
   },
   "school-reports-roll": {
     "spec": "08ba7d8c21d558e2",
-    "source": "2d675a13dbd4fd15",
+    "source": "df8fb9532a230c73",
     "devices": [
       "desktop",
       "phone"
@@ -105,7 +105,7 @@
   },
   "school-student-form": {
     "spec": "2bce0dad94358162",
-    "source": "c29fe45f7ff14c60",
+    "source": "b6bc40c90d4ebbb0",
     "devices": [
       "desktop",
       "phone"
@@ -113,7 +113,7 @@
   },
   "school-student-held": {
     "spec": "8c4ef860b0294ce6",
-    "source": "c29fe45f7ff14c60",
+    "source": "b6bc40c90d4ebbb0",
     "devices": [
       "desktop",
       "phone"
@@ -121,7 +121,7 @@
   },
   "school-student-page": {
     "spec": "d751dc1a470edf1c",
-    "source": "c29fe45f7ff14c60",
+    "source": "b6bc40c90d4ebbb0",
     "devices": [
       "desktop",
       "phone"
@@ -129,7 +129,7 @@
   },
   "school-students-list": {
     "spec": "d2d846c2fd36040b",
-    "source": "c29fe45f7ff14c60",
+    "source": "b6bc40c90d4ebbb0",
     "devices": [
       "desktop",
       "phone"
@@ -137,7 +137,7 @@
   },
   "school-upload-window": {
     "spec": "d31bd8b8afc99808",
-    "source": "c29fe45f7ff14c60",
+    "source": "b6bc40c90d4ebbb0",
     "devices": [
       "desktop",
       "phone"

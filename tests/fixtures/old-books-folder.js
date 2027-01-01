@@ -33,6 +33,20 @@ async function put(folder, books, funds) {
   await fill(folder, funds);
 }
 
+/** What a sheet of a list says: its rows by their headings, the total among them as `part` 'total'. */
+async function sheet(folder, name, title) {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(folder.read(name));
+  const out = [];
+  let heads = null;
+  wb.getWorksheet(title).eachRow((row) => {
+    const v = Array.from({ length: row.cellCount }, (_, i) => String(row.getCell(i + 1).text ?? ''));
+    if (heads) out.push(Object.fromEntries(heads.map((h, i) => [h, v[i] ?? ''])));
+    else if (v[0] === 'Fund' && v.length > 3) heads = v;
+  });
+  return out;
+}
+
 /** The rows of a list: [{ result, step, what, number, name, why }], and the whole of its text. */
 async function list(folder, name) {
   const wb = new ExcelJS.Workbook();
@@ -64,4 +78,4 @@ async function sizes(db) {
   return out;
 }
 
-module.exports = { empty, remove, fill, put, list, seed, sizes };
+module.exports = { empty, remove, fill, put, list, sheet, seed, sizes };

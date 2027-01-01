@@ -87,6 +87,8 @@ const underKey = (sourceKey, conn, lock = '') => db.query(`SELECT DISTINCT fund_
 /** They count no more; the rows stay to be read. */
 const reverseKey = (sourceKey, conn) => db.query('UPDATE loan_receipts SET live_key = NULL, reversed_at = NOW() WHERE live_key = ?', [sourceKey], conn);
 const newestReceipt = async (fundId, memberId, conn) => (await db.query('SELECT COALESCE(MAX(id), 0) AS id FROM loan_receipts WHERE member_id = ? AND fund_id = ? FOR SHARE', [memberId, fundId], conn))[0].id;
+/** The same of many: Map(member id -> receipt id), nobody without one. */
+const newestReceipts = async (fundId, memberIds, conn) => new Map((await inParts(memberIds, (part) => db.query('SELECT member_id, MAX(id) AS id FROM loan_receipts WHERE member_id IN (?) AND fund_id = ? GROUP BY member_id FOR SHARE', [part, fundId], conn))).map((r) => [r.member_id, r.id]));
 
 /** The loan types of the fund that name pay codes: [{ id, pay_codes }]. */
 const namedTypes = (fundId, conn = null) => db.query("SELECT id, pay_codes FROM loan_types WHERE fund_id = ? AND pay_codes <> '' ORDER BY id", [fundId], conn);
@@ -115,5 +117,5 @@ async function give(fromId, toId, conn) {
 }
 
 module.exports = {
-  hold, lent, stops, standing, codes, parts, refunded, removeParts, addParts, writeOwed, writeCredit, insertReceipts, underKey, reverseKey, newestReceipt, namedTypes, owedBy, repaidSince, give,
+  hold, lent, stops, standing, codes, parts, refunded, removeParts, addParts, writeOwed, writeCredit, insertReceipts, underKey, reverseKey, newestReceipt, newestReceipts, namedTypes, owedBy, repaidSince, give,
 };

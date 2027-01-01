@@ -124,3 +124,19 @@ test('a date in a file is read day first, or as Excel had it, and never guessed'
   assert.deepEqual(['05/03/2027', '5/3/2027', '2027-03-05', ''].map((v) => parseTypedDate(v).value), ['2027-03-05', '2027-03-05', '2027-03-05', null]);
   assert.deepEqual(['31/02/2027', '12/25/2027', 'March', '5-3-27'].map((v) => parseTypedDate(v).valid), [false, false, false, false]);
 });
+
+test('several exports in one workbook have the design of one, and are read back sheet by sheet', async () => {
+  const columns = [{ key: 'number', header: 'Number', text: true }, { key: 'amount', header: 'Amount', kind: 'money' }];
+  const one = (sheetName, rows) => ({ sheetName, title: `The ${sheetName}`, about: [['Fund', 'Alpha'], ['Nothing', '']], by: 'Ada Person', columns, rows, totals: { number: 'Total', amount: '3.50' }, notes: ['A note'] });
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(await excel.buildExportSheets([one('First', [{ number: '007', amount: '1.50' }, { number: '=1+1', amount: '2.00' }]), one('Second', [])]));
+  assert.deepEqual(wb.worksheets.map((s) => s.name), ['First', 'Second']);
+  const s = wb.getWorksheet('First');
+  const alone = new ExcelJS.Workbook();
+  const { sheetName, ...options } = one('First', [{ number: '007', amount: '1.50' }, { number: '=1+1', amount: '2.00' }]);
+  await alone.xlsx.load(await excel.buildExportWorkbook(sheetName, options));
+  const o = alone.getWorksheet('First');
+  const look = (sheet) => { const out = []; sheet.eachRow((row, n) => row.eachCell((cell, c) => out.push([n, c, /^Made by/.test(cell.text) ? 'made' : cell.value, cell.font, cell.fill, cell.numFmt, cell.alignment, cell.border]))); return out; };
+  assert.deepEqual(look(s), look(o));
+  assert.deepEqual([s.getCell('A7').value, s.getCell('B7').value, s.getCell('A8').value, s.views[0].ySplit, s.autoFilter, s.pageSetup.fitToPage], ['007', 1.5, '=1+1', 6, 'A6:B8', true]);
+});

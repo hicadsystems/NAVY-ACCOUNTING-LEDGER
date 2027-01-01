@@ -166,7 +166,12 @@ await ledger.transaction(async (tx) => {
 - **`scripts/import` brings them in**, in three commands (`docs/runbooks/old-records.md`). The old database is read in one file (`old.repo.js`), by named columns, as text, and only when it
   cannot be written to; the load reads the folder and never that database. The screen gets counts; what has a name, a number or an amount goes into the folder alone.
 - **A step calls the module's own function**, the one the page uses, in the step's transaction (`chart.addMain`, `setup.addSchool`, `loans.setup.putType`), so the page's rules refuse a row in the
-  page's words. A later part of the old books (balances, loans) is one more file in `scripts/import/steps/` and a line in `STEPS` of `load.js`.
+  page's words. A later part of the old books is one more file in `scripts/import/steps/` and a line in `STEPS` of `load.js`. A step leaves what heads the list, its sheets and its counts in
+  `ctx.heads`, `ctx.sheets` and `ctx.counts` under its title.
+- **Payroll's history is read row by row** (`scripts/import/history/`), once, before the first transaction: `read.js` keeps one deduction for a member, a code and a month, `loans.js` and `figures.js` work out
+  loans and balances and know nothing of files or tables. What a code is for and which fund it goes to is what Pay Codes and Loan Type say, never a code or a name in the script.
+- **Opening balances from payroll's history wait on Open Balance** (`opening.history.js`), in parts: `member`, `unnamed`, `office` and `own`. Only `own`, the fund's own balance, is worked out by the page, again at
+  every change. Whoever had a hand in them (`opening_hands`) cannot approve, and an approval names the `version` it was shown. Their loans (`opening_loans`) enter the register in the approval's transaction.
 - **`old_records` says which record each old one is** (`src/shared/old-records.js`). What is in it is never added again or compared again, so a person may change or delete what came in. `fund_code` of a main
   account is the fund its balances go to.
 - **What the old books do not say is left blank, by the load alone** (`blanks` of the upload's `readRow`): sex, age, enrolment date and parental status may be NULL, and everything that shows one says
@@ -412,13 +417,14 @@ hand for an office: it is built with these functions, in this design, upload or 
   types is kind `date`, which is text too, and is read with `parseTypedDate` (`src/shared/dates.js`).
 - **An upload** is read by `readUpload(buffer, columns)` with the template's own columns: the header is found
   in the first 20 rows (row 4 of a template, row 1 of a plain table), and a missing column is refused in words. Every mistake is listed with its row before anything is saved.
+- **Sheets of many thousand rows** are written by `buildExportSheets(list)`, in the same design, one row at a time, so the file is never whole in memory.
 - `buildListWorkbook` is a bare table for tests and for a file that is read back; it is not an export.
 
 ## Checks
 
 - `npm test`: unit tests (Node's runner, `tests/unit/`). `npm run test:db`: the engine and its routes against a real
   MySQL, in databases of their own. `npm run test:speed`: the books with 200,000 lines; `test:speed:members`: 30,000 members; `test:speed:statements`: the statements over both; `test:speed:payroll`: a payroll month of 30,000 members and 200,000 lines; `test:speed:investments`: 5,000 investments; `test:speed:loans`: 5,000 loans. Every money rule has a test.
-- `npm run test:import`: the old database read from a real SQL Server, named by `TEST_OLD_DB_*`; it skips, and says so, without one. `test:speed:import`: 15,000 old students.
+- `npm run test:import`: the old database read from a real SQL Server, named by `TEST_OLD_DB_*`; it skips, and says so, without one. `test:speed:import`: 15,000 old students. `test:speed:opening`: balances and loans out of 2,000,000 rows of payroll's history.
 - `npm run ledger:check`: every balance worked out again from the journal; also every night.
 - `npm run check` (`scripts/check.js`) fails on a stored procedure, function, trigger or view; a generated column; `parseFloat`,
   `Number(` or `toFixed` in money code, or `decimalNumbers: true`; a hex or literal white colour in `public/`; an inline

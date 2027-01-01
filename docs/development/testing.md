@@ -11,6 +11,7 @@
 | `npm run test:speed:statements` | How fast the balance sheet and the surplus and deficit answer with 200,000 lines and 30,000 members' accounts |
 | `npm run test:speed:investments` | How fast the Investment Register answers with 5,000 investments |
 | `npm run investments:check` | The Investment Register against the ledger's investment accounts, in the database of `.env` |
+| `npm run test:speed:opening` | How long the load takes to work out the balances and loans of 42,000 people from 2,000,000 rows of payroll's history, its memory, and how fast Open Balance answers and approves |
 | `npm run test:speed:loans` | How fast Loan Processing answers with 5,000 loans and 15,000 deductions |
 | `npm run loans:check` | The loan register against the members' loan accounts, in the database of `.env` |
 | `npm run test:speed:school` | How fast the School answers with 5,000 students beside 30,000 members, an upload of 5,000 rows, the whole roll on paper and in Excel |
@@ -83,6 +84,8 @@ database user must be allowed to create databases. The figures are worked out by
 - `year-end.test.js`, `year-end-whole.test.js`, `year-end-migration.test.js`: closing a year, with investments and payroll in it, and the migration.
 - `old-books.test.js`, `old-books-blank.test.js`, `old-books-differs.test.js`: the load of the old books from made-up files (`tests/fixtures/old-books.js`):
   tried, loaded, loaded again, what they leave blank, and what stops a load.
+- `opening-history.test.js`, `opening-load.test.js`: members' balances and running loans worked out from payroll's history, what the office adds, and the
+  approval; figures by hand.
 - `members-guard.test.js`: every route of the app that is not a GET is called, and none changes a member.
 - `guards.test.js`: every route refuses without the privilege, for the wrong fund and for a locked session.
 

@@ -45,7 +45,7 @@ a manifest with another name is silently ignored.
 | `chart` | `/api/chart` | The chart of accounts: main accounts, accounts, members' accounts, balance sheet lines |
 | `documents` | `/api/documents` | Receipts, payments and journals, entered by one person and approved by another |
 | `books` | `/api/books` | Account History and the Trial Balance |
-| `opening` | `/api/opening` | Open Balance: a fund's opening balances from a file |
+| `opening` | `/api/opening` | Open Balance: a fund's opening balances, from a file or from payroll's history |
 | `periods` | `/api/periods` | Month End Processing and Year End Processing |
 | `members` | `/api/members` | Personnel: the read-only copy of payroll's members, the refresh, settling a number, beneficiaries |
 | `contributions` | `/api/contributions` | Pay Per-Rank, what each member was due, what came, the discrepancies |

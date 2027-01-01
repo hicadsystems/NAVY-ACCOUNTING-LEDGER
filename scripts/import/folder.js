@@ -27,7 +27,7 @@ function assertOutside(dir) {
   }
 }
 
-/** Opens the folder, making it when `make`. Answers { dir, write, drop, read, has }. */
+/** Opens the folder, making it when `make`. Answers { dir, write, drop, list, read, has }. */
 function open(raw, { make = false } = {}) {
   if (!raw || raw.startsWith('--')) throw new Refusal('Say which folder: --folder /path/to/a/folder, outside the repository.');
   const dir = realOf(path.resolve(raw));
@@ -49,7 +49,7 @@ function open(raw, { make = false } = {}) {
     return name;
   }
   const drop = (name) => fs.rmSync(at(name), { force: true });
-  return { dir, write, drop, has: (name) => fs.existsSync(at(name)), read: (name) => fs.readFileSync(at(name)) };
+  return { dir, write, drop, list: () => fs.readdirSync(dir), has: (name) => fs.existsSync(at(name)), read: (name) => fs.readFileSync(at(name)) };
 }
 
 module.exports = { open };

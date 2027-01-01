@@ -639,6 +639,90 @@ async function pages(viewport, theme) {
   await who.done(label);
 }
 
+/**
+ * After the other lanes, because it adds a fund and a loan type: opening balances worked out from payroll's history (demo:opening). The
+ * office adds the fund's bank, another person approves, and the members' pages and the register have the balances and the loans.
+ */
+async function brought() {
+  run(['scripts/dev/demo-opening.js']);
+  const fund = 'Comfort Fund';
+  const [enter, approve] = await Promise.all([person('accountant', { fund, expected: ['422'] }), person('approver', { fund, viewport: PHONE, theme: 'dark', expected: ['409'] })]); // an empty form, and a page gone old
+  const { page } = enter;
+  await go(enter, 'accounts/opening');
+  await visible(main(page), 'Nothing yet: banks, investments and what else is owed').waitFor();
+  const first = (await enter.api('/api/opening')).data;
+  check(first.worked.contributions.amount === '913200.00' && first.worked.loans.loans === 5 && first.worked.own.side === 'debit', 'brought: the page says what the balances are made of', JSON.stringify(first.worked));
+  await shot(enter, 'opening-payroll');
+  await go(approve, 'accounts/opening'); // open before the office adds anything
+
+  const [{ code: bank }] = await onServer(`SELECT code FROM \`${DATABASE}\`.accounts WHERE name LIKE 'Comfort Fund Current%'`);
+  const add = async (amount) => {
+    await press(main(page), 'Add Account');
+    const dlg = dialog(page);
+    await settle(dlg);
+    await press(dlg, 'Add Account');
+    await dlg.getByRole('alert').first().waitFor();
+    await toast(page, 'The account was not added.');
+    await dlg.locator('input[name="account"]').fill(bank);
+    await page.getByRole('option', { name: new RegExp(`^${bank}`) }).first().click();
+    await choose(page, dlg, 'side', 'Debit');
+    await dlg.locator('input[name="amount"]').fill(amount);
+    if (amount === '90,000.00') await shot(enter, 'opening-add');
+    await press(dlg, 'Add Account');
+    await toast(page, 'Account added.');
+  };
+  await add('90,000.00');
+  await visible(main(page), 'You added to these balances, so another person must approve them.').waitFor();
+  await main(page).getByRole('button', { name: `Take Out ${bank}` }).locator('visible=true').click();
+  await toast(page, `${bank} taken out.`);
+  await visible(main(page), 'Nothing yet: banks').waitFor();
+  await add('900,000.00');
+  await visible(main(page), '1 account, ₦900,000.00 Debit').waitFor();
+  // 913,200.00 + 18,250.00 owed to people against 478,333.32 owed by them and 900,000.00 in the bank
+  await visible(main(page), '₦446,883.32 Credit').waitFor();
+  check(true, 'brought: the office adds its bank, takes it out and adds it again, and the fund’s own balance follows');
+  check(await main(page).getByRole('button', { name: 'Approve and Load' }).count() === 0 || await main(page).getByRole('button', { name: 'Approve and Load' }).isDisabled(), 'brought: whoever added to them cannot approve them');
+  check(await noSideScroll(page), 'brought: the page fits');
+  await shot(enter, 'opening-filled');
+
+  await press(main(approve.page), 'Approve and Load');
+  await confirmIdentity(approve.page);
+  await toast(approve.page, 'Someone else changed these balances');
+  check((await enter.api('/api/opening')).data.status === 'waiting', 'brought: a page opened before the change cannot approve it');
+  await visible(main(approve.page), '1 account, ₦900,000.00 Debit').waitFor();
+  check(await noSideScroll(approve.page), 'brought: the page fits a phone');
+  await shot(approve, 'opening-filled');
+  await press(main(approve.page), 'Approve and Load');
+  await confirmIdentity(approve.page);
+  await toast(approve.page, 'Opening balances loaded.');
+  await visible(main(approve.page), 'Opening balances load once').waitFor();
+  await shot(approve, 'opening-loaded');
+
+  const [who] = await onServer(`SELECT l.member_id AS id, COUNT(*) AS loans, DATE_FORMAT(MIN(l.effective_on), '%Y') AS y FROM \`${DATABASE}\`.loans l JOIN \`${DATABASE}\`.loan_types t ON t.id = l.type_id WHERE t.code = 'CF' GROUP BY l.member_id HAVING COUNT(*) = 2`);
+  check(!!who, 'brought: the loans are in the register, a member with two has both');
+  await go(enter, `members/${who.id}`);
+  await shot(enter, 'brought-member');
+  const tabs = main(page).getByRole('tab');
+  const names = (await tabs.allInnerTexts()).map((n) => n.trim());
+  await tabs.filter({ hasText: 'Contributions' }).first().click();
+  await visible(main(page), '43,000.00').waitFor();
+  await shot(enter, 'brought-member-contributions');
+  await tabs.filter({ hasText: 'Loans' }).first().click();
+  await main(page).locator('[data-member-loans]').getByText('CF2025').first().waitFor().catch(() => {});
+  const said = await main(page).locator('[data-member-loans]').innerText();
+  check((said.match(/Comfort Loan/g) || []).length >= 2, 'brought: the member’s page has the balance and both loans', `${names.join()} ${said}`);
+  await shot(enter, 'brought-member-loans');
+  await go(enter, 'loans');
+  await main(page).locator('[data-overview]').waitFor();
+  check(!/does not agree/.test(await main(page).innerText()), 'brought: the register agrees with the ledger');
+  await shot(enter, 'brought-register');
+  await go(enter, 'contributions/monthly');
+  same(await main(page).locator('h1').first().innerText(), 'Contribution Generated', 'brought: the contributions page opens');
+  await visible(main(page), 'Nobody Is Due Yet').waitFor(); // what was brought in is nobody's contribution of December
+  await shot(enter, 'brought-contributions');
+  await Promise.all([enter.done('brought, accountant'), approve.done('brought, approver')]);
+}
+
 /** Last, by itself: what the page says when the two do not agree. The register is changed behind the application's back. */
 async function wrong() {
   await onServer(`UPDATE \`${DATABASE}\`.loans SET owed = owed + 0.01 WHERE application_number = 'NN90054EL202602'`);
@@ -679,6 +763,7 @@ async function walk() {
     });
     await Promise.all(Object.entries(LANES).filter(([name]) => !ONLY || ONLY.includes(name)).map(([name, lane]) => ended(name, lane)));
     if (SHOTS && failures) await Promise.all(browser.contexts().flatMap((c, i) => c.pages().map((p, n) => p.screenshot({ path: path.join(SHOTS, `failed-${i}-${n}.png`) }).catch(() => {}))));
+    if (!ONLY || ONLY.includes('brought')) await ended('brought', brought);
     for (const [script, name] of [['scripts/ledger-check.js', 'ledger:check finds every balance agrees with the journal'], ['scripts/loans-check.js', 'loans:check finds the register agrees with the ledger']]) {
       const found = run([script]);
       check(/no differences/.test(found), name, found);

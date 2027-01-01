@@ -108,6 +108,10 @@ const update = (ids, values, conn) => db.query('UPDATE loans SET ?, version = ve
 /** The application numbers that begin so: a second one of a month gets a number behind it. */
 const numbersLike = async (starts, conn) => (starts.length ? (await db.query(`SELECT application_number FROM loans WHERE ${starts.map(() => 'application_number = ? OR application_number LIKE ?').join(' OR ')}`, starts.flatMap((s) => [s, `${escapeLike(s)}-%`]), conn)).map((r) => r.application_number) : []);
 
+/** Which of these application numbers are taken. */
+const numbersAmong = async (numbers, conn) => (numbers.length ? (await db.query('SELECT application_number FROM loans WHERE application_number IN (?)', [numbers], conn)).map((r) => r.application_number) : []);
+const idsOf = (numbers, conn) => db.query('SELECT id, application_number FROM loans WHERE application_number IN (?)', [numbers], conn);
+
 // ---- the member an application is for ----
 
 const MEMBER = `SELECT m.id, m.service_number, m.number_key, m.full_name, m.status, m.in_payroll, m.date_left, m.exit_type, m.rank_id, COALESCE(k.name, m.rank_text) AS rank_name, k.code AS rank_code
@@ -240,6 +244,6 @@ const broken = (fundIds, conn = null) => db.query(
 );
 
 module.exports = {
-  NOW, TABS, STANDING, totals, list, tiles, inCredit, batches, find, fundOf, lock, lockMany, insert, insertMany, update, numbersLike, member, members, owing, inBatch, byMonth, aroundMonth, inYear, above, ofMonth, receiptsOf, repaidOn, postingsOf, creditOf,
+  NOW, TABS, STANDING, totals, list, tiles, inCredit, batches, find, fundOf, lock, lockMany, insert, insertMany, update, numbersLike, numbersAmong, idsOf, member, members, owing, inBatch, byMonth, aroundMonth, inYear, above, ofMonth, receiptsOf, repaidOn, postingsOf, creditOf,
   stopsOf, lockStop, insertStop, decideStop, waitingCounts, enteredBy, accounts, withoutAccount, broken,
 };

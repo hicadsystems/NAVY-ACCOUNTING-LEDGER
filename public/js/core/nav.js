@@ -115,8 +115,31 @@ export const AREAS = [
           { route: 'loans/reports', label: 'Reports', screen: 'loans.reports' },
         ],
       },
-      // claims 'Claim Processing' (short Claims, icon file-text): Claim Application, Claim Application Approval, Claim Type, Claim Report
-      // navip 'Navip' (icon shield-user): Navip, Navip Report, Pay Per-Rank
+      {
+        key: 'claims',
+        label: 'Claim Processing',
+        short: 'Claims',
+        icon: 'file-text',
+        href: 'claims',
+        tabs: [
+          { route: 'claims', label: 'Claim Application', screen: 'claims.register' },
+          { route: 'claims/payments', label: 'Claim Application Approval', screen: 'claims.payments' },
+          { route: 'claims/types', label: 'Claim Type', screen: 'claims.types' },
+          { route: 'claims/reports', label: 'Claim Report', screen: 'claims.reports' },
+        ],
+      },
+      {
+        key: 'navip',
+        label: 'Navip',
+        short: 'Navip',
+        icon: 'shield-user',
+        href: 'navip',
+        tabs: [
+          { route: 'navip', label: 'Navip', screen: 'navip.records' },
+          { route: 'navip/schedule', label: 'Navip Report', screen: 'navip.reports' },
+          { route: 'navip/amounts', label: 'Pay Per-Rank', screen: 'navip.records' },
+        ],
+      },
       {
         key: 'investments',
         label: 'Investment Register',
@@ -270,6 +293,19 @@ export const PAGES = [
     ['reports', 'Loan Reports', 'Loan Reports', 'loans.reports', 'loans-reports.js', 'mountLoanReports'],
   ].map(([route, title, short, screen, file, mount]) => ({ pattern: `loans/${route}`, module: 'loans', tab: `loans/${route}`, title, short, screen, fund: true, view: { file, mount } })),
   { pattern: 'loans/:id', module: 'loans', tab: 'loans', title: 'Loan', short: 'Loan', back: 'loans', screen: 'loans.register', fund: true, view: { file: 'loans-record.js', mount: 'mountLoan' } },
+  // Claims are of every fund: a claim type names its own, and a Discharge is paid from several. One claim keeps the register's tab
+  { pattern: 'claims', module: 'claims', tab: 'claims', title: 'Claim Application', short: 'Claims', screen: 'claims.register', view: { file: 'claims.js', mount: 'mountClaims' } },
+  ...[
+    ['payments', 'Claim Application Approval', 'Payments', 'claims.payments', 'claims-payments.js', 'mountClaimPayments'],
+    ['types', 'Claim Type', 'Claim Type', 'claims.types', 'claims-types.js', 'mountClaimTypes'],
+    ['reports', 'Claim Report', 'Claim Report', 'claims.reports', 'claims-reports.js', 'mountClaimReports'],
+  ].map(([route, title, short, screen, file, mount]) => ({ pattern: `claims/${route}`, module: 'claims', tab: `claims/${route}`, title, short, screen, view: { file, mount } })),
+  { pattern: 'claims/:id', module: 'claims', tab: 'claims', title: 'Claim', short: 'Claim', back: 'claims', screen: 'claims.register', view: { file: 'claims-record.js', mount: 'mountClaim' } },
+  // Navip: a member's record of ranks and dates, the schedule, and the NAVIP fund's amounts. A record keeps the list's tab
+  { pattern: 'navip', module: 'navip', tab: 'navip', title: 'Navip', short: 'Navip', screen: 'navip.records', view: { file: 'navip.js', mount: 'mountNavip' } },
+  { pattern: 'navip/schedule', module: 'navip', tab: 'navip/schedule', title: 'Navip Report', short: 'Navip Report', screen: 'navip.reports', view: { file: 'navip-report.js', mount: 'mountNavipReport' } },
+  { pattern: 'navip/amounts', module: 'navip', tab: 'navip/amounts', title: 'Navip Pay Per-Rank', short: 'Pay Per-Rank', screen: 'navip.records', view: { file: 'navip-amounts.js', mount: 'mountNavipAmounts' } },
+  { pattern: 'navip/:id', module: 'navip', tab: 'navip', title: 'Navip', short: 'Navip', back: 'navip', screen: 'navip.records', view: { file: 'navip-record.js', mount: 'mountNavipRecord' } },
   // Investments are about the fund in view; the list may show every fund. One investment keeps its list's tab
   { pattern: 'investments', module: 'investments', tab: 'investments', title: 'Investment Register', short: 'Investment', screen: 'investments.register', fund: true, view: { file: 'investments.js', mount: 'mountInvestments' } },
   { pattern: 'investments/shares', module: 'investments', tab: 'investments/shares', title: 'Stock List', short: 'Stock List', screen: 'investments.register', fund: true, view: { file: 'investments-stocks.js', mount: 'mountStocks' } },

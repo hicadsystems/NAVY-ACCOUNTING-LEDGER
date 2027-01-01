@@ -20,6 +20,7 @@ const investments = require('../investments/investments.service');
 const loans = require('../loans/loans.service');
 const { waitingCount: investmentsWaiting } = require('../investments/investments.repo');
 const school = require('../school/money.reports');
+const claims = require('../claims/claims.waiting');
 
 const WAITING_SHOWN = 8;
 const LATEST = 6;
@@ -66,6 +67,11 @@ async function figures(fund, user) {
   const lent = await loans.waiting(fund.id, user, WAITING_SHOWN);
   items.push(...lent.items);
   places.push(...lent.places);
+
+  // claims are of every fund: what waits is the same whichever fund is in view, as on the claim pages
+  const claimed = await claims.waiting(user, WAITING_SHOWN);
+  items.push(...claimed.items);
+  places.push(...claimed.places);
 
   let monthEnd = null;
   if (can(user, 'accounts.monthend', 'view')) {

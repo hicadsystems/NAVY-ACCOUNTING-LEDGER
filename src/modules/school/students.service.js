@@ -71,7 +71,8 @@ async function find(query) {
 
 async function list(query, pageSize = PAGE_SIZE) {
   const { tab, f } = readFilter(query);
-  const [total, counts] = await Promise.all([repo.count(f), repo.counts()]);
+  const [total, all, onClaim] = await Promise.all([repo.count(f), repo.counts(), repo.count({ status: 'on_claim' })]);
+  const counts = { ...all, claim: onClaim }; // here only: the Overview tells nothing of claims
   const p = paging(total, query.page, pageSize);
   const found = await repo.list(f, { limit: pageSize, offset: p.offset });
   const today = clock.today();

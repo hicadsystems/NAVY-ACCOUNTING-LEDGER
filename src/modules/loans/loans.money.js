@@ -25,7 +25,7 @@ const by = (rows, key) => { const m = new Map(); for (const r of rows) { if (m.h
 const hold = (tx, fundId, memberIds) => repo.hold(fundId, ordered(memberIds), tx.connection);
 
 /** The loans of a member as the division needs them. */
-const forDivision = (l, stops) => ({ id: l.id, typeId: l.type_id, ...rules.figures(l), firstPeriod: l.first_period, paused: rules.pauses(stops || []) });
+const forDivision = (l, stops) => ({ id: l.id, typeId: l.type_id, ...rules.figures(l), firstPeriod: l.first_period, after: l.receipts_before, paused: rules.pauses(stops || []) });
 
 /** Works everything out again for these members and writes what changed: { loans: how many changed }. The members are held. */
 async function reckon(tx, fundId, rawIds) {

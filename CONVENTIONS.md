@@ -214,7 +214,8 @@ await ledger.transaction(async (tx) => {
   total over the months, to the kobo; the last month takes the rest. All of it is in `loans.rules.js`.
 - **Approving an application posts nothing. Approving its payment does**, in the same transaction: the member's loan account is debited with the amount
   and the interest, the bank and the fund's interest account are credited. The source keys are `loan-payment:<id>` and `loan-repayment:<id>`.
-- **What came is posted whole**, whatever was due. It goes to the oldest loan first, or to the type its pay code names (`loans.divide.js`). What is above
+- **What came is posted whole**, whatever was due. It goes to the oldest loan first, or to the type its pay code names (`loans.divide.js`). A loan paid out later
+  takes up only what stood in credit: what once repaid a loan stays there. What is above
   what is owed stays in credit on the account and is taken up by the next loan. The person who approves has seen it.
 - **The order of the locks**: the fund's waiting payments, the payment, the members' standing in the order of their ids, the loans, the ledger.
 - **A mistake is reversed whole**, a payment only while nothing is repaid on its loans; never from the Documents page.

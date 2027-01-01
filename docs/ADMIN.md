@@ -28,6 +28,9 @@ begun with the package and not at its end. Its last section is **Between the adm
 - At most three at once, each with a brief in `docs/waves/`.
 - A session reports once, when blocked or done. The administrator looks in every 40 minutes while any is running, only
   to catch one that has died or stalled (owner, 28/12/2026).
+- Before a merge, each new or changed page is looked at beside the same page of the approved demo (`docs/design/demo.html`):
+  the menu, the tabs, the fields and the buttons. What differs without the owner's word is put right first. A test that
+  holds the difference is wrong as well.
 - A finished session is archived once its branch is checked and merged.
 
 ## Checking a branch

@@ -47,8 +47,16 @@ export const REPORTS = [
       report('Loan Type and Loan Per Rank', 'Types, rates and limits by rank', 'loans/types'),
     ],
   },
-  // Claim Processing and Navip: Claim Report By Date, Claim Report By Personnel (claims/reports), Claim Amounts by Rank
-  //   (claims/types), Navip Report (navip/schedule), Navip Pay Per-Rank (navip/amounts)
+  {
+    title: 'Claim Processing and Navip',
+    reports: [
+      report('Claim Report By Date', 'Who is to be paid, by claim type', 'claims/reports', { tab: 'schedule' }),
+      report('Claim Report By Personnel', 'Every claim of one member', 'claims/reports', { tab: 'member' }),
+      report('Claim Amounts by Rank', 'What each rank is paid', 'claims/types', { tab: 'amounts' }),
+      report('Navip Report', 'By batch or by date, with the working', 'navip/schedule'),
+      report('Navip Pay Per-Rank', 'By rank and effective month', 'navip/amounts'),
+    ],
+  },
   {
     title: 'Investment Register',
     reports: [

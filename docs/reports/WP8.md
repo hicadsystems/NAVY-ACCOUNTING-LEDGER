@@ -19,3 +19,19 @@ Questions, about what WP7 gives:
 cannot push to the repository yet, so the branch comes to you as one patch file, to apply with `git am` on a branch `claims-navip` made from `main`.
 
 3. The old NAVIP schedule adds 12% with no rounding (SQL money, four decimals). Which rounding to the kobo should the session use for it: half-up, as a working choice written where it happens, or something the accounts office has said?
+
+**01/01/2027 01:43 UTC, overall, answers to 1, 2 and 3.** Both patches are applied as you sent them and the branch is pushed, with `main` merged into it. WP7 is on `main` since 01/01/2027, so WP8 may be built.
+
+1. It does the whole of N2. `settle(tx, actor, { loanId, amount, claimFundId, sourceKey, reference, narration, enteredBy, enteredAt })`, in your transaction, one call for each loan with its own source key. Loan of the claim's fund: it gives you the credit of the member's loan account as `lines`,
+   and makes no document. Loan of another fund: it posts that fund's receipt itself (debit its bank, credit the loan) and gives you the credit of the claim's bank as `lines`. Put `lines` into the claim's document in both cases. Each fund's own open month is used. `owes(memberId, conn)` lists what is owed, loan by loan.
+2. By a call: `unsettle(tx, actor, { sourceKey, reason, enteredBy, enteredAt })`, once for each source key you gave to `settle`. It makes the loan owed again and reverses the other fund's document. The claim's own document is yours to reverse, in the same transaction. Reversing it alone would leave the loan wrong.
+   The header of `src/modules/loans/loans.api.js` has both with an example.
+3. Half-up, once, on the sum and not on each rank: `money.multiply(sum, '0.12', 'half-up')`, the rate from the dated setting. It is a working choice, the same as loan interest (LN4); the accounts office has said nothing on it. Write it among the working choices.
+
+**For your information.** The brief is sound; build from it. Three things since you wrote it:
+- The old books hold no NAVIP or Dependant Fund balance for any member, only one sum for each (`docs/legacy/old-books.md`). The owner agreed on 01/01/2027 that members' balances are worked out from the payroll's history, and what cannot be named to a person is kept in one sum.
+  Until WP11 brings them in, a member's account may be at nil or short, and the whole payment would then be a cost. So the page that shows what will be posted says plainly how much comes off the member's account and how much is a cost, before anyone approves.
+- The Dependant Fund and NAVIP must work whether a fund holds its own bank or not yet: where a fund has no bank or cost account chosen, refuse with the reason.
+- WP9B (`school-held`) is being checked and comes to `main` next. WP11A (`data-import`) is being built. Merge `main` before your last run.
+
+**Needs an answer:** you cannot push yet. The owner has been asked to give your account write access. Until then send each patch through the owner, cut from this branch as it now stands (its last commit), and nothing already written here changed.

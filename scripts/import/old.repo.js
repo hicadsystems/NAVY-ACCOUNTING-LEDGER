@@ -39,7 +39,7 @@ const ONLY = { npf_Charts: 'WHERE [ispersonel] = 0' };
 const MEMBERS_UNDER = "SELECT LEFT(LTRIM([acctcode]), 4) AS [main], CAST(COUNT(*) AS varchar(20)) AS [count] FROM [npf_Charts] WHERE [ispersonel] = 1 GROUP BY LEFT(LTRIM([acctcode]), 4) ORDER BY 1";
 
 // what stays behind, counted: [name, table, why]
-const LATER = 'It waits for the day the new books begin and the accounts office’s figures';
+const LATER = 'Left for the day the new books begin and the accounts office’s figures';
 const STAYS = Object.freeze([
   ['Payments of school fees, 2022/2023', 'sr_PaymentRecord', 'One old term, never charged or posted here'],
   ['Defaulters', 'sr_Defaulter', 'They belong to the same old term'],

@@ -17,10 +17,10 @@ const COLUMNS = [
 function open() {
   const rows = [];
   const at = (step) => {
-    const add = (result) => (what, number, name, why = '', count = 1) => { rows.push({ result, step, what, number: String(number ?? ''), name: String(name ?? ''), why, count }); };
+    const add = (result) => (what, number, name, why = '') => { rows.push({ result, step, what, number: String(number ?? ''), name: String(name ?? ''), why }); };
     return Object.fromEntries(Object.keys(RESULT).map((r) => [r, add(r)]));
   };
-  const count = (result, step = null) => rows.filter((r) => r.result === result && (!step || r.step === step)).reduce((n, r) => n + r.count, 0);
+  const count = (result, step = null) => rows.filter((r) => r.result === result && (!step || r.step === step)).length;
 
   /** The list as a workbook. `title` says whether it was tried or kept; `steps` are the titles. */
   async function book({ title, by, steps, about = [] }) {

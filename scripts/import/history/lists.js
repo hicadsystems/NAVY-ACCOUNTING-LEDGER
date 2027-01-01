@@ -22,7 +22,7 @@ const SHEETS = [
     sheetName: 'Contributions', title: 'Members’ Contributions from Payroll’s History', key: 'contributions',
     columns: [FUND, ...WHO, ...SPELL, amount('deducted', 'Deducted'), amount('claimed', 'Paid by Old Claims'), amount('balance', 'Balance'), text('note', 'Note', 50)],
     sums: ['deducted', 'claimed', 'balance'],
-    row: (c) => ({ number: c.who.number, name: c.who.name, ...spell(c), deducted: c.deducted, claimed: c.claimed, balance: c.balance, note: c.short ? `Old claims paid ${money.format(c.short)} more than was deducted` : '' }),
+    row: (c) => ({ number: c.who.number, name: c.who.name, ...spell(c), deducted: c.deducted, claimed: c.claimed, balance: c.balance, note: c.settled ? `The accounts office says it was paid: ${money.format(c.settled)} is left out` : c.short ? `Old claims paid ${money.format(c.short)} more than was deducted` : '' }),
   },
   {
     sheetName: 'Loans', title: 'Loans Still Owed', key: 'loans',

@@ -299,3 +299,5 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 01/01/2027 | Contributions are brought in as payroll deducted them. The 2026 Dependant Fund was not taken from Rate C; nothing is added for it | Owner |
 | 01/01/2027 | The school's pages are lines of the side menu, as the approved demo has them. The app had them as a row of tabs; put right, and `tests/unit/menu-as-approved.test.js` now compares the whole menu with the demo | Owner |
 | 01/01/2027 | Car loans are at 4% until the end of 2022 and at 6% from 01/01/2023, which is what payroll deducted, not the 2010 of the old books. Deductions of the Navy's payroll that no loan can be told from are counted and make no loan (`docs/reports/WP11B.md`) | The deductions themselves |
+| 01/01/2027 | The contributions of everybody are brought in, those who left included, and the accounts office marks who was paid already before anybody approves (`settled.xlsx`, `docs/runbooks/old-records.md` step E) | Owner |
+| 01/01/2027 | A loan whose deductions stopped before the end is still owed. The accounts office looks the list through, and marks what is owed no more in the same file | Owner |

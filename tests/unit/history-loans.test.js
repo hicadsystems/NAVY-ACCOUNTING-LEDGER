@@ -145,3 +145,23 @@ test('an amount as a spreadsheet keeps it, to the kobo and never rounded', () =>
   // a loan's alone: the nearest kobo
   for (const [text, kobo] of [['2666.6666', 266667n], ['541.6667', 54167n], ['133.3333', 13333n], ['-7.125', -713n], ['11666.67', 1166667n], ['x', null]]) assert.equal(koboOf(text, { near: true }), kobo, text);
 });
+
+test('a lost month counts as deducted only for a loan deducted before and after it, and only when it is named', () => {
+  const lost = [monthOf('202407'), monthOf('202410')];
+  // January 2024 on for 24 months, two of them lost: 22 recorded, and it is finished; not named, two months are still owed
+  const whole = run('202401', 22, WELFARE, { skip: ['202407', '202410'] });
+  assert.deepEqual([go([whole]).bring[0].taken, go([whole]).finished], [22, 0]);
+  const r = go([whole], [], { lost });
+  assert.deepEqual([r.bring, r.finished, r.filled], [[], 1, 2]);
+  // of the register: March 2024 on, 10 recorded to February 2025, and 12 counted
+  const own = go([run('202403', 10, WELFARE, { skip: ['202407', '202410'] })], [loan({ date: '2024-02-15' })], { lost });
+  assert.deepEqual([own.bring[0].taken, own.bring[0].owed], [12, 28000000n - 12n * WELFARE]);
+  // recorded in one of them: nothing is added to it; ended in the month before one, or begun in the month after: nothing either
+  assert.equal(go([run('202403', 11, WELFARE, { skip: ['202410'] })], [], { lost }).filled, 1);
+  assert.equal(go([run('202401', 9, WELFARE)], [], { lost: [monthOf('202410')] }).filled, 0);
+  assert.equal(go([run('202411', 5, WELFARE)], [], { lost }).filled, 0);
+  // another amount after it is another loan's
+  assert.equal(go([run('202401', 9, WELFARE), run('202411', 5, 560000n)], [], { lost }).filled, 0);
+  // what the Navy's own payroll took is not IPPIS's to lose
+  assert.equal(go([run('202401', 20, WELFARE, { by: 'payroll', skip: ['202410'] })], [], { lost }).filled, 0);
+});

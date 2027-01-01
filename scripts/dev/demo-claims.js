@@ -7,7 +7,7 @@
  *
  *   the three claim types (NAVIP, Dependant Fund, Discharge), the 12% of NAVIP, the Dependant Fund's amount by rank, and the
  *   accounts each fund pays claims from; a new Dependant Fund amount from January waits;
- *   an earlier Pay Per-Rank of the NAVIP fund, so that years of service count;
+ *   the NAVIP fund's Pay Per-Rank of earlier years, so that years of service count;
  *   five members who left on 30/11/2026, with their NAVIP records in batch NAV-2612;
  *   a NAVIP claim paid, another in a payment that waits, a third approved and not paid, a fourth waiting; a claim on a member's
  *   death, to the beneficiaries; a Dependant Fund claim waiting and one rejected; a Discharge of a member who owes a loan, waiting.
@@ -75,11 +75,14 @@ async function main() {
   await setup.enterSet(funds.DPF, { typeId: types.dependant, from: '202701', amounts: perDependant(12500) }, who.accountant); // waits
   for (const f of Object.values(funds)) await setup.approve('accounts', (await setup.enterAccounts({ fundId: f.id, bankAccountId: f.bank_account_id, costAccountId: cost.id }, who.accountant)).id, who.approver);
 
-  // ---- an earlier Pay Per-Rank of the NAVIP fund, a month's amount before the fund was collected once a year ----
+  // ---- the NAVIP fund's Pay Per-Rank of earlier years, so that years of service count: a month's amount until 2025, and the
+  // year's amount in 2026, when the fund is collected once a year (the set of December 2026 is demo:books')
   const now = (await db.query("SELECT id FROM contribution_rate_sets WHERE fund_id = ? AND status = 'approved' ORDER BY from_period LIMIT 1", [funds.NVP.id]))[0];
   if (now) {
-    const { insertId } = await db.query("INSERT INTO contribution_rate_sets (fund_id, from_period, status, entered_by, decided_by, approved_period) VALUES (?, '201501', 'approved', ?, ?, '201501')", [funds.NVP.id, who.accountant.id, who.approver.id]);
-    await db.query('INSERT INTO contribution_rates (set_id, rank_id, amount) SELECT ?, rank_id, ROUND(amount / 12, 2) FROM contribution_rates WHERE set_id = ?', [insertId, now.id]);
+    for (const [from, divide] of [['201501', 12], ['202601', 1]]) {
+      const { insertId } = await db.query("INSERT INTO contribution_rate_sets (fund_id, from_period, status, entered_by, decided_by, approved_period) VALUES (?, ?, 'approved', ?, ?, ?)", [funds.NVP.id, from, who.accountant.id, who.approver.id, from]);
+      await db.query('INSERT INTO contribution_rates (set_id, rank_id, amount) SELECT ?, rank_id, ROUND(amount / ?, 2) FROM contribution_rates WHERE set_id = ?', [insertId, divide, now.id]);
+    }
   }
 
   // ---- Navip: five who left, each with the date of their present rank and the one below it ----

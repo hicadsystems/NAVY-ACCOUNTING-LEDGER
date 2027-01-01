@@ -202,7 +202,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP8 | May be built: WP7, which it takes loans from, is on `main` (`loans.api.js`: `owes`, `settle`, `unsettle`). Its questions are answered (section 10, 31/12/2026 and 01/01/2027) |
 | WP9 | On `main` 31/12/2026: `docs/reports/WP9.md`. A fund may have no members' account. |
 | WP9B | On `main` 01/01/2027: `docs/reports/WP9B.md`. Students whose claim was used up before are charged from the next term: tell the school before its next Initiate Term |
-| WP11 | Under way since 01/01/2027: the old books are read (`docs/legacy/old-books.md`); Q1 and Q26 wait for the owner and the accounts office. The set-up and school records (WP11A) are on `main` since 01/01/2027: `docs/reports/WP11A.md`. Loaded into a practice ledger from the real records: 12,696 of 12,712 students, 16 without a name refused, a second load added nothing. The load that is kept waits for Q27. Balances, members and loans come next |
+| WP11 | Under way since 01/01/2027: the old books are read (`docs/legacy/old-books.md`); Q1 and Q26 wait for the owner and the accounts office. The set-up and school records (WP11A) are on `main` since 01/01/2027: `docs/reports/WP11A.md`. Loaded into a practice ledger from the real records: 12,696 of 12,712 students, 16 without a name refused, a second load added nothing. The old words for a parental status are answered (section 10). Balances, members and loans come next |
 | WP12, WP13 | Waiting |
 
 ## 10. Decisions
@@ -285,3 +285,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 01/01/2027 | The new books begin the day after the funds are credited | owner |
 | 01/01/2027 | What each member has in NAVIP and the Dependant Fund, and owes on loans, is worked out from the payroll's history; what cannot be named to a person is kept in one sum (Q8) | owner |
 | 01/01/2027 | Loan money above what a member owes, which no other loan takes up, is refunded from the fund's bank; a second person approves (Q25) | owner |
+| 01/01/2027 | The old parental-status words: NCO and A/SOL are Ratings, MDCO and MBCO Officers, CD and CB Civilians (B: boarding). Navy, D and Army stay Not Given for the schools to fill in (Q27) | owner |
+| 01/01/2027 | The books begin the day after January 2027's money is credited (Q1) | owner |
+| 01/01/2027 | The parallel run (WP12), all five as recommended: beside the accounts office's own records, the bank statements, payroll's printouts and the paper; the first whole month after the opening balances are approved, its payroll worked out by the old payroll, not December; a fault that touched money is put right, reversed and entered again, and one more whole month is run; the head of accounts and the Auditor sign, and the owner alone says when the ledger becomes the books of record; on the live server, with a backup before the first day | owner |
+| 01/01/2027 | The accounts office keeps a cash book today. The owner's team runs the live server, its backups and its checks | owner |

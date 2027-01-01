@@ -86,8 +86,8 @@ test('12,712 students with the blanks of the real ones are tried in well under f
     const { rows, text } = await F.list(large, `try-${clock.today()}.xlsx`);
     const n = (result) => rows.filter((x) => x.what === 'Student' && x.result === result).length;
     assert.deepEqual([n('Added'), n('Refused')], [12696, 16]);
-    assert.match(text, /Students added without: commencement date: 12693, parental status: 500, sex: 470, age: 69, phone number: 4/);
-    assert.match(text, /words not known: .*NCO: 50/);
+    assert.match(text, /Students added without: commencement date: 12693, sex: 470, parental status: 200, age: 69, phone number: 4/);
+    assert.match(text, /words not known: .*NAVY: 50/);
     assert.ok(!/Family\d|MU\/|NCO/.test(screen.join(' ')));
   } finally { F.remove(large); }
 });
@@ -104,21 +104,24 @@ test('a student is not refused for what the old books do not say: it is left bla
     [null, null, null], ['male', 12, 'Civilians'], ['female', 12, 'Civilians'], ['male', 12, 'Civilians'], [null, null, 'Civilians'], ['female', null, 'Officers'],
   ]);
   assert.deepEqual([kept[40].age_given_on, kept[41].age_given_on], [null, clock.today()]);
-  assert.deepEqual(from(46, 55).map((n) => kept[n].given_status), Array(10).fill(null));
+  assert.deepEqual(from(46, 55).filter((n) => kept[n].given_status === null), [49, 50, 53, 55]); // Navy, D, Army and nothing
   assert.deepEqual([kept[56].phone, kept[56].email], [null, null]);
 
-  assert.equal(why('MU/0040'), 'Added: Not given in the old books: sex, age, commencement date. Left blank: the parental status “NCO” does not say which of ours. The parent’s name goes to To Link.');
+  assert.equal(why('MU/0040'), 'Added: Not given in the old books: sex, age, commencement date. Left blank: the parental status “Guard” does not say which of ours. The parent’s name goes to To Link.');
   assert.equal(why('MU/0041'), 'Added: Not given in the old books: commencement date. The old books name no parent: To Link.');
   assert.match(why('MU/0044'), /^Added: Not given in the old books: commencement date\. Left blank: the sex “X” is not M or F\. Left blank: the age “45” is not an age from 2 to 30\./);
   assert.match(why('MU/0045'), /^Added: Left blank: the age “ten” is not an age from 2 to 30\. Left blank: the commencement date “01\/01\/2099” is after today\./);
-  assert.match(why('MU/0048'), /the parental status “A\/SOL” does not say which of ours/);
+  assert.match(why('MU/0049'), /the parental status “Navy” does not say which of ours/);
+  // what the owner said of the schools' own words: 46 MDCO, 47 MBCO, 48 A/SOL, 51 CB, 52 CD, 54 NCO
+  assert.deepEqual(await Promise.all([46, 47, 48, 51, 52, 54].map(async (n) => { const s = await rowOf(n); return [s.given_status, s.boarding]; })),
+    [['Officers', 'day'], ['Officers', 'boarding'], ['Ratings', 'day'], ['Civilians', 'boarding'], ['Civilians', 'day'], ['Ratings', 'day']]);
   assert.match(why('MU/0055'), /^Added: Not given in the old books: commencement date, parental status\./);
   assert.match(why('MU/0056'), /Left blank: the phone number “call me” is not valid\. Left blank: the e-mail address “not an address” is not valid\./);
   assert.match(why('MU/0059'), /Linked to the member, whose payroll class gives the parental status\./);
   // the head of the list adds them up, for the owner
-  assert.match(first.text, /Students added without: commencement date: 20, parental status: 13, age: 5, sex: 4, phone number: 1, e-mail address: 1/);
-  assert.match(first.text, /Parental status, words not known: NCO: 3, MDCO: 1, MBCO: 1, A\/SOL: 1, NAVY: 1, D: 1, CB: 1, CD: 1, ARMY: 1, ZZZ: 1/);
-  assert.ok(!/NCO|Surname4|MU\//.test(first.screen));
+  assert.match(first.text, /Students added without: commencement date: 20, parental status: 7, age: 5, sex: 4, phone number: 1, e-mail address: 1/);
+  assert.match(first.text, /Parental status, words not known: GUARD: 3, NAVY: 1, D: 1, ARMY: 1/);
+  assert.ok(!/NCO|Guard|Surname4|MU\//.test(first.screen));
 
   // the fees of one school or class are left out, not refused
   const fees = first.rows.filter((r) => r.what === 'School Fee' && /one school or class/.test(r.why));
@@ -155,7 +158,7 @@ test('every list, page, printout and workbook says Not Given', async () => {
   assert.deepEqual([s59.parentStatusLabel, s59.parent.kind], ['Ratings', 'member']);
   for (const sort of ['name', 'age', 'class']) assert.equal(ok(await ada.get(`${S}/reports/roll?sort=${sort}&status=all`)).length, 20, sort);
   const o = ok(await ada.get(`${S}/overview`));
-  assert.deepEqual(o.parents.map((p) => [p.label, p.students]), [['Ratings', 2], ['Officers', 1], ['Civilians', 4], ['Not Given', 12]]); // 19 there now; 60 has left
+  assert.deepEqual(o.parents.map((p) => [p.label, p.students]), [['Ratings', 4], ['Officers', 3], ['Civilians', 6], ['Not Given', 6]]); // 19 there now; 60 has left
 
   const roll = await book(`${S}/reports/roll/export?status=all`);
   assert.match(roll.find((l) => l.includes('MU/0040')), /Surname40 First40 \| Faraway Ada \| Not Given \| Not Given \| .* \| Creche \| Day \| Not Given \| Active/);
@@ -175,7 +178,7 @@ test('Student Records finds those with something not given, by what it is', asyn
   assert.deepEqual(await found('gender'), all(40, 44, 61));
   assert.deepEqual(await found('age'), all(40, 44, 45, 61));
   assert.equal((await found('enrolledOn')).length, 19);
-  assert.deepEqual(await found('parentStatus'), all(40, ...from(46, 55), 61));
+  assert.deepEqual(await found('parentStatus'), all(40, 49, 50, 53, 55, 61));
   assert.deepEqual(await found('gender', 'former'), all(60));
   assert.equal((await found('nonsense')).length, 19);
 });

@@ -1,7 +1,7 @@
 {
   "investments-accounts-dialog": {
     "spec": "bf611f01f4b532f1",
-    "source": "ec7f956ba5c74b8f",
+    "source": "78f03450ca61542b",
     "devices": [
       "desktop",
       "phone"
@@ -9,7 +9,7 @@
   },
   "investments-deposit-form": {
     "spec": "f0e08cf3dafc071c",
-    "source": "ec7f956ba5c74b8f",
+    "source": "78f03450ca61542b",
     "devices": [
       "desktop",
       "phone"
@@ -17,7 +17,7 @@
   },
   "investments-record-page": {
     "spec": "233089f3c87e5153",
-    "source": "6d0c60e412eb68e9",
+    "source": "72fc8166842d1ee6",
     "devices": [
       "desktop",
       "phone"
@@ -25,7 +25,7 @@
   },
   "investments-register-page": {
     "spec": "ef327b50ac129f88",
-    "source": "ec7f956ba5c74b8f",
+    "source": "78f03450ca61542b",
     "devices": [
       "desktop",
       "phone"
@@ -33,7 +33,7 @@
   },
   "investments-roll-form": {
     "spec": "0884037d0e28b940",
-    "source": "ec7f956ba5c74b8f",
+    "source": "78f03450ca61542b",
     "devices": [
       "desktop",
       "phone"
@@ -41,7 +41,7 @@
   },
   "investments-stocks-page": {
     "spec": "a077e3f523921915",
-    "source": "24e225ccd4cbba8e",
+    "source": "9279ab810e98f118",
     "devices": [
       "desktop",
       "phone"
@@ -49,7 +49,7 @@
   },
   "investments-waiting-page": {
     "spec": "0e2765f7ea2e8179",
-    "source": "6d0c60e412eb68e9",
+    "source": "72fc8166842d1ee6",
     "devices": [
       "desktop",
       "phone"

@@ -1,7 +1,7 @@
 {
   "loans-application-form": {
     "spec": "146eec22bc7a1649",
-    "source": "e61421fb86942b86",
+    "source": "a7b168be6235b256",
     "devices": [
       "desktop",
       "phone"
@@ -9,7 +9,7 @@
   },
   "loans-payment-form": {
     "spec": "df21f77cdb3a01c6",
-    "source": "ebe0397fc4f9e83f",
+    "source": "54b21fe6ebed8511",
     "devices": [
       "desktop",
       "phone"
@@ -17,7 +17,7 @@
   },
   "loans-payment-waiting": {
     "spec": "b0c58e50451a0ffc",
-    "source": "ebe0397fc4f9e83f",
+    "source": "54b21fe6ebed8511",
     "devices": [
       "desktop",
       "phone"
@@ -25,7 +25,7 @@
   },
   "loans-payments-page": {
     "spec": "a26ee502d772b2f0",
-    "source": "ebe0397fc4f9e83f",
+    "source": "54b21fe6ebed8511",
     "devices": [
       "desktop",
       "phone"
@@ -33,7 +33,7 @@
   },
   "loans-rates-page": {
     "spec": "7edc96edffab21b9",
-    "source": "24c3a29e4bc97f74",
+    "source": "a9e5881eceb25959",
     "devices": [
       "desktop",
       "phone"
@@ -41,7 +41,7 @@
   },
   "loans-record-page": {
     "spec": "05dac4a8ca77fdab",
-    "source": "2295fbc040a9433d",
+    "source": "0616258387635382",
     "devices": [
       "desktop",
       "phone"
@@ -49,7 +49,7 @@
   },
   "loans-register-page": {
     "spec": "8eccea04e1a46588",
-    "source": "e61421fb86942b86",
+    "source": "a7b168be6235b256",
     "devices": [
       "desktop",
       "phone"
@@ -57,7 +57,7 @@
   },
   "loans-repayment-form": {
     "spec": "d068006714caaad9",
-    "source": "e8cc24e13f39f6d3",
+    "source": "7b9e7cb281ed657c",
     "devices": [
       "desktop",
       "phone"
@@ -65,7 +65,7 @@
   },
   "loans-repayments-page": {
     "spec": "da6899d293a599d2",
-    "source": "e8cc24e13f39f6d3",
+    "source": "7b9e7cb281ed657c",
     "devices": [
       "desktop",
       "phone"
@@ -73,7 +73,7 @@
   },
   "loans-reports-page": {
     "spec": "f9f0df35194aa541",
-    "source": "e43b0b5afa40c337",
+    "source": "a63a469511efea78",
     "devices": [
       "desktop",
       "phone"
@@ -81,7 +81,7 @@
   },
   "loans-types-page": {
     "spec": "afc57703fc55f362",
-    "source": "24c3a29e4bc97f74",
+    "source": "a9e5881eceb25959",
     "devices": [
       "desktop",
       "phone"
@@ -89,7 +89,7 @@
   },
   "loans-waiting-page": {
     "spec": "22120d80c9569159",
-    "source": "2295fbc040a9433d",
+    "source": "0616258387635382",
     "devices": [
       "desktop",
       "phone"

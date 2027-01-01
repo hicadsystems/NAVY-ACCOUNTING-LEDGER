@@ -41,7 +41,7 @@ async function navipType(conn = null) {
 async function basisOf(type, conn = null) {
   if (!type) return null;
   const [sets, said] = [await repo.payPerRank(type.fund_id, conn), await repo.collections(type.fund_id, conn)];
-  return { type, sets: sets.map((s) => ({ ...s, amounts: new Map([...s.amounts].map(([k, v]) => [k, money.parse(v)])) })), yearlyIn: (period) => howIn(said, period).yearly };
+  return { type, sets: sets.map((s) => ({ ...s, amounts: new Map([...s.amounts].map(([k, v]) => [k, money.parse(v)])) })), yearlyIn: (period) => howIn(said, period).yearly, figures: new Map() };
 }
 
 const text = (kobo) => money.toDecimal(kobo);
@@ -53,7 +53,8 @@ const text = (kobo) => money.toDecimal(kobo);
 async function working(basis, held, left, period, conn = null) {
   if (!basis) return { rows: [], sum: '0.00', rate: null, addition: '0.00', total: '0.00', problem: 'No NAVIP claim type is approved yet, so nothing is worked out. Set one up on Claim Type.' };
   const s = rules.navipSchedule({ held, left, sets: basis.sets, yearlyIn: basis.yearlyIn });
-  const figures = await setup.inForce(basis.type.id, period, conn);
+  if (!basis.figures.has(period)) basis.figures.set(period, await setup.inForce(basis.type.id, period, conn)); // read once for a batch
+  const figures = basis.figures.get(period);
   const rate = figures && figures.addition !== null && figures.addition !== undefined ? figures.addition : null;
   const addition = rate === null ? 0n : rules.additionOf(s.sum, rate);
   const problem = s.problem || (rate === null ? `${basis.type.name} has no addition in force in ${periods.label(period)}. Set it on Claim Type.` : null);
@@ -81,10 +82,11 @@ function readFilter(query) {
 
 async function rowsOf(records, fund, conn = null) {
   const basis = await basisOf(await navipType(conn), conn);
-  const ranks = await repo.ranksOf(records.map((r) => r.id), conn);
+  const ranks = new Map();
+  for (const x of await repo.ranksOf(records.map((r) => r.id), conn)) ranks.set(x.record_id, [...(ranks.get(x.record_id) || []), x]);
   const out = [];
   for (const r of records) {
-    const w = await working(basis, heldOf(ranks.filter((x) => x.record_id === r.id)), r.date_left, fund.period, conn);
+    const w = await working(basis, heldOf(ranks.get(r.id) || []), r.date_left, fund.period, conn);
     out.push({
       memberId: r.member_id, serviceNumber: r.service_number, name: r.full_name, rank: r.rank_name, rankCode: r.rank_code || r.rank_name, batch: r.batch, beneficiary: r.beneficiary, bank: r.bank_name || null, accountNumber: r.account_number || null,
       joinedOn: r.joined_on, dateLeft: r.date_left, enteredAt: r.entered_at, ranks: w.rows.length ? new Set(w.rows.map((x) => x.rankId)).size : 0, sum: w.sum, addition: w.addition, total: w.total, problem: w.problem,

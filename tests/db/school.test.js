@@ -290,6 +290,9 @@ test('the counts agree with the records, by school, level and parent’s status'
   const sum = (rows) => rows.reduce((t, r) => t + r.students, 0);
   assert.deepEqual([o.counts.current, sum(o.schools), sum(o.levels), sum(o.parents)], [n, n, n, n]);
   assert.ok(!JSON.stringify(o).includes('claim'));
+  const [[by], listed] = [await db.query("SELECT CAST(SUM(status = 'left') AS UNSIGNED) AS former, CAST(SUM(status = 'on_claim') AS UNSIGNED) AS claim, CAST(SUM(status = 'active') AS UNSIGNED) AS active FROM school_students"), (await ada.get(`${S}/students`)).body.meta];
+  assert.deepEqual([listed.counts.current, listed.counts.former, listed.counts.claim], [n, by.former, by.claim]);
+  assert.equal((await ada.get(`${S}/students?status=active`)).body.meta.total, by.active);
   const { groups } = ok(await ada.get(`${S}/reports/summary`));
   assert.equal(groups.reduce((t, g) => t + g.totals.day + g.totals.boarding, 0), n);
   for (const status of ['Ratings', 'Officers', 'Civilians']) {

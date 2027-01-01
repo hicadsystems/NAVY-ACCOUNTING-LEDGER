@@ -68,9 +68,9 @@ async function list(f, { limit, offset, sort = 'name' }) {
 }
 
 async function counts() {
-  const [r] = await db.query(`SELECT SUM(s.status <> 'left') AS current_n, SUM(s.status = 'left') AS left_n, SUM(s.status = 'on_claim') AS claim_n, SUM(${TO_LINK}) AS link_n FROM school_students s`);
+  const [r] = await db.query(`SELECT SUM(s.status <> 'left') AS current_n, SUM(s.status = 'left') AS left_n, SUM(${TO_LINK}) AS link_n FROM school_students s`);
   const n = (v) => Number.parseInt(v || '0', 10);
-  return { current: n(r.current_n), former: n(r.left_n), claim: n(r.claim_n), link: n(r.link_n) };
+  return { current: n(r.current_n), former: n(r.left_n), link: n(r.link_n) };
 }
 
 /** With `conn` and lock, the row is held until the transaction ends. */

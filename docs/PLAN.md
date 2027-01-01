@@ -150,6 +150,7 @@ by the owner), Static Tables, Reports, System Administration (users, roles, audi
 | WP6C | `contributions-yearly` | A fund is collected every month or once a year; once a year, in the month its money comes in. Migration block `19` | WP6P |
 | WP9A | `school-records` | Schools, classes, fees, parents, guardians, students, nominal roll: nothing that posts | WP3, WP5 |
 | WP9 | `school-payments` | Terms, charges, payments, claims and their postings. Migration block `22` | WP9A |
+| WP9B | `school-held` | Money held pays the student's next charge. Migration block `23` | WP9 |
 | WP10A | `statements` | Balance sheet, surplus and deficit, the Reports page. Reads only | WP5 |
 | WP10 | `investments` | Investments. Close the Year follows when A5 is answered | WP10A |
 | WP10Y | `close-the-year` | Close the Year. Migration block `21` | WP10 |
@@ -195,7 +196,8 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP7 | Under way since 31/12/2026: `docs/waves/wave-7-loans.md` |
 | WP10Y | On `main` 31/12/2026: `docs/reports/WP10Y.md`. A closed year cannot be opened again from a page (A4) |
 | WP8 | After WP7, which it takes loans from. Its questions are answered (section 10, 31/12/2026) |
-| WP9 | On `main` 31/12/2026: `docs/reports/WP9.md`. A fund may have no members' account. Money held, a leaver's claim balance and a claim used up wait for the owner (Q22 to Q24) |
+| WP9 | On `main` 31/12/2026: `docs/reports/WP9.md`. A fund may have no members' account. A claim used up waits for the owner (Q24) |
+| WP9B | Under way since 01/01/2027: `docs/waves/wave-9b-money-held.md` |
 | WP11 to WP13 | Waiting |
 
 ## 10. Decisions
@@ -268,3 +270,5 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 31/12/2026 | School terms, payments and claims post to the ledger, though the old system never did (Q12) | owner |
 | 31/12/2026 | What the school posts is what the approved demo shows, a claim being a cost when it is granted; the fund and accounts are chosen on a screen (S2, S3) | administrator, from the owner's answer above |
 | 31/12/2026 | The old backup is taken as the latest copy. The old system stopped in 2024 because of its faults (the month is not known), was worked on until April 2025, and was to start again in May 2025 but never really did. So its entries of 2024 are the last real ones | owner |
+| 01/01/2027 | School money held, paid above or below the charge, goes towards the student's next charge | owner |
+| 01/01/2027 | What is left of a leaver's claim stays where it is, as in the old system | owner |

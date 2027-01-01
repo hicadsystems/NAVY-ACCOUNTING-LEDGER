@@ -63,16 +63,10 @@ export async function mountClaimReports(outlet, { info, query = {}, intent = nul
       return;
     }
     if (mine !== asked || left) return;
-    // the server's meta.total is the report's amount, in the place of the count of rows: the count is worked out from the pages
     const { meta } = first;
-    const sum = meta.total;
-    let count = first.data.length;
-    if (meta.totalPages > 1) {
-      try { count = (meta.totalPages - 1) * meta.pageSize + (await api.get(`${url()}&page=${meta.totalPages}`)).data.length; } catch (_) { count = meta.totalPages * meta.pageSize; }
-      if (mine !== asked || left) return;
-    }
-    const counted_ = (r) => ({ ...r, meta: { ...r.meta, total: count } });
-    if (now.report === 'member' && meta.member && (!person || String(person.id) !== String(meta.member.id))) { person = meta.member; drawFilters(); }
+    const sum = meta.amount;
+    const count = meta.total;
+        if (now.report === 'member' && meta.member && (!person || String(person.id) !== String(meta.member.id))) { person = meta.member; drawFilters(); }
     const name = now.report === 'member' ? `NAVY-LEDGER_claims_${(meta.member ? meta.member.serviceNumber : 'member').replace(/[^A-Za-z0-9]+/g, '-')}` : 'NAVY-LEDGER_claim-schedule';
     actions.replaceChildren(...(count ? [excelButton(() => url('/excel'), name, 'Excel'), printButton('Print', meta.title, () => url('/print'), name, 'blue')] : []));
     let page1 = first;
@@ -80,7 +74,7 @@ export async function mountClaimReports(outlet, { info, query = {}, intent = nul
     const totals = count ? h('div', { className: 'mt-3 flex justify-between gap-3 rounded-card bg-subtle/70 px-4 py-3 text-sm font-semibold', dataset: { totals: '' } }, [h('span', { text: now.report === 'member' ? 'Total Amount Due' : 'Total' }), h('span', { className: 'tabular-nums', text: formatMoney(sum) })]) : null;
     const lv = listView({
       columns: now.report === 'member' ? memberColumns() : scheduleColumns(),
-      load: async ({ page }) => { if (page1 && page === 1) { const r = page1; page1 = null; return counted_(r); } return counted_(await api.get(`${url()}&page=${page}`)); },
+      load: async ({ page }) => { if (page1 && page === 1) { const r = page1; page1 = null; return r; } return api.get(`${url()}&page=${page}`); },
       onPick: can('claims.register') ? (r) => openClaim(r.claimId || r.id) : null, rowKey: (r) => `${r.claimId || r.id}:${r.name}`,
       card: now.report === 'member'
         ? { title: (r) => r.type, subtitle: (r) => `${r.number} · due ${formatMoney(r.due)} · ${formatDisplayDate(r.date)}`, body: (r) => r.paidTo, aside: (r) => claimPill(r.standing) }

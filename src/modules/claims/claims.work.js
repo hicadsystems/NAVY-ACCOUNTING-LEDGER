@@ -284,7 +284,7 @@ async function take(tx, rawId, body, status) {
   const id = toId(rawId);
   const c = id ? await repo.lock(id, tx.connection) : null;
   if (!c) throw notFound('That claim is not in the register.');
-  if (c.status !== status) throw conflict(`This claim is ${rules.STATUSES[c.status].label.toLowerCase()} now. Load the page again.`, 'STATUS_CHANGED');
+  if (![].concat(status).includes(c.status)) throw conflict(`This claim is ${rules.STATUSES[c.status].label.toLowerCase()} now. Load the page again.`, 'STATUS_CHANGED');
   if (toId(body && body.version) !== c.version) throw conflict(CHANGED, 'STATUS_CHANGED');
   return c;
 }
@@ -312,10 +312,10 @@ async function approve(rawId, body, actor, user) {
 async function reject(rawId, body, actor, user) {
   const reason = readReason(body && body.reason);
   return ledger.transaction(async (tx) => {
-    const c = await take(tx, rawId, body, 'waiting');
+    const c = await take(tx, rawId, body, ['waiting', 'approved']); // an approved claim not yet in a payment may still be turned down
     refuseOwn(c, c.entered_by, OWN, actor, user);
     await repo.update(c.id, { status: 'rejected', rejected_by: actor.userId, rejected_at: repo.NOW, reject_reason: reason }, tx.connection);
-    await audit.record(tx, actor, { action: 'UPDATE', table: 'claims', recordId: c.number, changes: [set('status', 'rejected', 'waiting'), set('reason', reason)] });
+    await audit.record(tx, actor, { action: 'UPDATE', table: 'claims', recordId: c.number, changes: [set('status', 'rejected', c.status), set('reason', reason)] });
     return { id: c.id };
   });
 }

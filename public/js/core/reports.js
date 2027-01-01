@@ -50,12 +50,11 @@ export const REPORTS = [
   {
     title: 'Claim Processing and Navip',
     reports: [
-      report('Claim Report By Date', 'The payment schedule of a claim type between two dates', 'claims/reports', { tab: 'schedule' }),
-      report('Claim Report By Personnel', 'One member’s claims', 'claims/reports', { tab: 'member' }),
-      report('Claim Application', 'Claims by status, with what each comes to', 'claims'),
-      report('Claim Type', 'The claim types and the amounts by rank', 'claims/types'),
-      report('Navip Report', 'The NAVIP schedule of a batch or of dates', 'navip/schedule'),
-      report('Navip Pay Per-Rank', 'The NAVIP amounts by rank and month', 'navip/amounts'),
+      report('Claim Report By Date', 'Who is to be paid, by claim type', 'claims/reports', { tab: 'schedule' }),
+      report('Claim Report By Personnel', 'Every claim of one member', 'claims/reports', { tab: 'member' }),
+      report('Claim Amounts by Rank', 'What each rank is paid', 'claims/types', { tab: 'amounts' }),
+      report('Navip Report', 'By batch or by date, with the working', 'navip/schedule'),
+      report('Navip Pay Per-Rank', 'By rank and effective month', 'navip/amounts'),
     ],
   },
   {

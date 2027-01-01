@@ -41,8 +41,7 @@ export async function mountClaims(outlet, { info, query = {}, intent = null }) {
       num('gross', 'Claim (₦)', (c) => figure(c.gross)), num('deducted', 'Deduction (₦)', (c) => figure(c.deducted)), num('due', 'Amount Due (₦)', (c) => figure(c.due)),
       { key: 'date', label: 'Date', render: (c) => formatDisplayDate(c.date) }, { key: 'status', label: 'Status', render: (c) => claimPill(c.standing) }, { key: 'number', label: 'Claim No', render: (c) => mono(c.number) },
     ],
-    // the server's meta.total is what the claims shown are due, in the place of their count: the count is the tab's own
-    autoLoad: false, load: async ({ page }) => { const r = await api.get(`${BASE}?${encode({ ...now, page })}`); return { ...r, meta: { ...r.meta, due: r.meta.total, total: counted(r.meta.counts && r.meta.counts[r.meta.tab || now.tab]) } }; },
+    autoLoad: false, load: ({ page }) => api.get(`${BASE}?${encode({ ...now, page })}`),
     onPick: (c) => openClaim(c.id),
     card: { title: (c) => c.name, subtitle: (c) => `${c.type} · ${formatMoney(c.due)} · ${formatDisplayDate(c.date)}`, body: (c) => [c.serviceNumber, c.number].join(' · '), aside: (c) => claimPill(c.standing) },
     empty: { icon: 'file-text', title: 'No Claims', text: EMPTY[now.tab] || 'Nothing is here with this status and these filters.' },

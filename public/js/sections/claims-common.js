@@ -142,7 +142,7 @@ export function postingsView(postings, dates = null) {
 
 /** A document of a claim, in its own fund: the fund in view changes to it first, since a document is read in its fund. */
 export async function openClaimDocument(d, onChange = () => {}) {
-  const f = (getFunds() || []).find((x) => x.name === d.fund);
+  const f = (getFunds() || []).find((x) => (d.fundId ? x.id === d.fundId : x.name === d.fund));
   if (f && getFund() && f.id !== getFund().id && !(await changeFund(f.id, { stay: true }))) return;
   openDocument(d.id, { onChange });
 }

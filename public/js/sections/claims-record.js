@@ -108,6 +108,7 @@ export async function mountClaim(outlet, { params }) {
       buttons.push(button({ label: 'Claim Approval', icon: 'shield-check', variant: 'primary', disabled: own || !c.working || !c.working.ready, onClick: () => approve(buttons) }));
       list.push(...buttons);
     }
+    if (c.status === 'approved' && can('claims.register', 'approve') && !(c.own || c.aboutMe)) list.push(button({ label: 'Reject', icon: 'x', className: RED, onClick: reject }));
     if (c.status === 'approved' && can('claims.payments', 'add')) list.push(button({ label: 'Claim Application Approval', icon: 'hand-coins', variant: 'primary', onClick: () => navigate('claims/payments', { pay: c.id }) }));
     if (c.status === 'paid' && !c.reversal && c.origin !== BROUGHT && can('claims.payments', 'add')) list.push(button({ label: 'Claim Reversal', icon: 'rotate-ccw', onClick: askReversal }));
     return list;
@@ -119,7 +120,7 @@ export async function mountClaim(outlet, { params }) {
     return [
       c.status === 'rejected' ? note(`Rejected by ${c.rejectedBy ? c.rejectedBy.name : 'someone'}: ${c.rejectReason}`, 'error') : null,
       c.changed && c.status === 'waiting' ? note('A loan or balance has changed since this was entered. What is shown is worked out again just now, and approving it approves these figures.') : null,
-      c.changed && c.status !== 'waiting' ? note('A loan or balance has changed since this was approved, so it cannot be paid as it stands. Look at the working again.', 'error') : null,
+      c.changed && c.status !== 'waiting' ? note('A loan or balance has changed since this was approved, so it cannot be paid as it stands. Reject it, and enter it again on today’s figures.', 'error') : null,
       c.status === 'waiting' ? waitingNote() : null,
       c.status === 'waiting' && w && !w.ready && !w.problem ? note(`It does not pass every test, so it cannot be approved until that is put right: ${w.tests.filter((t) => !t.ok).map((t) => t.title).join('; ')}.`, 'error') : null,
       c.status === 'paying' && p ? note(['A payment is waiting for approval: ', can('claims.payments') ? h('a', { href: `#claims/payments?open=${p.id}`, className: LINK, text: p.label }) : p.label, '.'], 'warning') : null,

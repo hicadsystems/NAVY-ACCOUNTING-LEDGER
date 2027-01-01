@@ -155,7 +155,7 @@ async function reportRows(query) {
     const rows = (await repo.ofMember(memberId)).map(service.shape);
     return {
       key, member: { id: m.id, serviceNumber: m.service_number, name: m.full_name, rank: m.rank_name }, title: 'Claim Report By Personnel', facts: [['Service No', m.service_number], ['Name', m.full_name], ['Rank', m.rank_name || '']],
-      rows: rows.map((r) => ({ ...r, paidTo: r.beneficiary || r.name, status: r.standing.label })), totals: { due: sumOf(rows, 'due') },
+      rows: rows.map((r) => ({ ...r, paidTo: r.beneficiary || r.name, status: r.standing.label })), totals: { due: sumOf(rows.filter((r) => !['rejected', 'reversed'].includes(r.status)), 'due') }, // what is owed: a claim turned down or reversed is listed, not added
       columns: [{ key: 'number', label: 'Claim No', code: true, w: '11%' }, { key: 'type', label: 'Claim Type', w: '15%' }, { key: 'gross', label: 'Contributed Amount', kind: 'money', w: '12%' }, { key: 'deducted', label: 'Outstanding Loan', kind: 'money', w: '11%' }, { key: 'due', label: 'Amount Due', kind: 'money', w: '12%' }, { key: 'paidTo', label: 'Beneficiary', name: true }, { key: 'date', label: 'Date', kind: 'date', w: '9%' }, { key: 'status', label: 'Status', w: '11%' }],
     };
   }
@@ -180,7 +180,7 @@ async function reportRows(query) {
 async function report(query) {
   const r = await reportRows(query);
   const p = paging(r.rows.length, query.page);
-  return { ...p, rows: r.rows.slice(p.offset, p.offset + p.pageSize), meta: { report: r.key, title: r.title, total: r.totals ? Object.values(r.totals)[0] : '0.00', member: r.member || null } };
+  return { ...p, rows: r.rows.slice(p.offset, p.offset + p.pageSize), meta: { report: r.key, title: r.title, amount: r.totals ? Object.values(r.totals)[0] : '0.00', member: r.member || null } };
 }
 async function reportPaper(fund, query, user) {
   const r = await reportRows(query);

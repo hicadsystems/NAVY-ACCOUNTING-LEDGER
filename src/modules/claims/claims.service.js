@@ -53,7 +53,7 @@ async function list(query) {
   const f = readFilter(query);
   const { n, due } = await repo.count(f);
   const p = paging(n, query.page);
-  return { ...p, rows: (await repo.list(f, p.pageSize, p.offset)).map(shape), meta: { tab: f.tab, total: due, counts: await repo.counts({ ...f, tab: null }) } };
+  return { ...p, rows: (await repo.list(f, p.pageSize, p.offset)).map(shape), meta: { tab: f.tab, due, counts: await repo.counts({ ...f, tab: null }) } };
 }
 
 /** Every claim the filters ask for, for paper. */
@@ -115,7 +115,7 @@ async function get(rawId, user) {
     out.changed = w.seen !== c.seen;
   }
   if (['paid', 'reversed'].includes(c.status) || c.origin === 'brought') {
-    out.documents = (await repo.documentsOf([c.id])).map((d) => ({ id: d.document_id, number: d.number, date: d.document_date, fund: d.fund_name, amount: d.total_debit, status: d.document_status, reversal: d.reversal_document_id ? { id: d.reversal_document_id, number: d.reversal_number, date: d.reversal_date } : null }));
+    out.documents = (await repo.documentsOf([c.id])).map((d) => ({ id: d.document_id, fundId: d.fund_id, number: d.number, date: d.document_date, fund: d.fund_name, amount: d.total_debit, status: d.document_status, reversal: d.reversal_document_id ? { id: d.reversal_document_id, number: d.reversal_number, date: d.reversal_date } : null }));
     out.loans = (await repo.loansOf([c.id])).map((l) => ({ loanId: l.loan_id, number: l.application_number, type: l.type_name, fund: l.loan_fund_name, from: l.fund_name, amount: l.amount, unsettled: !!l.unsettled }));
     out.payees = (await repo.payeesOf([c.id])).map((p) => ({ position: p.position, name: p.name, relationship: p.relationship, share: p.share, bank: p.bank_name, accountNumber: p.account_number, amount: p.amount }));
   }
@@ -169,7 +169,7 @@ async function payment(rawId, user) {
     out.aboutMe = !!user.memberId && claims.some((c) => c.member_id === user.memberId);
     out.willPost = { problem: shown.problem, seen: shown.seen, total: money.toDecimal(shown.total), claims: shown.claims.map((x) => ({ id: x.claim.id, number: x.claim.number, name: x.member.full_name, due: money.toDecimal(x.working.due), postings: x.working.postings, dates: x.dates, changed: x.working.seen !== x.claim.seen })) };
   } else {
-    out.documents = (await repo.documentsOf(claims.map((c) => c.id))).map((d) => ({ id: d.document_id, number: d.number, fund: d.fund_name, amount: d.total_debit, claimId: d.claim_id, reversal: d.reversal_number || null }));
+    out.documents = (await repo.documentsOf(claims.map((c) => c.id))).map((d) => ({ id: d.document_id, fundId: d.fund_id, number: d.number, fund: d.fund_name, amount: d.total_debit, claimId: d.claim_id, reversal: d.reversal_number || null }));
   }
   return out;
 }

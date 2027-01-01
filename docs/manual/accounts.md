@@ -173,11 +173,29 @@ The open balance is what a fund's books start from. It is loaded once, from an E
 4. Read **Check Result**. If it lists mistakes, nothing was saved: correct the file and press **Upload Again**.
 5. Press **Send for Approval**.
 
+### Complete an open balance that came from payroll's history {#accounts-complete-opening needs="accounts.opening add"}
+
+Some funds start from members' balances and loans that the administrator worked out from payroll's history. They wait on this page like an uploaded file. Nothing is in the books until they are approved.
+
+![An open balance worked out from payroll's history](shot:accounts-opening-payroll)
+
+**What They Are Made Of** says how much is members' contributions, how much is owed on loans, and how much was deducted from numbers with no member. It cannot know the fund's banks, its investments or what else is owed, so you add those:
+
+1. Press **Add Account**.
+2. Choose the **Account**, then **Debit** if the fund has the money or is owed it, or **Credit** if the fund owes it.
+3. Give the **Amount**, as it stood the day before the books begin, and press **Add Account**.
+4. Do the same for every other account. **Fund's Own Balance** is worked out again each time, so the two sides are always equal.
+5. To correct an amount, press **Take Out** on its line and add it again.
+
+Compare the fund's own balance with the old books before you ask for approval. Whoever added an account, or took one out, cannot approve.
+
 ### Approve the open balance {#accounts-approve-opening needs="accounts.opening approve"}
 
 1. Open [Open Balance](#accounts/opening) and read the lines and totals.
 2. Press **Approve and Load**. To send them back, press **Reject** and give the reason.
 3. If **Confirm It Is You** opens, give your password.
+
+If someone adds an account while you read, the page asks you to load it again: you always approve what you saw. Loans that came with the members' balances enter the [loan register](#loans) at the same moment.
 
 An open balance that is waiting stops the month from being closed.
 
@@ -378,6 +396,16 @@ marks:
 open: #accounts/opening
 as: accountant
 crop: #app-main
+```
+
+```shot accounts-opening-payroll
+open: #accounts/opening
+as: accountant
+fund: Comfort Fund
+crop: #app-main
+height: 860
+marks:
+  1: button "Add Account" | Add a bank, an investment or something else owed
 ```
 
 ```shot accounts-month-end-page

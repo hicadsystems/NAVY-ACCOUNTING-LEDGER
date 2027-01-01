@@ -81,19 +81,20 @@ export function lineTable({ columns, rows, phone, foot = null, none = 'No lines.
 
 /**
  * The lines of a document, under the old form's column names. `total` is { debit, credit }. `opening: true` is the
- * Open Balance's own table: the code, its description and the two sides, no remarks.
+ * Open Balance's own table: the code, its description and the two sides, no remarks. `action(line)` is a button on a line, or null.
  */
-export const documentLines = (lines, total, { opening = false } = {}) => lineTable({
+export const documentLines = (lines, total, { opening = false, action = null } = {}) => lineTable({
   columns: [
     { label: opening ? 'Code' : 'Account Code', render: (l) => h('span', { className: 'whitespace-nowrap font-mono text-xs', text: l.code }) },
     { label: opening ? 'Description' : 'Account Name', render: (l) => h('span', { className: 'font-medium', text: l.name }) },
     { label: opening ? 'Debit (₦)' : 'Debit Amount (₦)', num: true, render: (l) => amount(l.debit) },
     { label: opening ? 'Credit (₦)' : 'Credit Amount (₦)', num: true, render: (l) => amount(l.credit) },
     ...(opening ? [] : [{ label: 'Remarks', render: (l) => l.memo, className: 'max-w-[12rem] break-words' }]),
+    ...(action ? [{ label: '', render: action, className: 'w-px whitespace-nowrap text-right' }] : []),
   ],
   rows: lines,
-  foot: ['Total', '', formatMoney(total.debit, { symbol: false }), formatMoney(total.credit, { symbol: false }), ...(opening ? [] : [''])],
-  phone: (l) => ({ title: l.name, subtitle: [l.code, l.memo].filter(Boolean).join(' · '), amounts: [['Debit', amount(l.debit)], ['Credit', amount(l.credit)]] }),
+  foot: ['Total', '', formatMoney(total.debit, { symbol: false }), formatMoney(total.credit, { symbol: false }), ...(opening ? [] : ['']), ...(action ? [''] : [])],
+  phone: (l) => ({ title: l.name, subtitle: [l.code, l.memo].filter(Boolean).join(' · '), amounts: [['Debit', amount(l.debit)], ['Credit', amount(l.credit)]], action: action ? action(l) : null }),
 });
 
 // ---- a page's own filters, each with its label above ----
@@ -116,11 +117,11 @@ export function filterRow(controls, onChange) {
 export const monthOptions = (months) => months.map((m) => ({ value: m.code, label: m.label }));
 
 /** The account box: any account of the fund in view. `usable` leaves out the inactive ones. */
-export function accountSelect({ name = 'account', value = null, usable = true, label = 'Account', onPick } = {}) {
+export function accountSelect({ name = 'account', value = null, usable = true, label = 'Account', url = '/api/documents/accounts', onPick } = {}) {
   return searchSelect({
     name, label, value: value ? { id: value.id, title: `${value.code} · ${value.name}` } : null, placeholder: 'Account number or name', onPick,
     search: async (q) => {
-      const { data } = await api.get(`/api/documents/accounts?${encode({ q, usable: usable ? '1' : '' })}`);
+      const { data } = await api.get(`${url}?${encode({ q, usable: usable ? '1' : '' })}`);
       return { more: data.more, rows: data.rows.map((a) => ({ id: a.id, code: a.code, name: a.name, bank: a.bank, title: `${a.code} · ${a.name}`, sub: a.active ? '' : 'Inactive' })) };
     },
   });

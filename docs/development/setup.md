@@ -60,6 +60,9 @@ again, start with `npm run migrate:fresh`.
 `npm run demo:year-end`, run last, adds a made-up Sports Fund of its own whose books are ready for a year to be closed: 2025 is
 closed with a deficit, January to November 2026 are closed, and nothing is left to clear in December 2026.
 
+`npm run demo:opening`, run after the members and the loans, adds a made-up Comfort Fund whose opening balances, worked out
+from payroll's history, wait on Open Balance with the fund's bank still to add.
+
 ## Settings
 
 Every setting and its default is in `src/config/index.js`; `.env.example` explains them. The list is in the

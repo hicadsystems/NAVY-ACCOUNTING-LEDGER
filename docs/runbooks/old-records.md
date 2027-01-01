@@ -2,7 +2,8 @@
 
 Bringing the old system's set-up and school records into the ledger: banks, ranks, states and local governments, the chart,
 loan types with their rates and limits, schools, classes and fees, students with their parents and guardians, and students'
-claims. **No balance, loan, contribution or posting is brought in by it.**
+claims. With payroll's history beside them it also works out what each member has in a fund and still owes on loans, as opening
+balances that wait for a second person ([below](#members-balances-and-loans-from-payrolls-history)). **The load itself posts nothing.**
 
 Three commands do it, and each can be run again at any time without doing anything twice:
 
@@ -97,7 +98,10 @@ npm run import:read -- --folder ~/old-books
 ```
 
 The folder is made for you, and only you can open it. One inside the repository is refused, and so is one that others can open.
-The screen shows how many rows each table has. Members' accounts, balances and passwords are not read at all.
+The screen shows how many rows each table has. Members' accounts, balances and passwords are not read at all. Of the old loan register and
+the old claims only the columns the load needs are read, and of persons only the number, for those the two name.
+
+If the folder was made by an earlier version, read into it again: the loan register and the old claims are new in it.
 
 ## 4. Fill in the fund file
 
@@ -174,6 +178,93 @@ first.
 
 School fees are used at once, as they are when somebody enters them on the page: nobody approves them. Look them through.
 
+## Members' balances and loans, from payroll's history
+
+What a member has in NAVIP or the Dependant Fund is what payroll deducted, month by month, less what an old claim already paid them. What they owe
+on a loan is the months not deducted yet, times the monthly amount. The load works both out and puts them on **Open Balance**, fund by
+fund, where they wait. A second person approves them there, and only then are they in the books.
+
+### A. Get the history
+
+1. On payroll's server, run `scripts/import/payroll-history.sql` once in each payroll class database. It only reads.
+2. Save the results as `payroll-history.xlsx`, a sheet for each class, or as `.csv` files, with the headings. Put them in the folder
+   of step 3 and nowhere else: they hold service numbers and money.
+3. Later months come as one more file with the same headings, in the same folder, such as `payroll-history-2.xlsx`. Every workbook whose name begins with
+   `payroll-history` and every `.csv` there is read, together, and a month that is in two of them
+   counts once.
+
+The month before the books begin must be in the files. If one is missing, the load says which and stops.
+
+### B. Set up first
+
+Everything here is entered by one person and approved by another. What is missing makes the load wait, and the list says what.
+
+| Where | What |
+|---|---|
+| Personnel | Refreshed from payroll. A number that is no member here goes into one sum for the fund |
+| Fund Type | Each fund with its main accounts for contributions and for loans and its account for its own balance, active, and its open month the one the books begin in. Contributions and car loans, or any two kinds that together pass 64,000 balances, need funds of their own |
+| Loan Type | The months, the pay codes (`PL306, PL318, PL322` for welfare, `PL311, PL312, PL319` for car) and **every** rate since the first loan that still runs, each with the day it came into force |
+| Pay Codes | Where each code of the history goes: `PR308`, `PR317`, `PR305`, `PR315` and those of the loans. Its fund is the fund the money goes to |
+| Claim Type | NAVIP and the Dependant Fund, approved, or what old claims paid cannot be taken off |
+| Chart of Account | For each fund with numbers that are no member's, an account for their one sum, such as *Contributions With No Member* |
+
+### C. Try it, and read the list
+
+```bash
+npm run import:try -- --folder ~/old-books --as your.name --begins 01/01/2027 --unnamed NAV=2210-0005,DEP=2210-0006
+```
+
+`--begins` is the first day of the new books. `--unnamed` names, for each fund, the account for the numbers that are no member's: the fund's code, `=`, the
+account. The dates and accounts here are examples. Two million rows take about a minute, and the screen says how many it has read.
+
+Without `--begins` the history is left alone and the rest of the load runs as always.
+
+The list has four more sheets. Look at them in this order:
+
+| Sheet | Look for |
+|---|---|
+| Loans to Look At | Loans whose deductions stopped early, loans whose amount is no whole number of hundreds, loans the old register stops, and deductions that could not be made into a loan. **Brought In** says whether each is among the opening balances |
+| No Member | Who should have been a member here. Add what is missing in payroll, refresh Personnel, and try again |
+| Contributions | What was deducted, what old claims paid, and the balance. Compare some with the members' own papers |
+| Loans | The amount, the rate, the months deducted and what is left |
+
+The first sheet has the rest: the months missing for everybody, deductions that differ between two classes or between IPPIS and the Navy's
+payroll, old claims whose amounts do not agree, and the car deductions that fall every month. **No loan is made of those last ones**, because
+nothing says what was lent: the count and the sum are there to be settled by the owner.
+
+Compare the totals of each fund with the old books before you go on.
+
+### D. Load it
+
+The same command with `import:load`. Nobody should be working in the ledger. Old claims come in first, then a batch for each fund.
+
+### E. The accounts office adds the rest
+
+On **Open Balance**, in each fund, somebody presses **Add Account** for every bank, investment and other sum owed, as it stood the day
+before the books begin. The fund's own balance is worked out again each time. Compare it with the old books.
+
+### F. Approve
+
+Somebody who neither ran the load nor added an account presses **Approve and Load**. A person whose own account is among the balances cannot approve
+either. With some 40,000 lines it takes up to half a minute. The loans enter the register at the same moment.
+
+**It is done once.** A mistake found afterwards is put right with a journal.
+
+### If a later month arrives before the approval
+
+Put the new file in the folder beside the others and load again, with the same `--begins`. The new figures take the place of those that wait, and what the
+office added stays. Running it with nothing new changes nothing. A fund that is approved is not touched.
+
+### G. Check
+
+```bash
+npm run ledger:check
+npm run loans:check
+npm run claims:check
+```
+
+All three must find no difference. Then open a few members on **Personnel**: the balance is under **Contributions**, and the loans under **Loans**.
+
 ## 8. Check
 
 ```bash
@@ -197,7 +288,7 @@ unset OLD_PASSWORD OLD_DB_PASSWORD
 ```
 
 Then delete the copy of the backup you worked from, and empty the recycle bin. Keep the original where the owner keeps it, and nowhere
-else. If you wrote `OLD_DB_*` in `.env`, take them out.
+else. If you wrote `OLD_DB_*` in `.env`, take them out. The history files of payroll, and the results you saved to make them, go the same way.
 
 ## When something goes wrong
 
@@ -209,4 +300,8 @@ else. If you wrote `OLD_DB_*` in `.env`, take them out.
 | It could not be done (ELOGIN) | The password is not the one the container was started with |
 | The old books are not whole in that folder | A reading was cut off. Read again |
 | The step ... failed | `problem.txt` in the folder. It can hold a name: do not send it |
+| Say the first day of the new books | `--begins` with the first day of a month, such as `--begins 01/01/2027` |
+| ... is not in payroll's history | The month before the books begin is missing. Add a file that has it |
+| Months are missing in payroll's history | It says which, and of which payroll. Add a file that has them |
+| Someone else changed these balances | Somebody added an account while the page was open. Load the page again and look once more |
 | The old books are being loaded already | Another load is running. Wait |

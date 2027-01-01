@@ -1,6 +1,8 @@
 /*
  * Open Balance (#accounts/opening): the balances a fund's books start from, loaded once from an Excel file in the
  * template's layout. The file is checked and every mistake listed before anything is saved; a second person approves.
+ * Those worked out from payroll's history come from the load of the old records and wait here in the same way; while they wait the office
+ * adds its banks and the rest, and the fund's own balance follows.
  */
 import { api, downloadFile } from '../core/api.js';
 import { can } from '../core/access.js';
@@ -13,20 +15,24 @@ import { button } from '../ui/button.js';
 import { card } from '../ui/card.js';
 import { emptyState } from '../ui/empty-state.js';
 import { facts } from '../ui/facts.js';
+import { clearFieldErrors, field, selectInput, setFieldErrors, textInput } from '../ui/field.js';
 import { openDialog } from '../ui/dialog.js';
 import { openPdfPreview } from '../ui/pdf-preview.js';
 import { pageHeader } from '../ui/page-header.js';
 import { pager } from '../ui/pager.js';
 import { toast } from '../ui/toast.js';
 import { getFund } from '../shell/fund.js';
-import { askReason, attempt, confirmAnd, documentLines, lineTable, mono, note, ownNote, plural, signed } from './accounts-common.js';
+import { accountSelect, askReason, attempt, confirmAnd, documentLines, lineTable, mono, note, ownNote, plural, signed } from './accounts-common.js';
 import { openDocument } from './accounts-document.js';
 
 const SCREEN = 'accounts.opening';
 const OWN = 'You entered these balances, so another person must approve them.';
+const HAND = 'You added to these balances, so another person must approve them.';
 const ABOUT = 'Your own member account is among these balances, so another person must approve them.';
 
-const steps = (at) => h('ol', { className: cx(CARD, 'mb-4 grid grid-cols-4 gap-2 p-3 phone:grid-cols-1'), 'aria-label': 'Steps' }, ['Get the Template', 'Upload and Check', 'Approval', 'Loaded'].map((t, i) => h('li', { className: 'flex items-center gap-2 text-sm', 'aria-current': i === at ? 'step' : undefined }, [
+const FROM_FILE = ['Get the Template', 'Upload and Check', 'Approval', 'Loaded'];
+const FROM_PAYROLL = ['Worked Out From Payroll', 'Add the Rest', 'Approval', 'Loaded'];
+const steps = (at, names = FROM_FILE) => h('ol', { className: cx(CARD, 'mb-4 grid grid-cols-4 gap-2 p-3 phone:grid-cols-1'), 'aria-label': 'Steps' }, names.map((t, i) => h('li', { className: 'flex items-center gap-2 text-sm', 'aria-current': i === at ? 'step' : undefined }, [
   h('span', { className: cx('flex h-7 w-7 flex-none items-center justify-center rounded-full text-xs font-bold', i < at ? 'bg-success text-on-fill' : i === at ? 'bg-brand text-brand-foreground' : 'bg-muted text-muted-foreground') }, i < at ? icon('check', 'icon h-3.5 w-3.5') : String(i + 1)),
   h('span', { className: i === at ? 'font-semibold' : 'text-muted-foreground', text: t }),
 ])));
@@ -52,7 +58,7 @@ export async function mountOpening(outlet, { info, intent = null }) {
     const sees = can('accounts.documents');
     outlet.replaceChildren(
       head(sees ? [button({ label: 'Print Voucher', icon: 'printer', variant: 'blue', onClick: () => openPdfPreview({ url: `/api/documents/${o.documentId}/print`, title: `Open Balance ${o.number}`, filename: `NAVY-LEDGER_${fund.code}_${o.number}.pdf` }) })] : null),
-      steps(4),
+      steps(4, o.worked ? FROM_PAYROLL : FROM_FILE),
       h('div', { className: 'space-y-4' }, [
         note('Loaded. Opening balances load once; a mistake is put right with a journal.', 'success'),
         card({
@@ -71,32 +77,82 @@ export async function mountOpening(outlet, { info, intent = null }) {
 
   function drawWaiting(o, head) {
     const buttons = [];
-    const stopped = o.own ? OWN : o.aboutMe ? ABOUT : '';
+    const stopped = o.own ? OWN : o.hand ? HAND : o.aboutMe ? ABOUT : '';
+    const fills = o.worked && can(SCREEN, 'add');
+    if (fills) buttons.push(button({ label: 'Add Account', icon: 'plus', onClick: addAccount }));
     if (can(SCREEN, 'approve') && !stopped) buttons.push(button({ label: 'Reject', icon: 'x', className: '!text-destructive', onClick: reject }));
     if (can(SCREEN, 'approve') || stopped) buttons.push(button({ label: 'Approve and Load', icon: 'shield-check', variant: 'primary', disabled: !!stopped, attrs: { title: stopped || undefined }, onClick: approve }));
     const pages = pager({ onPage: (n) => { page = n; load(); } });
     pages.update({ page: o.page, pageSize: o.pageSize, total: o.count, totalPages: o.totalPages });
-    outlet.replaceChildren(head(buttons), steps(2), h('div', { className: 'space-y-4' }, [
+    outlet.replaceChildren(head(buttons), o.worked ? steps(o.worked.office.debit.count + o.worked.office.credit.count ? 2 : 1, FROM_PAYROLL) : steps(2), h('div', { className: 'space-y-4' }, [
       o.own ? ownNote('these balances') : note(`${o.enteredBy ? o.enteredBy.name : 'Someone'} sent ${o.file} for approval on ${formatDisplayDate(o.enteredAt)}. Nothing is in the books yet.`),
-      !o.own && o.aboutMe ? note(ABOUT, 'person') : null,
-      documentLines(o.lines, { debit: o.total, credit: o.total }, { opening: true }),
+      !o.own && stopped ? note(stopped, 'person') : null,
+      o.worked ? madeOf(o) : null,
+      documentLines(o.lines, { debit: o.total, credit: o.total }, { opening: true, action: fills && o.lines.some((l) => l.officeId) ? takeOut : null }),
       o.totalPages > 1 ? h('div', { className: CARD }, pages) : null,
     ]));
 
+    function takeOut(line) {
+      if (!line.officeId) return null;
+      const go = button({
+        label: 'Take Out', icon: 'x', variant: 'ghost', className: 'desk:-my-1.5', attrs: { 'aria-label': `Take Out ${line.code}` },
+        onClick: async () => {
+          const { error } = await attempt(go, () => api.del(`/api/opening/lines/${line.officeId}`, { body: { version: o.version } }));
+          if (!error) toast(`${line.code} taken out.`, 'info');
+          await load();
+        },
+      });
+      return go;
+    }
+    function addAccount() {
+      const account = accountSelect({ url: '/api/opening/accounts' });
+      const side = selectInput({ name: 'side', options: [{ value: 'debit', label: 'Debit: the fund has it or is owed it' }, { value: 'credit', label: 'Credit: the fund owes it' }] });
+      const amount = textInput({ name: 'amount', inputmode: 'decimal', autocomplete: 'off', placeholder: '0.00', className: 'text-right tabular-nums' });
+      const form = h('form', { className: 'space-y-4', novalidate: true }, [
+        h('p', { className: 'text-sm leading-relaxed text-muted-foreground', text: 'A bank, an investment or something else owed, as it stood the day before the books begin. The fund’s own balance follows.' }),
+        field({ label: 'Account', control: account.el }), field({ label: 'Debit or Credit', control: side }), field({ label: 'Amount (₦)', control: amount }),
+      ]);
+      const dlg = openDialog({ title: 'Add Account', size: 'md', body: form });
+      const go = button({ label: 'Add Account', icon: 'check', variant: 'primary', onClick: () => send() });
+      dlg.setFooter([button({ label: 'Cancel', onClick: () => dlg.close() }), go]);
+      form.addEventListener('submit', (e) => { e.preventDefault(); send(); });
+      async function send() {
+        clearFieldErrors(form);
+        const { error } = await attempt(go, () => api.post('/api/opening/lines', { accountId: account.value() ? account.value().id : null, side: form.querySelector('[name="side"]').value, amount: amount.value, version: o.version }));
+        if (error) { if (error.fields) setFieldErrors(form, error.fields); return; }
+        dlg.close();
+        toast('Account added.');
+        await load();
+      }
+    }
     async function approve() {
       const ok = await confirmAnd({
         reason: `Load the opening balances of ${fund.name}, ${formatMoney(o.total)} each side. This is done once.`, confirmLabel: 'Approve and Load', buttons,
-        work: () => api.post('/api/opening/approve'),
+        work: () => api.post('/api/opening/approve', o.worked ? { version: o.version } : undefined),
       });
       if (ok) toast('Opening balances loaded.');
       await load();
     }
     async function reject() {
-      if (await askReason({ title: 'Reject Opening Balances', text: 'Nothing is loaded. The person can upload a corrected file.', label: 'Reject', work: (reason) => api.post('/api/opening/reject', { reason }) })) {
+      if (await askReason({ title: 'Reject Opening Balances', text: o.worked ? 'Nothing is loaded, and what the office added goes too. The old records can be loaded again.' : 'Nothing is loaded. The person can upload a corrected file.', label: 'Reject', work: (reason) => api.post('/api/opening/reject', { reason }) })) {
         toast('Opening balances rejected.', 'info');
         await load();
       }
     }
+  }
+
+  /** What a person has to look at before some forty thousand lines are approved. */
+  function madeOf(o) {
+    const w = o.worked;
+    const of = (n, one, amount, many) => `${plural(n, one, many)}, ${formatMoney(amount)}`;
+    const office = [['debit', 'Debit'], ['credit', 'Credit']].filter(([side]) => w.office[side].count).map(([side, label]) => `${of(w.office[side].count, 'account', w.office[side].amount)} ${label}`);
+    return card({
+      title: 'What They Are Made Of',
+      body: h('div', { className: 'grid grid-cols-2 gap-x-6 phone:grid-cols-1' }, [
+        facts([['Contributions', of(w.contributions.count, 'member', w.contributions.amount)], ['Loans Owed', w.loans.loans === w.loans.count ? of(w.loans.count, 'member', w.loans.amount) : `${of(w.loans.count, 'member', w.loans.amount)}, ${plural(w.loans.loans, 'loan')}`], ['Numbers With No Member', formatMoney(w.unnamed)]]),
+        facts([['Added by the Office', office.length ? office.join('; ') : 'Nothing yet: banks, investments and what else is owed'], ['Fund’s Own Balance', `${formatMoney(w.own.amount)}${w.own.amount === '0.00' ? '' : w.own.side === 'debit' ? ' Debit' : ' Credit'}`], ['Total Each Side', formatMoney(o.total)]]),
+      ]),
+    });
   }
 
   function drawNone(o, head) {

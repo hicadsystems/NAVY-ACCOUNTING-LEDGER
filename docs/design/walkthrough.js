@@ -409,6 +409,23 @@ async function flows(browser) {
   await act(tab, 'opening-file', '[data-file="good"]');
   await act(tab, 'opening-send');
   await view(tab, /another person must approve/i, 'opening balances wait for a second person');
+  // those worked out from payroll's history: the office adds its bank, the fund's own balance follows, and then another person approves
+  await signInAgain(tab, 'approver', 'accounts/opening');
+  await act(tab, 'opening-reject');
+  await page.fill('#dialog textarea', 'The old records are loaded instead');
+  await press(page, '#dialog-foot button:last-child');
+  await signInAgain(tab, 'accountant', 'accounts/opening');
+  await act(tab, 'opening-upload');
+  await act(tab, 'opening-file', '[data-file="payroll"]');
+  await view(tab, /What They Are Made Of[\s\S]*Nothing yet: banks/, 'balances worked out from payroll’s history wait, and say what is missing');
+  await act(tab, 'opening-add');
+  await page.evaluate(() => { const el = document.querySelector('#dialog-body select[name="side"]'); el.value = 'dr'; el.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.fill('#dialog-body [name="amount"]', '850,000.00');
+  await act(tab, 'opening-add-save');
+  await view(tab, /You added to these balances[\s\S]*1 account, ₦850,000.00 Debit/, 'the office adds its bank, and cannot approve');
+  await looksRight(tab, 'opening balances from payroll’s history');
+  await act(tab, 'opening-take-out');
+  await view(tab, /Nothing yet: banks/, 'an account the office added is taken out');
 
   // the fund is in view, and can be changed
   await go(tab, 'dashboard', 'accountant');

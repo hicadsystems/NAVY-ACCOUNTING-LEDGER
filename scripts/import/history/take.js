@@ -3,10 +3,10 @@
 /*
  * Payroll's history as the load needs it: the files read, and the first day of the books. Done before any transaction.
  *
- *   take(folder, { begins, unnamed, lost, say })
+ *   take(folder, { begins, unnamed, say })
  *     null                                         no file of payroll's history is in the folder
  *     { waits }                                    there is one, and the first day of the books was not given: nothing was read
- *     { ...read.js's History, begins, last, unnamedOf, lost }   `begins`, `last` (the month before it) and `lost` are months as read.js counts them;
+ *     { ...read.js's History, begins, last, unnamedOf }   `begins` and `last` (the month before it) are months as read.js counts them;
  *                                                  `unnamedOf`: Map(fund code → account code)
  *
  * Refused: a day that is not the first of a month, and a history in which the month before the books begin is not there for a source that
@@ -51,19 +51,10 @@ function missing(history, last) {
   return out;
 }
 
-/** Months that IPPIS has nothing of, or too little, and that nobody can give any more. */
-function lostOf(text) {
-  return text.split(',').map((t) => t.trim()).filter(Boolean).map((t) => {
-    const m = /^(0[1-9]|1[0-2])\/(\d{4})$/.exec(t);
-    if (!m) throw new Refusal('Write --lost as months with commas between them: --lost 07/2024,10/2024');
-    return reader.monthOf(m[2] + m[1]);
-  });
-}
-
-async function take(folder, { begins = '', unnamed = '', lost = '', say = () => {} }) {
+async function take(folder, { begins = '', unnamed = '', say = () => {} }) {
   const files = reader.filesIn(folder);
   if (!files.length) {
-    if (begins || unnamed || lost) throw new Refusal('No file of payroll’s history is in that folder: payroll-history.xlsx, or .csv files.');
+    if (begins || unnamed) throw new Refusal('No file of payroll’s history is in that folder: payroll-history.xlsx, or .csv files.');
     return null;
   }
   if (!begins) {
@@ -72,7 +63,6 @@ async function take(folder, { begins = '', unnamed = '', lost = '', say = () => 
   }
   const from = beginsOf(begins);
   const unnamedOf = accountsOf(unnamed);
-  const lostMonths = lostOf(lost);
   const history = await reader.read(folder, { say });
   const last = from - 1;
   if (!history.has('payroll', last) && !history.has('ippis', last)) {
@@ -81,7 +71,7 @@ async function take(folder, { begins = '', unnamed = '', lost = '', say = () => 
   }
   const gone = missing(history, last);
   if (gone.length) throw new Refusal(`Months are missing in payroll’s history before the books begin: ${gone.join('; ')}. Add them, as one more file, and run it again.`);
-  return Object.assign(history, { begins: from, last, unnamedOf, lost: lostMonths });
+  return Object.assign(history, { begins: from, last, unnamedOf });
 }
 
 module.exports = { take, SOURCES };

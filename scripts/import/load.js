@@ -3,8 +3,8 @@
 /*
  * The load of the old books, tried or kept. It reads the folder (read.js filled it) and never the old database.
  *
- *   run({ folder, username, keep, say, begins, unnamed, lost })     say: a line for the screen: counts and nothing else
- *                                                             begins, unnamed, lost: for payroll's history, as the person wrote them (history/take.js)
+ *   run({ folder, username, keep, say, begins, unnamed })     say: a line for the screen: counts and nothing else
+ *                                                             begins, unnamed: for payroll's history, as the person wrote them (history/take.js)
  *
  * The whole load is done once in one transaction that is always taken back. When it finds something that somebody entered
  * differently here, nothing more happens. To keep it, each step is then done again in a transaction of its own: one that fails
@@ -77,11 +77,11 @@ async function keepEach(ctx, all, say) {
   return null;
 }
 
-async function load({ folder, username, keep, say, begins = '', unnamed = '', lost = '' }) {
+async function load({ folder, username, keep, say, begins = '', unnamed = '' }) {
   const actor = await actorOf(username);
   const { old, stays, readOn } = store.read(folder);
   const funds = folder.has(fundFile.FILE) ? await fundFile.read(folder) : new Map();
-  const history = await historyFiles.take(folder, { begins, unnamed, lost, say });
+  const history = await historyFiles.take(folder, { begins, unnamed, say });
   // `heads`: what a step adds to the head of the list; `sheets`: its own sheets there; `counts`: its lines on the screen
   const ctx = { old, funds, actor, history, settled: history && !history.waits ? await settled.read(folder) : new Map(), heads: new Map(), sheets: new Map(), counts: new Map() };
   const given = new Map();

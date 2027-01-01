@@ -37,7 +37,7 @@ function work({ history, members, goes, types, register, paid }) {
       const t = types.get(id);
       const f = at(t.fundId);
       const deductions = own.get(id) || [];
-      const r = workLoans({ register: mine.get(id) || [], deductions, months: t.months, rates: t.rates, source, last: history.last, lost: history.lost });
+      const r = workLoans({ register: mine.get(id) || [], deductions, months: t.months, rates: t.rates, source, last: history.last });
       filled += r.filled;
       f.finished += r.finished;
       const looked = new Map(r.look.map((l) => [l, { who, type: t, ...l }]));

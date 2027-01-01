@@ -13,8 +13,8 @@ const tidy = require('../tidy');
 const { attempt, bring, apart } = require('../bring');
 
 const { key } = tidy;
-const REJECTED = 'It was entered before and rejected on Loan Types, so it is not entered again.';
-const stop = (text) => `${text} Make the two the same on Loan Types and Rates, and run the load again.`;
+const REJECTED = 'It was entered before and rejected on Loan Type, so it is not entered again.';
+const stop = (text) => `${text} Make the two the same on Loan Type, and run the load again.`;
 const plain = (number) => tidy.text(number).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
 
 async function types(ctx, say) {
@@ -33,10 +33,10 @@ async function types(ctx, say) {
     else if (!row.main) say.refused(row.what, row.number, row.name, 'It names no loan account, so its fund is not known.');
     else if (!fund) say.waits(row.what, row.number, row.name, `Its main account ${row.main} has no fund yet: write it in the fund file, and run the load again.`);
     else if (!funds.has(fund)) say.waits(row.what, row.number, row.name, `The fund ${fund} has no members’ loan account yet. Set it up under Fund Type, and run the load again.`);
-    else rows.push({ ...row, fund: null, fundId: funds.get(fund).id, note: 'It waits for a second person on Loan Types and Rates. The old books have no pay codes for it: give them there.' });
+    else rows.push({ ...row, fund: null, fundId: funds.get(fund).id, note: 'It waits for a second person on Loan Type. The old books have no pay codes for it: give them there.' });
   }
   await bring(ctx, say, 'loan_type', rows, {
-    onKnown: async (row, before) => ({ rejected: REJECTED, waiting: 'It waits for a second person on Loan Types and Rates' })[(await repo.lock('loan_type_changes', before.recordId, conn)).status],
+    onKnown: async (row, before) => ({ rejected: REJECTED, waiting: 'It waits for a second person on Loan Type' })[(await repo.lock('loan_type_changes', before.recordId, conn)).status],
     find: async (row) => {
       const now = here.find((t) => t.code === row.number);
       const change = waiting.find((c) => c.code === row.number) || (now && (await repo.changesOf(now.id, conn)).find((c) => c.status === 'approved'));
@@ -80,7 +80,7 @@ async function rates(ctx, say, typeOf) {
         here.push({ id: made.value.id, type_id: t.id, from_date: row.from, rate: row.rate, status: 'waiting' });
         keep.push({ oldKey: `${row.type} ${row.from}`, recordId: made.value.id, broughtIn: true });
         known.set(`${row.type} ${row.from}`, { there: true, recordId: made.value.id });
-        tell('added', 'It waits for a second person on Loan Types and Rates');
+        tell('added', 'It waits for a second person on Loan Type');
       }
     }
   }
@@ -89,7 +89,7 @@ async function rates(ctx, say, typeOf) {
   for (const t of ctx.old.Pf_loanType) {
     const own = rows.filter((r) => r.type === tidy.code(t.Code) && r.from);
     const said = plain(t.Interest);
-    if (!own.length) say.refused('Interest Rate', tidy.code(t.Code), tidy.text(t.Description), `The old books have no review of this type, so the day its rate starts is not known${said ? ` (the type itself says ${said}%)` : ''}. Enter it on Loan Types and Rates.`);
+    if (!own.length) say.refused('Interest Rate', tidy.code(t.Code), tidy.text(t.Description), `The old books have no review of this type, so the day its rate starts is not known${said ? ` (the type itself says ${said}%)` : ''}. Enter it on Loan Type.`);
     else if (said && own.filter((r) => r.from === own.at(-1).from).every((r) => r.rate === own.at(-1).rate) && own.at(-1).rate !== said) say.differs('Interest Rate', tidy.code(t.Code), tidy.text(t.Description), `The type itself says ${said}%, and its last review ${own.at(-1).rate}%. The review’s is used.`);
   }
 }
@@ -103,7 +103,7 @@ function limitsOf(ctx, old) {
     const rank = ctx.rankOf.get(n);
     if (wrong) return { wrong };
     if (!rank) { if (kobo) notes.push(`The amount of rank ${n} is left out: that rank did not come in.`); }
-    else if (amounts.has(rank) && amounts.get(rank) !== (kobo || 0n)) return { wrong: 'Two old ranks are one rank here, and their limits differ. Enter these limits on Loan Types and Rates.' };
+    else if (amounts.has(rank) && amounts.get(rank) !== (kobo || 0n)) return { wrong: 'Two old ranks are one rank here, and their limits differ. Enter these limits on Loan Type.' };
     else amounts.set(rank, kobo || 0n);
   }
   return { amounts, notes };
@@ -142,7 +142,7 @@ async function limits(ctx, say, typeOf) {
       if (made.refused) tell('refused', made.refused);
       else {
         await origins.keep('loan_limits', [{ oldKey: code, recordId: made.value.id, broughtIn: true }], ctx.actor.userId, conn);
-        tell('added', 'They wait for a second person on Loan Types and Rates');
+        tell('added', 'They wait for a second person on Loan Type');
         notes.forEach((text) => tell('differs', text));
       }
     }

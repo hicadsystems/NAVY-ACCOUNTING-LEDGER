@@ -25,6 +25,7 @@ const { Refusal, codeOf } = require('./refusal');
 const STEPS = [require('./steps/lists'), require('./steps/chart'), require('./steps/loans'), require('./steps/school'), require('./steps/students'), require('./steps/claims')];
 const BEHIND = 'Left Behind';
 const TITLES = [...STEPS.map((s) => s.title), BEHIND];
+const PROBLEM = 'problem.txt';
 const TAKE_BACK = Symbol('take back');
 const NOTHING_KEPT = 'Nothing was kept';
 
@@ -80,6 +81,7 @@ async function load({ folder, username, keep, say }) {
   const given = new Map();
   [...funds.values()].filter(Boolean).forEach((f) => given.set(f, (given.get(f) || 0) + 1));
 
+  folder.drop(PROBLEM);
   let { all, failed } = await tryAll(ctx);
   const stops = all.count('stops');
   const keeping = keep && !failed && !stops;
@@ -94,14 +96,14 @@ async function load({ folder, username, keep, say }) {
   const how = keeping ? (failed ? `Kept up to the step before ${failed.step.title}, which failed` : 'Kept') : NOTHING_KEPT;
   folder.write(list, await all.book({
     title: keep ? 'The Load of the Old Books' : 'A Try of the Load of the Old Books', by: username, steps: TITLES,
-    about: [['What was done', how], ['The old books were read on', readOn], ['Funds in the fund file', [...given].map(([f, n]) => `${f}: ${n} main accounts`).join(', ') || 'None is written']],
+    about: [['What was done', how], ['The old books were read on', readOn], ['Funds in the fund file', [...given].map(([f, n]) => `${f}: ${n} main account${n === 1 ? '' : 's'}`).join(', ') || 'None is written']],
   }));
   say('');
   all.lines(TITLES).forEach(say);
   say('');
   if (failed) {
-    folder.write('problem.txt', `${failed.step.title}\n\n${failed.err.stack || failed.err}\n`);
-    say(`The step ${failed.step.title} failed (${codeOf(failed.err)}), and nothing of it was kept. What it says is in problem.txt, in the folder.`);
+    folder.write(PROBLEM, `${failed.step.title}\n\n${failed.err.stack || failed.err}\n`);
+    say(`The step ${failed.step.title} failed (${codeOf(failed.err)}), and nothing of it was kept. What it says is in ${PROBLEM}, in the folder.`);
   }
   if (stops) say(`${stops} thing(s) were entered differently in the ledger, so nothing is kept until they agree. They are first in the list.`);
   say(`${how}. The list, with every row and its reason: ${list}, in the folder.`);

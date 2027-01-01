@@ -119,7 +119,7 @@ async function run(ctx, say) {
     if (s.regKey && count.get(s.regKey) > 1) tell(s, 'refused', 'Two students of the old books have this registration number. Neither is brought in: say which one is right.');
     else if (before && before.there) { ctx.studentOf.set(s.regKey, { id: before.recordId, name: s.name }); tell(s, 'here', before.broughtIn ? 'Brought in before' : 'Here already, as the run before found'); }
     else if (before) tell(s, 'out', TAKEN_AWAY);
-    else if (same && key(same.full_name) !== key(s.name)) { ctx.studentOf.set(s.regKey, { id: same.id, name: s.name }); tell(s, 'stops', `Here this registration number is ${same.full_name}’s. Put the name or the number right on Students, and run the load again.`); }
+    else if (same && key(same.full_name) !== key(s.name)) { ctx.studentOf.set(s.regKey, { id: same.id, name: s.name }); tell(s, 'stops', `Here this registration number is ${same.full_name}’s. Put the name or the number right on Student Records, and run the load again.`); }
     else if (same) { ctx.studentOf.set(s.regKey, { id: same.id, name: s.name }); keep.push({ oldKey: s.regKey, recordId: same.id, broughtIn: false }); tell(s, 'here', 'The same one is here'); }
     else if (s.wrong.length) tell(s, 'refused', s.wrong.join(' '));
     else coming.push(s);

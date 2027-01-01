@@ -246,8 +246,18 @@ test('claims come in once the school’s accounts are approved: something left, 
   };
   ok(await ben.post(`/api/school/accounts/${ok(await ada.post('/api/school/accounts', body), 201).id}/approve`));
 
-  const r = await run();
-  assert.deepEqual(r.added.sort(), ['Claim MU/0011', 'Claim MU/0012', 'Claim MU/0013', 'Claim MU/0014']);
+  // a term charged this one before the claim came in: a person settles that first
+  const s11 = await studentOf(11);
+  const term = (await db.query("INSERT INTO school_terms (session, term, starts_on, kind, status, live_session) VALUES ('2026/2027', 1, '2026-09-08', 'first', 'past', '2026/2027')")).insertId;
+  await db.query("INSERT INTO school_charges (term_id, student_id, school_id, account_id, amount) VALUES (?, ?, ?, ?, '1000.00')", [term, s11.id, s11.school_id, body.held]);
+  let r = await run();
+  assert.deepEqual(r.added.sort(), ['Claim MU/0012', 'Claim MU/0013', 'Claim MU/0014']);
+  assert.match(why(r.rows, 'Refused', 'Claim', 'MU/0011'), /A term has charged the student since/);
+  await db.query('DELETE FROM school_charges');
+  await db.query('DELETE FROM school_terms');
+
+  r = await run();
+  assert.deepEqual(r.added, ['Claim MU/0011']);
   nothingOfAPerson(r.screen);
   const claimOf = async (n) => one('SELECT p.amount, p.used_before, p.status, p.origin, p.reason, s.status AS student FROM school_claims p JOIN school_students s ON s.id = p.student_id WHERE s.reg_key = ?', [`MU/00${n}`]);
   const dated = `${BROUGHT}, where it is of 04/10/2022`;

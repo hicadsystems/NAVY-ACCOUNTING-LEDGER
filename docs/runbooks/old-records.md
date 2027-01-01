@@ -125,13 +125,13 @@ Some records can only come after others are approved. Run `import:load` again af
 possible, and the list says what still waits.
 
 1. After the first load: set up the funds (**Fund Type**) with their accounts, now that the chart is there.
-2. Load. The loan types come in, waiting. On **Loan Types and Rates** the second person looks at each, gives it its pay codes, and approves.
+2. Load. The loan types come in, waiting. On **Loan Type** the second person looks at each, gives it its pay codes, and approves.
    What came from the old books says *Brought in from the old system*.
 3. Load. The first rate and the limits of each type come in, waiting. The second person approves them.
 4. Load. A type with more than one rate gets the next one; approve it, and go on until no rate waits. Car and welfare loans need this
    once or twice.
 5. Choose the school's accounts on **School Administration**, and have them approved. Load. The students' claims come in.
-6. Link parents under **Students, To Link**.
+6. Link parents on **Student Records**, under **To Link**.
 
 Before the school charges its first term: a student whose claim is not in yet would be charged like any other. So bring the claims in
 first.

@@ -101,7 +101,7 @@ test('a step that fails in the middle leaves nothing of itself, keeps those befo
   assert.equal((await db.query("SELECT COUNT(*) AS n FROM old_records WHERE kind = 'account'"))[0].n, 4);
 
   r = await run();
-  assert.deepEqual([r.kept, r.failed], [true, false]);
+  assert.deepEqual([r.kept, r.failed, folder.has('problem.txt')], [true, false, false]);
   assert.equal(await students(), 15);
   assert.ok(r.rows.filter((x) => x.result === 'Added').every((x) => x.step === 'Students'));
 });

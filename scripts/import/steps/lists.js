@@ -16,7 +16,7 @@ async function ranks(ctx, say) {
     const name = tidy.text(old.Description);
     if (!name) say.refused('Rank', old.Id, '', 'It has no name.');
     else if (Number.parseInt(old.Id, 10) > LAST_RANK) say.out('Rank', old.Id, name, 'The old program takes the ranks after the 22nd for titles and not for ranks: no limit has an amount for one.');
-    else rows.push({ oldKey: old.Id, what: 'Rank', number: old.Id, name, code: tidy.code(name), help: 'Enter it under Static Tables, with a short code, and run the load again.' });
+    else rows.push({ oldKey: old.Id, what: 'Rank', number: old.Id, name, code: tidy.code(name), help: 'Enter it under Static Table, with a short code, and run the load again.' });
   }
   const ids = await bring(ctx, say, 'rank', rows, {
     find: (row) => {

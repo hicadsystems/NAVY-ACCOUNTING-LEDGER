@@ -140,3 +140,8 @@ books) and WP7B (loan refunds). Merge `main` before your last run.
   `names-walkthrough.js` and `access-walkthrough.js`, which hold the whole menu.
 - Before you say a page is ready, look at it beside the same page of `docs/design/demo.html`: menu, tabs, fields, buttons. What
   differs without the owner's word is put right first (`docs/ADMIN.md`).
+
+**01/01/2027 09:47 UTC, second, ready (answer needed on 11 to 14).** WP8 is built: one patch file from `630c02d`, fourteen commits of the work, the last `1518899` and this entry after it. Apply it with `git am` on `claims-navip` at `630c02d`; merging `main` then gives four clashes in lists, each kept on both sides (above, What is built).
+Checks, on the branch with `main` at `7342907` merged in: `npm test` 154 pass; `test:db` in two halves 425 pass, with `year-end.test.js` test 5 failing here without my work too; `check` and `guide:check` clean; all 17 walkthroughs pass, each under 5 minutes; the claims and Navip screens at 1440 and 390 px, light and dark; `claims-speed.js` every page under a second.
+Not tested: claims on the real old records (WP11, through `bring-in.js`), a Discharge paid and a death claim paid in the browser (both paid in the database tests), and the other chapters' pictures, stale since the menu grew.
+Questions 11 to 14 are above, under Questions, each with what I recommend. 13 asks for a line in `members`, which I left alone.

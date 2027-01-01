@@ -35,7 +35,7 @@ const PERSONNEL = { 'members.register': ['view'], 'members.refresh': ['view', 'a
 // loans
 const LOANS = { 'loans.register': ['view', 'add', 'approve'], 'loans.payments': ['view', 'add', 'approve'], 'loans.repayments': ['view', 'add', 'approve'], 'loans.types': ['view', 'add', 'edit', 'approve'], 'loans.reports': ['view'] };
 // and the school's
-const SCHOOL = { 'school.home': ['view'], 'school.students': ['view', 'add', 'edit'], 'school.parents': ['view', 'add', 'edit'], 'school.setup': ['view', 'add', 'edit', 'approve'], 'school.reports': ['view'] };
+const SCHOOL = { 'school.home': ['view'], 'school.students': ['view', 'add', 'edit'], 'school.payments': ['view', 'add', 'approve'], 'school.claims': ['view', 'add', 'approve'], 'school.parents': ['view', 'add', 'edit'], 'school.setup': ['view', 'add', 'edit', 'approve'], 'school.terms': ['view', 'add', 'approve'], 'school.reports': ['view'] };
 const ADMIN_TABS = ['users', 'roles', 'password', 'audit', 'settings'];
 const NOT_ALLOWED = 'You Do Not Have Access to This Page';
 const LIMIT_SECONDS = 300;

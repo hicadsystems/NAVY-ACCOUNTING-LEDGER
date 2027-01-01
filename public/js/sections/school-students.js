@@ -1,10 +1,11 @@
 /*
- * Student Records (#school/students): the students in the scheme, those who have left, their parents and guardians, and the
+ * Student Records (#school/students): the students in the scheme, those who have left, those on claim, their parents and guardians, and the
  * students whose parent nobody has linked yet. 25 a page. A row opens the student (school-student.js).
  */
 import { api } from '../core/api.js';
 import { can } from '../core/access.js';
 import { formatDisplayDate } from '../core/dates.js';
+import { formatMoney } from '../core/money.js';
 import { navigate } from '../core/router.js';
 import { h } from '../ui/html.js';
 import { button } from '../ui/button.js';
@@ -13,24 +14,26 @@ import { inPageTabs } from '../ui/tabs.js';
 import { pill } from '../ui/pill.js';
 import { toolbar } from '../ui/toolbar.js';
 import { listView } from '../ui/list-view.js';
-import { encode, mono, note, plural } from './accounts-common.js';
+import { NUM, encode, mono, note, plural } from './accounts-common.js';
 import { clipped, loadOptions, muted, orNone, printButton, statusPill, two } from './school-common.js';
+import { some, tabAsked } from './school-money.js';
 import { linkDialog, personForm } from './school-people.js';
 import { studentForm } from './school-student-form.js';
 import { uploadStudents } from './school-upload.js';
 
-const TABS = [['current', 'Existing Students', 'school.students'], ['former', 'Former Students', 'school.students'], ['parents', 'Parent', 'school.parents'], ['guardians', 'Guardian', 'school.parents'], ['link', 'To Link', 'school.students']];
+const TABS = [['current', 'Existing Students', 'school.students'], ['former', 'Former Students', 'school.students'], ['claim', 'Student on Claim', 'school.students'], ['parents', 'Parent', 'school.parents'], ['guardians', 'Guardian', 'school.parents'], ['link', 'To Link', 'school.students']];
 
 /** The parent of a student in a list: linked, an old name only, or nobody. */
 const parentCell = (s) => (s.parentName ? s.parentName : h('span', { className: 'inline-flex flex-wrap items-center gap-1.5' }, [s.oldParentName || null, pill(s.oldParentName ? 'Name Only' : 'No Parent Linked', 'warning')]));
 
-export async function mountStudents(outlet, { info, intent = null }) {
+export async function mountStudents(outlet, { info, intent = null, query = {} }) {
   const options = await loadOptions();
   const seen = TABS.filter(([, , screen]) => can(screen));
-  let tab = intent && seen.some(([k]) => k === intent.tab) ? intent.tab : seen[0][0];
+  let tab = tabAsked(seen, intent, query, seen[0][0]);
   let schoolId = (intent && intent.schoolId) || '';
   let list = null;
   let bar = null;
+  const leftOf = h('p', { className: 'mb-3 text-sm font-semibold tabular-nums', role: 'status' });
 
   const tabs = inPageTabs({ tabs: seen.map(([key, label]) => ({ key, label })), active: tab, onChange: (key) => { tab = key; draw(); } });
   const actions = h('div', { className: 'flex flex-wrap gap-2' });
@@ -51,20 +54,21 @@ export async function mountStudents(outlet, { info, intent = null }) {
     actions.replaceChildren(...[
       students && can('school.students', 'add') ? button({ label: 'New Student', icon: 'plus', variant: 'primary', onClick: create }) : null,
       students && can('school.students', 'add') ? button({ label: 'New Student Upload', icon: 'upload', onClick: upload }) : null,
-      ['current', 'former'].includes(tab) ? printButton('Print List', 'Students', () => `/api/school/students/print?${encode({ tab, q: bar.values().q, schoolId: bar.values().schoolId })}`, 'students') : null,
+      ['current', 'former', 'claim'].includes(tab) ? printButton('Print List', 'Students', () => `/api/school/students/print?${encode({ tab, q: bar.values().q, schoolId: bar.values().schoolId })}`, 'students') : null,
       !students && can('school.parents', 'add') ? button({ label: role === 'parent' ? 'Add New Parent' : 'Add New Guardian', icon: 'plus', variant: 'primary', onClick: () => person(role) }) : null,
     ].filter(Boolean));
   }
 
   function draw() {
-    const students = tab === 'current' || tab === 'former' || tab === 'link';
+    const students = ['current', 'former', 'claim', 'link'].includes(tab);
     bar = toolbar({
       search: { placeholder: students ? 'Student Number / Name' : 'Name', name: 'q' }, noun: { parents: ['parent', 'parents'], guardians: ['guardian', 'guardians'] }[tab] || ['student', 'students'],
       filters: students ? [{ name: 'schoolId', label: 'School', options: options.schools.map((s) => ({ value: s.id, label: s.name })), value: String(schoolId), placeholder: 'All Schools', width: 'w-60' }] : [],
       onChange: (v) => { if (students) schoolId = v.schoolId; list.reload({ resetPage: true }); },
     });
-    list = { current: studentList, former: studentList, link: linkList, parents: peopleList, guardians: peopleList }[tab]();
-    body.replaceChildren(...[tab === 'link' ? h('div', { className: 'mb-4' }, note('The old records hold a parent’s name only. A person chooses who it is; nothing is linked by itself.', 'info')) : null, bar.el, list.el].filter(Boolean));
+    list = { current: studentList, former: studentList, claim: claimList, link: linkList, parents: peopleList, guardians: peopleList }[tab]();
+    leftOf.textContent = '';
+    body.replaceChildren(...[tab === 'link' ? h('div', { className: 'mb-4' }, note('The old records hold a parent’s name only. A person chooses who it is; nothing is linked by itself.', 'info')) : null, bar.el, tab === 'claim' ? leftOf : null, list.el].filter(Boolean));
     drawActions();
   }
   /** Each list tells its own toolbar, so one left while it still loads tells nobody else. */
@@ -87,6 +91,22 @@ export async function mountStudents(outlet, { info, intent = null }) {
       load: load(bar, '/api/school/students', { tab }), onPick: (s) => navigate(`school/students/${s.id}`),
       card: { avatar: (s) => s.name, title: (s) => s.name, subtitle: (s) => `${s.regNumber} · ${s.class} · ${s.school}`, aside: (s) => (former ? pill(s.leftReason, 'neutral') : s.parentName ? statusPill(s) : pill('Link Parent', 'warning')) },
       empty: { icon: 'graduation-cap', title: 'No Students', text: former ? 'Nobody has left yet.' : 'Change the search or the school, or add a student.' }, onLoaded: loaded(bar),
+    });
+  }
+
+  /** Those on claim, with the claim and what is left of it. */
+  function claimList() {
+    const mine = bar;
+    const told = loaded(mine);
+    return listView({
+      columns: [
+        { key: 'regNumber', label: 'Registration Number', render: (s) => mono(s.regNumber) }, { key: 'name', label: 'Full Name' }, { key: 'parent', label: 'Parent Name', render: parentCell }, { key: 'class', label: 'Class' }, { key: 'school', label: 'School' },
+        { key: 'claim', label: 'Claim (₦)', render: (s) => some(s.claim), ...NUM }, { key: 'claimLeft', label: 'Left (₦)', render: (s) => some(s.claimLeft), ...NUM },
+      ],
+      load: load(mine, '/api/school/students', { tab }), onPick: (s) => navigate(`school/students/${s.id}`),
+      card: { avatar: (s) => s.name, title: (s) => s.name, subtitle: (s) => `${s.regNumber} · ${s.class} · ${s.school}`, aside: (s) => h('span', { className: 'text-sm font-medium tabular-nums', text: some(s.claimLeft) }) },
+      empty: { icon: 'graduation-cap', title: 'No Student on Claim', text: 'A student is put on claim by an approved claim, under Student Claims.' },
+      onLoaded: (r) => { told(r); if (mine === bar) leftOf.textContent = r.meta.claimLeft ? `Left of claims ${formatMoney(r.meta.claimLeft)}` : ''; },
     });
   }
 

@@ -1,6 +1,7 @@
 /*
- * School Administration (#school/admin): the schools, the classes of each level, the school fees of a term, and the termly
- * charge and claim sum. A school, class or fee is used at once; new amounts wait for a second person.
+ * School Administration (#school/admin): the start of a term or session (school-terms.js), the schools, the school fees of a
+ * term, the classes of each level, the termly charge and claim sum, and the accounts posted to (school-accounts.js). A
+ * school, class or fee is used at once; new amounts and accounts wait for a second person.
  */
 import { api } from '../core/api.js';
 import { can } from '../core/access.js';
@@ -17,10 +18,14 @@ import { toast } from '../ui/toast.js';
 import { toolbar } from '../ui/toolbar.js';
 import { listView } from '../ui/list-view.js';
 import { NUM, activePill, askReason, attempt, confirmAnd, encode, filterRow, lineTable, mono, note, plural, signed } from './accounts-common.js';
+import { drawAccounts } from './school-accounts.js';
+import { tabAsked } from './school-money.js';
+import { drawTerms } from './school-terms.js';
 import { clipped, excelButton, grid, loadOptions, printButton, read, select, send, text, two, usable } from './school-common.js';
 
 const SCREEN = 'school.setup';
-const TABS = [['schools', 'School'], ['classes', 'Class'], ['fees', 'School Fee'], ['amounts', 'Amounts']];
+const TERM_TABS = [['term', 'Initiate Term'], ['session', 'New Session Processing']];
+const TABS = [...TERM_TABS, ['schools', 'School'], ['fees', 'School Fee'], ['classes', 'Class'], ['amounts', 'Amounts'], ['accounts', 'Accounts']];
 const STATE = { waiting: ['Waiting for Approval', 'warning'], rejected: ['Rejected', 'error'], 'in-force': ['In Force', 'success'], 'to-come': ['To Come', 'info'], past: ['Past', 'neutral'] };
 const MONTHS_AHEAD = 12;
 const naira = (v) => formatMoney(v, { symbol: false });
@@ -54,22 +59,24 @@ const useButton = (row, url, noun) => (dlg) => {
   return b;
 };
 
-export async function mountSchoolAdmin(outlet, { info, intent = null }) {
+export async function mountSchoolAdmin(outlet, { info, intent = null, query = {} }) {
   let options = await loadOptions();
-  let tab = intent && TABS.some(([k]) => k === intent.tab) ? intent.tab : 'schools';
+  const seen = TABS.filter(([k]) => can(TERM_TABS.some(([x]) => x === k) ? 'school.terms' : SCREEN));
+  let tab = tabAsked(seen, intent, query, seen[0][0]);
   const fee = { session: options.session, term: '1' };
   let schoolList = null;
   let set = null; // the amounts, as last read
   const mayAdd = can(SCREEN, 'add');
   const mayEdit = can(SCREEN, 'edit');
-  const tabs = inPageTabs({ tabs: TABS.map(([key, label]) => ({ key, label })), active: tab, onChange: (key) => { tab = key; show(); } });
+  const tabs = inPageTabs({ tabs: seen.map(([key, label]) => ({ key, label })), active: tab, onChange: (key) => { tab = key; show(); } });
   const actions = h('div', { className: 'flex flex-wrap gap-2' });
   const body = h('div', { dataset: { adminTab: '' } });
-  outlet.replaceChildren(pageHeader({ title: info.title, subtitle: 'Schools, fees, classes and the sums the scheme works with', actions: [actions] }), tabs.el, body);
-  const DRAW = { schools, classes, fees, amounts };
+  outlet.replaceChildren(pageHeader({ title: info.title, subtitle: 'Terms, schools, fees, classes, and the sums and accounts the scheme works with', actions: [actions] }), tabs.el, body);
+  const terms = (which) => (box, act) => drawTerms(box, act, show, { tab: which, options });
+  const DRAW = { term: terms('term'), session: terms('session'), schools, classes, fees, amounts, accounts: (box, act) => drawAccounts(box, act, show) };
   const OPEN = { schools: () => schoolForm(), classes: () => classForm(), fees: () => feeForm(), amounts: () => amountForm() };
   await show();
-  if (intent && intent.open && mayAdd) OPEN[tab]();
+  if (intent && intent.open && mayAdd && OPEN[tab]) OPEN[tab]();
 
   /** Each tab draws into its own box, so one left while it still loads draws nowhere. */
   async function show() {

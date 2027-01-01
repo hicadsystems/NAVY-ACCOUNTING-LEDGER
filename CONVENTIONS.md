@@ -146,9 +146,15 @@ await ledger.transaction(async (tx) => {
   `contributions.rules.js`, never assume a month. The month of a yearly collection is found from what the ledger holds and is never stored. Arrears stand in a
   batch of their own beside the ordinary one (`contribution_batches.arrears`), with the same source key.
 - **A second collection in a year** is never held out. `twiceNow` counts it inside the approval's transaction, and an approval that did not send the count is refused (`COLLECTED_ALREADY`).
-- **The School** (`src/modules/school`) keeps records and posts nothing. Its unconfirmed rules are together in `school.rules.js`. A
+- **The School** (`src/modules/school`) keeps the students, the terms, the payments and the claims. Its rules are together in `school.rules.js` and `money.rules.js`. A
   student has a member, a civilian parent, a guardian or nobody, never two of them; the parent's status is read from the member, never
   kept. An old parent name is text until a person links it. The charge and claim sum of a month come from `setup.repo.js` `amountFor`.
+- **The School posts** to the fund and the accounts chosen on its Accounts tab and approved by a second person (`accounts.service.js`): never name a
+  fund or an account in code. A term, an upload, a claim and a deduction are each one document of kind `school`, posted on approval through
+  `accounts.post`, with its own source key; `papers.js` holds what the four share (entered, approved, rejected, reversed). Every one of them begins
+  with `accounts.hold`, the one lock of the school's money.
+- **The school agrees with the ledger** (`school:check`, and on the Overview's own figures). Each school has an account under Premiums Due and each student on
+  claim one under Claim Balances, opened by the posting. A record that stood before the program comes through `bring-in.js`, which posts nothing.
 
 ## Payroll months
 

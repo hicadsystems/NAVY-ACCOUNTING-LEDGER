@@ -54,9 +54,10 @@ const useClass = (id, active, conn) => db.query('UPDATE school_classes SET is_ac
 // ---- fees ----
 
 const FEE = 'id, session, term, level, parent_status, boarding, amount';
-const fees = ({ session, term = null }) => db.query(
+const fees = ({ session, term = null }, conn = null) => db.query(
   `SELECT ${FEE} FROM school_fees WHERE session = ?${term ? ' AND term = ?' : ''} ORDER BY term, level, parent_status, boarding`,
-  term ? [session, term] : [session]
+  term ? [session, term] : [session],
+  conn
 );
 const feeSessions = async () => (await db.query('SELECT DISTINCT session FROM school_fees ORDER BY session')).map((r) => r.session);
 const findFee = async (id, conn = null, lock = false) => (await db.query(`SELECT ${FEE} FROM school_fees WHERE id = ?${lock ? ' FOR UPDATE' : ''}`, [id], conn))[0] || null;

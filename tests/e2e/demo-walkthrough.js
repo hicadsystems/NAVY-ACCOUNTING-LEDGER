@@ -211,7 +211,10 @@ const NO_DIALOG = new Set(['admin/password', 'admin/settings', 'guide', 'guide/g
   // no loan type and no loan until npm run demo:loans; loans-walkthrough.js opens these. Loan Type has its Create
   'loans', 'loans/payments', 'loans/repayments', 'loans/reports', 'school', 'school/reports',
   // nothing can be placed until the fund's accounts are set and approved; investments-walkthrough.js opens every dialog of it
-  'investments']);
+  'investments',
+  // no term is charged and nobody is on claim until the school's accounts are set, and School Administration opens on Initiate Term, a form in the
+  // page; school-walkthrough.js opens the dialogs of its other tabs and school-money-walkthrough.js those of the money
+  'school/payments', 'school/claims', 'school/admin']);
 
 async function pagesIn(browser, viewport, theme, routes) {
   const label = `${viewport.width}px ${theme}`;

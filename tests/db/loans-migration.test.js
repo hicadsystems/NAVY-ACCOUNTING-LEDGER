@@ -55,7 +55,6 @@ test('down and up again with loans in it: the books keep every document, and the
     await documents.createPosted(tx, approve, { fundId: w.funds.a, kind: 'journal', date: '2026-12-01', reference: 'OLD', narration: 'Old loans', sourceKey: 'test:old', enteredBy: enter.userId, lines: [{ accountId: accounts.get(1), debit: '88666.65', credit: '0.00' }, { accountId: w.acc.surplus, debit: '0.00', credit: '88666.65' }] });
   });
   assert.deepEqual((await service.check([w.funds.a])).differences, []);
-  const before = await everything();
   const shape = await Promise.all((await loanTables()).map(async (t) => Object.values((await db.query(`SHOW CREATE TABLE \`${t}\``))[0])[1].replace(/ AUTO_INCREMENT=\d+/, '')));
   await migrator.migrateDown(1); // what came after ours
   const without = await everything();
@@ -63,9 +62,10 @@ test('down and up again with loans in it: the books keep every document, and the
   await migrator.migrateDown(1); // ours
   assert.deepEqual(await loanTables(), []);
   assert.deepEqual(await everything(), without);
-  await h.upgrade();
-  assert.deepEqual(await everything(), before);
+  await h.upgrade({ until: NEXT });
+  assert.deepEqual(await everything(), without);
   assert.deepEqual(await Promise.all((await loanTables()).map(async (t) => Object.values((await db.query(`SHOW CREATE TABLE \`${t}\``))[0])[1].replace(/ AUTO_INCREMENT=\d+/, ''))), shape);
+  await h.upgrade(); // what came after ours, which the app's own code needs
   assert.deepEqual((await ledger.check({})).problems, []);
   assert.match((await service.check([w.funds.a])).differences[0].says, /has 88666\.65 on the loan account and the register 0\.00/);
 });

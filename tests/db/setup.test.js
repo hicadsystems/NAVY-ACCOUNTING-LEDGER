@@ -79,7 +79,6 @@ test('a fund: every account given, its members’ account its own, and its bank 
   const loans = ok(await ada.post('/api/chart/mains', { class: '1', name: 'Loans C', lineId: await lineId(), kind: 'GL Account' }), 201);
   const body = { code: 'gam', name: 'Gamma Fund', start: '202612', loan: loans.id, bank: await mk(w.mains.bank, 'Gamma Bank'), trustee: await mk(w.mains.trustee, 'Gamma Trustee'), income: w.acc.income, interest: w.acc.income, surplus: w.acc.surplus };
   no(await ada.post('/api/funds', { ...body, surplus: '' }), 422, 'surplus');
-  no(await ada.post('/api/funds', { ...body, loan: '' }), 422, 'contribution');
   no(await ada.post('/api/funds', { ...body, loan: w.mains.loanB }), 422, 'loan');
   no(await ada.post('/api/funds', { ...body, bank: w.acc.bankA }), 422, 'bank');
   no(await ada.post('/api/funds', { ...body, trustee: body.bank }), 422, 'trustee');
@@ -94,7 +93,24 @@ test('a fund: every account given, its members’ account its own, and its bank 
   await ledger.transaction((tx) => ledger.openMemberAccount(tx, w.people.enter, { fundId: fund.id, memberId: 5, type: 'loan' }));
   const other = ok(await ada.post('/api/chart/mains', { class: '1', name: 'Loans D', lineId: await lineId(), kind: 'GL Account' }), 201);
   no(await ada.put(`/api/funds/${fund.id}`, { ...body, loan: other.id }), 422, 'loan');
+  no(await ada.put(`/api/funds/${fund.id}`, { ...body, loan: '' }), 422, 'loan');
   ok(await ada.put(`/api/funds/${fund.id}`, { ...body, name: 'Gamma Renamed' }));
+});
+
+test('a fund with no members’ account, as a school’s is: it opens, and no member can have an account in it', async () => {
+  const mk = async (mainId, name) => ok(await ada.post('/api/chart/accounts', { mainId, name }), 201).id;
+  const body = { code: 'sch', name: 'School Fund', start: '202612', bank: await mk(w.mains.bank, 'School Bank'), trustee: await mk(w.mains.trustee, 'School Trustee'), income: w.acc.income, interest: w.acc.income, surplus: w.acc.surplus };
+  const fund = ok(await ada.post('/api/funds', body), 201);
+  const accounts = Object.fromEntries(fund.accounts.map((a) => [a.key, a.id]));
+  assert.deepEqual([accounts.contribution || null, accounts.loan || null, fund.whoText], [null, null, '']);
+  ok(await ada.put(`/api/funds/${fund.id}`, { ...body, name: 'School Fund Renamed' }));
+  await assert.rejects(ledger.transaction((tx) => ledger.openMemberAccount(tx, w.people.enter, { fundId: fund.id, memberId: 5, type: 'contribution' })));
+  const head = await ada.as(fund.id);
+  assert.equal(ok(await head.get('/api/opening')).status, 'none');
+  for (const url of ['/api/dashboard', '/api/reports/trial-balance', '/api/reports/balance-sheet', '/api/contributions', '/api/members', '/api/payroll/months', '/api/periods/month-end', '/api/periods/year-end']) {
+    const r = await head.get(url);
+    assert.ok(r.status < 500, `${url}: ${r.status}`);
+  }
 });
 
 test('a rate is kept exactly as given, once a month for each interest', async () => {

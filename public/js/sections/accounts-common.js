@@ -17,7 +17,7 @@ import { searchSelect } from '../ui/search-select.js';
 import { toast } from '../ui/toast.js';
 import { confirmIdentity } from '../shell/confirm-identity.js';
 
-export const KINDS = { receipt: 'Receipt', payment: 'Payment', journal: 'Journal', opening: 'Opening Balances', payroll: 'Payroll', investment: 'Investment', closing: 'Year End' };
+export const KINDS = { receipt: 'Receipt', payment: 'Payment', journal: 'Journal', opening: 'Opening Balances', payroll: 'Payroll', investment: 'Investment', closing: 'Year End', school: 'School' };
 export const STATUS = {
   draft: ['Draft', 'neutral'], waiting: ['Waiting for Approval', 'warning'], rejected: ['Rejected', 'error'], posted: ['Posted', 'success'], reversed: ['Reversed', 'info'],
 };

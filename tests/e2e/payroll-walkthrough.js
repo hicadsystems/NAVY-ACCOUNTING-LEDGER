@@ -168,12 +168,18 @@ const pdfShown = async (who, label) => {
 // ---- lanes ----
 
 const tab = async (who, name) => { await main(who.page).getByRole('tab', { name, exact: false }).first().click(); await drawn(who.page); };
-/** A button that asks who it is first, then what the page says of it. */
-async function confirmed(who, name, said) {
+/**
+ * The lanes post to the same funds, and the server refuses a posting when contributions of the fund came in while it began ("came in just
+ * now"). So they take turns: one posts, from its button to what the page says of it, and then the next.
+ */
+let turn = Promise.resolve();
+const posting = (work) => { const mine = turn.then(work); turn = mine.catch(() => {}); return mine; };
+/** A button that posts: it asks who it is first, then what the page says of it. */
+const confirmed = (who, name, said) => posting(async () => {
   await press(main(who.page), name);
   await confirmIdentity(who.page);
   return toast(who.page, said);
-}
+});
 /** A button that asks for a reason in a dialog, whose own button is `go`. */
 async function because(who, name, reason, said, go = name) {
   await press(main(who.page), name);
@@ -517,11 +523,13 @@ async function year() {
   await approve.page.locator('[data-list="twice"] .desk\\:hidden b').first().waitFor();
   await shot(approve, 'twice-waiting');
   same((await H(approve).call('POST', `/api/payroll/months/${id}/approve`, { version: (await approve.api(`/api/payroll/months/${id}`)).data.version, opens: data.opens })).status !== 200, true, 'year: approved without being shown it, it is refused');
-  await press(main(approve.page), 'Approve and Post');
-  await visible(dialog(approve.page), told).waitFor();
-  await shot(approve, 'twice-confirm');
-  await confirmIdentity(approve.page);
-  await toast(approve.page, 'approved and posted.');
+  await posting(async () => {
+    await press(main(approve.page), 'Approve and Post');
+    await visible(dialog(approve.page), told).waitFor();
+    await shot(approve, 'twice-confirm');
+    await confirmIdentity(approve.page);
+    await toast(approve.page, 'approved and posted.');
+  });
   await is(approve, 'posted');
 
   // June is the collection now, and December the second one

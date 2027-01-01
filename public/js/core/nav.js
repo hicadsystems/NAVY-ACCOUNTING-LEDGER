@@ -143,7 +143,8 @@ export const AREAS = [
         tabs: [
           { route: 'school', label: 'Overview', icon: 'graduation-cap', screen: 'school.home' },
           { route: 'school/students', label: 'Student Records', icon: 'users', screen: 'school.students' },
-          // 'Payment Processing' (short Payments) and 'Student Claims' (Claims) come here
+          { route: 'school/payments', label: 'Payment Processing', short: 'Payments', icon: 'upload', screen: 'school.payments' },
+          { route: 'school/claims', label: 'Student Claims', short: 'Claims', icon: 'file-text', screen: 'school.claims' },
           { route: 'school/admin', label: 'School Administration', icon: 'sliders-horizontal', screen: 'school.setup' },
           { route: 'school/reports', label: 'School Reports', icon: 'chart-column', screen: 'school.reports' },
         ],
@@ -273,10 +274,14 @@ export const PAGES = [
   { pattern: 'investments', module: 'investments', tab: 'investments', title: 'Investment Register', short: 'Investment', screen: 'investments.register', fund: true, view: { file: 'investments.js', mount: 'mountInvestments' } },
   { pattern: 'investments/shares', module: 'investments', tab: 'investments/shares', title: 'Stock List', short: 'Stock List', screen: 'investments.register', fund: true, view: { file: 'investments-stocks.js', mount: 'mountStocks' } },
   { pattern: 'investments/:id', module: 'investments', tab: 'investments', title: 'Investment', short: 'Investment', back: 'investments', screen: 'investments.register', fund: true, view: { file: 'investments-record.js', mount: 'mountInvestment' } },
-  // School: the records belong to no fund. A student keeps the list's tab
+  // School: the records belong to no fund. A student, an upload and a claim keep their list's tab
   { pattern: 'school', module: 'school', tab: 'school', title: 'School Overview', short: 'School', screen: 'school.home', view: { file: 'school.js', mount: 'mountSchool' } },
   { pattern: 'school/students', module: 'school', tab: 'school/students', title: 'Student Records', short: 'Students', screen: 'school.students', view: { file: 'school-students.js', mount: 'mountStudents' } },
   { pattern: 'school/students/:id', module: 'school', tab: 'school/students', title: 'Student Records', short: 'Students', back: 'school/students', screen: 'school.students', view: { file: 'school-student.js', mount: 'mountStudent' } },
+  { pattern: 'school/payments', module: 'school', tab: 'school/payments', title: 'Payment Processing', short: 'Payments', screen: 'school.payments', view: { file: 'school-payments.js', mount: 'mountPayments' } },
+  { pattern: 'school/payments/:id', module: 'school', tab: 'school/payments', title: 'Payment Update', short: 'Payment', back: 'school/payments', screen: 'school.payments', view: { file: 'school-payment.js', mount: 'mountPayment' } },
+  { pattern: 'school/claims', module: 'school', tab: 'school/claims', title: 'Student Claims', short: 'Claims', screen: 'school.claims', view: { file: 'school-claims.js', mount: 'mountClaims' } },
+  { pattern: 'school/claims/:id', module: 'school', tab: 'school/claims', title: 'Claim', short: 'Claim', back: 'school/claims', screen: 'school.claims', view: { file: 'school-claim.js', mount: 'mountClaim' } },
   { pattern: 'school/admin', module: 'school', tab: 'school/admin', title: 'School Administration', short: 'School Admin', screen: 'school.setup', view: { file: 'school-admin.js', mount: 'mountSchoolAdmin' } },
   { pattern: 'school/reports', module: 'school', tab: 'school/reports', title: 'School Reports', short: 'Reports', screen: 'school.reports', view: { file: 'school-reports.js', mount: 'mountSchoolReports' } },
   // Reports: the list is open to everyone and shows each person only what they may open (core/reports.js)

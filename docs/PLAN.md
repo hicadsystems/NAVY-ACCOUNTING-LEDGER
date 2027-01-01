@@ -195,7 +195,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP7 | Built on branch `loans`, 31/12/2026: `docs/reports/WP7.md`. Nothing can be lent until a fund's loan types, rates and limits are entered and approved; old loans come in with WP11 (`bringIn`) |
 | WP10Y | On `main` 31/12/2026: `docs/reports/WP10Y.md`. A closed year cannot be opened again from a page (A4) |
 | WP8 | After WP7, which it takes loans from. Its questions are answered (section 10, 31/12/2026) |
-| WP9 | Under way since 31/12/2026: `docs/waves/wave-9-school-payments.md` |
+| WP9 | On `main` 31/12/2026: `docs/reports/WP9.md`. A fund may have no members' account. Money held, a leaver's claim balance and a claim used up wait for the owner (Q22 to Q24) |
 | WP11 to WP13 | Waiting |
 
 ## 10. Decisions

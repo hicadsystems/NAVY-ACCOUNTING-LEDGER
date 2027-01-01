@@ -75,8 +75,9 @@ recovery codes, and the places they are signed in.
 |---|---|
 | `npm start`, `npm run dev` | Run the server (dev restarts on a change) |
 | `npm test` | Unit tests |
-| `npm run test:db`, `test:speed`, `test:speed:members`, `test:speed:statements`, `test:speed:payroll`, `test:speed:investments`, `test:speed:loans` | The money rules and the members against a real MySQL; the books with 200,000 lines; 30,000 members; the statements over both; a payroll month of 200,000 lines; 5,000 investments; 5,000 loans |
+| `npm run test:db`, `test:speed`, `test:speed:members`, `test:speed:statements`, `test:speed:payroll`, `test:speed:investments`, `test:speed:loans`, `test:speed:school`, `test:speed:school-money` | The money rules and the members against a real MySQL; the books with 200,000 lines; 30,000 members; the statements over both; a payroll month of 200,000 lines; 5,000 investments; 5,000 loans |
 | `npm run ledger:check` | Works out every balance again from the journal and names each difference |
+| `npm run school:check` | Compares the school's charges, payments and claims with the ledger, for each school and student, and names each difference |
 | `npm run investments:check` | Compares the Investment Register with the ledger's investment accounts and names each difference |
 | `npm run loans:check` | Compares the loan register with the members' loan accounts in the ledger and names each difference |
 | `npm run demo:books` | Fills the demo funds with made-up documents and five closed months (development only) |
@@ -84,6 +85,7 @@ recovery codes, and the places they are signed in.
 | `npm run demo:investments` | After `demo:books` (and `demo:members`): a made-up Investment Register that agrees with those books (development only) |
 | `npm run demo:loans` | After `demo:members`: made-up loan types, loans at every step and repayments, which agree with those books (development only) |
 | `npm run demo:school` | After `demo:members`: made-up students, parents, guardians, fees and an amount that waits (development only) |
+| `npm run demo:school-money` | After `demo:school` and `demo:books`: a made-up School Scheme Fund, its accounts, a term, payments and claims (development only) |
 | `npm run demo:year-end` | Last of them, after `demo:books`: a made-up Sports Fund whose 2025 is closed and whose 2026 is ready to be closed (development only) |
 | `npm run payroll:made-up` | A payroll of invented people to refresh from (development only); `-- --later` moves it on some weeks |
 | `npm run payroll:grants` | Prints the SQL of the read-only payroll login; `--classes` names the class databases |

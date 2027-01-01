@@ -6,11 +6,12 @@ For engineers working on NAVY ACCOUNTING LEDGER.
 
 1. Read [Local setup](setup.md) and get the application running.
 2. Learn the request and module flow in [Architecture](architecture.md).
-3. Follow [Creating and Maintaining Modules](modules.md) once, end to end.
-4. Read [Frontend](frontend.md): how screens are served and when CSS and icons must be rebuilt.
-5. Follow [Database and migrations](database.md) for schema work.
-6. Run the [tests and checks](testing.md) before you submit work.
-7. Follow [CONVENTIONS.md](../../CONVENTIONS.md): the binding rules, money first.
+3. Read [How Money Moves](accounting.md): what each module posts to the ledger, and how each register is checked against it.
+4. Follow [Creating and Maintaining Modules](modules.md) once, end to end.
+5. Read [Frontend](frontend.md): how screens are served and when CSS and icons must be rebuilt.
+6. Follow [Database and migrations](database.md) for schema work.
+7. Run the [tests and checks](testing.md) before you submit work.
+8. Follow [CONVENTIONS.md](../../CONVENTIONS.md): the binding rules, money first.
 
 When something breaks, go to [Troubleshooting](../runbooks/incident-troubleshooting.md). To look after a running
 system, see the [runbooks](../runbooks/README.md).
@@ -45,7 +46,10 @@ holds the data.
 | Migrations and seeds | `src/db/migrations/`, `src/db/seeds/` |
 | Printout templates | `src/templates/printouts/` |
 | User Guide chapters and pictures | `docs/manual/` |
-| Tests | `tests/unit/`, `tests/e2e/` |
+| The posting engine | `src/modules/ledger/ledger.api.js` |
+| The daily jobs | `src/shared/jobs/`, `src/modules/<module>/<module>.jobs.js`, `scripts/cron/` |
+| Checks, demo seeds, the old books' import | `scripts/`, `scripts/dev/`, `scripts/import/` |
+| Tests | `tests/unit/`, `tests/db/`, `tests/e2e/`, `tests/speed/`, `tests/import/` |
 
 ## Two things that surprise new engineers
 

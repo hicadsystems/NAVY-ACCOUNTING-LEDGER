@@ -12,8 +12,8 @@ Both are built from the Markdown by a script. Do not edit them by hand: change t
 ## What is in it
 
 - Introduction: `docs/README.md`
-- Part 1, Technical Guide: `docs/development/` (7 files)
-- Part 2, Runbooks: `docs/runbooks/` (7 files)
+- Part 1, Technical Guide: `docs/development/` (8 files)
+- Part 2, Runbooks: `docs/runbooks/` (9 files)
 
 Within a part the README comes first, then the other files in the order the README mentions them. A file added to one of these folders later is picked up by the same rules.
 

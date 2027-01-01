@@ -51,6 +51,12 @@ A record that cannot be worked out is counted at the top and left out of the tot
 
 The amounts of the NAVIP fund by rank, a month at a time. They are set on [Pay Per-Rank](#contributions/rates) of Contribution, in the NAVIP fund. When the fund is collected once a year, the amount is the year's, and a month counts as a twelfth of it.
 
+### See the amounts in force {#navip-see-amounts}
+
+1. Open [Pay Per-Rank](#navip/amounts) under **Navip**.
+2. Choose the set in **Effective Month**. Each rank shows **A Year** and **A Month** when the fund is collected once a year, or the amount of a month otherwise.
+3. {needs="contributions.rates view"} To change them, press **Change in Pay Per-Rank** at the top right. [Pay Per-Rank](#contributions/rates) of Contribution opens in the NAVIP fund, where the new amounts are entered and a second person approves them.
+
 ![Navip Pay Per-Rank](shot:navip-amounts-page)
 
 ```shot navip-list-page

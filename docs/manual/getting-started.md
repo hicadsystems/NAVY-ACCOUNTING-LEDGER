@@ -9,6 +9,8 @@ used it. It shows you how to sign in, find your way around and use this guide.
 
 You see only the screens your role may use. Your screen may show fewer items than the pictures here.
 
+The pictures show made-up people and made-up funds. The records of the old system (its members who are no longer in payroll, loans, claims, investments and the School's students) are brought in once, before the new books begin. A record brought in that way says **Brought in from the old system** where its page shows where it came from, and it posted nothing here: its money is in the opening balances.
+
 ## Signing In {#getting-started-signing-in}
 
 You sign in with a user name and a password, then a 6-digit code from an authenticator app on your phone. An administrator gives you the user name and the first password.
@@ -119,6 +121,41 @@ Every screen has the same parts, so once you know them you can find your way any
 ![The More sheet on a phone](shot:getting-started-more-sheet)
 
 > **Tip:** On a phone, a list's filters are folded away. Press **Filter** beside its search box to open them.
+
+## Where Things Are {#getting-started-menu}
+
+The sidebar groups the modules under six headings, in the same order and with the same names as the old system. You see only the lines your role may open. Each module has a chapter of its own in this guide.
+
+- **Overview**: the [Dashboard](#dashboard-home-page), the fund's figures and what waits for you.
+- {needs="accounts.documents view"} **Accounting**, **Document Processing**: receipts, payments and journals, the chart of accounts, account history, the trial balance and the funds. See [Document Enquiry](#accounts-documents).
+- {needs="members.register view"} **Accounting**, **Personnel**: the members, read from payroll, and their beneficiaries. See [Personnel](#members-register).
+- {needs="contributions.monthly view"} **Accounting**, **Contribution**: what each member should give and what came, and the amount of each rank. See [Contribution Generated](#contributions-monthly).
+- {needs="payroll.months view"} **Accounting**, **Payroll**: the payroll months taken in and posted, and the pay codes. See [Months](#payroll-months).
+- {needs="loans.register view"} **Benefits**, **Loan Processing**: loans from the application to the last repayment. See [Loan Register](#loans-register).
+- {needs="claims.register view"} **Benefits**, **Claim Processing**: claims, their approval and payment, the claim types. See [Claim Application](#claims-register).
+- {needs="navip.records view"} **Benefits**, **Navip**: each member's Navip record and its schedule. See [Navip](#navip-records).
+- {needs="investments.register view"} **Benefits**, **Investment Register**: deposits and shares, and what they bring in. See [Investment Register](#investments-register).
+- {needs="school.home view"} **School**: six lines, **Overview**, **Student Records**, **Payment Processing**, **Student Claims**, **School Administration** and **School Reports**. See [Overview](#school-overview).
+- {needs="accounts.monthend view"} **Period and Reports**, **Period Processing**: the open balance, month end and year end. See [Month End Processing](#accounts-month-end).
+- **Period and Reports**, **Reports**: every report of the system in one place. See [Reports](#reports-list).
+- {needs="admin.users view"} **Administration**, **Static Table** and **System Administration**: the lists other screens pick from, the accounts, the roles, the passwords, the Audit Trail and the settings. See [Manage Users](#admin-users).
+
+## Who Does What {#getting-started-roles}
+
+Money is never moved by one person alone. Whoever enters a document, a loan, a claim or a payroll month cannot approve it: another person approves it, and only then is it posted to the books. The server checks this, whatever your role. A mistake is never deleted: it is reversed by an opposite entry, which a second person approves too.
+
+Your administrator gives each account a role, and decides on [Manage Roles](#admin/roles) what each role may do. Until they decide otherwise:
+
+| Role | What it does |
+|---|---|
+| **Accountant** | Enters documents, payroll months, claims and the rest of the fund's work |
+| **Loans Officer** | Enters loans, their payments and repayments, and claims |
+| **School Officer** | Enters the School's students, terms, payments and claims |
+| **Approving Officer** | Approves or rejects what the others entered |
+| **Auditor** | Reads everything and changes nothing |
+| **Administrator** | Keeps the accounts, the roles and the settings |
+
+Nobody approves anything about themselves. An approver who is also a member cannot approve their own loan, claim or payment, though they may approve a whole payroll month that holds their own contribution.
 
 ## The Fund You Work In {#getting-started-fund}
 
@@ -355,7 +392,7 @@ marks:
 ```
 
 ```shot getting-started-layout-desktop
-open: #tables/states
+open: #accounts/documents
 as: admin
 device: desktop
 marks:
@@ -383,7 +420,7 @@ do:
   - click: button "More"
 crop: modal
 marks:
-  1: link "System Administration" | A module: press it to open
+  1: link "Document Processing" | A module: press it to open
 ```
 
 ```shot getting-started-search

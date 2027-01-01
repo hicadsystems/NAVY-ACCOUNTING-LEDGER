@@ -13,8 +13,25 @@
 
 ## The tables now
 
-`roles`, `privileges`, `role_privileges`, `users`, `user_sessions`, `password_reset_codes`, `audit_trail`, `settings`,
-`ref_rank`, `ref_state`, `ref_local_government`, `ref_relationship`, and the migrator's own `migrations`.
+`npm run migrate:fresh` on 01/01/2027 makes these, grouped by the module that writes them. The migration that makes a table
+is the place to read its columns.
+
+| Module | Tables |
+|---|---|
+| Sign-in, users, roles | `users`, `user_sessions`, `user_recovery_codes`, `password_reset_codes`, `roles`, `privileges`, `role_privileges` |
+| Audit, settings, jobs | `audit_trail`, `settings`, `job_runs` |
+| Static Tables | `ref_rank`, `ref_state`, `ref_local_government`, `ref_relationship`, `ref_bank` |
+| The ledger (written only by `src/modules/ledger`) | `journal_entries`, `journal_lines`, `account_balances`, `ledger_source_keys`, `ledger_checks` |
+| Funds, chart, documents, periods | `funds`, `fund_periods`, `fund_rates`, `fund_collections`, `main_accounts`, `accounts`, `balance_sheet_lines`, `documents`, `document_lines`, `document_numbers`, `month_end_requests`, `opening_balances`, `opening_balance_lines`, `opening_hands`, `opening_loans` |
+| Members (written only by the refresh) | `members`, `member_numbers`, `member_ranks`, `member_family`, `member_refreshes`, `member_refresh_changes`, `member_settlements`, `beneficiaries`, `beneficiary_sets` |
+| Contributions | `contribution_rate_sets`, `contribution_rates`, `contribution_batches`, `contribution_receipts` |
+| Payroll | `payroll_classes`, `payroll_codes`, `payroll_class_codes`, `payroll_code_matches`, `payroll_months`, `payroll_month_codes`, `payroll_lines`, `payroll_seen`, `payroll_seen_codes`, `payroll_differences`, `payroll_postings`, `payroll_posted`, `payroll_supplements` |
+| Loans | `loan_types`, `loan_type_changes`, `loan_rates`, `loan_limit_sets`, `loan_limits`, `loans`, `loan_payments`, `loan_payment_items`, `loan_repayments`, `loan_repayment_items`, `loan_receipts`, `loan_receipt_codes`, `loan_receipt_parts`, `loan_refunds`, `loan_refund_parts`, `loan_standings`, `loan_stops` |
+| Claims and NAVIP | `claim_types`, `claim_type_changes`, `claim_sets`, `claim_set_amounts`, `claim_fund_accounts`, `claims`, `claim_payees`, `claim_loans`, `claim_documents`, `claim_payments`, `claim_payment_items`, `claim_uploads`, `navip_records`, `navip_record_ranks`, `navip_record_history` |
+| Investments | `investment_accounts`, `investments`, `investment_events`, `investment_stocks` |
+| The School | `school_schools`, `school_classes`, `school_fees`, `school_amounts`, `school_people`, `school_students`, `school_student_events`, `school_desk`, `school_account_sets`, `school_accounts`, `school_terms`, `school_term_students`, `school_charges`, `school_uploads`, `school_upload_lines`, `school_held_brought`, `school_held_uses`, `school_claims`, `school_deductions`, `school_deduction_rows` |
+| The old books | `old_records` |
+| The migrator | `migrations` |
 
 ## Migration files
 

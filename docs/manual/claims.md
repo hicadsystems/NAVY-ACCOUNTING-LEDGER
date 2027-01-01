@@ -155,7 +155,12 @@ What can be claimed, and how much.
 | **Claim Report By Date** | The payment schedule of a claim type between two dates, one row for each person paid, with the total |
 | **Claim Report By Personnel** | Every claim of one member |
 
-Choose what to show, then press **Print** or **Excel**.
+### Print a claim report {#claims-print-report}
+
+1. Open [Claim Report](#claims/reports).
+2. Press **Claim Report By Date** and choose the **Start Date**, the **End Date**, the **Claim Type** and the **Status**. Or press **Claim Report By Personnel** and type two characters of the member's name or service number in **Service Number**.
+3. Read the list on the page. {needs="claims.register view"} Press a row to open its claim.
+4. Press **Print** for the paper, or **Excel** for a workbook. Both hold what the page shows.
 
 ```shot claims-register-page
 open: #claims

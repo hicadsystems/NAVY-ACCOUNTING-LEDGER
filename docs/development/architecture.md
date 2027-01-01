@@ -38,15 +38,34 @@ a manifest with another name is silently ignored.
 
 | Module | Path | What it does |
 |---|---|---|
-| `auth` | `/api/auth` | Sign in and out, the session lock, change and forgotten password |
-| `dashboard` | none | Its privilege only; the screen shows no figures yet |
-| `users` | `/api/users` | Accounts, and resetting a password |
-| `access` | `/api/access` | Roles and privileges |
+| `auth` | `/api/auth` | Sign in and out, two-step sign-in, the session lock, change and forgotten password |
+| `profile` | `/api/profile` | My Profile: a person's own photo, contact details, sign-in security and sessions |
+| `dashboard` | `/api/dashboard` | The fund's figures, what waits for a second person, month-end, the latest postings and the nightly check |
+| `funds` | `/api/funds` | Funds, the accounts each uses, its interest rates (Fund Type) |
+| `chart` | `/api/chart` | The chart of accounts: main accounts, accounts, members' accounts, balance sheet lines |
+| `documents` | `/api/documents` | Receipts, payments and journals, entered by one person and approved by another |
+| `books` | `/api/books` | Account History and the Trial Balance |
+| `opening` | `/api/opening` | Open Balance: a fund's opening balances, from a file or from payroll's history |
+| `periods` | `/api/periods` | Month End Processing and Year End Processing |
+| `members` | `/api/members` | Personnel: the read-only copy of payroll's members, the refresh, settling a number, beneficiaries |
+| `contributions` | `/api/contributions` | Pay Per-Rank, what each member was due, what came, the discrepancies |
+| `payroll` | `/api/payroll` | Payroll months taken in, matched, approved and posted; Pay Codes |
+| `loans` | `/api/loans` | Loan Processing: applications, payments, repayments, refunds, loan types, reports |
+| `claims` | `/api/claims` | Claim Processing and Navip: claims, their payment, claim types, NAVIP records and schedule, reports |
+| `investments` | `/api/investments` | The Investment Register: deposits and shares, what they bring in |
+| `school` | `/api/school` | The School: schools, fees, students, parents and guardians, terms, payments, claims, reports |
+| `reports` | `/api/reports` | The balance sheet and the surplus and deficit |
+| `users` | `/api/users` | Manage Users and Manage Password |
+| `access` | `/api/access` | Manage Roles: roles and privileges |
 | `audit` | `/api/audit` | Reading the audit trail |
-| `settings` | `/api/settings` | The values the business may change (there are none yet) |
+| `settings` | `/api/settings` | The values the business may change |
 | `tables` | `/api/tables` | The Static Tables, one engine driven by `tables.config.js` |
 | `lookups` | `/api/lookups` | Dropdown rows for signed-in people |
 | `guide` | `/api/guide` | The User Guide, its search, pictures and PDF book |
+
+Two folders have no manifest and no routes, and are called by the others: `ledger` (the posting engine: the journal, the
+balances, the source keys; `ledger.api.js`) and `payroll-source` (the read-only connection to payroll). What each module
+posts is in [How Money Moves](accounting.md).
 
 | File | Does | Must not |
 |---|---|---|
@@ -82,8 +101,11 @@ the server adds them to the catalogue at start-up and gives them to the Administ
 retired privilege is deleted by a migration. A module's route without a privilege guard stops the server from
 starting. `auth` and `guide` are marked `public` and guard themselves.
 
-Failed password attempts are counted per client address: 25 within 15 minutes are refused with 429. The count is kept
-in memory, so it assumes one server process.
+Every account signs in in two steps, a password and then a code from an authenticator app or a recovery code
+(`auth.service.js`). A wrong password or code counts against the account: at the Settings' `auth.lockout_attempts` in a row it is
+locked for `auth.lockout_minutes`, and an administrator may unlock it. Failed attempts are also counted per client address
+and, for a signed-in person, per account: 25 within 15 minutes are refused with 429 (`auth.throttle.js`). That count is kept
+in memory, so it assumes one server process; the public routes also count the refusals the audit trail holds for the address.
 
 ## The browser
 
@@ -94,9 +116,9 @@ See [Frontend](frontend.md).
 
 ## Shared helpers (`src/shared/`)
 
-`money`, `period`, `audit`, `password`, `errors`, `dates`, `initials`, `excel`, `settings/`, `mail/`, `printouts/`.
-Uploaded files are checked and stored by `src/middleware/upload.js`. The upload and Excel helpers have no screen
-using them yet.
+`money`, `period`, `audit`, `password`, `errors`, `dates`, `initials`, `excel`, `settings/`, `mail/`, `printouts/`, `jobs/`
+(the daily jobs), `service-number.js` (matching numbers however they are written) and `old-records.js` (what came from the old
+books). Uploaded files are checked and stored by `src/middleware/upload.js`; every upload has its own `.xlsx` template.
 
 ## Answers and errors
 

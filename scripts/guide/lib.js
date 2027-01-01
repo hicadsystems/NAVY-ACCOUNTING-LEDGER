@@ -6,7 +6,8 @@
  *
  *   spec     the picture's own spec (open, as, device, do, marks, crop, sources), as written
  *   source   the screen's code when it was taken: the section file its address opens in public/js/sections, the
- *            files it imports from public/js/sections and public/js/shell, and every path the spec lists under `sources`
+ *            files it imports from public/js/sections and public/js/shell, the menu (public/js/core/nav.js, which stands
+ *            beside every page), and every path the spec lists under `sources`
  *
  * A picture whose hashes differ from the ones in its chapter's shots.json is stale: `npm run guide:shots -- --stale`
  * retakes it.
@@ -43,6 +44,7 @@ function sourcesOf(spec) {
   if (spec.open && spec.open.startsWith('#')) {
     const page = nav.pageFor(spec.open);
     if (page && page.view) walk(`public/js/sections/${page.view.file}`);
+    walk('public/js/core/nav.js');
   }
   (spec.sources || []).forEach((s) => walk(s.replace(/\/$/, '')));
   return [...out].sort();

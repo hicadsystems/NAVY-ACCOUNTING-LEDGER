@@ -1,0 +1,91 @@
+# WP11B: members' balances and running loans, from payroll's history
+
+Branch `opening-from-payroll`, from `main` at `8c48d74`. No pull request. One migration, `20270101_250200`.
+
+Built and tested on made-up rows alone. **It has not been run on the real files**: the administrator does that, with
+[the runbook](../runbooks/old-records.md#members-balances-and-loans-from-payrolls-history).
+
+## What was done against the brief
+
+| Brief | Done |
+|---|---|
+| The file | `payroll-history*.xlsx` and every `.csv` in the folder are read together, row by row, once, before anything is written. A leading `# `, seven columns, empty columns, numbers as Excel keeps them and dates of any month are taken. A row that cannot be understood is listed and left out |
+| One deduction in several classes, or in both payrolls | Counted once. Of two classes the one the member was in last counts, and a difference is listed. Of `payroll` and `ippis`, `ippis` counts, and differences are counted |
+| Service numbers | Matched by their key, old numbers of a member included |
+| Contributions | What was deducted up to the month before the books begin, less what old claims paid, never below nothing. The fund of each code is what Pay Codes says |
+| Old claims | One new step, **Old Claims**, through `claims/bring-in.js`. They show on the member's page and stop a second claim of the same kind |
+| Numbers that are no member | One sum for each fund, on the account named with `--unnamed`. Who and how much is on a sheet of its own |
+| Loans | The old register's, and those payroll alone knows, by the rules of the brief. The months and the rates come from Loan Type |
+| Car deductions that fall every month | No loan is made. How many people and how much is in the list |
+| The opening figures | A batch for each fund waits on **Open Balance**. The office adds banks, investments and the rest; the fund's own balance follows each time |
+| `--begins`, missing months, run again, newer file | As asked. A newer file replaces what waits and keeps what the office added; after the approval it is refused |
+| The list | Four more sheets: Contributions, Loans, Loans to Look At, No Member |
+| Memory and time | 2,394,000 rows and 42,000 people: under 600 MB, and under a minute |
+| Runbook, guide, demo | The runbook has steps A to G. The User Guide has the task and a picture. The demo has the same state of Open Balance. `npm run demo:opening` makes a made-up fund to see it with |
+
+### Where it is
+
+| Part | File |
+|---|---|
+| Reading, loans, figures, sheets | `scripts/import/history/` |
+| The two steps | `scripts/import/steps/claims-paid.js`, `opening.js` |
+| The batch that waits | `src/modules/opening/opening.history.js` |
+| The loans, at the approval | `bringInAll` in `src/modules/loans/loans.work.js` |
+| Large Excel files | `buildExportSheets` in `src/shared/excel.js` |
+
+## Working choices
+
+**Please look at these, they are about money:**
+
+1. **The loans enter the register when the opening balances are approved**, in the same transaction, not at the load. Before that the register would say members owe what the ledger does not have, and `loans:check` would fail.
+2. **What is owed is the loan with its interest, less the months deducted times the monthly amount.** It differs by a few kobo from "months left times the monthly amount", because a month is rounded to the kobo. It is what the
+   register itself works out.
+3. **An old claim takes off the contributions and what the fund added**, whole, the loan recovered from it included, because the old system charged the claim to the member's own account. A claim counts as paid when it is approved or has an amount
+   paid. One that is neither, one whose amounts do not agree, and one of another fund is listed, and nothing is taken off.
+4. **What was deducted after a claim counts too.** If somebody was paid everything years ago and went on contributing, the balance is what was deducted in all less what was paid in all.
+5. **A month missing for everybody counts as not deducted**, so the member still owes it. October 2024 of IPPIS is one. The missing months are at the head of the list.
+6. **A loan the old register says is `STOP` is listed and not brought in.** One of a retired member (`RTD`) is brought in and listed.
+7. **Two cases of the same monthly amount one after the other** are two loans once the first has its full number of months.
+8. **Deductions match a loan's monthly amount within 2 kobo.**
+
+Others:
+
+- The rows of one member's NAVIP claim with several beneficiaries are one claim.
+- A person whose own account is among the balances cannot approve them. This is the rule Open Balance already had; with everybody's balance in the batch it matters more, for an approver who is a member.
+- A page opened before somebody else added an account cannot approve; it has to be loaded again.
+- One posting holds 65,000 lines, so a fund with over 64,000 balances is refused in words. NAVIP or the Dependant Fund alone, with some 42,000, fits. Contributions of everybody and car loans in one fund may not.
+- `Loans` is no longer among the old records the list says stay behind.
+
+## What could not be told, and is left out
+
+| What | What happens |
+|---|---|
+| What was lent for the car loans the Navy's payroll took with falling amounts | No loan. The count and the sum are in the list |
+| A run of deductions that was already going when the history begins, and is not in the register | Listed, not brought in |
+| A claim whose own amounts do not agree, or of a fund that is neither NAVIP nor the Dependant Fund | Listed, nothing taken off |
+| A pay code nobody has set up, or a loan type without a rate for the day | Everything that needs it waits, and the list says where to set it up |
+
+## What it does to an existing database
+
+- The migration adds columns to `opening_balances` and `opening_balance_lines`, and two tables, `opening_hands` and `opening_loans`. Every batch that is there becomes `origin = file` and behaves as before. Nothing is worked out again. On a database with a batch that waited, up, down and up gave back exactly what was there.
+- The load changes nothing without a history file in the folder, except that old claims now come in when `import:read` has been run again.
+- **A folder made by the earlier version has to be read again**, for the loan register and the old claims. The restored old database is needed for that.
+
+## Tests that said an old rule
+
+| Test | Now |
+|---|---|
+| `tests/db/old-books.test.js` | 13 kinds of old record stay behind, not 14: loans are brought in |
+| `tests/db/settle.test.js` | `opening_loans` is in the list of tables with a member, and a waiting loan goes with a member who is joined to another |
+| `tests/db/old-books-blank.test.js` | It takes back what came after its own migration first. The next one is `20270101_250200` now |
+| `tests/import/read.test.js` | The four tables more, and that only persons with a loan are read |
+
+## Checks
+
+CHECKS
+
+## Not verified
+
+- **The real files.** How many loans need a look, how many numbers are no member's, and whether the totals agree with the old books is for the first `import:try` to show.
+- **A file exported by another program than Excel or MySQL.** Made-up files had the shapes of the brief.
+- **The time on the office's own server.** The figures above are of this machine, with the database in memory.

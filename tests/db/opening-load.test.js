@@ -7,6 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('path');
+const { spawn } = require('node:child_process');
 const h = require('./harness').open('openload');
 const { start, EVERY } = require('./api');
 const cases = require('../fixtures/opening-cases');
@@ -111,6 +112,23 @@ test('a try says what would come, shows counts alone and keeps nothing', async (
   assert.match(why(r.rows, 'Refused', 'Old Claim', TT(8)), /is not the amount due/);
   assert.match(why(r.rows, 'Refused', 'Row of Payroll’s History', TT(0)), /not one to the kobo, and nothing is rounded/);
   for (const words of [/Months of IPPIS that are missing for everybody: .*10\/2024/, /Deductions of later months, left out: 1/, /Deductions that differ between IPPIS and the Navy’s payroll, IPPIS’s taken: 1/, /Loans repaid in full before the books begin, not brought in: 1/, /Loans of the old register that were never paid out, not brought in: 1/, /Deductions that differ between two classes: 1/]) assert.match(r.text, words);
+});
+
+test('the command takes the first day and the accounts, and shows nothing of a person', async () => {
+  const command = (...args) => new Promise((resolve) => {
+    const p = spawn(process.execPath, [path.join(__dirname, '..', '..', 'scripts', 'import', 'index.js'), 'try', '--folder', folder.dir, '--as', 'enter', ...args], { env: process.env });
+    let screen = '';
+    p.stdout.on('data', (d) => { screen += d; }); p.stderr.on('data', (d) => { screen += d; });
+    p.on('close', (code) => resolve({ code, screen }));
+  });
+  const had = await F.sizes(db);
+  const wrong = await command('--begins', '15/12/2026');
+  assert.deepEqual([wrong.code, /first day of a month/.test(wrong.screen)], [1, true], wrong.screen);
+  const r = await command('--begins', ALL.begins, '--unnamed', ALL.unnamed);
+  assert.equal(r.code, 0, r.screen);
+  assert.match(r.screen, /From payroll’s history: \d+ balances of contributions, \d+ loans/);
+  assert.ok(!/TT|XX\/|Payee|\d\.\d\d/.test(r.screen), r.screen); // no number, no name, no amount
+  assert.deepEqual(await F.sizes(db), had);
 });
 
 test('the list has a sheet each for contributions, loans, loans to look at, and numbers that are no member’s', async () => {

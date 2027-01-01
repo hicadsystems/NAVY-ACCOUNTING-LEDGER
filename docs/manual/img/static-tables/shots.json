@@ -1,7 +1,7 @@
 {
   "tables-add-local-government": {
     "spec": "eadfa2c5909ef8e7",
-    "source": "be41e4028eb3a1c5",
+    "source": "741fe73296fe09d5",
     "devices": [
       "desktop",
       "phone"
@@ -9,7 +9,7 @@
   },
   "tables-state-in-use": {
     "spec": "a74be040dcfa727b",
-    "source": "be41e4028eb3a1c5",
+    "source": "741fe73296fe09d5",
     "devices": [
       "desktop",
       "phone"
@@ -17,7 +17,7 @@
   },
   "tables-states-list": {
     "spec": "d5320f5c9d6bc0b6",
-    "source": "be41e4028eb3a1c5",
+    "source": "741fe73296fe09d5",
     "devices": [
       "desktop",
       "phone"

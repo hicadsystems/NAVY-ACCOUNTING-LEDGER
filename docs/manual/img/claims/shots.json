@@ -1,0 +1,50 @@
+{
+  "claims-application-form": {
+    "spec": "c1ecb7eb728e3474",
+    "source": "fed3e0bbf43ad003",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "claims-claim-page": {
+    "spec": "a593326485c69884",
+    "source": "e0776f2fc8e283fc",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "claims-payments-page": {
+    "spec": "12c27fbe740da938",
+    "source": "8a81924c9d45fe82",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "claims-register-page": {
+    "spec": "db29ce1419acb010",
+    "source": "fed3e0bbf43ad003",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "claims-reports-page": {
+    "spec": "357d0aee5524d3e5",
+    "source": "0d4b5015761ef1f2",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  },
+  "claims-types-page": {
+    "spec": "a463b8ee09aca152",
+    "source": "995e3e7ad6040677",
+    "devices": [
+      "desktop",
+      "phone"
+    ]
+  }
+}

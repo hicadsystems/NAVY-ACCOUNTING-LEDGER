@@ -23,7 +23,7 @@ const MAX_LINES = 65000;
 const SOURCE_KEY = /^[a-z][a-z0-9-]*(:[A-Za-z0-9][A-Za-z0-9/._-]*)+$/;
 const KIND = /^[a-z][a-z-]{1,19}$/;
 // the letters a document's number starts with. An opening balances document is numbered with the journals
-const PREFIX = Object.freeze({ receipt: 'R', payment: 'P', journal: 'J', opening: 'J', payroll: 'PY', investment: 'IV', closing: 'J', school: 'SW' });
+const PREFIX = Object.freeze({ receipt: 'R', payment: 'P', journal: 'J', opening: 'J', payroll: 'PY', investment: 'IV', closing: 'J', school: 'SW', claim: 'CL' });
 
 const refuse = (code, message, fields) => new AppError(422, code, message, fields);
 

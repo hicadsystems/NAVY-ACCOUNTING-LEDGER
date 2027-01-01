@@ -210,6 +210,8 @@ const NO_DIALOG = new Set(['admin/password', 'admin/settings', 'guide', 'guide/g
   'payroll/months', 'payroll/codes',
   // no loan type and no loan until npm run demo:loans; loans-walkthrough.js opens these. Loan Type has its Create
   'loans', 'loans/payments', 'loans/repayments', 'loans/refunds', 'loans/reports', 'school', 'school/reports',
+  // no claim type and no NAVIP record until npm run demo:claims; claims-walkthrough.js opens these
+  'claims', 'claims/payments', 'claims/types', 'claims/reports', 'navip', 'navip/schedule', 'navip/amounts',
   // nothing can be placed until the fund's accounts are set and approved; investments-walkthrough.js opens every dialog of it
   'investments',
   // no term is charged and nobody is on claim until the school's accounts are set, and School Administration opens on Initiate Term, a form in the

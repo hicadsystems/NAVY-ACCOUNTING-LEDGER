@@ -23,7 +23,7 @@ const ledger = require('../ledger/ledger.api');
 const loans = require('../loans/loans.documents');
 const repo = require('./documents.repo');
 
-const KINDS = Object.freeze({ receipt: 'Receipt', payment: 'Payment', journal: 'Journal', opening: 'Opening Balances', payroll: 'Payroll', investment: 'Investment', closing: 'Year End', school: 'School' });
+const KINDS = Object.freeze({ receipt: 'Receipt', payment: 'Payment', journal: 'Journal', opening: 'Opening Balances', payroll: 'Payroll', investment: 'Investment', closing: 'Year End', school: 'School', claim: 'Claim' });
 const ENTERED = ['receipt', 'payment', 'journal']; // the kinds a person enters here
 const STATUSES = ['draft', 'waiting', 'rejected', 'posted', 'reversed'];
 const WITH_BANK = ['receipt', 'payment']; // the kinds that move money at the bank; anything else is a journal (A2)

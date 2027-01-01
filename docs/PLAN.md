@@ -199,7 +199,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP7 | On `main` 01/01/2027: `docs/reports/WP7.md`. Nothing can be lent until a fund's loan types, rates and limits are approved. Money above what a member owes stays in credit for their next loan; it is given back on Loan Refund (WP7B) |
 | WP7B | On `main` 01/01/2027: `docs/reports/WP7B.md`. Money above what a member owes is refunded by cheque, entered by one person and approved by another |
 | WP10Y | On `main` 31/12/2026: `docs/reports/WP10Y.md`. A closed year cannot be opened again from a page (A4) |
-| WP8 | May be built: WP7, which it takes loans from, is on `main` (`loans.api.js`: `owes`, `settle`, `unsettle`). Its questions are answered (section 10, 31/12/2026 and 01/01/2027) |
+| WP8 | Merged 01/01/2027: claims, their approval and payment, claim types, NAVIP records and schedule, the reports (`docs/reports/WP8.md`) |
 | WP9 | On `main` 31/12/2026: `docs/reports/WP9.md`. A fund may have no members' account. |
 | WP9B | On `main` 01/01/2027: `docs/reports/WP9B.md`. Students whose claim was used up before are charged from the next term: tell the school before its next Initiate Term |
 | WP11 | Under way since 01/01/2027: the old books are read (`docs/legacy/old-books.md`); Q1 and Q26 wait for the owner and the accounts office. The set-up and school records (WP11A) are on `main` since 01/01/2027: `docs/reports/WP11A.md`. Loaded into a practice ledger from the real records: 12,696 of 12,712 students, 16 without a name refused, a second load added nothing. The old words for a parental status are answered (section 10). Balances, members and loans come next |

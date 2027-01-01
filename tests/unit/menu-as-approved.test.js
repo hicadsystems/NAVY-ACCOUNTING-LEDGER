@@ -11,7 +11,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 
 const ROOT = path.join(__dirname, '..', '..');
-const NOT_BUILT = ['claims', 'navip'];
+const NOT_BUILT = [];
 const AGREED_LATER = { 'Loan Processing': ['Loan Refund'] };
 
 /** The demo's menu: [[group, [[line, [tab]]]]]. */

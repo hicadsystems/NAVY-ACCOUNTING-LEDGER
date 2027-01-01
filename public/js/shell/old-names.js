@@ -64,6 +64,20 @@ export const OLD_JOBS = [
   ['loans', 'Loan Summary', 'loans/reports', { intent: { tab: 'summary' }, also: ['Loan Summary List'] }],
   ['loans', 'Loan Position', 'loans/reports', { intent: { tab: 'position' }, also: ['Loan Account'] }],
   ['loans', 'Loan Register Report', 'loans/reports', { intent: { tab: 'register' } }],
+  // Claim Processing
+  ['claims', 'Claim Application', 'claims', { may: add('claims.register'), intent: { open: 'new' }, also: ['Claim Processing', 'Claim Register'] }],
+  ['claims', 'Claim Application Upload', 'claims', { may: add('claims.register'), intent: { open: 'upload' }, also: ['Claim Upload'] }],
+  ['claims', 'Claim Approval', 'claims', { intent: { tab: 'open' }, also: ['Pending Claim'] }],
+  ['claims', 'Claim Reversal', 'claims', { intent: { tab: 'paid' } }],
+  ['claims', 'Claim Application Approval', 'claims/payments', {}],
+  ['claims', 'Claim Type', 'claims/types', { intent: { tab: 'types' } }],
+  ['claims', 'Claim Report By Date', 'claims/reports', { intent: { tab: 'schedule' } }],
+  ['claims', 'Claim Report By Personnel', 'claims/reports', { intent: { tab: 'member' }, also: ['Personel Claim'] }],
+  // Navip
+  ['navip', 'Navip', 'navip', { also: ['Navips'] }],
+  ['navip', 'Navip Report', 'navip/schedule', { intent: { tab: 'batch' }, also: ['List'] }],
+  ['navip', 'Navip Claim Report By Date', 'navip/schedule', { intent: { tab: 'date' } }],
+  ['navip', 'Payperrank Navip', 'navip/amounts', {}],
   // Investment Register
   ['investments', 'Investment Register: Money Market', 'investments', { may: add('investments.register'), intent: { open: 'money' }, also: ['Create Investment Register Money Market', 'Investment Register Money Market'] }],
   ['investments', 'Investment Register: Capital Market', 'investments', { may: add('investments.register'), intent: { open: 'shares' }, also: ['Create Investment Capital Market', 'Investment Register Capital Market', 'Registra'] }],

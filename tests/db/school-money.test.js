@@ -11,9 +11,10 @@
  *     1,000; X9 1,000 unknown, held; O4 missing     to charges 4,000.00, held 600.25 + 500 + 1,000 = 2,100.25, bank 6,100.25
  *   Kuje sent nothing: four defaulters. Later K1 pays 200.50 and 299.50, and O2 the whole 1,000
  *   Claims: O4 400,000, K2 and K3 200,000 each. O4's fees 150,000.50 + 150,000.50 + 99,999.00 = 400,000.00: exactly nil.
- *     K2's 120,000 + 80,000, all that is left of the next 120,000. K3 leaves with 200,000 - 120,000 = 80,000 left
+ *     K2's 120,000 + 80,000, all that is left of the next 120,000: K2 is Active again and is charged from the First Term. K3 leaves with 200,000 - 120,000 = 80,000 left
  *   Third Term from 10/01/2027, at 1,200 and 600 (approved from January)     Ojo O1 O2 O3 O5 O6 = 6,000   Kuje K1 K4 = 1,200
- *   First Term 2027/2028 from 10/02/2027: O1 and K1 leave     Ojo O2 O3 O5 O6 = 4,800   Kuje K4 = 600
+ *     O2's 600.25 and O3's 500 held pay of it, 1,100.25 in all; X9's 1,000 is nobody's and stays held (school-held.test.js has the rest of that rule)
+ *   First Term 2027/2028 from 10/02/2027: O1 and K1 leave     Ojo O2 O3 O5 O6 = 4,800   Kuje K2 K4 = 1,200
  *   Then everything is reversed, the last first, and nothing stands anywhere.
  */
 const test = require('node:test');
@@ -350,13 +351,13 @@ test('a month that is closed takes nothing, and the new month does; the amount o
   no(await ada.post(`${S}/terms`, { starts: '2026-12-01' }), 422, 'VALIDATION_ERROR', 'starts');
   const t = await term('2027-01-10');
   const before = (await page('terms', t)).waiting;
-  assert.deepEqual([before.label, before.charged, before.total], ['Third Term 2026/2027', 7, '7200.00']);
+  assert.deepEqual([before.label, before.charged, before.total, before.held, before.toPay], ['Third Term 2026/2027', 7, '7200.00', { students: 2, total: '1100.25' }, '6099.75']);
   await db.query("UPDATE fund_periods SET status = 'closed', open_fund_id = NULL WHERE fund_id = ? AND status = 'open'", [w.funds.b]);
   no(await ben.post(`${S}/terms/${t}/approve`, { version: before.version, seen: before.seen }), 409, 'PERIOD_NOT_OPEN');
   await openMonth('202701');
   no(await ben.post(`${S}/terms/${t}/approve`, { version: before.version, seen: before.seen }), 409, 'WHAT_IS_POSTED_CHANGED');
   await posted('terms', t);
-  assert.deepEqual([await own('school_id', ojo), await own('school_id', kuje), await bal(acc.premium)], ['7000.00', '2700.00', '-15200.00']);
+  assert.deepEqual([await own('school_id', ojo), await own('school_id', kuje), await bal(acc.premium), await bal(acc.held)], ['5899.75', '2700.00', '-15200.00', '-1000.00']);
   // one move from a term, ever
   await assert.rejects(db.query("INSERT INTO school_terms (session, term, starts_on, kind, from_term_id, status, live_session, live_from_id, waiting_one) VALUES ('2027/2028', 2, '2027-02-01', 'term', ?, 'waiting', '2027/2028', ?, 1)", [done[0][1], done[0][1]]), /uq_school_terms_from/);
   await sound();
@@ -376,12 +377,12 @@ test('nothing waits and every charge is paid or recorded before a new session, w
 
   const t = await term('2027-02-10');
   const p = (await page('terms', t)).waiting;
-  assert.deepEqual([p.job, p.label, p.moved, p.graduated, p.charged, p.total], ['New Session Processing', 'First Term 2027/2028', 7, 2, 5, '5400.00']);
+  assert.deepEqual([p.job, p.label, p.moved, p.graduated, p.charged, p.total], ['New Session Processing', 'First Term 2027/2028', 7, 2, 6, '6000.00']);
   assert.deepEqual(p.classes, [{ from: 'Primary 1', to: 'Primary 2', students: 2 }, { from: 'Primary 6', to: 'Leaves: Graduated', students: 1 }, { from: 'JSS 1', to: 'JSS 2', students: 5 }, { from: 'SS 3', to: 'Leaves: Graduated', students: 1 }]);
   await openMonth('202702');
   await posted('terms', t);
   const [o1, o4, k2] = [await student('O1'), await student('O4'), await student('K2')];
-  assert.deepEqual([o1.status, o1.leftReason, o1.class, o4.status, o4.class, k2.class], ['left', 'Graduated', 'SS 3', 'on_claim', 'JSS 2', 'Primary 2']);
+  assert.deepEqual([o1.status, o1.leftReason, o1.class, o4.status, o4.class, k2.status, k2.class], ['left', 'Graduated', 'SS 3', 'on_claim', 'JSS 2', 'active', 'Primary 2']);
   assert.deepEqual(o1.history[0].what, 'Status changed from Active to Inactive');
   // the third fee brings the claim to exactly nil; nothing is left to take after it
   await posted('deductions', ok(await pay(ojo), 201).id);
@@ -389,22 +390,22 @@ test('nothing waits and every charge is paid or recorded before a new session, w
   assert.deepEqual(ok(await ada.get(`${S}/claims/of/${id.O4}`)).paid.map((r) => [r.termLabel, r.amount]), [['Second Term 2026/2027', '150000.50'], ['Third Term 2026/2027', '150000.50'], ['First Term 2027/2028', '99999.00']]);
   no(await pay(kuje), 409, 'NOTHING_TO_PAY');
   // bank: 7,600.25 - 120,000 x 2 - 150,000.50 x 2 - 80,000 - 99,999
-  assert.deepEqual(await books(), { bank: '-712399.75', ojo: '11800.00', kuje: '3300.00', premium: '-20600.00', held: '-2100.25', cost: '800000.00' });
+  assert.deepEqual(await books(), { bank: '-712399.75', ojo: '10699.75', kuje: '3900.00', premium: '-21200.00', held: '-1000.00', cost: '800000.00' });
   await sound();
 });
 
 test('what the pages, the paper and Excel say', async () => {
-  // assets: -712,399.75 + 11,800.00 + 3,300.00; owed: K3's 80,000.00 and 2,100.25 held; 20,600.00 of premiums less 800,000.00 of claims
+  // assets: -712,399.75 + 10,699.75 + 3,900.00; owed: K3's 80,000.00 and 1,000.00 held; 21,200.00 of premiums less 800,000.00 of claims
   const position = await statements.balanceSheet((await db.query('SELECT id, code, name FROM funds WHERE id = ?', [w.funds.b]))[0], { upTo: '202702' });
-  assert.deepEqual(position.sections.map((g) => g.total[0].amount), ['-697299.75', '82100.25', '-779400.00']);
+  assert.deepEqual(position.sections.map((g) => g.total[0].amount), ['-697800.00', '81000.00', '-778800.00']);
   const found = ok(await ada.get(`${S}/find?q=O4`));
-  assert.deepEqual(found.rows.map((x) => [x.regNumber, x.school, x.status]), [['O4', 'Test Ojo', 'On Claim']]);
+  assert.deepEqual(found.rows.map((x) => [x.regNumber, x.school, x.status]), [['O4', 'Test Ojo', 'Active']]);
   const onClaim = (await ada.get(`${S}/students?tab=claim&sort=reg`)).body;
-  assert.deepEqual([onClaim.data.map((x) => [x.regNumber, x.claimLeft]), onClaim.meta.claimLeft], [[['K2', '0.00'], ['O4', '0.00']], '0.00']);
+  assert.deepEqual([onClaim.data.map((x) => [x.regNumber, x.claimLeft]), onClaim.meta.claimLeft], [[], '0.00']);
   const o = ok(await ada.get(`${S}/overview`));
-  assert.deepEqual([o.money.due, o.money.received, o.money.leftOfClaims, o.counts.onClaim, o.money.term.label], ['5400.00', '0.00', '80000.00', 2, 'First Term 2027/2028']);
+  assert.deepEqual([o.money.due, o.money.received, o.money.leftOfClaims, o.counts.onClaim, o.money.term.label], ['6000.00', '0.00', '80000.00', 0, 'First Term 2027/2028']);
   const r = ok(await ada.get(`${S}/reports/students/${id.O2}`));
-  assert.deepEqual([r.charges.map((c) => [c.termLabel, c.amount, c.paid]), r.totals.owed], [[['Second Term 2026/2027', '1000.00', '1000.00'], ['Third Term 2026/2027', '1200.00', '0.00'], ['First Term 2027/2028', '1200.00', '0.00']], '2400.00']);
+  assert.deepEqual([r.charges.map((c) => [c.termLabel, c.amount, c.paid]), r.totals.owed], [[['Second Term 2026/2027', '1000.00', '1000.00'], ['Third Term 2026/2027', '1200.00', '600.25'], ['First Term 2027/2028', '1200.00', '0.00']], '1799.75']);
   for (const url of [`payments/schedule/print?schoolId=${ojo}`, `payments/differences/print?upload=${up}`, 'payments/defaulters/print', 'claims/print', `claims/of/${id.O4}/print`, `reports/students/${id.O2}/print`]) {
     const p = await ada.get(`${S}/${url}`);
     assert.deepEqual([p.status, p.type, p.body.subarray(0, 4).toString()], [200, 'application/pdf', '%PDF'], url);
@@ -422,7 +423,7 @@ test('the check names a difference, whichever side it is on', async () => {
   await db.query('UPDATE school_charges SET paid = 0.01 WHERE id = ?', [c.id]);
   const says = (await check()).differences.map((d) => d.says);
   assert.equal(says.length, 2, JSON.stringify(says));
-  assert.match(says[0], /Premiums Due: Test Kuje: the ledger has 3300\.00 and the school’s records 3299\.99, a difference of 0\.01\./);
+  assert.match(says[0], /Premiums Due: Test Kuje: the ledger has 3900\.00 and the school’s records 3899\.99, a difference of 0\.01\./);
   await db.query('UPDATE school_charges SET paid = 0 WHERE id = ?', [c.id]);
   await sound();
 });

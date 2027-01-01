@@ -125,10 +125,9 @@ async function lastReturn(studentId, conn) {
   return (await db.query("SELECT MAX(happened_on) AS day FROM school_student_events WHERE student_id = ? AND kind = 'returned'", [studentId], conn))[0].day;
 }
 
-/** Whether a granted claim of the student stands. */
-const hasClaim = async (studentId, conn) => (await db.query("SELECT id FROM school_claims WHERE live_student_id = ? AND status = 'granted'", [studentId], conn)).length > 0;
-
 const LEFT = 'amount - used_before - paid_out';
+/** Whether something is left of a granted claim of the student: only then are they on claim. */
+const hasClaim = async (studentId, conn) => (await db.query(`SELECT id FROM school_claims WHERE live_student_id = ? AND status = 'granted' AND ${LEFT} > 0`, [studentId], conn)).length > 0;
 /** The granted claim of each of these students: a Map of student id to { amount, claim_left }. */
 const claimsOf = async (ids) => new Map((ids.length ? await db.query(`SELECT live_student_id AS id, amount, ${LEFT} AS claim_left FROM school_claims WHERE status = 'granted' AND live_student_id IN (?)`, [ids]) : []).map((r) => [r.id, r]));
 /** What is left on the claims of every student of a filter. */

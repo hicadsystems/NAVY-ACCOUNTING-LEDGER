@@ -16,7 +16,7 @@ import { BASE } from './school-money.js';
 
 const SCREEN = 'school.setup';
 const URL_ = `${BASE}/accounts`;
-const HINTS = { bank: 'Where the schools pay, and what fees are paid from', due: 'Each school has its own account under it', premium: 'The termly charge', held: 'Money no charge takes', cost: 'The whole of a claim, the day it is granted', claim: 'Each student on claim has their own account under it' };
+const HINTS = { bank: 'Where the schools pay, and what fees are paid from', due: 'Each school has its own account under it', premium: 'The termly charge', held: 'Money paid above or below a charge, until the student’s next one', cost: 'The whole of a claim, the day it is granted', claim: 'Each student on claim has their own account under it' };
 
 /** Draws the tab into `box`; `act` takes its buttons, `again` draws it afresh. */
 export async function drawAccounts(box, act, again) {

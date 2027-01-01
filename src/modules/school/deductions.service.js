@@ -4,7 +4,8 @@
  * School fees paid out of claims, two ways (S3). Claim School Reimbursement takes a school and a voucher number, and from
  * the claim of each student there the term's fee, once a term. Reimbursement Upload takes a file with an amount for each
  * student. Neither ever takes more than is left of a claim, what already waits for approval counted (S4). A second person
- * approves, and it is paid from the bank and taken from each claim at once.
+ * approves, and it is paid from the bank and taken from each claim at once. A student whose claim it takes the last of is Active
+ * again at once, and is charged from the next term that starts; the reversal puts them back On Claim, while no term has charged them.
  */
 const crypto = require('crypto');
 const audit = require('../../shared/audit');
@@ -22,6 +23,7 @@ const payments = require('./payments.service');
 const repo = require('./claims.repo');
 const rules = require('./money.rules');
 const setup = require('./setup.repo');
+const students = require('./students.repo');
 const terms = require('./terms.service');
 const { LEVELS, SCHEME_NAME, ageOn } = require('./school.rules');
 
@@ -166,6 +168,17 @@ async function save(file, body, actor) {
 
 // ---- the second person ----
 
+/** Whether this row takes the last of the claim of a student who is on it. One who left stays out. */
+const endsClaim = (r) => r.student_status === 'on_claim' && kobo(r.claim_left) === kobo(r.amount);
+/** Gives each of these rows' students another standing, with the line of history. `says` tells it of one row. */
+async function restand(rows, status, says, reason, by, conn) {
+  for (const r of rows) {
+    await students.update(r.student_id, { status }, conn);
+    await students.addEvent(r.student_id, { kind: 'claim', on: clock.today(), what: says(r), reason, by }, conn);
+  }
+}
+const namesOf = (rows) => rows.map((r) => `${r.full_name}, ${r.reg_number}`).join('; ');
+
 const linesOf = (d, rows, set_) => rules.deductionLines({ bank: { accountId: set_.bank_account_id } }, rows.map((r) => ({ account: { accountId: r.account_id }, amount: kobo(r.amount), memo: r.remark || r.reg_number })), d.voucher);
 const labelOf = (d) => (d.kind === 'school' ? d.school_name : 'Reimbursement upload');
 
@@ -186,8 +199,10 @@ async function approve(rawId, body, { user, actor }) {
       reference: d.voucher, narration: `School fees from claims: ${labelOf(full)}, ${rules.termLabel(full)}`, sourceKey: `school:deduction:${d.id}`, enteredBy: d.entered_by, enteredAt: d.entered_at, lines: linesOf(d, rows, to.set),
     });
     await repo.take(d.id, 1, conn);
+    const ended = rows.filter(endsClaim);
+    await restand(ended, 'active', (r) => `Claim ${r.claim_number} used up: status changed from On Claim to Active`, `School fees paid on ${d.voucher}`, actor.userId, conn);
     await papers.write(TABLE, d.id, papers.approved(actor, doc, 'posted'), conn);
-    await record(tx, actor, d.voucher, 'UPDATE', [set('status', 'posted', 'waiting'), set('total', d.total), set('document', doc.number)]);
+    await record(tx, actor, d.voucher, 'UPDATE', [set('status', 'posted', 'waiting'), set('total', d.total), set('document', doc.number), ...(ended.length ? [set('claim used up, Active again', namesOf(ended))] : [])]);
     return { id: d.id, number: doc.number };
   });
 }
@@ -209,7 +224,9 @@ async function reject(rawId, body, actor) {
 async function blocked(d, conn = null) {
   if (d.status !== 'posted') return 'Only what is posted is reversed.';
   const later = await repo.laterOn(d.id, conn);
-  return later ? `${later.voucher} came after it, from a claim of this one. Reverse or reject that first.` : null;
+  if (later) return `${later.voucher} came after it, from a claim of this one. Reverse or reject that first.`;
+  const charged = await repo.chargedSince(d.id, conn);
+  return charged ? `${charged.full_name}, ${charged.reg_number}, was charged in ${rules.termLabel(charged)} after the claim was used up. Reverse that term first.` : null;
 }
 async function askReversal(rawId, body, actor) {
   return ledger.transaction(async (tx) => {
@@ -235,9 +252,12 @@ async function approveReversal(rawId, body, { user, actor }) {
     await repo.lockClaims(rows.map((r) => r.claim_id), conn);
     const doc = await papers.postReversal(tx, actor, (await accounts.toPost(tx, body && body.seen)).set, d);
     await repo.take(d.id, -1, conn);
+    // nothing was left of these, and the student was made Active for it; one who left since stays out
+    const again = rows.filter((r) => r.student_status === 'active' && kobo(r.claim_left) === 0n);
+    await restand(again, 'on_claim', (r) => `${d.voucher} reversed, so claim ${r.claim_number} has money left again: status changed from Active to On Claim`, d.reversal_reason, actor.userId, conn);
     await repo.free(d.id, conn);
     await papers.write(TABLE, d.id, { ...papers.reversed(actor, doc), ...CLOSED }, conn);
-    await record(tx, actor, d.voucher, 'UPDATE', [set('status', 'reversed', 'posted'), set('document', doc.number)]);
+    await record(tx, actor, d.voucher, 'UPDATE', [set('status', 'reversed', 'posted'), set('document', doc.number), ...(again.length ? [set('On Claim again', namesOf(again))] : [])]);
     return { id: d.id, number: doc.number };
   });
 }
@@ -268,7 +288,7 @@ async function get(rawId, user) {
   const undo = d.status === 'posted' && !told.reversalWaits ? await blocked(d) : null;
   return {
     ...shape(d), ...told, aboutMe: !!user.memberId && rows.some((r) => r.member_id === user.memberId), seen: s.seen, month: accounts.monthOf(s.open), notPosted: waits || told.reversalWaits ? s.problem : null,
-    rows: rows.map((r) => ({ claimId: r.claim_id, studentId: r.student_id, name: r.full_name, regNumber: r.reg_number, fee: r.fee, amount: r.amount, remark: r.remark })), totalFee: money.toDecimal(rules.sum(rows.map((r) => kobo(r.fee)))),
+    rows: rows.map((r) => ({ claimId: r.claim_id, studentId: r.student_id, name: r.full_name, regNumber: r.reg_number, fee: r.fee, amount: r.amount, remark: r.remark, endsClaim: waits && endsClaim(r) })), totalFee: money.toDecimal(rules.sum(rows.map((r) => kobo(r.fee)))),
     posting: waits && s.set ? await accounts.shown(linesOf(d, rows, s.set)) : [], can: { reverse: d.status === 'posted' && !told.reversalWaits && !undo && can(user, SCREEN, 'add'), blocked: undo },
   };
 }

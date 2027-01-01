@@ -7,7 +7,8 @@
  * A file is read whole and checked before anything is saved. Saved, it is a draft: each row is set against what its student
  * owes, and each student the file leaves out is a row of its own. A row that agrees needs nothing; any other is settled by an
  * action with a reason (money.rules.js, settle). Payment Update sends it once every one is settled. Whoever took the file
- * in, sent it or settled a row of it cannot approve it.
+ * in, sent it or settled a row of it cannot approve it. Money held is put to the student's next charge when that is made
+ * (terms.service.js): what is then left of the charge is what the schedule asks for and what a file is set against.
  *
  * A defaulter may pay later, the whole or a part: one payment, one row, sent for approval at once and posted the same way.
  */
@@ -23,6 +24,7 @@ const { can } = require('../../middleware/access');
 const ledger = require('../ledger/ledger.api');
 const accounts = require('./accounts.service');
 const accountsRepo = require('./accounts.repo');
+const heldRepo = require('./held.repo');
 const papers = require('./papers');
 const repo = require('./payments.repo');
 const rules = require('./money.rules');
@@ -53,18 +55,24 @@ const set = (field, to, from = null) => ({ field, from, to });
 
 const chargeShape = (c) => ({
   id: c.id, studentId: c.student_id, regNumber: c.reg_number, name: c.full_name, surname: c.surname, firstName: c.first_name, schoolId: c.school_id, school: c.school_name, city: c.city, level: LEVELS[c.level],
-  session: c.session, term: c.term, termLabel: rules.termLabel(c), amount: c.amount, paid: c.paid, owed: c.owed, defaulterOn: c.defaulter_on, why: c.defaulter_reason,
+  session: c.session, term: c.term, termLabel: rules.termLabel(c), amount: c.amount, fromHeld: c.held_paid, toPay: c.to_pay, paid: c.paid, owed: c.owed, defaulterOn: c.defaulter_on, why: c.defaulter_reason,
   ...(c.owed === '0.00' ? { status: 'paid', statusLabel: 'Paid' } : c.defaulter_on ? { status: 'defaulter', statusLabel: 'Defaulter' } : { status: 'due', statusLabel: 'Due' }),
 });
 async function readSchedule(query) {
   const term = await terms.chosen(query.term);
-  return { term, f: { termId: term.id, schoolId: toId(query.schoolId), q: searchText(query.q) } };
+  return { term, f: { termId: term.id, schoolId: toId(query.schoolId), asked: true, q: searchText(query.q) } };
 }
+/** The sums of a schedule: { n, charged, from_held, total_amount (what is asked for), whole: { n, amount } of those not on it, whose whole charge money held paid }. */
+async function scheduleTotals(f) {
+  const [c, whole] = [await repo.countCharges(f), await repo.countCharges({ ...f, asked: false })];
+  return { n: c.n, charged: c.amount, from_held: c.held, total_amount: c.to_pay, whole: { n: whole.n, amount: whole.amount } };
+}
+/** Who is asked to pay for the term, and how much: the charge less what money held paid of it. Nobody with nothing to pay is on it. */
 async function schedule(query) {
   const { term, f } = await readSchedule(query);
-  const c = await repo.countCharges(f);
-  const p = paging(c.n, query.page);
-  return { ...p, rows: (await repo.charges(f, { limit: PAGE_SIZE, offset: p.offset })).map(chargeShape), meta: { total_amount: c.amount, term: terms.termShape(term) } };
+  const { n, ...sums } = await scheduleTotals(f);
+  const p = paging(n, query.page);
+  return { ...p, rows: (await repo.charges(f, { limit: PAGE_SIZE, offset: p.offset })).map(chargeShape), meta: { ...sums, term: terms.termShape(term) } };
 }
 
 const STAND = { draft: 'Being Settled', waiting: 'Waiting for Approval', posted: 'Posted' };
@@ -78,7 +86,7 @@ async function standing(query) {
       const file = files.get(r.school_id);
       const open = file && file.status !== 'posted';
       const status = open || (file && !r.unpaid) ? file.status : r.unpaid ? 'none' : 'settled';
-      return { schoolId: r.school_id, school: r.name, students: r.n, due: r.due, received: r.received, owed: r.owed, unpaid: r.unpaid, unpaidTotal: r.unpaid_total, status, label: STAND[status] || (status === 'none' ? 'Not Received' : 'Settled'), uploadId: file ? file.id : null, missed: !open && r.unpaid > 0 };
+      return { schoolId: r.school_id, school: r.name, students: r.n, due: r.due, fromHeld: r.from_held, received: r.received, owed: r.owed, unpaid: r.unpaid, unpaidTotal: r.unpaid_total, status, label: STAND[status] || (status === 'none' ? 'Not Received' : 'Settled'), uploadId: file ? file.id : null, missed: !open && r.unpaid > 0 };
     }),
   };
 }
@@ -415,6 +423,8 @@ async function reject(rawId, body, actor) {
 
 async function blocked(u, conn = null) {
   if (u.status !== 'posted') return 'Only what is posted is reversed.';
+  const by = await heldRepo.usedBy(u.id, conn);
+  if (by) return `Money it held paid ${money.format(kobo(by.total))} of the charge of ${rules.termLabel(by)}. Reverse that term first.`;
   const later = await repo.laterOn(u.id, conn);
   if (later) return `${later.number} came after it, for a student of this one. Reverse or set that aside first.`;
   return (await repo.liveCharges(u.id, conn)) ? null : 'The term that charged these was reversed.';
@@ -459,9 +469,11 @@ async function refuseReversal(rawId, body, actor) {
 // ---- the lists and the page of one ----
 
 const NEXT = (u) => (papers.undoing(u) ? 'Approve the reversal' : u.status === 'waiting' ? 'Approve the update' : u.status === 'draft' ? (u.unsettled_count ? 'Settle each difference' : 'Send for approval') : '');
+/** Of money held: what was used since, and what is still held. Both null before it is posted, and after a reversal. */
+const leftOf = (r, posted = r.status === 'posted') => (posted ? { used: r.held_used, left: money.toDecimal(money.subtract(kobo(r.held), kobo(r.held_used))) } : { used: null, left: null });
 const uploadShape = (u) => ({
   id: u.id, number: u.number, kind: u.kind, label: labelOf(u), schoolId: u.school_id, school: u.school_name, termId: u.term_id, termLabel: rules.termLabel(u), file: u.file_name || u.receipt_number, rows: u.row_count, total: u.file_total, advice: u.advice_total,
-  differences: u.difference_count, unsettled: u.unsettled_count, applied: u.applied, held: u.held, received: money.toDecimal(kobo(u.applied) + kobo(u.held)), status: u.status, reversalWaits: papers.undoing(u), next: NEXT(u), paidOn: u.paid_on, receipt: u.receipt_number, enteredAt: u.entered_at,
+  differences: u.difference_count, unsettled: u.unsettled_count, applied: u.applied, held: u.held, ...leftOf(u), received: money.toDecimal(kobo(u.applied) + kobo(u.held)), status: u.status, reversalWaits: papers.undoing(u), next: NEXT(u), paidOn: u.paid_on, receipt: u.receipt_number, enteredAt: u.entered_at,
 });
 async function uploads(query) {
   const open = query.open === '1';
@@ -492,7 +504,7 @@ async function get(rawId, user) {
 
 const lineShape = (l) => ({
   id: l.id, row: l.row_no, regNumber: l.reg_number, name: l.student_name || null, surname: l.surname || null, studentId: l.student_id, school: l.school_name, city: l.city, level: LEVELS[l.level], expected: l.expected, amount: l.amount, fileAmount: l.file_amount,
-  state: l.state, what: rules.STATES[l.state], action: l.action, actionLabel: l.action ? rules.ACTIONS[l.action] : null, reason: l.action_reason, settled: !!l.is_settled, applied: l.applied, held: l.held, choices: l.is_settled || l.action === 'drop' ? [] : rules.FOR[l.state],
+  state: l.state, what: rules.STATES[l.state], action: l.action, actionLabel: l.action ? rules.ACTIONS[l.action] : null, reason: l.action_reason, settled: !!l.is_settled, applied: l.applied, held: l.held, ...leftOf(l, l.upload_status === 'posted'), choices: l.is_settled || l.action === 'drop' ? [] : rules.FOR[l.state],
   uploadId: l.upload_id, upload: l.upload_number, session: l.session, term: l.term, termName: TERMS[l.term],
 });
 /** The rows of one upload, those that differ or those that agree; without an upload, the differences of every one still open. */
@@ -533,6 +545,6 @@ async function matches(rawId, query) {
 }
 
 module.exports = {
-  TABLE, schedule, readSchedule, standing, recordSchool, template, check, save, settle, send, setAside, payLate, approve, reject, askReversal, approveReversal, refuseReversal,
+  TABLE, schedule, scheduleTotals, readSchedule, standing, recordSchool, template, check, save, settle, send, setAside, payLate, approve, reject, askReversal, approveReversal, refuseReversal,
   uploads, get, find, uploadLines, lines, lineShape, defaulters, readDefaulters, defaulter, options, matches, chargeShape, uploadShape, sheetOf, checkNumbers, readAmount, plain,
 };

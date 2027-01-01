@@ -12,12 +12,12 @@ const one = async (sql, params, conn) => (await db.query(sql, params, conn))[0] 
 
 // ---- charges ----
 
-const CHARGE = `c.id, c.term_id, c.student_id, c.school_id, c.account_id, c.amount, c.paid, c.amount - c.paid AS owed, c.defaulter_on, c.defaulter_reason, c.defaulter_upload_id,
+const CHARGE = `c.id, c.term_id, c.student_id, c.school_id, c.account_id, c.amount, c.paid, c.held_paid, c.amount - c.held_paid AS to_pay, c.amount - c.paid AS owed, c.defaulter_on, c.defaulter_reason, c.defaulter_upload_id,
   s.reg_number, s.reg_key, s.surname, s.first_name, s.full_name, s.member_id, h.name AS school_name, h.city, h.level, t.session, t.term`;
 const CHARGED = `school_charges c JOIN school_students s ON s.id = c.student_id JOIN school_schools h ON h.id = c.school_id JOIN school_terms t ON t.id = c.term_id`;
 
-/** `f`: { termId, schoolId, session, defaulters, q }. */
-function chargeFilter({ termId, schoolId, session, studentId, defaulters, q }) {
+/** `f`: { termId, schoolId, session, defaulters, asked, q }; `asked` leaves out a charge that money held paid whole, or with false leaves only those. */
+function chargeFilter({ termId, schoolId, session, studentId, defaulters, asked, q }) {
   const parts = ['c.is_live = 1'];
   const params = [];
   const add = (sql, ...values) => { parts.push(sql); params.push(...values); };
@@ -26,14 +26,15 @@ function chargeFilter({ termId, schoolId, session, studentId, defaulters, q }) {
   if (studentId) add('c.student_id = ?', studentId);
   if (session) add('t.session = ?', session);
   if (defaulters) add('c.defaulter_on IS NOT NULL AND c.paid < c.amount');
+  if (asked !== undefined) add(asked ? 'c.held_paid < c.amount' : 'c.held_paid = c.amount');
   const names = words(q);
   if (names.length) add(`((${names.map(() => 's.full_name LIKE ?').join(' AND ')}) OR s.reg_key LIKE ? OR h.name LIKE ?)`, ...names.map((w) => `%${escapeLike(w)}%`), `%${escapeLike(regKey(q))}%`, `%${escapeLike(q)}%`);
   return { sql: `WHERE ${parts.join(' AND ')}`, params };
 }
 async function countCharges(f, conn = null) {
   const { sql, params } = chargeFilter(f);
-  const r = await one(`SELECT COUNT(*) AS n, COUNT(DISTINCT c.student_id) AS students, COALESCE(SUM(c.amount), 0.00) AS amount, COALESCE(SUM(c.amount - c.paid), 0.00) AS owed FROM ${CHARGED} ${sql}`, params, conn);
-  return { n: r.n, students: r.students, amount: r.amount, owed: r.owed };
+  const r = await one(`SELECT COUNT(*) AS n, COUNT(DISTINCT c.student_id) AS students, COALESCE(SUM(c.amount), 0.00) AS amount, COALESCE(SUM(c.held_paid), 0.00) AS held, COALESCE(SUM(c.amount - c.held_paid), 0.00) AS to_pay, COALESCE(SUM(c.amount - c.paid), 0.00) AS owed FROM ${CHARGED} ${sql}`, params, conn);
+  return { n: r.n, students: r.students, amount: r.amount, held: r.held, to_pay: r.to_pay, owed: r.owed };
 }
 const ORDERS = { school: 'h.name, s.full_name, c.id', name: 's.full_name, t.session, t.term, c.id', term: 't.session, t.term, h.name, s.full_name, c.id' };
 function charges(f, { limit, offset = 0, order = 'school' }, conn = null) {
@@ -44,9 +45,9 @@ const findCharge = (id, conn = null) => one(`SELECT ${CHARGE}, c.is_live FROM ${
 /** The sessions that still have a defaulter, newest first. */
 const defaulterSessions = async () => (await db.query('SELECT DISTINCT t.session FROM school_charges c JOIN school_terms t ON t.id = c.term_id WHERE c.is_live = 1 AND c.defaulter_on IS NOT NULL AND c.paid < c.amount ORDER BY t.session DESC')).map((r) => r.session);
 
-/** Each school with a charge in the term: { school_id, name, city, level, n, due, received, owed, unpaid }; `unpaid` neither paid nor a defaulter. */
+/** Each school with a charge in the term: { school_id, name, city, level, n, due, received, from_held, owed, unpaid }; `received` counts what money held paid; `unpaid` neither paid nor a defaulter. */
 const standing = (termId, conn = null) => db.query(
-  `SELECT c.school_id, h.name, h.city, h.level, COUNT(*) AS n, SUM(c.amount) AS due, SUM(c.paid) AS received, SUM(c.amount - c.paid) AS owed, CAST(SUM(c.paid < c.amount AND c.defaulter_on IS NULL) AS UNSIGNED) AS unpaid,
+  `SELECT c.school_id, h.name, h.city, h.level, COUNT(*) AS n, SUM(c.amount) AS due, SUM(c.paid) AS received, SUM(c.held_paid) AS from_held, SUM(c.amount - c.paid) AS owed, CAST(SUM(c.paid < c.amount AND c.defaulter_on IS NULL) AS UNSIGNED) AS unpaid,
           SUM(IF(c.defaulter_on IS NULL, c.amount - c.paid, 0.00)) AS unpaid_total
      FROM school_charges c JOIN school_schools h ON h.id = c.school_id WHERE c.term_id = ? AND c.is_live = 1 GROUP BY c.school_id, h.name, h.city, h.level ORDER BY h.name, c.school_id`,
   [termId],
@@ -68,7 +69,10 @@ const recordDefaulters = async ({ termId, schoolId, day, reason, by }, conn) => 
 
 // ---- uploads ----
 
-const UPLOAD = `p.*, h.name AS school_name, h.city, h.level, t.session, t.term, s.full_name AS late_name, s.reg_number AS late_reg, c.student_id AS late_student, ${PEOPLE}`;
+// what was used of the money held, by the whole upload and by one row of it
+const USED_OF = 'COALESCE((SELECT SUM(x.amount) FROM school_held_uses x JOIN school_upload_lines y ON y.id = x.line_id WHERE y.upload_id = p.id AND x.is_live = 1), 0.00) AS held_used';
+const USED_OF_LINE = 'COALESCE((SELECT SUM(x.amount) FROM school_held_uses x WHERE x.line_id = l.id AND x.is_live = 1), 0.00) AS held_used';
+const UPLOAD = `p.*, ${USED_OF}, h.name AS school_name, h.city, h.level, t.session, t.term, s.full_name AS late_name, s.reg_number AS late_reg, c.student_id AS late_student, ${PEOPLE}`;
 const TAKEN = `school_uploads p JOIN school_schools h ON h.id = p.school_id JOIN school_terms t ON t.id = p.term_id LEFT JOIN school_charges c ON c.id = p.charge_id LEFT JOIN school_students s ON s.id = c.student_id ${JOINS}`;
 const OPEN = "(p.status IN ('draft', 'waiting') OR (p.status = 'posted' AND p.reversal_by IS NOT NULL))";
 const PENDING = "p.status IN ('draft', 'waiting')"; // whose differences are listed
@@ -105,7 +109,7 @@ const fileTaken = (termId, hash, conn) => one('SELECT number FROM school_uploads
 
 // ---- the rows of an upload ----
 
-const LINE = `l.*, s.full_name AS student_name, s.surname, s.reg_number AS student_reg, h.city, h.level, m.full_name AS match_name`;
+const LINE = `l.*, ${USED_OF_LINE}, s.full_name AS student_name, s.surname, s.reg_number AS student_reg, h.city, h.level, m.full_name AS match_name`;
 const ROWS = 'school_upload_lines l JOIN school_uploads p ON p.id = l.upload_id JOIN school_schools h ON h.id = p.school_id LEFT JOIN school_students s ON s.id = l.student_id LEFT JOIN school_students m ON m.id = l.match_student_id';
 const DIFFERS = "(l.state <> 'matched' OR l.action IS NOT NULL)";
 

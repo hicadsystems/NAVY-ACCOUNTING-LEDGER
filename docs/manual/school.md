@@ -36,7 +36,7 @@ The page has five tabs:
 1. Open [Student Records](#school/students).
 2. Type the registration number or a name in the search box.
 3. To see one school only, choose it in **All Schools**.
-4. Press the student to open the record. **History** lists every change, with who made it and when.
+4. Press the student to open the record. **Payments** has each term charged and the money held. **History** lists every change, with who made it and when.
 
 ![A student's record](shot:school-student-page)
 
@@ -107,7 +107,7 @@ The page has a tab for each job, in the order they are done:
 
 | Tab | What it is for |
 |---|---|
-| **Print Payment Schedule** | Who is charged for a term, and how much |
+| **Print Payment Schedule** | Who is to pay for a term, and how much |
 | **Payment Upload** | Each school with what is due and what came, and the files taken in |
 | **Print Discrepancy Report** | Every row of an open file that differs from the schedule |
 | **Payment Update** | The files not posted yet, and what each waits for |
@@ -120,6 +120,8 @@ The page has a tab for each job, in the order they are done:
 1. Open [Payment Processing](#school/payments).
 2. Choose the term, and a school if you want one school only.
 3. Press **Export to PDF** for the paper, or **Export to Excel**. A school can fill in the workbook and send it back as its payment file.
+
+**Amount to Pay** is the charge less what money held paid of it. A student whose whole charge was paid by money held is not listed, and a line at the top says how many there are.
 
 ### Take in a school's payment file {#school-payments-upload needs="school.payments add"}
 
@@ -140,8 +142,8 @@ Nothing can be posted until every difference is settled. Each choice asks for a 
 | What | What to choose |
 |---|---|
 | **Missing**: charged, but not in the file | **Defaulter**: the student owes the whole charge |
-| **Short**: less than the charge came | **Defaulter**: the whole charge is owed, and the money that came is held. **Correct**: only where the file was typed wrongly |
-| **Over**: more than the charge came | **Hold**: the charge is paid and the rest is held. **Correct**: only where the file was typed wrongly |
+| **Short**: less than the charge came | **Defaulter**: the whole of it is owed, and the money that came is held for the next charge. **Correct**: only where the file was typed wrongly |
+| **Over**: more than the charge came | **Hold**: the charge is paid and the rest is held for the next charge. **Correct**: only where the file was typed wrongly |
 | **Unknown Student**: nobody has the number | **Match**: choose the student it is. **Hold**: the money is held. **Leave Out**: no money came for the row |
 
 1. Open the upload from [Payment Processing](#school/payments), **Payment Update**.
@@ -151,6 +153,18 @@ Nothing can be posted until every difference is settled. Each choice asks for a 
 ![Differences of an upload](shot:school-payments-differences)
 
 **Set Aside** keeps the upload on record without posting it. The school's file can then be taken in again.
+
+### Follow the money held {#school-payments-held}
+
+Money that came below or above a charge is held for the student. When the next term or session is approved, it pays the student's new charge, up to the charge. What is above it stays held for the one after. An old charge a student did not pay stays owed in full, and is paid by a late payment.
+
+1. Open the student from [Student Records](#school/students) and press **Payments**.
+2. **From Money Held** says how much of each charge was paid this way. **Money Held** lists what came, which charge it paid and what is left.
+3. To see it for a whole file, open the upload. **Held**, **Used** and **Left** are beside each difference.
+
+![The money held of a student](shot:school-student-held)
+
+Money of a row nobody matched belongs to no student, so it stays held. So does the money of a student who left, or who is on claim and is not charged.
 
 ### Approve a payment {#school-payments-approve needs="school.payments approve"}
 
@@ -185,7 +199,7 @@ A part of the charge can be paid: the rest stays owed.
 
 ### Put a student on claim {#school-claims-initiate needs="school.claims add"}
 
-A student has one claim. The amount follows the level of the school, primary or secondary.
+A student has one claim, ever: when it is used up there is no second one. The amount follows the level of the school, primary or secondary.
 
 1. Open [Student Claims](#school/claims) and press **Initiate Claim**.
 2. Type the student's number or name and choose the student.
@@ -212,6 +226,8 @@ A fee is never more than what is left: the remark says when a claim runs out, or
 
 When a claim is approved its whole sum is set aside, and the student's status becomes **On Claim**.
 
+When a school fee takes the last of a claim, the student becomes **Active** again at once and is charged from the next term that starts, not for the present one. The page says who, before you approve. The claim stays on record as **Used Up**: on **Claim Payment Proposal**, choose **No Longer on Claim** to see it. A student who has left stays **Inactive**.
+
 ### See one student's claim {#school-claims-status}
 
 1. Open [Student Claims](#school/claims) and press **Claim Status**.
@@ -220,7 +236,7 @@ When a claim is approved its whole sum is set aside, and the student's status be
 
 ## Reverse a mistake {#school-reversal}
 
-Nothing that was posted is changed or deleted. It is reversed whole, by the opposite posting, and the last thing done is reversed first. If something was done after it, the page says what to reverse first.
+Nothing that was posted is changed or deleted. It is reversed whole, by the opposite posting, and the last thing done is reversed first. If something was done after it, the page says what to reverse first. An upload whose held money paid a later charge waits until that term is reversed: the page names the term, and the money is then held again. A school fee that used up a claim is the same: once a term has charged the student, that term is reversed first, and the student is then **On Claim** again.
 
 ### Ask for a reversal {#school-reversal-ask needs="school.payments add"}
 
@@ -253,7 +269,7 @@ Once the school has posted, the fund and those two main accounts stay as they ar
 A new term charges every active student. A new session also moves each student up a class, and those in the last class leave as **Graduated**.
 
 1. Open [School Administration](#school/admin) and press **Initiate Term**. After the Third Term, press **New Session Processing**.
-2. Enter the date the term starts and press the button of the same name. The page shows what will move and what will be charged.
+2. Enter the date the term starts and press the button of the same name. The page shows what will move, what will be charged, and how much of it money held pays.
 3. Read the checks. A red one says what must be done first, with a link to where it is done.
 4. Press **Send for Approval**.
 
@@ -262,7 +278,7 @@ A new term charges every active student. A new session also moves each student u
 ### Approve a term {#school-admin-term-approve needs="school.terms approve"}
 
 1. Open [School Administration](#school/admin) and press the tab the term waits under.
-2. Read the charges, the classes and the posting.
+2. Read the charges, the classes and the posting. **From Money Held** is what was held for the students and pays a part of their new charge.
 3. Press **Approve and Start** and enter your password.
 
 A term is started once. It can be reversed only while nothing was done in it.
@@ -310,7 +326,7 @@ Whoever entered the amounts cannot approve them. Amounts cannot be approved once
 
 ## School Reports {#school-reports screen=school.reports}
 
-**Nominal Roll** lists the students, chosen by school, class, status and parental status, in the order you want. **Students Fin Record** shows one student's claim and every term charged. **School Summary Reports** counts the students of each school. **Printed From Their Own Pages** leads to the lists of payments and claims. **N/A** under **Strength** means that nobody has entered how many attend the school.
+**Nominal Roll** lists the students, chosen by school, class, status and parental status, in the order you want. **Students Fin Record** shows one student's claim, every term charged and the money held. **School Summary Reports** counts the students of each school. **Printed From Their Own Pages** leads to the lists of payments and claims. **N/A** under **Strength** means that nobody has entered how many attend the school.
 
 ![The Nominal Roll](shot:school-reports-roll)
 
@@ -346,6 +362,17 @@ do:
   - fill: searchbox = SWS-1021
   - click: css #app-main tbody tr:has-text("SWS-1021"), #app-main button:has-text("SWS-1021")
   - wait: button "Change Status"
+```
+
+```shot school-student-held
+open: #school/students
+as: school
+crop: #app-main
+do:
+  - fill: searchbox = SWS-903
+  - click: css #app-main tbody tr:has-text("SWS-903"), #app-main button:has-text("SWS-903")
+  - click: tab "Payments"
+  - wait: text "Money Held"
 ```
 
 ```shot school-student-form

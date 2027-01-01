@@ -32,7 +32,7 @@ const { machine, set } = require('./loans.posted');
 
 const MOST_LOANS = 2000;
 const TABLE = 'loan_payments';
-const USED = 'That cheque number is already on another payment from this bank account.';
+const USED = 'That cheque number is already on another payment or refund from this bank account.';
 const sum = (rows, key) => rows.reduce((t, r) => money.add(t, money.parse(r[key])), 0n);
 
 /** The loans with their terms as they are now: [{ ...loan, ...terms }]. */
@@ -98,6 +98,7 @@ async function enter(fund, body, actor) {
   throwIf(errors);
   return once(() => ledger.transaction(async (tx) => {
     const conn = tx.connection;
+    if (await repo.chequeUsed(bank.id, values.chequeNumber, conn)) throw validationError(USED, { chequeNumber: USED });
     const rows = await withTerms(await loans.lockMany(fund.id, ids, conn), conn);
     if (rows.length !== ids.length) throw conflict('One of these loans is not in this fund. Load the page again.', 'STATUS_CHANGED');
     const other = rows.find((l) => l.status !== 'approved');
@@ -170,4 +171,4 @@ const flow = machine({
   },
 });
 
-module.exports = { ...flow, TABLE, enter, willPost };
+module.exports = { ...flow, TABLE, USED, enter, willPost };

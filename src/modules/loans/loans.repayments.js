@@ -19,7 +19,7 @@ const loans = require('./loans.repo');
 const receipts = require('./loans.money.repo');
 const setup = require('./loans.setup.repo');
 const repo = require('./loans.posted.repo');
-const { hold, receive, giveBack } = require('./loans.money');
+const { hold, receive, mayGiveBack, giveBack } = require('./loans.money');
 const { readAmount, readDate } = require('./loans.work');
 const { machine, set } = require('./loans.posted');
 
@@ -117,6 +117,7 @@ async function post(tx, actor, p, shown) {
 
 const flow = machine({
   table: TABLE, log: 'loan_repayments', labelOf: (p) => p.reference, notThere: 'That repayment is not in this fund.', willPost, post,
+  mayReverse: (tx, p) => mayGiveBack(tx, keyOf(p)),
   async reversed(tx, actor, p) { if (!await giveBack(tx, keyOf(p))) throw conflict('What this brought is not in the register any more. Load the page again.', 'STATUS_CHANGED'); },
 });
 

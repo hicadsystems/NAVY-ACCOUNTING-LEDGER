@@ -21,7 +21,9 @@ async function everything() {
   for (const t of names) out[t] = [Object.values((await db.query(`SHOW CREATE TABLE \`${t}\``))[0])[1].replace(/ AUTO_INCREMENT=\d+/, ''), await db.query(`SELECT * FROM \`${t}\` ORDER BY 1`)];
   return out;
 }
-const loanTables = async () => (await db.query("SHOW TABLES LIKE 'loan%'")).map((r) => Object.values(r)[0]).sort();
+const everyLoanTable = async () => (await db.query("SHOW TABLES LIKE 'loan%'")).map((r) => Object.values(r)[0]).sort();
+/** Those of our own block: the refunds came later, with 20270101_27. */
+const loanTables = async () => (await everyLoanTable()).filter((t) => !t.startsWith('loan_refund'));
 
 test.before(async () => {
   await h.create({ until: NEW });
@@ -58,9 +60,9 @@ test('down and up again with loans in it: the books keep every document, and the
   const shape = await Promise.all((await loanTables()).map(async (t) => Object.values((await db.query(`SHOW CREATE TABLE \`${t}\``))[0])[1].replace(/ AUTO_INCREMENT=\d+/, '')));
   await migrator.migrateDown(1); // what came after ours
   const without = await everything();
-  assert.deepEqual((await loanTables()).length, shape.length);
+  assert.deepEqual((await everyLoanTable()).length, shape.length, 'the refunds are gone with the block that made them');
   await migrator.migrateDown(1); // ours
-  assert.deepEqual(await loanTables(), []);
+  assert.deepEqual(await everyLoanTable(), []);
   assert.deepEqual(await everything(), without);
   await h.upgrade({ until: NEXT });
   assert.deepEqual(await everything(), without);

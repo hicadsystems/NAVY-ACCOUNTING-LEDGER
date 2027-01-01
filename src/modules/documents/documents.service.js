@@ -362,7 +362,7 @@ async function reverse(fund, rawId, body, actor) {
       if (d.reverses_id) throw conflict('A reversal is not itself reversed. Enter a new document instead.', 'IS_A_REVERSAL');
       if (d.kind === 'closing') throw conflict(`${d.number} closed the year ${d.document_date.slice(0, 4)}, so it is not reversed. A correction goes to the open month.`, 'NOT_FROM_HERE');
       if (!ENTERED.includes(d.kind)) throw conflict(`${KINDS[d.kind]} are not reversed from here.`, 'NOT_FROM_HERE');
-      if (await loans.ofDocument(d.id, tx.connection)) throw conflict('This came from loans, so it is reversed there: Batch Approval for what was paid out, the loan’s own page for a repayment.', 'NOT_FROM_HERE');
+      if (await loans.ofDocument(d.id, tx.connection)) throw conflict('This came from loans, so it is reversed there: Batch Approval for what was paid out, the loan’s own page for a repayment, Loan Refund for a refund.', 'NOT_FROM_HERE');
       if (date.value < d.document_date) throw validationError('A reversal is not dated before the document it reverses.', { date: 'Not before the date of the document.' });
       await ledger.holdOpenPeriod(tx, fund.id, fund.period);
       const number = await ledger.nextNumber(tx, { fundId: fund.id, kind: 'journal', date: date.value });

@@ -106,9 +106,10 @@ export async function mountLoans(outlet, { info, query = {}, intent = null }) {
     const waits = [];
     if (o.waitingFor.payments && can('loans.payments')) waits.push(go(plural(o.waitingFor.payments, 'payment'), 'loans/payments?status=waiting'));
     if (o.waitingFor.repayments && can('loans.repayments')) waits.push(go(plural(o.waitingFor.repayments, 'repayment'), 'loans/repayments?view=waiting'));
+    if (o.waitingFor.refunds && can('loans.payments')) waits.push(go(plural(o.waitingFor.refunds, 'refund'), 'loans/refunds?tab=waiting'));
     if (o.waitingFor.stops) waits.push(h('span', { text: `${plural(o.waitingFor.stops, 'stop or start again', 'stops or starts again')} (under Loan Register Progressing)` }));
     if (waits.length) out.push(note(['Also waiting for a second person: ', ...waits.flatMap((w, i) => (i ? [', ', w] : [w])), '.'], 'quiet'));
-    if (o.credit.members) out.push(note(`${plural(o.credit.members, 'member')} paid more than they owed: ${formatMoney(o.credit.amount)} stands in credit on their loan accounts, and goes to their next loan.`, 'info'));
+    if (o.credit.members) out.push(note([`${plural(o.credit.members, 'member')} paid more than they owed: ${formatMoney(o.credit.amount)} stands in credit on their loan accounts. It goes to their next loan, or is given back with `, can('loans.payments') ? go('Loan Refund', 'loans/refunds') : 'Loan Refund', '.'], 'info'));
     if (!o.check.agrees) out.push(note([h('b', { text: 'The register does not agree with the ledger. ' }), ...o.check.differences.slice(0, 5).map((d) => h('span', { className: 'block', text: d.says })), o.check.count > 5 ? `And ${o.check.count - 5} more. ` : '', 'Tell the administrator.'], 'error'));
     else if (o.lends || o.all) out.push(h('p', { className: 'flex items-center gap-1.5 text-xs text-muted-foreground', dataset: { agrees: '' } }, [icon('circle-check', 'icon flex-none text-success'), 'The register agrees with the ledger’s loan accounts.']));
     return out;

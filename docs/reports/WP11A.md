@@ -169,3 +169,16 @@ The walkthroughs first stopped on this machine, because the encryption key that 
 - **The real old records with these changes.** They were tried once, before them. What is still refused is known after the next `import:try`.
 - **The real backup.** The runbook's restore was done with a small made-up backup of the same structure. The size and the time of the real one are not known.
 - Windows with WSL: the runbook was run on Linux alone.
+
+## Tried on the real old records (administrator, 01/01/2027)
+
+`f8837ba`, by the runbook, into a practice ledger without the demonstration data; the restore, the folder and the practice ledger were deleted at
+once after. All checks, tests and 16 walkthroughs pass.
+
+- Added: 733 in the lists, 72 in the chart, the four nursery classes, 12,696 students. Every student is in a class of their school's level.
+- Refused: 16 students without a surname or first name (the owner has the list), 3 accounts that stand beside members' accounts, a local government
+  without a name, and a claim whose amount left the old books do not say.
+- Waits: 118 claims for the school's accounts, and the loan types, rates and limits for the funds' loan accounts. **These have not been loaded from
+  the real records yet.**
+- Not Given: commencement date 12,693, parental status 503, sex 470, age 74.
+- The load took ten seconds. A second one added nothing. The three checks found no difference.

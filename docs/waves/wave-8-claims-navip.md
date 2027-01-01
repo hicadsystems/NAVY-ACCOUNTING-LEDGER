@@ -17,12 +17,9 @@ are the overall administrator's and may run beside you. In the shared files (`na
 - C10: the nine columns the old upload really reads, in a properly designed .xlsx template, and every Excel export with the same care. C11: an upload makes no member. C19: the second claim upload and the NAVIP download page are not carried.
 - C2 to C5 (`docs/decisions/Answers.md`): the recommendation of the questions document holds where the procedures do not say otherwise. C3: the 10% the discharge screen shows is not paid. C5: a loan is settled at its ledger balance, not the whole interest again.
 
-## Waiting for the owner (asked 01/01/2027; this brief is updated with the answers before you start)
-
-1. **The debit of a NAVIP or Dependant Fund payment.** It comes off the member's contribution account in the claim's fund. What a NAVIP or dependant payment comes to is not that balance: where the two differ, the owner says where the difference goes. Build it as
-   one named setting of the claims module with no default. Until the answer is in this brief, a NAVIP or Dependant Fund payment cannot be approved, and the page says why. Discharge is not affected: it pays the balances themselves.
-2. **What is added to a NAVIP payment.** The old NAVIP schedule added 12% to the procedure's total; the old claim screen added 10% to a rank amount, on a path that never reached NAVIP. Build both as dated settings (C4), each applied only where this brief says,
-   once the answer is in.
+- 01/01/2027 (`docs/PLAN.md` section 10): a NAVIP or Dependant Fund payment is charged to the member's own contribution account in the claim's fund until it is at nil, and what is paid above that to the fund's cost account, Claims Paid to Members. Where the account holds more than
+  the payment, the rest stays on it. Approval of these payments is not held back.
+- 01/01/2027 (`docs/PLAN.md` section 10): a NAVIP payout is the schedule's sum plus **12%**, as the old NAVIP schedule, kept as a dated setting that a second person approves. The old claim screen's 10% is not carried. This replaces "keep both" for C4.
 
 ## Read first (binding)
 
@@ -42,7 +39,9 @@ are the overall administrator's and may run beside you. In the shared files (`na
 - The payout is, for each rank held, the months in that rank times the monthly NAVIP amount for that rank in force, **split at every change of the amount** (the old procedure counts wrongly after the second change: name any case where the two differ). A month is counted
   as the old procedure does, by calendar months between the two dates. The last rank ends on the member's date left; with no date left, the calculation is not made and says why.
 - The monthly amounts are those of Pay Per-Rank for the NAVIP fund, with the month each takes effect. A yearly collection is twelve of them: a test shows the two agree.
-- The working is shown on screen and on paper before anything is saved as a claim: rank, from, to, months, amount, total.
+- The payout is that sum plus the NAVIP addition in force in the claim's month (12% from the start, a dated setting on Claim Type that a second person approves). How the 12% is rounded to the kobo is asked in `docs/reports/WP8.md` before you start: follow the answer there, and
+  write it where it happens. Nothing else is added: not the old claim screen's 10%.
+- The working is shown on screen and on paper before anything is saved as a claim: rank, from, to, months, amount, sum, 12%, total.
 
 **Dependant Fund** (N1): a table of its own, the amount paid for one dependant by rank, with the month it takes effect, set on Claim Type. A claim is that amount for the member's rank in the claim's month (C13), one claim for each dependant named on it (C8). No addition,
 no loan taken off. Beneficiary, bank and account are saved on the claim.
@@ -58,7 +57,7 @@ another fund: the claim's fund pays that fund's bank, and that fund's bank pays 
 - Entered (Claim Application), approved by a second person (Claim Application Approval), then paid: one cheque or schedule pays the claims ticked, each from its own fund, and a second person's approval of the payment posts it at once. Reject with a reason while waiting. Nobody approves
   what they entered, nor anything about themselves (`OWN_RECORD`). By claim id, never by member and type.
 - Paying posts, in each fund, one balanced document of a new kind added to those already in the column (the way of `20261231_220000_add_school_documents.sql`), in the open month, with its own source key: **debit the member's contribution account** (discharge: each balance whole;
-  NAVIP and Dependant Fund: waits for question 1); credit the fund's bank with what goes to the member or the beneficiaries; a loan settled as above. The claim's status and the documents change in one transaction or neither.
+  NAVIP and Dependant Fund: the balance of the claim's fund up to the payment, and what is paid above it debited to Claims Paid to Members, the fund's cost account chosen on a screen and never named in code; a balance above the payment stays on the account); credit the fund's bank with what goes to the member or the beneficiaries; a loan settled as above. The claim's status and the documents change in one transaction or neither.
 - The server works out every amount again at each step. What will be posted is shown before the approval; if it changed meanwhile, the approval is refused.
 - **Reversal** of a paid claim: the opposite entry, whole, approved by a second person, with a reason; the loans are owed again. Nothing is deleted. A reversed claim may be entered again.
 
@@ -79,10 +78,12 @@ made. Each row becomes a claim waiting for approval, with its amount worked out 
 ## Tests and finish
 
 By hand, to the kobo, in the tests:
-- NAVIP: AB from 01/03/2021 at ₦2,000 a month, ₦2,500 from January 2023; LS from 01/07/2023 at ₦3,000; left 01/10/2024. AB 22 months × ₦2,000 = ₦44,000 and 6 × ₦2,500 = ₦15,000; LS 15 × ₦3,000 = ₦45,000. Total **₦104,000.00** before any addition. Also three changes of
+- NAVIP: AB from 01/03/2021 at ₦2,000 a month, ₦2,500 from January 2023; LS from 01/07/2023 at ₦3,000; left 01/10/2024. AB 22 months × ₦2,000 = ₦44,000 and 6 × ₦2,500 = ₦15,000; LS 15 × ₦3,000 = ₦45,000. Sum ₦104,000.00, 12% ₦12,480.00, payout **₦116,480.00**. Also three changes of
   amount inside one rank; a yearly collection of ₦30,000 against ₦2,500 a month; no date left.
 - Discharge: NAVIP balance ₦96,000 and Dependant Fund balance ₦24,000; a Welfare loan of ₦45,500.50 owed. Due **₦74,499.50**; the 10% shown is ₦12,000 and not paid. NAVIP fund: debit the member's NAVIP account ₦96,000, credit the bank ₦45,500.50 (to Welfare) and ₦50,499.50 (to the member).
   Dependant Fund: debit ₦24,000, credit the bank ₦24,000. Welfare: debit the bank ₦45,500.50, credit the loan ₦45,500.50.
+- NAVIP paid, member's NAVIP balance ₦96,000: debit the member's account ₦96,000 and Claims Paid to Members ₦20,480, credit the bank ₦116,480. Balance ₦130,000 instead: debit the member's account ₦116,480, credit the bank ₦116,480; ₦13,520 stays on the account.
+  A Dependant Fund claim of ₦150,000 against a balance of ₦24,000: ₦24,000 and ₦126,000. The 12% changed from a month: a claim before it and one after.
 - Death: ₦111,666.67 at 40%, 30%, 30%: **₦44,666.67**, ₦33,500.00, ₦33,500.00. Shares of 90%: refused.
 - Two dependant claims of one member; a second NAVIP claim refused; loans above the claim refused; a payment of three claims from two funds; a reversal and the loan owed again; approved twice at once and by two people at once: posted once; the amount changed after the page was
   shown; a closed month; a fund with no account set; the upload with one bad row (nothing saved) and the same file twice.

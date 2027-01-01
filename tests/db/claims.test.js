@@ -394,3 +394,20 @@ test('the dashboard: what of claims waits for a second person, of every fund, fo
   const books = await app.person({ username: 'books', fund: w.funds.a, may: ['dashboard.home:view', 'accounts.documents:view'] });
   assert.ok(!ok(await books.get('/api/dashboard')).figures.waitingIn.some((p) => p.name === 'Claims'), 'nothing of claims to one who may not open them');
 });
+
+test('two records found to be one person: the newer gives its claims and its NAVIP record, unless the two would hold one twice', async () => {
+  const { giveClaims } = require('../../src/modules/claims/claims.give'); // eslint-disable-line global-require
+  const give = (from, to) => ledger.transaction((tx) => giveClaims(tx, from, to));
+  const code = async (p) => { try { await p; return null; } catch (err) { return err.code; } };
+  assert.equal(await code(give(8, 7)), 'TWO_NAVIP_RECORDS');
+  const bringIn = require('../../src/modules/claims/bring-in'); // eslint-disable-line global-require
+  const old = { reason: 'Retirement', date: '2026-06-01', gross: '1000.00', due: '1000.00', status: 'waiting' };
+  await ledger.transaction(async (tx) => { await bringIn.claim(tx, w.people.enter, { ...old, typeId: t.discharge, memberId: 31 }); await bringIn.claim(tx, w.people.enter, { ...old, typeId: t.dependant, memberId: 32, dependant: 'CHILD Three' }); });
+  assert.equal(await code(give(31, 32)), 'TWO_CLAIMS', 'a Discharge beside another standing claim');
+  const before = (await db.query('SELECT id FROM claims WHERE member_id = 2 ORDER BY id')).map((c) => c.id);
+  await give(2, 30);
+  assert.deepEqual((await db.query('SELECT id FROM claims WHERE member_id = 30 ORDER BY id')).map((c) => c.id), before);
+  assert.deepEqual((await db.query("SELECT one_key FROM claims WHERE member_id = 30 AND one_key IS NOT NULL")).map((c) => c.one_key), [`${t.navip}:30`]);
+  assert.equal((await db.query('SELECT member_id FROM navip_records WHERE member_id IN (2, 30)'))[0].member_id, 30);
+  assert.equal(ok(await ada.get('/api/claims/navip/30')).record.batch, 'NAV-2701', 'the record is the same record');
+});

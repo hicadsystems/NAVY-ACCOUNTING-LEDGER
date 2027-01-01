@@ -1,6 +1,6 @@
 # WP11A: the old chart, loan set-up and school records
 
-Branch `data-import`, from `main` of 01/01/2027 (`ccbf4cd`), last merged with `main` at `26e1f2a`, with WP9B. No pull request. Migrations `20270101_250000` and `20270101_250100`.
+Branch `data-import`, from `main` of 01/01/2027 (`ccbf4cd`), last merged with `main` at `98652ed`, with WP9B. No pull request. Migrations `20270101_250000` and `20270101_250100`.
 
 It was built and tested on made-up rows alone. The administrator then ran the reading and the try on the real old records: both worked, in seconds, and
 no student could come in. [What was changed for that](#after-the-first-try-on-the-real-old-records) **has not been tried on the real old records yet.**
@@ -135,22 +135,22 @@ is refused, with nothing changed, while a student lacks one of them (tested up, 
 
 ## Checks
 
-Run on 01/01/2027 on this branch with `main` at `26e1f2a` in it, side by side.
+Run on 01/01/2027 on this branch with `main` at `98652ed` in it, side by side, after the changes that followed the first try.
 
     npm run check            no problems
-    npm run guide:check      13 chapters, 60 sections, 168 tasks, 102 pictures; the two of Loan Type taken again
+    npm run guide:check      13 chapters, 60 sections, 169 tasks, 102 pictures, none to take again
     npm test                 tests 143, pass 143, fail 0
-    npm run test:db          tests 393, pass 393, fail 0, skipped 0   (MySQL 8.0, with the MySQL and the MariaDB backup clients)
+    npm run test:db          tests 401, pass 401, fail 0, skipped 0   (MySQL 8.0, with the MySQL and the MariaDB backup clients)
     npm run test:import      tests 3, pass 3, skipped 0                (SQL Server 2022; without one: skipped 3, and it says why)
     walkthroughs             16 of 16 pass
 
-Seconds of each walkthrough, four at a time: access 110 s, demo 54 s, installable 36 s, investments 47 s, ledger 53 s, loans 72 s, members 49 s, names 146 s, payroll 62 s, profile 61 s, school 27 s, school-money 69 s, security 194 s, statements 32 s, static-tables 52 s, system-admin 93 s.
+Seconds of each walkthrough, four at a time: access 114 s, demo 57 s, installable 36 s, investments 51 s, ledger 53 s, loans 74 s, members 51 s, names 148 s, payroll 65 s, profile 64 s, school 27 s, school-money 71 s, security 198 s, statements 31 s, static-tables 50 s, system-admin 96 s.
 
 `npm run test:speed:import`, 15,000 students beside 30,000 members; the limit is five minutes:
 
-    tried             2837 ms
-    loaded            3795 ms
-    loaded again      1218 ms
+    tried             2571 ms
+    loaded            3584 ms
+    loaded again      1226 ms
 
 `ledger:check`, `loans:check` and `school:check` find no difference after the load. With claims in, `school:check` names each until the opening balances hold them, and then agrees (tested).
 

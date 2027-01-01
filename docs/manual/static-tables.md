@@ -1,6 +1,6 @@
 ---
 title: Static Table
-summary: Keep the lists that other screens pick from: ranks, states, local governments and relationships.
+summary: Keep the lists that other screens pick from: ranks, states, local governments, relationships and banks.
 order: 100
 module: tables
 ---
@@ -53,11 +53,11 @@ A value that records use cannot be deleted. The dialog says where it is in use, 
 
 | Tab | What it holds |
 |---|---|
-| {needs="tables.rank view"} **Rank** | The rank, a **Code** of up to ten letters such as `LTCDR`, and an **Order**, a whole number from 1 to 999. The lowest comes first. **Amount May Be Blank** is Yes for **Contract** and **Retired**: on Pay Per-Rank they may have no amount |
-| {needs="tables.states view"} **States** | The state and a **Code** of up to five letters |
-| {needs="tables.local-government view"} **Local Government** | The local government, its **State**, and a **Code** which may stay empty |
-| {needs="tables.relationship view"} **Relationship** | The relationship and a **Code** which may stay empty |
-| {needs="tables.bank view"} **Bank** | The bank, the **Code** payroll uses for it, and the **Branch**. Without the code, a member's record shows payroll's code in place of the bank's name |
+| {needs="tables.rank view"} [Rank](#tables/rank) | The rank, a **Code** of up to ten letters such as `LTCDR`, and an **Order**, a whole number from 1 to 999. The lowest comes first. **Amount May Be Blank** is Yes for **Contract** and **Retired**: on Pay Per-Rank they may have no amount |
+| {needs="tables.states view"} [States](#tables/states) | The state and a **Code** of up to five letters |
+| {needs="tables.local-government view"} [Local Government](#tables/local-government) | The local government, its **State**, and a **Code** which may stay empty |
+| {needs="tables.relationship view"} [Relationship](#tables/relationship) | The relationship and a **Code** which may stay empty |
+| {needs="tables.bank view"} [Bank](#tables/bank) | The bank, the **Code** payroll uses for it, and the **Branch**. Without the code, a member's record shows payroll's code in place of the bank's name |
 
 ```shot tables-states-list
 open: #tables/states

@@ -57,7 +57,7 @@
   },
   "school-link-window": {
     "spec": "c987ddfef3f7e54c",
-    "source": "3eee5d225256916a",
+    "source": "19db3d45f98258af",
     "devices": [
       "desktop",
       "phone"
@@ -105,7 +105,7 @@
   },
   "school-student-form": {
     "spec": "2bce0dad94358162",
-    "source": "3eee5d225256916a",
+    "source": "19db3d45f98258af",
     "devices": [
       "desktop",
       "phone"
@@ -113,7 +113,7 @@
   },
   "school-student-held": {
     "spec": "8c4ef860b0294ce6",
-    "source": "3eee5d225256916a",
+    "source": "19db3d45f98258af",
     "devices": [
       "desktop",
       "phone"
@@ -121,7 +121,7 @@
   },
   "school-student-page": {
     "spec": "d751dc1a470edf1c",
-    "source": "3eee5d225256916a",
+    "source": "19db3d45f98258af",
     "devices": [
       "desktop",
       "phone"
@@ -129,7 +129,7 @@
   },
   "school-students-list": {
     "spec": "d2d846c2fd36040b",
-    "source": "3eee5d225256916a",
+    "source": "19db3d45f98258af",
     "devices": [
       "desktop",
       "phone"
@@ -137,7 +137,7 @@
   },
   "school-upload-window": {
     "spec": "d31bd8b8afc99808",
-    "source": "3eee5d225256916a",
+    "source": "19db3d45f98258af",
     "devices": [
       "desktop",
       "phone"

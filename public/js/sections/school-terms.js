@@ -1,6 +1,7 @@
 /*
  * School Administration, Initiate Term and New Session Processing: the next term is prepared as a preview of what will move,
- * checked, sent, and started once when a second person approves it. The last one can be reversed while nothing was done in it.
+ * checked, sent, and started once when a second person approves it. Money held of a student pays the new charge, and that is
+ * shown too. The last one can be reversed while nothing was done in it.
  */
 import { api } from '../core/api.js';
 import { can } from '../core/access.js';
@@ -13,7 +14,7 @@ import { card } from '../ui/card.js';
 import { toast } from '../ui/toast.js';
 import { encode, lineTable, note, plural } from './accounts-common.js';
 import { date, grid, read, readDate, select, send } from './school-common.js';
-import { BASE, documentsOf, naira, paperNotes, paperPill, reverseButton, waitingCard } from './school-money.js';
+import { BASE, documentsOf, naira, paperNotes, paperPill, reverseButton, some, waitingCard } from './school-money.js';
 
 const SCREEN = 'school.terms';
 const URL_ = `${BASE}/terms`;
@@ -28,11 +29,11 @@ const moves = (p, session) => [
     columns: [{ label: 'From', render: (r) => r.from }, { label: 'To', render: (r) => r.to }, { label: 'Students', num: true, render: (r) => String(r.students) }], rows: p.classes, none: 'No student to move.', phone: (r) => ({ title: r.from, amounts: [['To', r.to], ['Students', String(r.students)]] }),
   }) }) : null,
   p.problem ? note(p.problem, 'error') : card({ title: 'New Charges', padded: false, body: lineTable({
-    columns: [{ label: 'School', className: 'break-words', render: (r) => r.name }, { label: 'Students', num: true, render: (r) => String(r.students) }, { label: 'Each (₦)', num: true, render: (r) => naira(r.each) }, { label: 'Charge (₦)', num: true, render: (r) => naira(r.total) }],
-    rows: p.schools, none: 'No active student to charge.', foot: ['Total', String(p.charged), '', naira(p.total)], phone: (r) => ({ title: r.name, amounts: [['Students', String(r.students)], ['Each', naira(r.each)], ['Charge', naira(r.total)]] }),
+    columns: [{ label: 'School', className: 'break-words', render: (r) => r.name }, { label: 'Students', num: true, render: (r) => String(r.students) }, { label: 'Each (₦)', num: true, render: (r) => naira(r.each) }, { label: 'Charge (₦)', num: true, render: (r) => naira(r.total) }, { label: 'From Money Held (₦)', num: true, render: (r) => some(r.fromHeld) }, { label: 'To Pay (₦)', num: true, render: (r) => naira(r.toPay) }],
+    rows: p.schools, none: 'No active student to charge.', foot: ['Total', String(p.charged), '', naira(p.total), some(p.held.total), naira(p.toPay)], phone: (r) => ({ title: r.name, amounts: [['Students', String(r.students)], ['Each', naira(r.each)], ['Charge', naira(r.total)], ['From Money Held', some(r.fromHeld)], ['To Pay', naira(r.toPay)]] }),
   }) }),
 ];
-const what = (p, session) => `${plural(p.charged, 'student')} will be charged ${formatMoney(p.total)}${session ? `, ${plural(p.moved, 'student')} move up a class and ${plural(p.graduated, 'student leaves', 'students leave')} as Graduated` : ''}.`;
+const what = (p, session) => `${plural(p.charged, 'student')} will be charged ${formatMoney(p.total)}${session ? `, ${plural(p.moved, 'student')} move up a class and ${plural(p.graduated, 'student leaves', 'students leave')} as Graduated` : ''}.${p.held.students ? ` Money held pays ${formatMoney(p.held.total)} of it, for ${plural(p.held.students, 'student')}.` : ''}`;
 
 /** Draws one of the two tabs into `box`: `tab` 'term' or 'session'. `options` are the school's lists. */
 export async function drawTerms(box, act, again, { tab, options }) {
@@ -43,7 +44,7 @@ export async function drawTerms(box, act, again, { tab, options }) {
   box.replaceChildren(h('div', { className: 'space-y-4', dataset: { terms: t.now ? t.now.label : 'none' } }, [
     h('p', { className: 'text-sm text-muted-foreground' }, ['Now: ', h('b', { className: 'text-foreground', text: t.now ? `${t.now.label}, from ${formatDisplayDate(t.now.starts)}` : 'no term yet' })]), top, history(), t.now && t.can.blocked && t.can.add ? note(`${t.now.label} cannot be reversed now. ${t.can.blocked}`, 'quiet') : null,
   ]));
-  act(t.can.reverse && here ? reverseButton({ ...last(), can: { reverse: true } }, { what: t.now.label, url: `${URL_}/${t.now.id}`, onDone: again, text: 'Its charges no longer count, the classes are put back and the term before is the present one again.' }) : null);
+  act(t.can.reverse && here ? reverseButton({ ...last(), can: { reverse: true } }, { what: t.now.label, url: `${URL_}/${t.now.id}`, onDone: again, text: 'Its charges no longer count, the money held that paid them is held again, the classes are put back and the term before is the present one again.' }) : null);
   if (t.waiting && here) waiting();
   else if (last() && last().reversalWaits && here) undoing();
   else if (t.waiting) top.replaceChildren(note(`${t.waiting.label} waits for approval, under ${t.waiting.job}.`, 'quiet'));
@@ -56,8 +57,8 @@ export async function drawTerms(box, act, again, { tab, options }) {
   function history() {
     const by = (x) => (x.enteredBy ? `${x.enteredBy.name}${x.decidedBy ? `, approved by ${x.decidedBy.name}` : ''}` : 'Before the program');
     return card({ title: 'Terms', padded: false, body: lineTable({
-      columns: [{ label: 'Term', render: (x) => h('span', { className: 'font-medium', text: x.label }) }, { label: 'Starts', render: (x) => formatDisplayDate(x.starts) }, { label: 'Students Charged', num: true, render: (x) => String(x.charged) }, { label: 'Charge (₦)', num: true, render: (x) => naira(x.total) }, { label: 'Document', render: (x) => documentsOf(x, again) || 'N/A' }, { label: 'Started By', className: 'break-words', render: by }, { label: 'Status', render: (x) => paperPill(x) }],
-      rows: t.history, none: 'Enter the first term to begin.', phone: (x) => ({ title: x.label, subtitle: h('span', { className: 'flex flex-wrap items-center gap-2' }, [`Starts ${formatDisplayDate(x.starts)}`, paperPill(x)]), amounts: [['Students Charged', String(x.charged)], ['Charge', naira(x.total)]] }),
+      columns: [{ label: 'Term', render: (x) => h('span', { className: 'font-medium', text: x.label }) }, { label: 'Starts', render: (x) => formatDisplayDate(x.starts) }, { label: 'Students Charged', num: true, render: (x) => String(x.charged) }, { label: 'Charge (₦)', num: true, render: (x) => naira(x.total) }, { label: 'From Money Held (₦)', num: true, render: (x) => some(x.held.total) }, { label: 'Document', render: (x) => documentsOf(x, again) || 'N/A' }, { label: 'Started By', className: 'break-words', render: by }, { label: 'Status', render: (x) => paperPill(x) }],
+      rows: t.history, none: 'Enter the first term to begin.', phone: (x) => ({ title: x.label, subtitle: h('span', { className: 'flex flex-wrap items-center gap-2' }, [`Starts ${formatDisplayDate(x.starts)}`, paperPill(x)]), amounts: [['Students Charged', String(x.charged)], ['Charge', naira(x.total)], ['From Money Held', some(x.held.total)]] }),
     }) });
   }
   function waiting() {
@@ -67,7 +68,7 @@ export async function drawTerms(box, act, again, { tab, options }) {
   }
   function undoing() {
     const x = last();
-    top.replaceChildren(waitingCard({ ...x, seen: t.open, month: t.openMonth }, { screen: SCREEN, url: `${URL_}/${x.id}`, title: x.label, onDone: again, undo: `Reverse ${x.label}. Its charges no longer count${x.kind === 'session' ? ', each class is put back' : ''} and the term before is the present one again.` }));
+    top.replaceChildren(waitingCard({ ...x, seen: t.open, month: t.openMonth }, { screen: SCREEN, url: `${URL_}/${x.id}`, title: x.label, onDone: again, undo: `Reverse ${x.label}. Its charges no longer count${x.held.students ? `, ${formatMoney(x.held.total)} that paid them is money held again` : ''}${x.kind === 'session' ? ', each class is put back' : ''} and the term before is the present one again.` }));
   }
   /** Before the last term of a session: what a new session would move, to look at only. */
   async function lookOnly() {

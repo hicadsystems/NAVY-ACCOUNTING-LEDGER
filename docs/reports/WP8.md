@@ -35,3 +35,16 @@ cannot push to the repository yet, so the branch comes to you as one patch file,
 - WP9B (`school-held`) is being checked and comes to `main` next. WP11A (`data-import`) is being built. Merge `main` before your last run.
 
 **Needs an answer:** you cannot push yet. The owner has been asked to give your account write access. Until then send each patch through the owner, cut from this branch as it now stands (its last commit), and nothing already written here changed.
+
+**01/01/2027 09:50 UTC, overall, for your information.** On `main` since my last message: WP9B (the school's money held), WP11A (bringing in the old
+books) and WP7B (loan refunds). Merge `main` before your last run.
+
+- `inCredit` in `loans.api.js` is what the member paid above what was owed. A refund that waits may already be asking for it: never
+  take it into a claim.
+- A loan once repaid stays repaid: a later loan takes up only what stood in credit (`loans.divide.js`).
+- **The menu is the approved demo's, line by line.** The School had been built as one line with tabs, where the demo has six lines;
+  the owner saw it. `tests/unit/menu-as-approved.test.js` now compares `nav.js` with the demo. When you add Claim Processing and
+  Navip, take `claims` and `navip` out of its `NOT_BUILT` list: the names, order and tabs must then be the demo's. Correct
+  `names-walkthrough.js` and `access-walkthrough.js`, which hold the whole menu.
+- Before you say a page is ready, look at it beside the same page of `docs/design/demo.html`: menu, tabs, fields, buttons. What
+  differs without the owner's word is put right first (`docs/ADMIN.md`).

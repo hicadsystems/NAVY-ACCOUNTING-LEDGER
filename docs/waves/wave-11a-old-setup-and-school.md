@@ -67,3 +67,35 @@ where there is none; the load is tested in `test:db` from files. Afterwards `sch
 Those of `wave-6p-one-payroll-month.md`, whole, commit identity and messages included. Report `docs/reports/WP11A.md`, begun now and not at
 the end: done, checks with output, working choices, what the migrations do to an existing database, not verified. A rule that is unknown is
 named and left out, not invented. Commit and push after each step. One message to the administrator when done or truly blocked, then stop.
+
+## After the first try on the real old records (01/01/2027)
+
+The reading and the try ran as the runbook says, in seconds. The screen showed nothing of a person. But no student could come in: the old
+books leave blank what our upload asks for. The old program never asked for it again, so **a student is not refused for what the old
+books do not say. What is missing is left blank, shown as Not Given, and listed. Nothing is guessed or made up.** This is for the
+load alone: New Student Upload and the page for a new student ask for everything, as now.
+
+| Found | Do |
+|---|---|
+| No commencement date: 12,709 of 12,712 | Blank |
+| Sex empty or not readable: about 470. `MM`, ` M` and ` F` are readable | Blank; the readable ones are read |
+| No age: 69. An age outside our limits, or not a number: a few | Blank |
+| Parental status by another word. Plain misspellings of Civilian (`CIVILAIN`, `CIVLIAN`, `CIVILAN`, `CILIVIAN`) and `OFF` for Officer | Read as what they are |
+| Parental status by a word that does not say which of ours: `NCO`, `MDCO`, `MBCO`, `A/SOL`, `Navy`, `D`, `CB`, `CD`, `Army` and a few more, about 500 | Blank, with the old word in the list. The owner is asked what they stand for. Keep the words in one table in the code, so an answer is one line |
+| A phone number or an e-mail address that is not valid: 4 | The student comes in without it, and it is listed |
+| No surname or no first name: 16 | Refused, as now |
+| Classes Creche, KG, NUR 1 and NUR 2, of the primary schools, with about 1,220 students | They are added, in the old order, before Primary 1, and by this one rule alone: they are known by name. A child moves up from each to the next, and from NUR 2 to Primary 1. The same classes on the page afterwards, editable as the others |
+| 12 school fees of 2022, each of one school or class | Left out, not refused: the fees of today are entered on the page |
+| Both things that stopped the load were our own demonstration accounts | Nothing in the code. The runbook says to practise on a ledger without the demonstration data, and how |
+
+Where a blank reaches:
+
+- `school_students` lets sex, age and commencement date be empty (`given_status` already can), by a migration of block `25`. The checks of the table
+  still hold for what is given.
+- Every page, list, printout and Excel file that shows one of them says Not Given, and none breaks. Look at each use.
+- A person who changes another thing of such a student is not made to fill in the blanks first; once given, a value cannot be emptied.
+- Student Records can be filtered to those with something not given, so the school can complete them.
+- Who is charged, and how much, does not change. Say in the report what a blank parental status does wherever the program reads it.
+- A claim of a student with blanks comes in like any other.
+
+Test each row of the table on made-up rows, and the try with 12,700 rows of this shape.

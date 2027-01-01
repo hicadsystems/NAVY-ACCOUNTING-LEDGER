@@ -193,6 +193,9 @@ fund, where they wait. A second person approves them there, and only then are th
    `payroll-history` and every `.csv` there is read, together, and a month that is in two of them
    counts once.
 
+A loan deduction that payroll wrote with a part of a kobo (2,666.6666) is taken to the nearest kobo, and the first sheet says how
+many. A contribution written so is listed and left out, never rounded.
+
 The month before the books begin must be in the files. If one is missing, the load says which and stops.
 
 ### B. Set up first
@@ -203,7 +206,7 @@ Everything here is entered by one person and approved by another. What is missin
 |---|---|
 | Personnel | Refreshed from payroll. A number that is no member here goes into one sum for the fund |
 | Fund Type | Each fund with its main accounts for contributions and for loans and its account for its own balance, active, and its open month the one the books begin in. Contributions and car loans, or any two kinds that together pass 64,000 balances, need funds of their own |
-| Loan Type | The months, the pay codes (`PL306, PL318, PL322` for welfare, `PL311, PL312, PL319` for car) and **every** rate since the first loan that still runs, each with the day it came into force |
+| Loan Type | The months, the pay codes (`PL306, PL318, PL322` for welfare, `PL311, PL312, PL319` for car) and **every** rate since the first loan that still runs, each with the day it came into force: welfare 6% from 01/01/2010 and 12% from 08/05/2020; car 4% from 03/02/2010 and 6% from 01/01/2023. The old books say 6% for car loans from 2010, and the deductions show that those of January 2022 were still lent at 4% |
 | Pay Codes | Where each code of the history goes: `PR308`, `PR317`, `PR305`, `PR315` and those of the loans. Its fund is the fund the money goes to |
 | Claim Type | NAVIP and the Dependant Fund, approved, or what old claims paid cannot be taken off |
 | Chart of Account | For each fund with numbers that are no member's, an account for their one sum, such as *Contributions With No Member* |
@@ -229,8 +232,9 @@ The list has four more sheets. Look at them in this order:
 | Loans | The amount, the rate, the months deducted and what is left |
 
 The first sheet has the rest: the months missing for everybody, deductions that differ between two classes or between IPPIS and the Navy's
-payroll, old claims whose amounts do not agree, and the car deductions that fall every month. **No loan is made of those last ones**, because
-nothing says what was lent: the count and the sum are there to be settled by the owner.
+payroll, old claims whose amounts do not agree, and **Deductions With No Loan**: what the Navy's payroll took in amounts that change from month
+to month, or more than two years ago, without a loan in the old register. No loan is made of them, because nothing says what was lent: the
+count and the sum are there.
 
 Compare the totals of each fund with the old books before you go on.
 

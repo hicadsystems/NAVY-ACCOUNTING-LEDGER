@@ -7,6 +7,7 @@
  *   filesIn(folder)                the files there are: payroll-history*.xlsx, and every .csv
  *   read(folder, { say })          a History
  *
+ *   history.rounded                loan deductions of a part of a kobo, taken to the nearest
  *   history.rows, files, bad       rows read; the files' names, in the order they were read; [{ file, sheet, row, why }] of rows not understood
  *   history.codes                  the codes met
  *   history.numbers                the service numbers met, by their key: [{ key, text }]
@@ -28,6 +29,7 @@ const COLUMNS = ['payroll', 'paid_by', 'service_number', 'year', 'month', 'code'
 const NEEDED = COLUMNS.slice(0, 7); // an IPPIS file by itself may have no more
 const SOURCES = ['payroll', 'ippis'];
 const IPPIS = 1;
+const LOAN = /^PL/; // payroll's codes of loans
 
 const monthOf = (period) => Number.parseInt(period.slice(0, 4), 10) * 12 + Number.parseInt(period.slice(4), 10) - 1;
 const periodOf = (month) => `${Math.floor(month / 12)}${String((month % 12) + 1).padStart(2, '0')}`;
@@ -38,9 +40,9 @@ const filesIn = (folder) => folder.list().filter((n) => /^[^.~].*\.csv$/i.test(n
 const PLAIN = /^(-?)(\d+)(?:\.(\d+))?$/;
 /**
  * An amount of the file in kobo, or null. Excel keeps a number in binary and may write 11666.67 as 11666.670000000001: what is beyond the
- * fifteen digits it is sure of is not part of the amount. A real third decimal is not rounded: null.
+ * fifteen digits it is sure of is not part of the amount. A real third decimal is not rounded: null, or with `near` the nearest kobo.
  */
-function koboOf(text) {
+function koboOf(text, { near = false } = {}) {
   let t = text.trim().replace(/,(?=\d{3}(\D|$))/g, '');
   const e = /^(-?)(\d+)(?:\.(\d+))?[eE]([-+]?\d+)$/.exec(t);
   if (e) {
@@ -58,7 +60,7 @@ function koboOf(text) {
     const sure = Math.max(0, 15 - m[2].replace(/^0+/, '').length - 2); // the digits behind the kobo that Excel is sure of
     const said = beyond.slice(0, sure);
     if (/^9+$/.test(said) && said.length >= 4) kobo += 1n;
-    else if (!/^0*$/.test(said) || said.length < Math.min(4, beyond.length)) return null;
+    else if (!/^0*$/.test(said) || said.length < Math.min(4, beyond.length)) { if (!near) return null; if (beyond[0] >= '5') kobo += 1n; }
   }
   return m[1] ? -kobo : kobo;
 }
@@ -82,6 +84,7 @@ async function read(folder, { say = () => {} } = {}) {
   const [numbers, classes, codes] = [indexer(), indexer(), indexer()];
   const [number, month, kobo, code, cls, source, file, lent] = [growing(Int32Array), growing(Int16Array), growing(BigInt64Array), growing(Uint8Array), growing(Uint8Array), growing(Uint8Array), growing(Uint8Array), growing(Uint8Array)];
   const bad = [];
+  let rounded = 0;
   const perMonth = [new Map(), new Map()]; // by source: month → classes
   let rows = 0;
   for (const [f, name] of files.entries()) {
@@ -100,11 +103,13 @@ async function read(folder, { say = () => {} } = {}) {
       if (!who && !by && !cells[at.amount]) continue; // an empty row
       if (by === 'paid_by') continue; // files put behind one another
       inFile += 1;
-      const amount = koboOf(cells[at.amount] || '');
+      const c = (cells[at.code] || '').trim().toUpperCase();
+      let amount = koboOf(cells[at.amount] || '');
       if (amount === 0n) continue;
+      // payroll once divided loans beyond the kobo: 2,666.6666 is that month's instalment, and a loan is counted by its months
+      if (amount === null && LOAN.test(c)) { amount = koboOf(cells[at.amount] || '', { near: true }); if (amount === 0n) continue; if (amount !== null) rounded += 1; }
       const [y, m] = [Number.parseInt(cells[at.year], 10), Number.parseInt(cells[at.month], 10)];
       const from = SOURCES.indexOf(by);
-      const c = (cells[at.code] || '').trim().toUpperCase();
       const why = !keyOf(who) ? 'It has no service number.' : from < 0 ? 'paid_by is neither payroll nor ippis.' : !(y >= 1990 && y <= 2100) || !(m >= 1 && m <= 12) ? 'It has no month.' : !c ? 'It has no code.' : amount === null ? 'The amount is not one to the kobo, and nothing is rounded.' : '';
       if (why) { bad.push({ file: name, sheet: s, row: rowNumber, number: who, why }); continue; }
       const when = y * 12 + m - 1;
@@ -119,7 +124,7 @@ async function read(folder, { say = () => {} } = {}) {
     say(`${name}: ${inFile} row${inFile === 1 ? '' : 's'} read`);
   }
   if (codes.list.length > 250 || classes.list.length > 250) throw new Refusal('These files have hundreds of codes or classes, so they are not payroll’s history as payroll-history.sql makes it.');
-  return open({ rows, files, bad, numbers: numbers.list, classes: classes.list, codes: codes.list, perMonth, number: number.done(), month: month.done(), kobo: kobo.done(), code: code.done(), cls: cls.done(), source: source.done(), file: file.done(), lent: lent.done() });
+  return open({ rows, files, bad, rounded, numbers: numbers.list, classes: classes.list, codes: codes.list, perMonth, number: number.done(), month: month.done(), kobo: kobo.done(), code: code.done(), cls: cls.done(), source: source.done(), file: file.done(), lent: lent.done() });
 }
 
 function open(h) {
@@ -170,7 +175,7 @@ function open(h) {
       yield { ...list[p], ...settle(rows, h.classes) };
     }
   }
-  return { rows: h.rows, files: h.files, bad: h.bad, codes: h.codes, numbers: h.numbers.map((text, i) => ({ key: keys[i], text })), months, has, after, quiet, people };
+  return { rows: h.rows, files: h.files, bad: h.bad, rounded: h.rounded, codes: h.codes, numbers: h.numbers.map((text, i) => ({ key: keys[i], text })), months, has, after, quiet, people };
 }
 
 /**

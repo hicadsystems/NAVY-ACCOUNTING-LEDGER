@@ -11,7 +11,7 @@
  *     types        Map(type id → { id, name, fundId, months, rates })
  *     register     Map(person → Map(type id → loans as history/loans.js takes them)); a person is a member's id or a number's key
  *     paid         Map(fund id → Map(person → kobo)), what the old claims paid (steps/claims-paid.js)
- *   → { funds: Map(fund id → { contributions, loans, look, strangers, unnamed, finished, numbers }), differ, both, after, falling }
+ *   → { funds: Map(fund id → { contributions, loans, look, strangers, unnamed, finished, numbers }), differ, both, after, unlent }
  *
  * A balance is never below nothing. Of a number that is no member's, what it contributed goes into `unnamed` with the others, each by
  * itself never below nothing; a loan of one is listed and no more, for there is nobody who owes it.
@@ -25,7 +25,7 @@ const sumOf = (list) => list.reduce((t, d) => t + d.kobo, 0n);
 function work({ history, members, goes, types, register, paid }) {
   const funds = new Map();
   const at = (id) => funds.get(id) || funds.set(id, { contributions: [], loans: [], look: [], strangers: [], unnamed: 0n, finished: 0, numbers: 0 }).get(id);
-  const [differ, falling] = [[], new Map()];
+  const [differ, unlent] = [[], new Map()];
   let [both, after] = [0, 0];
   const windows = { payroll: history.months('payroll'), ippis: history.months('ippis') };
   const source = (name) => windows[name];
@@ -42,7 +42,7 @@ function work({ history, members, goes, types, register, paid }) {
       if (who) r.bring.forEach((l) => f.loans.push({ who, type: t, ...l }));
       else if (r.bring.length || r.look.length) f.strangers.push({ number: name, what: `Loan, ${t.name}`, ...spell(deductions), kobo: sumOf(deductions), why: 'The number is no member’s here, so nobody owes it. Not brought in.' });
       if (who) r.look.forEach((l) => f.look.push({ who, type: t, ...l }));
-      if (r.falling) { const n = falling.get(id) || { type: t, members: 0, sum: 0n }; n.members += 1; n.sum += r.falling.sum; falling.set(id, n); }
+      if (r.unlent) { const n = unlent.get(id) || { type: t, members: 0, sum: 0n }; n.members += 1; n.sum += r.unlent.sum; unlent.set(id, n); }
     }
   }
   function contributionsOf(who, person, name, fundId, list) {
@@ -84,7 +84,7 @@ function work({ history, members, goes, types, register, paid }) {
     const have = new Set(at(fundId).contributions.map((c) => c.who.id));
     for (const person of claims.keys()) if (byId.has(person) && !have.has(person)) contributionsOf(byId.get(person), person, '', fundId, []);
   }
-  return { funds, differ, both, after, falling: [...falling.values()] };
+  return { funds, differ, both, after, unlent: [...unlent.values()] };
 }
 
 module.exports = { work };

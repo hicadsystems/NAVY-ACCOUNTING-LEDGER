@@ -132,3 +132,23 @@ They show the opening figures rightly. This work did not change those four, and 
 - **The real files.** How many loans need a look, how many numbers are no member's, and whether the totals agree with the old books is for the first `import:try` to show.
 - **A file exported by another program than Excel or MySQL.** Made-up files had the shapes of the brief.
 - **The time on the office's own server.** The figures above are of this machine, with the database in memory.
+
+## The administrator's check, 01/01/2027
+
+I read the money code, ran every check again, and then tried the load on the real files, on a practice database made and dropped for it.
+Counts alone are here; the figures went to the owner. It found what made-up rows could not, and I put it right on this branch:
+
+| Found | Now |
+|---|---|
+| Payroll divided 8,760 loan deductions beyond the kobo (nearly all of 2011, 22 of IPPIS in 2024). They were left out, so a running loan had a month too few | A loan's deduction is taken to the nearest kobo and counted in the head of the list. A contribution is still never rounded; none is written so |
+| Payroll deducts many loans in whole naira (17,667.00 for 17,666.67), and the register's loan was not recognised | A loan's monthly amount and the deduction may be a naira apart |
+| Car loans were lent at 4% until 2022 and at 6% from January 2023, whatever the old books say: 97 of the 100 of January 2022 agree with 4% to the kobo | The two rates are entered on Loan Type with those days (runbook, step B). The amount worked back may be at another rate of the type |
+| 62,076 rows in Loans to Look At, nearly all of them the Navy's payroll's car deductions that change every month | 1,571. What could be no loan is counted in one line, **Deductions With No Loan**; only an unfinished run of the last two years is listed |
+
+What the real files said: 42,198 balances in NAVIP, 40,174 in the Dependant Fund, and 1,060 loans, of which some 440 are still deducted, about as
+many as IPPIS has in that month. The old backup holds **no claim at all**, so working choices 3 and 4 touch nobody. 25 loans of the old register
+have no date and are listed. The Navy's payroll ends in October 2026 and the load rightly refused a later first day. 37 seconds.
+
+Two things are for the owner: the members who stopped contributing years ago and may have been paid without a record, and the loans whose deductions
+stopped before the end (610, of which 249 lack one or two months). IPPIS has nothing for October 2024 and much too little for July 2024; the two months
+are to be asked of payroll.

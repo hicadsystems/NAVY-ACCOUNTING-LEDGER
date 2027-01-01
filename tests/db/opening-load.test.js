@@ -104,11 +104,11 @@ test('a try says what would come, shows counts alone and keeps nothing', async (
 
   assert.deepEqual(told(r.rows, 'Added'), [`Old Claim ${TT(4)}`, `Old Claim ${TT(5)}`, 'Old Claim tt 1006', 'Opening Balances ALP', 'Opening Balances BET'].sort());
   assert.deepEqual(told(r.rows, 'Refused'), [`Old Claim ${TT(8)}`, `Old Claim ${TT(9)}`, 'Old Loan MU30W2601', `Row of Payroll’s History ${TT(0)}`].sort());
-  assert.deepEqual(told(r.rows, 'Not Brought In'), ['Deductions That Fall Every Month', `Old Claim ${TT(7)}`, 'Old Claim XX/2', 'Pay Code PY001'].sort());
+  assert.deepEqual(told(r.rows, 'Not Brought In'), ['Deductions With No Loan', `Old Claim ${TT(7)}`, 'Old Claim XX/2', 'Pay Code PY001'].sort());
   assert.deepEqual(told(r.rows, 'Differs'), [`Contributions ${TT(5)}`, `Deduction in Two Classes ${TT(1)}`].sort());
   assert.match(why(r.rows, 'Differs', 'Deduction in Two Classes', TT(1)), /PR308 of 05\/2019 is ₦?12,000\.00 in hicaddata1 and ₦?11,000\.00 in hicaddata\b/);
   assert.match(why(r.rows, 'Differs', 'Contributions', TT(5)), /paid ₦?50,000\.00, which is ₦?40,000\.00 more than payroll deducted/);
-  assert.match(why(r.rows, 'Not Brought In', 'Deductions That Fall Every Month', ''), /^1 person, ₦?581,000\.00 in all/);
+  assert.match(why(r.rows, 'Not Brought In', 'Deductions With No Loan', ''), /^1 person, ₦?581,000\.00 in all/);
   assert.match(why(r.rows, 'Refused', 'Old Claim', TT(8)), /is not the amount due/);
   assert.match(why(r.rows, 'Refused', 'Row of Payroll’s History', TT(0)), /not one to the kobo, and nothing is rounded/);
   for (const words of [/Months of IPPIS that are missing for everybody: .*10\/2024/, /Deductions of later months, left out: 1/, /Deductions that differ between IPPIS and the Navy’s payroll, IPPIS’s taken: 1/, /Loans repaid in full before the books begin, not brought in: 1/, /Loans of the old register that were never paid out, not brought in: 1/, /Deductions that differ between two classes: 1/]) assert.match(r.text, words);

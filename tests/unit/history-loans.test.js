@@ -20,7 +20,7 @@ const brief = (b) => b.map((x) => [x.from, x.number, x.amount, x.taken, x.owed, 
 test('a loan of the register: its months counted in payroll at its monthly amount, a kobo apart allowed', () => {
   const r = go([run('202602', 12, (i) => (i % 2 ? WELFARE : WELFARE - 1n))], [loan()]);
   assert.deepEqual(brief(r.bring), [['register', 'X1', 25000000n, 12, 28000000n - 12n * WELFARE, '2026-01-15', '202602']]); // 139,999.96
-  assert.deepEqual([r.look, r.finished, r.falling], [[], 0, null]);
+  assert.deepEqual([r.look, r.finished, r.unlent], [[], 0, null]);
 });
 
 test('a loan of the register deducted to the end is finished, and the next one of the same amount has its own months', () => {
@@ -80,12 +80,27 @@ test('after 24 months another loan begins, and one that is done is not brought i
 });
 
 test('an amount that is not a whole number of hundreds is brought in and listed; the kobo agree', () => {
-  assert.deepEqual(workedBack(WELFARE, '12.0000', 24), { amount: 25000000n, whole: true });
+  assert.deepEqual(workedBack(WELFARE, ['12.0000'], 24), { amount: 25000000n, rate: '12.0000', whole: true });
   // 10,000.00 x 24 = 240,000.00, and over 1.12 it is 214,285.71
-  assert.deepEqual(workedBack(1000000n, '12.0000', 24), { amount: 21428571n, whole: false });
+  assert.deepEqual(workedBack(1000000n, ['12.0000'], 24), { amount: 21428571n, rate: '12.0000', whole: false });
   const r = go([run('202608', 6, 1000000n)]);
   assert.deepEqual([r.bring[0].amount, r.bring[0].monthly, r.bring[0].owed], [21428571n, 1000000n, 18000000n]);
   assert.match(r.look[0].why, /214,285\.71: not a whole number of hundreds/);
+});
+
+test('payroll deducts whole naira, and lent at another rate of the type', () => {
+  // 400,000.00 at 6% is 17,666.67 a month, and payroll takes 17,667.00; 120,000.00 at 4% is 5,200.00
+  assert.deepEqual(workedBack(1766700n, ['6.0000', '4.0000'], 24), { amount: 40000000n, rate: '6.0000', whole: true });
+  assert.deepEqual(workedBack(520000n, ['6.0000', '4.0000'], 24), { amount: 12000000n, rate: '4.0000', whole: true });
+  // of the register: 250,000.00 at 12% is 11,666.67, deducted as 11,667.00 and then 11,666.00
+  const r = go([run('202602', 3, 1166700n), run('202605', 2, 1166600n)], [loan()]);
+  assert.deepEqual(r.bring.map((b) => [b.from, b.taken, b.owed]), [['register', 5, 28000000n - 5n * WELFARE]]);
+});
+
+test('of the Navy’s own payroll only a run that is not finished and is of the last two years is listed', () => {
+  const old = go([run('202301', 10, 1400000n, { by: 'payroll' })]);
+  assert.deepEqual([old.bring, old.look, old.unlent], [[], [], { sum: 14000000n, months: 10 }]);
+  assert.equal(go([run('202601', 10, 1400000n, { by: 'payroll' })]).look.length, 1);
 });
 
 test('a run from the first month of its source cannot be dated, nor what follows it; a single deduction is no loan unless it is the newest', () => {
@@ -99,9 +114,9 @@ test('a run from the first month of its source cannot be dated, nor what follows
 test('the Navy’s own payroll: amounts that fall every month are counted and no loan is made; a steady run is looked at', () => {
   const falling = go([run('202401', 20, (i) => 3000000n - BigInt(i) * 10000n, { by: 'payroll' })]);
   // 20 x 30,000.00 less 100.00 x (0 + ... + 19 = 190)
-  assert.deepEqual([falling.bring, falling.look, falling.falling], [[], [], { sum: 58100000n, months: 20 }]);
+  assert.deepEqual([falling.bring, falling.look, falling.unlent], [[], [], { sum: 58100000n, months: 20 }]);
   const steady = go([run('202401', 20, 3000000n, { by: 'payroll', lent: true })]);
-  assert.deepEqual([steady.bring, steady.falling], [[], null]);
+  assert.deepEqual([steady.bring, steady.unlent], [[], null]);
   assert.match(steady.look[0].why, /though payroll holds an amount lent/);
 });
 
@@ -127,4 +142,6 @@ test('one deduction for a code and month: IPPIS before payroll, and of two class
 test('an amount as a spreadsheet keeps it, to the kobo and never rounded', () => {
   const of = { '11666.67': 1166667n, '11666.670000000001': 1166667n, '11666.669999999998': 1166667n, '1.5E+3': 150000n, '-20': -2000n, '1,250.00': 125000n, '0.1': 10n, '100.10000000000001': 10010n, '5.125': null, '1e-3': null, abc: null, '': null, '1.234567': null };
   for (const [text, kobo] of Object.entries(of)) assert.equal(koboOf(text), kobo, text);
+  // a loan's alone: the nearest kobo
+  for (const [text, kobo] of [['2666.6666', 266667n], ['541.6667', 54167n], ['133.3333', 13333n], ['-7.125', -713n], ['11666.67', 1166667n], ['x', null]]) assert.equal(koboOf(text, { near: true }), kobo, text);
 });

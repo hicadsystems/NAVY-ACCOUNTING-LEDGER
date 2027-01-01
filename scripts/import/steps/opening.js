@@ -161,7 +161,7 @@ function headOf(ctx, r, notLent) {
   const quiet = history.quiet(history.last);
   if (quiet.length) out.push([`With nothing in ${reader.shown(history.last)}, though they had in the year before`, quiet.map((q) => `${q.payroll || 'no class'} (${SOURCES[q.source]})`).join(', ')]);
   const counted = [
-    [r.after, 'Deductions of later months, left out'], [r.differ.length, 'Deductions that differ between two classes'], [r.both, 'Deductions that differ between IPPIS and the Navy’s payroll, IPPIS’s taken'],
+    [r.after, 'Deductions of later months, left out'], [history.rounded, 'Loan deductions of a part of a kobo, taken to the nearest kobo'], [r.differ.length, 'Deductions that differ between two classes'], [r.both, 'Deductions that differ between IPPIS and the Navy’s payroll, IPPIS’s taken'],
     [[...r.funds.values()].reduce((n, f) => n + f.finished, 0), 'Loans repaid in full before the books begin, not brought in'], [notLent, 'Loans of the old register that were never paid out, not brought in'],
   ];
   return [...out, ...counted.filter(([n]) => n).map(([n, label]) => [label, String(n)])];
@@ -188,7 +188,7 @@ async function run(ctx, say) {
 
   for (const d of r.differ) say.differs('Deduction in Two Classes', d.number, d.who ? d.who.name : '', `${d.code} of ${reader.shown(d.month)} is ${money.format(d.taken)} in ${d.from || 'one class'} and ${money.format(d.other)} in ${d.by || 'another'}. The first counts: it is the class the member was in last.`);
   for (const f of r.funds.values()) for (const c of f.contributions.filter((x) => x.short > 0n)) say.differs('Contributions', c.who.number, c.who.name, `Old claims paid ${money.format(c.claimed)}, which is ${money.format(c.short)} more than payroll deducted. Brought in at nothing.`);
-  for (const t of r.falling) say.out('Deductions That Fall Every Month', t.type.code || '', t.type.name, `${many(t.members, 'person', 'people')}, ${money.format(t.sum)} in all: the Navy’s payroll took amounts that fall every month and holds no amount lent. No loan is made of them.`);
+  for (const t of r.unlent) say.out('Deductions With No Loan', t.type.code || '', t.type.name, `${many(t.members, 'person', 'people')}, ${money.format(t.sum)} in all: the Navy’s payroll took amounts that change from month to month, or stopped more than two years ago, and the old register has no loan for them. No loan is made of them.`);
   const begins = reader.periodOf(history.begins);
   for (const [fundId, f] of [...r.funds].sort((a, b) => a[0] - b[0])) await enter(ctx, say, fundId, f, { begins, rates: allRates.filter((x) => used.has(x.type_id) && inUse.get(x.type_id) && inUse.get(x.type_id).fundId === fundId) });
 

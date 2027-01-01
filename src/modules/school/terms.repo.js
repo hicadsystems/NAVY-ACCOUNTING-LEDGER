@@ -86,11 +86,11 @@ const charged = (termId, conn = null) => db.query('SELECT school_id, account_id,
 
 // ---- undoing it ----
 
-/** What was done in the term and counts still: { uploads, claims, deductions, paid }. */
+/** What was done in the term and counts still: { uploads, claims, deductions, paid }. Money held that paid its charges is the term's own doing. */
 async function doneIn(termId, conn = null) {
   const r = await one(
     `SELECT (SELECT COUNT(*) FROM school_uploads WHERE term_id = ? AND status IN ('draft', 'waiting', 'posted')) AS uploads, (SELECT COUNT(*) FROM school_claims WHERE term_id = ? AND status IN ('waiting', 'granted')) AS claims,
-            (SELECT COUNT(*) FROM school_deductions WHERE term_id = ? AND status IN ('waiting', 'posted')) AS deductions, (SELECT COUNT(*) FROM school_charges WHERE term_id = ? AND is_live = 1 AND paid > 0) AS paid`,
+            (SELECT COUNT(*) FROM school_deductions WHERE term_id = ? AND status IN ('waiting', 'posted')) AS deductions, (SELECT COUNT(*) FROM school_charges WHERE term_id = ? AND is_live = 1 AND paid > held_paid) AS paid`,
     [termId, termId, termId, termId],
     conn
   );

@@ -80,7 +80,7 @@ const mainChoices = (conn = null) => db.query(
 async function stands(conn = null) {
   const [r] = await db.query(
     `SELECT EXISTS (SELECT 1 FROM school_charges WHERE is_live = 1) OR EXISTS (SELECT 1 FROM school_uploads WHERE status = 'posted' AND document_id IS NOT NULL)
-         OR EXISTS (SELECT 1 FROM school_claims WHERE status = 'granted') AS yes`,
+         OR EXISTS (SELECT 1 FROM school_claims WHERE status = 'granted') OR EXISTS (SELECT 1 FROM school_held_brought) AS yes`,
     [],
     conn
   );
@@ -89,7 +89,9 @@ async function stands(conn = null) {
 
 /** The account the school posts to that is this one, or is under this main account: { code }, or null. */
 async function use({ accountId = null, mainId = null }, conn = null) {
-  const named = ['bank', 'held', 'premium', 'cost'].map((k) => `SELECT ${PARTS[k].column} AS id FROM school_account_sets WHERE status IN ('approved', 'waiting')`).join(' UNION ');
+  const named = ['bank', 'held', 'premium', 'cost'].map((k) => `SELECT ${PARTS[k].column} AS id FROM school_account_sets WHERE status IN ('approved', 'waiting')`)
+    // money held stays on the account it was posted to, whichever is chosen now, and is taken from there when it is used
+    .concat("SELECT held_account_id FROM school_uploads WHERE status = 'posted' AND held > 0", 'SELECT account_id FROM school_held_brought').join(' UNION ');
   const found = (await db.query(
     `SELECT a.code FROM accounts a WHERE ${accountId ? 'a.id' : 'a.main_id'} = ? AND (a.id IN (${named}) OR EXISTS (SELECT 1 FROM school_accounts s WHERE s.account_id = a.id)) ORDER BY a.code LIMIT 1`,
     [accountId || mainId],

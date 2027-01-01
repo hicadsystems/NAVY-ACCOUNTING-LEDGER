@@ -17,7 +17,7 @@ const standing = (conn = null) => db.query(
 
 // a posted record and its document: the same total, and the document stands exactly while the record does
 const PAPERS = [
-  ['The term', "CONCAT(p.session, ' term ', p.term)", 'school_terms', "p.status IN ('current', 'past')", 'p.charged_total'], ['', 'p.number', 'school_uploads', "p.status = 'posted'", 'p.applied + p.held'],
+  ['The term', "CONCAT(p.session, ' term ', p.term)", 'school_terms', "p.status IN ('current', 'past')", 'p.charged_total + p.held_total'], ['', 'p.number', 'school_uploads', "p.status = 'posted'", 'p.applied + p.held'],
   ['', 'p.number', 'school_claims', "p.status = 'granted'", 'p.amount'], ['', 'p.voucher', 'school_deductions', "p.status = 'posted'", 'p.total'],
 ];
 const DOCUMENTS = PAPERS.map(([what, name, table, stands, total]) => `SELECT TRIM(CONCAT('${what} ', ${name})) AS what, d.number, ${total} AS record_total, d.total_debit AS document_total, d.status,
@@ -25,10 +25,21 @@ const DOCUMENTS = PAPERS.map(([what, name, table, stands, total]) => `SELECT TRI
 const documents = (conn = null) => db.query(DOCUMENTS, [], conn);
 
 const CHECKS = [
-  ['A charge is not what was paid of it', `SELECT CONCAT(s.full_name, ', ', s.reg_number, ', ', t.session, ' term ', t.term) AS what, c.paid AS has, c.brought_paid + COALESCE(l.applied, 0.00) AS told
+  ['A charge is not what was paid of it', `SELECT CONCAT(s.full_name, ', ', s.reg_number, ', ', t.session, ' term ', t.term) AS what, c.paid AS has, c.brought_paid + c.held_paid + COALESCE(l.applied, 0.00) AS told
      FROM school_charges c JOIN school_students s ON s.id = c.student_id JOIN school_terms t ON t.id = c.term_id
      LEFT JOIN (SELECT l.charge_id, SUM(l.applied) AS applied FROM school_upload_lines l JOIN school_uploads u ON u.id = l.upload_id AND u.status = 'posted' WHERE l.charge_id IS NOT NULL GROUP BY l.charge_id) l ON l.charge_id = c.id
-    WHERE c.paid <> c.brought_paid + COALESCE(l.applied, 0.00)`],
+    WHERE c.paid <> c.brought_paid + c.held_paid + COALESCE(l.applied, 0.00)`],
+  ['What money held paid of a charge is not the sum of its uses', `SELECT CONCAT(s.full_name, ', ', s.reg_number, ', ', t.session, ' term ', t.term) AS what, c.held_paid AS has, COALESCE(x.used, 0.00) AS told
+     FROM school_charges c JOIN school_students s ON s.id = c.student_id JOIN school_terms t ON t.id = c.term_id LEFT JOIN (SELECT charge_id, SUM(amount) AS used FROM school_held_uses WHERE is_live = 1 GROUP BY charge_id) x ON x.charge_id = c.id
+    WHERE c.held_paid <> COALESCE(x.used, 0.00)`],
+  ['Money held was used for another student, in another term, from another account, or after it no longer stood', `SELECT CONCAT(s.full_name, ', ', s.reg_number, ', ', t.session, ' term ', t.term) AS what, x.amount AS has, COALESCE(l.held, b.amount) AS told
+     FROM school_held_uses x JOIN school_charges c ON c.id = x.charge_id JOIN school_students s ON s.id = c.student_id JOIN school_terms t ON t.id = x.term_id
+     LEFT JOIN school_upload_lines l ON l.id = x.line_id LEFT JOIN school_uploads u ON u.id = l.upload_id LEFT JOIN school_held_brought b ON b.id = x.brought_id
+    WHERE x.is_live = 1 AND (c.term_id <> x.term_id OR c.is_live = 0 OR t.status NOT IN ('current', 'past') OR NOT (COALESCE(l.student_id, b.student_id) <=> c.student_id) OR x.account_id <> COALESCE(u.held_account_id, b.account_id) OR COALESCE(u.status, 'posted') <> 'posted')`],
+  ['More was used than was held', `SELECT CONCAT(s.full_name, ', ', s.reg_number) AS what, SUM(x.amount) AS has, MAX(COALESCE(l.held, b.amount)) AS told FROM school_held_uses x LEFT JOIN school_upload_lines l ON l.id = x.line_id LEFT JOIN school_held_brought b ON b.id = x.brought_id
+     JOIN school_students s ON s.id = COALESCE(l.student_id, b.student_id) WHERE x.is_live = 1 GROUP BY x.line_id, x.brought_id, s.id, s.full_name, s.reg_number HAVING SUM(x.amount) > MAX(COALESCE(l.held, b.amount))`],
+  ['A term is not the sum of the money held it used', `SELECT CONCAT(t.session, ' term ', t.term) AS what, t.held_total AS has, COALESCE(x.total, 0.00) AS told FROM school_terms t LEFT JOIN (SELECT term_id, SUM(amount) AS total FROM school_held_uses WHERE is_live = 1 GROUP BY term_id) x ON x.term_id = t.id
+    WHERE t.status IN ('current', 'past') AND t.held_total <> COALESCE(x.total, 0.00)`],
   ['A claim is not what was paid from it', `SELECT CONCAT(c.number) AS what, c.paid_out AS has, COALESCE(r.total, 0.00) AS told FROM school_claims c
      LEFT JOIN (SELECT r.claim_id, SUM(r.amount) AS total FROM school_deduction_rows r JOIN school_deductions d ON d.id = r.deduction_id AND d.status = 'posted' GROUP BY r.claim_id) r ON r.claim_id = c.id WHERE c.paid_out <> COALESCE(r.total, 0.00)`],
   ['An upload is not the sum of its rows', `SELECT u.number AS what, u.applied + u.held AS has, SUM(l.applied + l.held) AS told FROM school_uploads u JOIN school_upload_lines l ON l.upload_id = u.id WHERE u.status = 'posted' GROUP BY u.id, u.number, u.applied, u.held HAVING u.applied <> SUM(l.applied) OR u.held <> SUM(l.held)`],

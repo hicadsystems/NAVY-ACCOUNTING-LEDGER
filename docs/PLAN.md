@@ -196,8 +196,8 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP6C | On `main` 31/12/2026: `docs/reports/WP6C.md` |
 | WP9A | On `main`, 29/12/2026. The owner confirmed parental status from the payroll class and the session from September; uploaded students start as Day until told otherwise |
 | WP10 | On `main`, 29/12/2026, without Close the Year (A5). Nothing can be placed until a fund's four investment accounts are chosen and approved; old deposits and shares come in with WP11 (`bringIn`) |
-| WP7 | On `main` 01/01/2027: `docs/reports/WP7.md`. Nothing can be lent until a fund's loan types, rates and limits are approved. Money above what a member owes stays in credit for their next loan; giving it back is WP7B |
-| WP7B | Under way since 01/01/2027: `docs/waves/wave-7b-loan-refund.md`, branch `loan-refund`, migration block `27` |
+| WP7 | On `main` 01/01/2027: `docs/reports/WP7.md`. Nothing can be lent until a fund's loan types, rates and limits are approved. Money above what a member owes stays in credit for their next loan; it is given back on Loan Refund (WP7B) |
+| WP7B | On `main` 01/01/2027: `docs/reports/WP7B.md`. Money above what a member owes is refunded by cheque, entered by one person and approved by another |
 | WP10Y | On `main` 31/12/2026: `docs/reports/WP10Y.md`. A closed year cannot be opened again from a page (A4) |
 | WP8 | May be built: WP7, which it takes loans from, is on `main` (`loans.api.js`: `owes`, `settle`, `unsettle`). Its questions are answered (section 10, 31/12/2026 and 01/01/2027) |
 | WP9 | On `main` 31/12/2026: `docs/reports/WP9.md`. A fund may have no members' account. |
@@ -291,3 +291,4 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 01/01/2027 | The accounts office keeps a cash book today. The owner's team runs the live server, its backups and its checks | owner |
 | 01/01/2027 | There is no trial balance. The opening figures are built: members and loans from payroll's history, investments from the certificates, what else is owed from the office's list, and each fund's own balance is what is left; the head of accounts checks and signs (Q1) | owner |
 | 01/01/2027 | Bank balances on the first day are the accounts office's own figures. They are entered as given and not checked by us; they go on from there in the ledger (Q26) | owner |
+| 01/01/2027 | Nobody on the project collects bank balances. The accounts office enters each fund's own on the day it starts, in the app: on Open Balance, or later as a journal (debit the bank, credit the fund's own balance), approved by a second person. Nothing waits for it, and a fund may start without it; payments do wait, since a bank cannot pay more than it holds. This replaces the bank sheet (Q26) | owner |

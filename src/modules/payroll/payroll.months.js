@@ -130,6 +130,21 @@ async function collections(m, funds, late) {
   return all.filter(Boolean);
 }
 
+const OVER_SHOWN = 100;
+/** What is deducted for loans above what the member owes, in each fund still to be posted: [{ fundId, fund, members, amount, rows }]. It is posted all the same. */
+async function aboveOwed(m, funds) {
+  const all = await Promise.all(funds.map(async (f) => {
+    const items = await repo.loanItems(m.id, f.fundId);
+    const over = await loans.aboveOwed(f.fundId, items.map((i) => ({ memberId: i.member_id, amount: i.amount })));
+    const who = new Map(items.map((i) => [i.member_id, i]));
+    return over.length && {
+      fundId: f.fundId, fund: f.fund, members: over.length, amount: total(over.map((r) => r.over)),
+      rows: over.slice(0, OVER_SHOWN).map((r) => ({ serviceNumber: who.get(r.memberId).service_number, name: who.get(r.memberId).full_name, amount: r.amount, owed: r.owed, over: r.over })),
+    };
+  }));
+  return all.filter(Boolean);
+}
+
 async function get(rawId, user) {
   const m = await find(rawId);
   const [rows, postings, supplements, differences, others, late] = await Promise.all([standing(m.id), repo.postings(m.id), repo.supplements(m.id), repo.differenceCounts(m.id), repo.fundsOf(m.id), repo.arrearsOf(m.id)]);
@@ -138,6 +153,7 @@ async function get(rawId, user) {
   const next = waiting ? waiting.number : Math.max(0, ...supplements.map((x) => x.number)) + 1;
   const planned = ['checking', 'waiting'].includes(m.status) ? plan(m) : m.status === 'posted' && !m.source && s.toPost.lines ? plan(m, next) : [];
   const [collected, posting] = await Promise.all([collections(m, others, late), planned]);
+  const over = await aboveOwed(m, posting);
   const accounts = await repo.accountsOf([...new Set(posting.map((p) => p.fundId))]);
   // read from the books: what was posted before 31/12/2026 went to the fund's bank account
   const debited = await ledger.debitedBy(postings.map((p) => p.entry_id));
@@ -159,6 +175,7 @@ async function get(rawId, user) {
     reversalRefused: m.reversal_refused ? { by: person(m, 'refused_user'), reason: m.reversal_refused } : null,
     posting: posting.map((p) => ({ ...p, into: trusteeOf(p.fundId) })), problem, opens: Object.fromEntries(posting.map((p) => [p.fundId, p.open])),
     collections: collected, twice: Object.fromEntries(collected.filter((c) => c.twice.members).map((c) => [c.fundId, c.twice.members])),
+    aboveOwed: over, over: Object.fromEntries(over.map((f) => [f.fundId, f.amount])),
     postings: postings.map((p) => ({
       id: p.id, fundId: p.fund_id, fund: p.fund_name, documentId: p.document_id, number: p.number, date: p.document_date, month: periods.label(p.period), narration: p.narration, members: p.member_count, amount: p.amount, navy: total([p.amount, negative(p.ippis)]), ippis: p.ippis, supplement: p.supplement, into: debited.get(p.entry_id) || null,
       reversal: p.reversal_number ? { id: p.reversal_document_id, number: p.reversal_number } : null,

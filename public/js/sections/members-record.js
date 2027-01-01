@@ -28,10 +28,11 @@ import { openDocument } from './accounts-document.js';
 import { monthPill } from './contributions-common.js';
 import { NOT_SENT, face, memberLine, notSent, refreshedLine, settlePill, statePill } from './members-common.js';
 import { drawBeneficiaries } from './members-beneficiaries.js';
+import { drawMemberLoans } from './loans-member.js';
 import { drawMemberSchool } from './school-student.js';
 
 const TABS = [
-  ['details', 'Personal Details'], ['family', 'Family'], ['accounts', 'Accounts'], ['contributions', 'Contributions'], ['documents', 'Documents', 'accounts.documents'],
+  ['details', 'Personal Details'], ['family', 'Family'], ['accounts', 'Accounts'], ['contributions', 'Contributions'], ['loans', 'Loans', 'loans.register'], ['documents', 'Documents', 'accounts.documents'],
   ['statement', 'Statement'], ['beneficiaries', 'Beneficiaries', 'members.beneficiaries'], ['school', 'School', 'school.students'],
 ];
 const loading = () => h('div', { className: 'flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground' }, [icon('loader-circle', 'icon animate-spin'), 'Loading']);
@@ -61,7 +62,7 @@ export async function mountMember(outlet, { params, intent = null }) {
     m.mine ? h('div', { className: 'mb-4' }, note('This is your own member record. You can read it, but you cannot enter or approve anything about yourself.', 'info')) : null,
     tabs.el, body,
   ]);
-  const DRAW = { details, family, accounts, contributions, documents, statement, beneficiaries: (box) => drawBeneficiaries(box, m), school: (box) => drawMemberSchool(box, m) };
+  const DRAW = { details, family, accounts, contributions, loans: (box) => drawMemberLoans(box, m), documents, statement, beneficiaries: (box) => drawBeneficiaries(box, m), school: (box) => drawMemberSchool(box, m) };
   await show(wanted);
 
   /** Each tab draws into its own box, so one left while it still loads draws nowhere. */

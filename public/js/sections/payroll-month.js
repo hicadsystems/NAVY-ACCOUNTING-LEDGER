@@ -142,6 +142,7 @@ export async function mountPayrollMonth(outlet, { params }) {
     const other = d.posting.filter((p) => p.otherMonth);
     return [
       ...d.collections.flatMap(collection),
+      ...d.aboveOwed.map((f) => h('div', { dataset: { over: f.amount } }, note([h('b', { text: `${f.fund}: ${sum(f.amount)} deducted for loans is above what ${f.members === 1 ? 'the member owes' : `${f.members} members owe`}. ` }), 'It is posted with the rest and stands in credit on the member’s loan account. ', h('button', { type: 'button', className: LINK, text: 'See Them', onClick: () => seeOver(f) })], 'warning'))),
       d.status === 'checking' && d.rejectReason ? note(`Rejected by ${d.rejectedBy ? d.rejectedBy.name : 'someone'}: ${d.rejectReason}`, 'error') : null,
       d.status === 'waiting' && d.own ? ownNote('this month') : null,
       d.status === 'waiting' && !d.own && !may('approve') ? note('Waiting for someone who may approve.', 'quiet') : null,
@@ -170,6 +171,21 @@ export async function mountPayrollMonth(outlet, { params }) {
   function seeTwice(id) { return h('button', { type: 'button', className: LINK, text: 'See Them', onClick: () => { fundId = id; tabs.setActive('twice'); tab = 'twice'; drawTab(); countAgainst(); below.scrollIntoView({ block: 'start' }); } }); }
   /** The same, for the dialog in which a person approves. */
   function toldTwice() { return d.collections.filter((c) => c.twice.members).map((c) => `${c.fund}: ${c.twice.text} `).join(''); }
+
+  function toldOver() { return d.aboveOwed.map((f) => `${f.fund}: ${formatMoney(f.amount)} is above what is owed on loans. `).join(''); }
+  function seeOver(f) {
+    return openDialog({
+      title: 'Above What Is Owed', size: 'lg',
+      body: h('div', { className: 'space-y-3' }, [
+        h('p', { className: 'text-sm', text: `${f.fund}. Payroll deducted more for loans than these members owe. What is above stays theirs, on their loan account, until it is taken up by another loan or paid back.` }),
+        h('ul', { className: 'divide-y divide-border rounded-card border border-border/70' }, f.rows.map((r) => h('li', { className: 'flex items-center gap-3 px-3 py-2.5 phone:min-h-tap' }, [
+          h('div', { className: 'min-w-0 flex-1' }, [h('p', { className: 'truncate text-sm font-semibold', text: r.name }), h('p', { className: 'text-xs text-muted-foreground', text: `${r.serviceNumber} · Deducted ${bare(r.amount)}, owes ${bare(r.owed)}` })]),
+          h('p', { className: 'whitespace-nowrap text-sm font-semibold tabular-nums', text: sum(r.over) }),
+        ]))),
+        f.members > f.rows.length ? note(`${f.members - f.rows.length} more are not listed here.`, 'quiet') : null,
+      ]),
+    });
+  }
 
   /** Opens Left Out on one reason. */
   function see(state) { return h('button', { type: 'button', className: LINK, text: 'See Them', onClick: () => { why = state; tabs.setActive('left-out'); tab = 'left-out'; drawTab(); below.scrollIntoView({ block: 'start' }); } }); }
@@ -223,9 +239,9 @@ export async function mountPayrollMonth(outlet, { params }) {
   }
   function whatPosts() { return d.posting.map((p) => `${formatMoney(p.amount)} in ${p.fund}`).join(', '); }
   async function approve() {
-    const reason = d.posting.length ? `${toldTwice()}Approve ${d.label} and post ${whatPosts()}. A posted month cannot be edited.` : `Approve ${d.label}. It has nothing to post, so nothing is posted.`;
+    const reason = d.posting.length ? `${toldTwice()}${toldOver()}Approve ${d.label} and post ${whatPosts()}. A posted month cannot be edited.` : `Approve ${d.label}. It has nothing to post, so nothing is posted.`;
     if (!(await confirmIdentity({ reason, confirmLabel: 'Approve and Post' }))) return;
-    await step('/approve', { opens: d.opens, twice: d.twice }, { title: 'Posting', text: 'Posting every fund of the month together. A large class takes up to a minute.', told: `${d.label} approved and posted.` });
+    await step('/approve', { opens: d.opens, twice: d.twice, over: d.over }, { title: 'Posting', text: 'Posting every fund of the month together. A large class takes up to a minute.', told: `${d.label} approved and posted.` });
   }
 
   // ---- lines matched after the month was posted ----
@@ -240,8 +256,8 @@ export async function mountPayrollMonth(outlet, { params }) {
       buttons.push(button({ label: 'Approve Supplement', icon: 'shield-check', variant: 'primary', disabled: waiting.own, onClick: approveIt }));
     } else if (!waiting && may('edit')) buttons.push(button({ label: 'Send Supplement for Approval', icon: 'check', variant: 'primary', disabled: !d.can.sendSupplement, onClick: () => step('/supplement', {}, { title: 'Sending', text: 'Sending the supplement for approval.', told: 'Supplement sent for approval.' }) }));
     async function approveIt() {
-      if (!(await confirmIdentity({ reason: `${toldTwice()}Approve supplement ${waiting.number} of ${d.label} and post ${whatPosts()}.`, confirmLabel: 'Approve and Post' }))) return;
-      await step('/supplement/approve', { opens: d.opens, twice: d.twice }, { title: 'Posting', text: 'Posting the supplement.', told: `Supplement ${waiting.number} approved and posted.` });
+      if (!(await confirmIdentity({ reason: `${toldTwice()}${toldOver()}Approve supplement ${waiting.number} of ${d.label} and post ${whatPosts()}.`, confirmLabel: 'Approve and Post' }))) return;
+      await step('/supplement/approve', { opens: d.opens, twice: d.twice, over: d.over }, { title: 'Posting', text: 'Posting the supplement.', told: `Supplement ${waiting.number} approved and posted.` });
     }
     async function refuseIt() {
       if (await askReason({ title: 'Reject Supplement', text: 'The lines stay as they are and are not posted.', label: 'Reject', work: (reason) => api.post(`${base}/supplement/reject`, { version: d.version, reason }) })) toast('Supplement rejected.', 'info');

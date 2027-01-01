@@ -131,6 +131,8 @@ test('all of it: 250.55 in credit, entered by one, seen and approved by another,
   // nothing is posted yet, and it waits where the others wait
   assert.deepEqual([await bank(), await onAccount(1), await standing(1)], ['999000.00', '-250.55', ['250.55', '250.55', '0.00']]);
   assert.equal(ok(await ada.get('/api/loans/overview')).waitingFor.refunds, 1);
+  const waits = ok(await ben.get('/api/dashboard'));
+  assert.ok(JSON.stringify(waits).includes('loans/refunds?tab=waiting'), JSON.stringify(waits).slice(0, 2000));
   const p = await refunds.get(refund, ben);
   assert.deepEqual(p.posts.lines.map((l) => [l.code, l.name, l.debit, l.credit]), [['', 'Loan account, MEMBER1 Test', '250.55', '0.00'], ['1010-0001', 'Alpha Bank', '0.00', '250.55']]);
   assert.deepEqual([p.posts.held, p.posts.after, p.posts.problem], ['999000.00', { bank: '998749.45', credit: '0.00' }, null]);

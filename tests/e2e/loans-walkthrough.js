@@ -18,6 +18,8 @@
  *   stops      the stop that waits is approved, and the loan started again
  *   payroll    December of class 1: what it brings to two loans, one over and one short, then on Loan Repayment and on the loans
  *   types      a rate and a limit changed by one person and approved by another; a loan type made
+ *   refund     money above what was owed: the page says who has it and why one of them gets none back; a part given back, more than there is
+ *              refused; approved on a phone, its voucher, and then reversed by two, so that the money is in credit again
  *   uploads    applications and repayments from an Excel file: a mistake is named with its row, then saved
  *   lists      what the tabs and filters show is what prints, on paper and in Excel; the six reports; the address keeps it
  *   people     who sees what; every address refused to others; Search Screens finds the old names; a member's Loans; the Dashboard
@@ -459,6 +461,58 @@ async function uploads() {
   await enter.done('uploads');
 }
 
+async function refund() {
+  const [pay, approve] = await Promise.all([person('accountant', { expected: ['422'] }), person('approver', { viewport: PHONE, theme: 'dark' })]);
+  const { page } = pay;
+  const credit = async (number) => (await pay.api(`${API}/refunds/credit?q=${number}`)).data[0];
+  await go(pay, 'loans/refunds');
+  // owed 4,416.63, deducted 13,250.01; owed 3,533.37, deducted 9,500.00, 4,000.00 of it waiting; owed 2,650.00, deducted 6,000.00
+  same([await credit('NN90015'), await credit('NN90021'), await credit('NN90019')].map((r) => `${r.credit} ${r.waiting} ${r.free}`).join(), '8833.38 0.00 8833.38,5966.63 4000.00 1966.63,3350.00 0.00 0.00', 'refund: what each was deducted above what they owed, what waits, and what may be refunded');
+  const stopped = (await row(pay, 'NN/90019').innerText()).replace(/\s+/g, ' ');
+  check(/Emergency Loan NN90019EL\d{6}\S* is approved and its payment waits/.test(stopped), 'refund: one with a loan on its way gets none back, and the page says which loan', stopped);
+  await press(main(page), 'Print List');
+  await pdfShown(pay, 'refund: the list opens as a PDF');
+  const dlg = await open(pay, 'NN/90015');
+  await fill(dlg, { amount: '8,833.39', chequeNumber: '000951', chequeDate: '22/12/2026' });
+  await press(dlg, 'Send for Approval');
+  check(/8,833\.38 stands in credit/.test(await dlg.locator('[data-field-error]:visible').first().innerText()), 'refund: a kobo more than is in credit is refused');
+  await fill(dlg, { amount: '8,000.38' });
+  await shot(pay, 'refund-form');
+  await press(dlg, 'Send for Approval');
+  await toast(page, 'Refund sent for approval.');
+  const mine = dialog(page);
+  await mine.locator('[data-posts]').waitFor();
+  const posts = (await mine.innerText()).replace(/\s+/g, ' ');
+  check(/Loan account, /.test(posts) && /833\.00 left in credit/.test(posts) && posts.includes('8,000.38'), 'refund: what is posted, and what is left in credit, are shown before it is approved', posts.slice(-500));
+  check(!(await mine.getByRole('button', { name: 'Approve and Post' }).isEnabled().catch(() => false)), 'refund: whoever entered it is not let approve it');
+  await shot(pay, 'refund-waiting');
+  await press(mine, 'Close');
+
+  await go(approve, 'loans/refunds?tab=waiting');
+  await open(approve, 'Cheque 000951');
+  await shot(approve, 'refund-approve');
+  check(/P2026/.test(await decide(approve, 'Approve and Post')), 'refund: it is approved on a phone and posted');
+  await press(dialog(approve.page), 'Payment Voucher');
+  await pdfShown(approve, 'refund: its payment voucher opens as a PDF');
+  same((await credit('NN90015')).credit, '833.00', 'refund: 8,833.38 less 8,000.38 is left in credit');
+  const { memberId } = await credit('NN90015');
+  await go(pay, `members/${memberId}`);
+  await tab(pay, 'Loans');
+  await visible(main(page), 'Loan Refunds').waitFor();
+  await press(main(page), '000951');
+  await dialog(page).locator('[data-posted="posted"]').waitFor();
+  check(true, 'refund: it is on the member’s record, and opens from there');
+  await askReversal(pay);
+  await press(dialog(page), 'Close');
+  await go(approve, 'loans/refunds?tab=waiting');
+  await open(approve, 'Cheque 000951');
+  await decide(approve, 'Approve the Reversal');
+  same((await credit('NN90015')).credit, '8833.38', 'refund: reversed by two, and the money is in credit again');
+  await go(pay, 'loans/refunds?tab=reversed');
+  await row(pay, '000951').waitFor();
+  await Promise.all([pay.done('refund, accountant'), approve.done('refund, approver')]);
+}
+
 async function lists() {
   // the Car Refurbishing Loan Fund: no other lane posts in it
   const who = await person('auditor', { fund: 'Car Refurbishing Loan Fund' });
@@ -547,7 +601,7 @@ async function people() {
   await school.page.goto(`${BASE}/app.html#loans`);
   await visible(main(school.page), 'You Do Not Have Access to This Page').waitFor();
   const { call } = H(school);
-  const asked = await Promise.all([['GET', ''], ['GET', '/overview'], ['GET', '/1'], ['GET', '/print'], ['GET', '/excel'], ['GET', '/types'], ['GET', '/reports'], ['GET', '/payments'], ['GET', '/repayments'], ['GET', '/receipts'], ['GET', '/members/1'], ['POST', ''], ['POST', '/1/approve'], ['POST', '/1/stops'], ['POST', '/payments'], ['POST', '/payments/1/approve'], ['POST', '/receipts'], ['POST', '/receipts/1/reversal/approve'], ['POST', '/types'], ['POST', '/types/rates']].map(([m, u]) => call(m, `${API}${u}`, m === 'POST' ? {} : undefined)));
+  const asked = await Promise.all([['GET', ''], ['GET', '/overview'], ['GET', '/1'], ['GET', '/print'], ['GET', '/excel'], ['GET', '/types'], ['GET', '/reports'], ['GET', '/payments'], ['GET', '/repayments'], ['GET', '/receipts'], ['GET', '/members/1'], ['POST', ''], ['POST', '/1/approve'], ['POST', '/1/stops'], ['POST', '/payments'], ['POST', '/payments/1/approve'], ['GET', '/refunds'], ['GET', '/refunds/credit'], ['GET', '/refunds/credit/1'], ['GET', '/refunds/1/print'], ['POST', '/refunds'], ['POST', '/refunds/1/approve'], ['POST', '/refunds/1/reversal/approve'], ['POST', '/receipts'], ['POST', '/receipts/1/reversal/approve'], ['POST', '/types'], ['POST', '/types/rates']].map(([m, u]) => call(m, `${API}${u}`, m === 'POST' ? {} : undefined)));
   check(asked.every((r) => r.status === 403), 'people: a role without loans is refused by the page and by every address', asked.map((r) => r.status).join());
   await school.done('people, school');
 }
@@ -559,7 +613,7 @@ async function pages(viewport, theme) {
   const fits = async (name) => { if (!(await noSideScroll(page))) wide.push(`${name} is wider than the screen`); await shot(who, name.replace(/\W+/g, '-').toLowerCase()); };
   for (const [address, title, buttons] of [
     ['loans?tab=all&funds=all', 'Loan Register', []], ['loans', 'Loan Register', ['Loan Application', 'Loan Application Upload']], ['loans/payments', 'Batch Approval', ['Batch Approval']], ['loans/repayments', 'Loan Repayment', ['Record a Repayment', 'Loan Repayment Upload']],
-    ['loans/types', 'Loan Type', ['Create Loan Type']], ...['receivables', 'summary', 'behind', 'position', 'register', 'batch'].map((r) => [`loans/reports?report=${r}`, 'Loan Reports', []]),
+    ['loans/refunds?funds=all', 'Loan Refund', []], ['loans/refunds?tab=waiting', 'Loan Refund', []], ['loans/types', 'Loan Type', ['Create Loan Type']], ...['receivables', 'summary', 'behind', 'position', 'register', 'batch'].map((r) => [`loans/reports?report=${r}`, 'Loan Reports', []]),
   ]) {
     await go(who, address);
     const h1 = await main(page).locator('h1').first().innerText();
@@ -581,7 +635,7 @@ async function pages(viewport, theme) {
     }
   }
   const label = `pages, ${viewport.width} px ${theme}`;
-  check(!wide.length, `${label}: eleven pages, two records and six dialogs open and fit`, wide.join('; '));
+  check(!wide.length, `${label}: thirteen pages, two records and six dialogs open and fit`, wide.join('; '));
   await who.done(label);
 }
 
@@ -599,7 +653,7 @@ async function wrong() {
 }
 
 const LANES = {
-  lent, failed, stops, payroll, types, uploads, lists, people,
+  lent, failed, stops, payroll, types, refund, uploads, lists, people,
   pages: () => Promise.all([pages(DESKTOP, 'light'), pages(DESKTOP, 'dark'), pages(PHONE, 'light'), pages(PHONE, 'dark')]),
 };
 

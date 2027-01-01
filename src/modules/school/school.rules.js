@@ -19,6 +19,8 @@ const GENDERS = Object.freeze({ female: 'Female', male: 'Male' });
 const TERMS = Object.freeze({ 1: 'First Term', 2: 'Second Term', 3: 'Third Term' });
 const EXIT_REASONS = Object.freeze({ graduated: 'Graduated', suspended: 'Suspended', expelled: 'Expelled', death: 'Death', absconded: 'Absconded' });
 const STUDENT_STATUS = Object.freeze({ active: 'Active', on_claim: 'On Claim', left: 'Inactive' });
+// shown where the old books did not say and nobody has filled it in since: sex, age, enrolment date, parental status
+const NOT_GIVEN = 'Not Given';
 const SCHEME_NAME = 'Welfare Schools Insurance Scheme';
 const COMMISSIONED = '1'; // the payroll class whose members are 'Officers'; those of every other are Ratings
 const SESSION_STARTS = 9; // September
@@ -74,6 +76,6 @@ function likelyParents(name, found) {
 }
 
 module.exports = {
-  LEVELS, PARENT_STATUSES, BOARDING, GENDERS, TERMS, EXIT_REASONS, STUDENT_STATUS, SCHEME_NAME, COMMISSIONED,
+  LEVELS, PARENT_STATUSES, BOARDING, GENDERS, TERMS, EXIT_REASONS, STUDENT_STATUS, NOT_GIVEN, SCHEME_NAME, COMMISSIONED,
   regKey, parentStatus, readParentStatus, ageOn, sessionOf, nextSession, isSession, nameWords, likelyParents,
 };

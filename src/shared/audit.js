@@ -11,7 +11,8 @@
  *     await audit.record(tx, actor, { action: 'UPDATE', table: 'roles', recordId: name, before, after });
  *   });
  *
- *   actor     who did it: { userId, username, ip, userAgent } (req.actor, set by requireAuth)
+ *   actor     who did it: { userId, username, ip, userAgent } (req.actor, set by requireAuth). With `origin`, a sentence,
+ *             every record made says where it came from: the load of the old books
  *   action    INSERT | UPDATE | DELETE | SIGN IN | SIGN OUT | LOCK | UNLOCK | SIGN IN FAILED | LOCKOUT
  *   table     the table changed (null for session events)
  *   recordId  the record's key: a row id, a name, a user name
@@ -78,6 +79,7 @@ async function record(tx, actor, { action, table = null, recordId = null, before
   }
   const list = changes ? clean(changes) : diff(before, after);
   if (action === 'UPDATE' && list.length === 0) return null;
+  if (actor.origin && action === 'INSERT') list.push({ field: 'origin', from: null, to: plain(actor.origin) });
 
   const res = await tx.query(
     `INSERT INTO audit_trail (user_id, username, action, table_name, record_id, changes, ip_address, user_agent)

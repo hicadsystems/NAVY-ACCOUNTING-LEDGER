@@ -89,12 +89,12 @@ async function family(memberIds, conn = null) {
 /** Members by their number however it is written, or by one they had before: [{ key, id, service_number, full_name, former }]. */
 async function byKeys(keys, conn = null) {
   if (!keys.length) return [];
-  const now = await db.query("SELECT number_key AS `key`, id, service_number, full_name, 0 AS former FROM members WHERE number_key IN (?)", [keys], conn);
+  const now = await db.query("SELECT number_key AS `key`, id, service_number, full_name, class_code, 0 AS former FROM members WHERE number_key IN (?)", [keys], conn);
   const seen = new Set(now.map((r) => r.key));
   const rest = keys.filter((k) => !seen.has(k));
   if (!rest.length) return now;
   const before = await db.query(
-    "SELECT n.number_key AS `key`, m.id, m.service_number, m.full_name, 1 AS former FROM member_numbers n JOIN members m ON m.id = n.member_id WHERE n.number_key IN (?) AND m.status <> 'joined'",
+    "SELECT n.number_key AS `key`, m.id, m.service_number, m.full_name, m.class_code, 1 AS former FROM member_numbers n JOIN members m ON m.id = n.member_id WHERE n.number_key IN (?) AND m.status <> 'joined'",
     [rest],
     conn
   );

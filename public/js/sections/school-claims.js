@@ -21,7 +21,7 @@ import { toast } from '../ui/toast.js';
 import { toolbar } from '../ui/toolbar.js';
 import { listView } from '../ui/list-view.js';
 import { NUM, encode, lineTable, mono, note, plural, signed, tileRow } from './accounts-common.js';
-import { excelButton, grid, orNone, printButton, read, select, send, text, two } from './school-common.js';
+import { excelButton, grid, notGiven, orNone, printButton, read, select, send, text, two } from './school-common.js';
 import { BASE, documentsOf, naira, paperNotes, paperPill, reverseButton, some, studentSelect, tabAsked, takeFile, waitingCard } from './school-money.js';
 
 const SCREEN = 'school.claims';
@@ -29,6 +29,12 @@ const C = `${BASE}/claims`;
 const D = `${BASE}/deductions`;
 const TABS = [['claims', 'Claim Payment Proposal'], ['deductions', 'Claim School Reimbursement'], ['status', 'Claim Status']];
 const PAID = { posted: 'Paid' };
+/** Who becomes Active when a voucher is approved, because it takes the last of their claims; null when nobody does. */
+function ends(d) {
+  const names = d.rows.filter((r) => r.endsClaim).map((r) => r.name);
+  if (!names.length) return null;
+  return note(`It takes the last of the claim of ${names.length > 3 ? plural(names.length, 'student') : names.join(', ')}. After it ${names.length > 1 ? 'they are' : 'the student is'} Active again, and charged from the next term that starts.`, 'info');
+}
 const money = (key, label) => ({ key, label, render: (r) => some(r[key]), ...NUM });
 /** Each fee paid from a claim, for Claim Status, the claim's page and the student's. */
 export const paidTable = (paid, total) => lineTable({
@@ -174,7 +180,7 @@ export async function mountClaims(outlet, { info, intent = null, query = {} }) {
       seen.replaceChildren(h('div', { className: 'space-y-3' }, [
         go.disabled ? note('There is nothing to pay for this school this term.') : null,
         lineTable({
-          columns: [{ label: 'Student', render: (x) => two(x.name, x.regNumber) }, { label: 'Parent', className: 'break-words', render: (x) => orNone(x.parent) }, { label: 'Sex', render: (x) => (x.sex === 'male' ? 'Male' : 'Female') }, { label: 'Age', render: (x) => orNone(x.age) }, { label: 'Class', render: (x) => x.class }, { label: 'Amount (₦)', num: true, render: (x) => naira(x.left) }, { label: 'School Fee (₦)', num: true, render: (x) => some(x.fee) },
+          columns: [{ label: 'Student', render: (x) => two(x.name, x.regNumber) }, { label: 'Parent', className: 'break-words', render: (x) => orNone(x.parent) }, { label: 'Sex', render: (x) => x.sex }, { label: 'Age', render: (x) => notGiven(x.age) }, { label: 'Class', render: (x) => x.class }, { label: 'Amount (₦)', num: true, render: (x) => naira(x.left) }, { label: 'School Fee (₦)', num: true, render: (x) => some(x.fee) },
             { label: 'To Pay (₦)', num: true, render: (x) => naira(x.toPay) }, { label: 'Remark', className: 'max-w-[12rem] break-words', render: (x) => x.why }],
           rows: r.rows, none: 'No student of this school is on claim.', foot: ['Total', '', '', '', '', naira(r.totals.left), naira(r.totals.fee), naira(r.totals.toPay), ''],
           phone: (x) => ({ title: x.name, subtitle: [x.regNumber, x.class, x.why].filter(Boolean).join(' · '), amounts: [['Amount', naira(x.left)], ['School Fee', some(x.fee)], ['To Pay', naira(x.toPay)]] }),
@@ -207,7 +213,7 @@ export async function mountClaims(outlet, { info, intent = null, query = {} }) {
     const again = async () => { dlg.close(); await refresh(); openDeduction(id); };
     dlg.setBody(h('div', { className: 'space-y-4', dataset: { deduction: d.status } }, [
       ...paperNotes(d, SCREEN),
-      waitingCard(d, { screen: SCREEN, url: `${D}/${d.id}`, title: d.kind === 'school' ? 'Claim School Reimbursement' : 'Reimbursement Upload', onDone: again, post: `Pay ${formatMoney(d.total)} on ${d.voucher}: school fees of ${plural(d.students, 'student')}, taken from their claims.`, undo: `Reverse ${d.voucher}. What it took is put back on each claim.` }),
+      waitingCard(d, { screen: SCREEN, url: `${D}/${d.id}`, title: d.kind === 'school' ? 'Claim School Reimbursement' : 'Reimbursement Upload', onDone: again, post: `Pay ${formatMoney(d.total)} on ${d.voucher}: school fees of ${plural(d.students, 'student')}, taken from their claims.`, extra: ends(d), undo: `Reverse ${d.voucher}. What it took is put back on each claim, and a student whose claim it had used up is On Claim again.` }),
       facts([[d.kind === 'school' ? 'School' : 'File', d.label], ['Term', d.termLabel], ['Status', paperPill(d, PAID)], ['Students', String(d.students)], ['Total', formatMoney(d.total)], ['Entered By', signed(d.enteredBy, d.enteredAt)], ['Approved By', ['posted', 'reversed'].includes(d.status) ? signed(d.decidedBy, d.decidedAt) : ''], ['Document', documentsOf(d, again)]]),
       lineTable({
         columns: [{ label: 'Student', render: (r) => two(r.name, r.regNumber) }, { label: 'School Fee (₦)', num: true, render: (r) => some(r.fee) }, { label: 'Paid (₦)', num: true, render: (r) => naira(r.amount) }, { label: 'Remark', className: 'break-words', render: (r) => r.remark }],

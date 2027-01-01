@@ -99,6 +99,18 @@ test('above what is owed it stands in credit, and a loan paid out later takes it
   assert.equal(text(divide([], receipts).credit), '1200.00');
 });
 
+test('what was refunded of a receipt counts for nothing more: no later loan takes it, and the rest stays in credit', () => {
+  const first = loan(1, '1000.00', '500.00', 2);
+  const later = loan(2, '600.00', '300.00', 2, { firstPeriod: '202704' });
+  const receipts = (refunded) => [came(1, '202701', '500.00'), came(2, '202702', '700.00', { refunded: k(refunded) })];
+  const all = divide([first, later], receipts('200.00'));
+  assert.deepEqual([all.owed.get(1), text(all.owed.get(2)), all.credit, partsOf(all, 2)], [0n, '600.00', 0n, [[1, '500.00']]]);
+  const part = divide([first], receipts('50.05'));
+  assert.deepEqual([text(part.credit), partsOf(part, 2)], ['149.95', [[1, '500.00'], [null, '149.95']]]);
+  // somebody with no loan at all
+  assert.equal(text(divide([], [came(1, '202701', '10.00', { refunded: k('9.99') })]).credit), '0.01');
+});
+
 test('two loans: the oldest first up to its instalment, then the next, and what is left to the oldest', () => {
   const loans = [loan(1, '12000.00', '1000.00', 12), loan(2, '6000.00', '500.00', 12)];
   assert.deepEqual(partsOf(divide(loans, [came(1, '202701', '1500.00')]), 1), [[1, '1000.00'], [2, '500.00']]);
@@ -118,6 +130,21 @@ test('a pay code that names a type goes to its loans first, and to the others on
   assert.deepEqual(partsOf(divide(loans, [came(1, '202701', '1500.00', { codes: [{ typeId: null, amount: k('1000.00') }, { typeId: 7, amount: k('500.00') }] })]), 1), [[2, '500.00'], [1, '1000.00']]);
 });
 
+test('what repaid a loan stays there when a loan of the type its code names is paid out later', () => {
+  const old = loan(1, '1000.00', '500.00', 2);
+  const later = (after) => loan(2, '600.00', '300.00', 2, { typeId: 7, firstPeriod: '202704', after });
+  const coded = (id, period, amount) => came(id, period, amount, { codes: [{ typeId: 7, amount: k(amount) }] });
+  const before = [coded(1, '202701', '500.00'), coded(2, '202702', '500.00')];
+  const d = divide([old, later(2)], before);
+  assert.deepEqual([d.owed.get(1), text(d.owed.get(2)), partsOf(d, 1), partsOf(d, 2)], [0n, '600.00', [[1, '500.00']], [[1, '500.00']]]);
+  // what stood in credit is taken up, and before what comes next
+  const e = divide([old, later(2)], [before[0], coded(2, '202702', '650.00'), coded(3, '202704', '500.00')]);
+  assert.deepEqual([partsOf(e, 2), partsOf(e, 3), text(e.credit)], [[[1, '500.00'], [2, '150.00']], [[2, '450.00'], [null, '50.00']], '50.00']);
+  // what comes after it goes to it first
+  const f = divide([old, later(1)], [before[0], coded(2, '202704', '300.00')]);
+  assert.deepEqual([partsOf(f, 2), text(f.owed.get(1))], [[[2, '300.00']], '500.00']);
+});
+
 test('a repayment given for a loan goes to that loan', () => {
   const loans = [loan(1, '12000.00', '1000.00', 12), loan(2, '6000.00', '500.00', 12)];
   assert.deepEqual(partsOf(divide(loans, [came(1, '202701', '6000.00', { loanId: 2 })]), 1), [[2, '6000.00']]);
@@ -131,12 +158,12 @@ test('nothing is lost and nothing is over while anything is owed, for any loans 
       const months = random(24) + 1;
       const start = BigInt(random(5000000) + 100);
       const monthly = rules.over(start, months) || 1n;
-      return { id: i + 1, typeId: random(2) + 1, start, monthly, rest: start - monthly * BigInt(months), firstPeriod: month(random(12) + 1), paused: random(4) ? [] : [{ from: month(random(12) + 1), to: null }] };
+      return { id: i + 1, typeId: random(2) + 1, start, monthly, rest: start - monthly * BigInt(months), firstPeriod: month(random(12) + 1), paused: random(4) ? [] : [{ from: month(random(12) + 1), to: null }], after: random(20) };
     });
     const receipts = Array.from({ length: random(20) }, (_, i) => {
       const amount = BigInt(random(700000) + 1);
       const named = loans.length && !random(5) ? random(loans.length) + 1 : null;
-      return { id: i + 1, period: month(random(12) + 1), amount, loanId: named, codes: named ? [] : [{ typeId: [1, 2, null][random(3)], amount }] };
+      return { id: i + 1, period: month(random(12) + 1), amount, loanId: named && loans[named - 1].after < i + 1 ? named : null, codes: named ? [] : [{ typeId: [1, 2, null][random(3)], amount }] };
     });
     const d = divide(loans, receipts);
     const owed = [...d.owed.values()].reduce((a, b) => a + b, 0n);

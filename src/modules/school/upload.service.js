@@ -67,20 +67,28 @@ function readDate(text) {
 const SEX = { m: 'male', male: 'male', f: 'female', female: 'female' };
 const plain = (text) => String(text || '').trim().replace(/\s+/g, ' ');
 
-/** One row of the file: { row, wrong }. `at` holds the schools and classes by name and the day. */
+/**
+ * One row of the file: { row, wrong }. `at` holds the schools and classes by name and the day. With `at.blanks`, which the load of the
+ * old books alone sets, what is missing or cannot be read among the sex, the age, the commencement date, the parental status and the
+ * phone and e-mail is left empty, and `blank` names it: sex, age, started, status, phone, email. Without it each is a mistake.
+ */
 function readRow(data, at) {
   const d = Object.fromEntries(COLUMNS.map((c) => [c.key, plain(data[c.key])]));
   const wrong = [];
+  const blank = [];
+  const lacks = (key, text) => { if (at.blanks) blank.push(key); else wrong.push(text); };
   const long = (key, max, label) => { if (d[key].length > max) wrong.push(`${label} can be at most ${max} characters.`); };
   if (!d.reg || !d.surname || !d.first) wrong.push('Registration number, surname and first name are needed.');
-  long('reg', 30, 'Registration number'); long('surname', 100, 'Surname'); long('first', 100, 'First name'); long('middle', 100, 'Middle name'); long('category', 50, 'Class category'); long('email', 150, 'E-mail'); long('phone', 30, 'Phone number');
+  long('reg', 30, 'Registration number'); long('surname', 100, 'Surname'); long('first', 100, 'First name'); long('middle', 100, 'Middle name'); long('category', 50, 'Class category');
+  if (!at.blanks) { long('email', 150, 'E-mail'); long('phone', 30, 'Phone number'); }
   const gender = SEX[d.sex.toLowerCase()];
-  if (!gender) wrong.push('Sex must be M or F.');
+  if (!gender) lacks('sex', 'Sex must be M or F.');
 
-  const started = readDate(d.started);
-  if (!d.started) wrong.push('The commencement date is needed.');
-  else if (!started) wrong.push('The commencement date is not a date.');
-  else if (started > at.today) wrong.push('The commencement date is after today.');
+  let started = readDate(d.started);
+  if (!d.started) lacks('started', 'The commencement date is needed.');
+  else if (!started) lacks('started', 'The commencement date is not a date.');
+  else if (started > at.today) lacks('started', 'The commencement date is after today.');
+  if (blank.includes('started')) started = null;
   let birth = null;
   let age = null;
   if (d.birth) {
@@ -88,12 +96,13 @@ function readRow(data, at) {
     if (!birth) wrong.push('The date of birth is not a date.');
     else if (birth > (started || at.today)) wrong.push('The date of birth is after the commencement date.');
     else age = rules.ageOn({ birthDate: birth }, started || at.today);
-  } else if (!/^\d{1,3}$/.test(d.age)) wrong.push(d.age ? 'Age is not a number.' : 'The date of birth or the age is needed.');
+  } else if (!/^\d{1,3}$/.test(d.age)) lacks('age', d.age ? 'Age is not a number.' : 'The date of birth or the age is needed.');
   else age = Number.parseInt(d.age, 10);
-  if (age !== null && (age < YOUNGEST || age > OLDEST)) wrong.push(`A student is between ${YOUNGEST} and ${OLDEST} years old.`);
+  if (age !== null && (age < YOUNGEST || age > OLDEST)) lacks('age', `A student is between ${YOUNGEST} and ${OLDEST} years old.`);
+  if (blank.includes('age')) [birth, age] = [null, null];
 
   const status = rules.readParentStatus(d.status);
-  if (!status) wrong.push(`Parental status must be one of ${STATUSES}.`);
+  if (!status) lacks('status', `Parental status must be one of ${STATUSES}.`);
   const school = at.schools.get(d.school.toLowerCase());
   if (!school) wrong.push(d.school ? `No school is called ${d.school}.` : 'The school is needed.');
   else if (!school.is_active) wrong.push(`${school.name} is no longer used.`);
@@ -102,14 +111,15 @@ function readRow(data, at) {
   if (!named.length) wrong.push(d.cls ? `No class is called ${d.cls}.` : 'The class is needed.');
   else if (school && !cls) wrong.push(`${named[0].name} is not a class of a ${school.level} school.`);
   else if (cls && !cls.is_active) wrong.push(`${cls.name} is no longer used.`);
-  if (d.phone && !PHONE.test(d.phone)) wrong.push('The phone number is not valid.');
-  if (d.email && !EMAIL.test(d.email)) wrong.push('The e-mail address is not valid.');
+  if (d.phone && (!PHONE.test(d.phone) || (at.blanks && d.phone.length > 30))) lacks('phone', 'The phone number is not valid.');
+  if (d.email && (!EMAIL.test(d.email) || (at.blanks && d.email.length > 150))) lacks('email', 'The e-mail address is not valid.');
+  for (const key of ['phone', 'email']) if (blank.includes(key)) d[key] = '';
 
   return {
-    wrong, shown: { regNumber: d.reg, name: [d.surname, d.first, d.middle].filter(Boolean).join(' '), school: school ? school.name : d.school, class: cls ? cls.name : d.cls, parentStatus: status ? rules.PARENT_STATUSES[status] : d.status },
+    wrong, blank, shown: { regNumber: d.reg, name: [d.surname, d.first, d.middle].filter(Boolean).join(' '), school: school ? school.name : d.school, class: cls ? cls.name : d.cls, parentStatus: status ? rules.PARENT_STATUSES[status] : d.status },
     row: wrong.length ? null : {
-      reg_number: d.reg, reg_key: rules.regKey(d.reg), surname: d.surname, first_name: d.first, middle_name: d.middle || null, full_name: [d.surname, d.first, d.middle].filter(Boolean).join(' '), gender,
-      birth_date: birth, age_given: birth ? null : age, age_given_on: birth ? null : at.today, phone: d.phone || null, email: d.email || null, school_id: school.id, class_id: cls.id, class_category: d.category || null,
+      reg_number: d.reg, reg_key: rules.regKey(d.reg), surname: d.surname, first_name: d.first, middle_name: d.middle || null, full_name: [d.surname, d.first, d.middle].filter(Boolean).join(' '), gender: gender || null,
+      birth_date: birth, age_given: birth ? null : age, age_given_on: birth || age === null ? null : at.today, phone: d.phone || null, email: d.email || null, school_id: school.id, class_id: cls.id, class_category: d.category || null,
       boarding: 'day', given_status: status, enrolled_on: started,
     },
   };

@@ -216,7 +216,7 @@ test('payroll’s lines and what stands posted follow the member; one deduction 
 test('every table that points at a member is one the joining knows', async () => {
   const keys = await db.query("SELECT CONCAT(TABLE_NAME, '.', COLUMN_NAME) AS k FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND REFERENCED_TABLE_NAME = 'members' ORDER BY k");
   assert.deepEqual(keys.map((k) => k.k), [
-    'accounts.member_id', 'beneficiary_sets.member_id', 'claims.member_id', 'contribution_receipts.member_id', 'loan_receipts.member_id', 'loan_repayment_items.member_id', 'loan_standings.member_id', 'loans.member_id', 'member_family.member_id', 'member_numbers.member_id',
+    'accounts.member_id', 'beneficiary_sets.member_id', 'claims.member_id', 'contribution_receipts.member_id', 'loan_receipts.member_id', 'loan_refunds.member_id', 'loan_repayment_items.member_id', 'loan_standings.member_id', 'loans.member_id', 'member_family.member_id', 'member_numbers.member_id',
     'member_ranks.member_id', // the older record's own, with today's rank added
     'member_refresh_changes.member_id', // history: what a refresh said of each number then
     'member_settlements.member_id', 'member_settlements.other_id', 'member_settlements.suggested_id', 'members.joined_into_id', 'navip_records.member_id', 'payroll_lines.member_id', 'payroll_posted.member_id', 'school_students.member_id', 'users.member_id',

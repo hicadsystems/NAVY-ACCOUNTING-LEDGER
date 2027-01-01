@@ -10,7 +10,7 @@
  *   GET  /print  /excel             the list, by the same filters       GET /check   the register against the ledger              (view)
  *   GET  /start                     what the forms pick from                                                                       (view)
  *   GET  /members/:id               a member's loans, in the funds of the person asking                                            (view)
- *   GET  /documents/:id             which payment, repayment or claim a document came from                                         (view)
+ *   GET  /documents/:id             which payment, repayment, refund or claim a document came from                                 (view)
  *   POST /check                     { memberId, typeId, amount, months, effectiveOn, batch }   the tests, keeping nothing          (add)
  *   POST /                          the same and { remarks, notPassed }                                                            (add)
  *   GET  /upload/template           POST /upload/check  /upload    the file in the field `file`; notPassed: how many               (add)
@@ -27,6 +27,12 @@
  *   POST /payments/:id/approve      { version, seen }  /reject { version, reason }                                                 (approve)
  *   POST /payments/:id/reversal     { version, reason }                                                                            (add)
  *   POST /payments/:id/reversal/approve { version, open }   /reversal/reject { version, reason }                                  (approve)
+ *
+ *   GET  /refunds                   ?status=&q=&page=&funds=                                                                       (view)
+ *   GET  /refunds/credit            the members with money in credit: ?q=&page=&funds=   and /print /excel                         (view)
+ *   GET  /refunds/credit/:memberId  what a refund of this member starts from                                                       (view)
+ *   POST /refunds                   { memberId, amount, bankAccountId, chequeNumber, chequeDate }                                  (add)
+ *   GET  /refunds/:id               /refunds/:id/print   its payment voucher; approve, reject, reversal, reversal/approve, reversal/reject as of a payment
  *
  *   loans.repayments
  *   GET  /repayments                ?month=&tab=all|discrepancy|short|missed|over|matched|not-taken&type=&q=&page=&funds=   and /print /excel   (view)
@@ -50,6 +56,7 @@ const service = require('./loans.service');
 const work = require('./loans.work');
 const payments = require('./loans.payments');
 const repayments = require('./loans.repayments');
+const refunds = require('./loans.refunds');
 const setup = require('./loans.setup');
 const upload = require('./loans.upload');
 const print = require('./loans.print');
@@ -97,7 +104,7 @@ router.get('/reports', may('reports', 'view'), asyncHandler(async (req, res) => 
 router.get('/reports/print', may('reports', 'view'), paper((req) => print.report(req.fund, req.query)));
 router.get('/reports/excel', may('reports', 'view'), sheet((req) => print.report(req.fund, req.query)));
 
-// ---- Batch Approval, and repayments outside payroll: the same steps ----
+// ---- Batch Approval, refunds, and repayments outside payroll: the same steps ----
 
 /** The steps of what one person enters and another posts. */
 function steps(path, screen, kind, module_) {
@@ -115,6 +122,15 @@ router.post('/payments', may('payments', 'add'), answer((req) => payments.enter(
 router.get('/payments/:id/print', may('payments', 'view'), paper((req) => print.paymentList(req.fund, req.params.id, req.user)));
 router.get('/payments/:id/cpo', may('payments', 'view'), excel((req) => print.cpoFile(req.fund, req.params.id, req.user)));
 steps('/payments', 'payments', 'payments', payments);
+
+router.get('/refunds', may('payments', 'view'), list((req) => service.postedList('refunds', req.fund, req.query)));
+router.get('/refunds/credit', may('payments', 'view'), list((req) => service.creditList(req.fund, req.query)));
+router.get('/refunds/credit/print', may('payments', 'view'), paper((req) => print.inCredit(req.fund, req.query)));
+router.get('/refunds/credit/excel', may('payments', 'view'), sheet((req) => print.inCredit(req.fund, req.query)));
+router.get('/refunds/credit/:memberId', may('payments', 'view'), answer((req) => service.refundStart(req.fund, req.params.memberId)));
+router.post('/refunds', may('payments', 'add'), answer((req) => refunds.enter(req.fund, req.body, req.actor), 201));
+router.get('/refunds/:id/print', may('payments', 'view'), pdf((req) => print.refundVoucher(req.fund, req.params.id, req.user)));
+steps('/refunds', 'payments', 'refunds', refunds);
 
 router.get('/repayments', may('repayments', 'view'), list((req) => service.month(req.fund, req.query)));
 router.get('/repayments/print', may('repayments', 'view'), paper((req) => print.month(req.fund, req.query)));

@@ -74,10 +74,10 @@ function factorOf(percent) {
   return `${padded.slice(0, padded.length - decimals)}.${padded.slice(padded.length - decimals)}`;
 }
 
-/** The set in force in a month: the latest that starts in it or before. */
 /** n / d for n of zero or more, half a kobo upwards (the WORKING CHOICE above). */
 const overHalfUp = (n, d) => (n * 2n + d) / (d * 2n);
 
+/** The set in force in a month: the latest that starts in it or before. */
 const inForce = (sets, period) => sets.filter((s) => periods.compare(s.from, period) <= 0).sort((a, b) => periods.compare(b.from, a.from))[0] || null;
 
 // ---- NAVIP ----

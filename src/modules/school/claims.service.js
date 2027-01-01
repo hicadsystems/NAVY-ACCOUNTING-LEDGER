@@ -3,7 +3,8 @@
 /*
  * Student Claims. A claim sets a sum aside for a student whose parent or sponsor has died, or for another reason given in
  * writing: the whole of it is a cost the day a second person grants it (S2), and it stands on the student's own account. The
- * student is then On Claim and is charged no premium. One claim a student while it waits or stands.
+ * student is then On Claim and is charged no premium until the last of it is paid out (deductions.service.js), and Active again from then.
+ * One claim a student, ever: one that is used up stands still, and only one rejected or reversed makes room for another.
  *
  * It is undone by the opposite entry while no fee is paid from it. The school fees it pays are in deductions.service.js.
  */
@@ -39,6 +40,7 @@ const record = (tx, actor, number, action, changes) => audit.record(tx, actor, {
 
 /** Why this student cannot have a claim now, or null. `claim` is the one that waits or stands. */
 function refusal(s, claim) {
+  if (claim && claim.status === 'granted' && kobo(claim.claim_left) === 0n) return `${s.full_name} has had a claim, ${claim.number}, and it is used up. A student has one claim, ever.`;
   if (claim) return `${s.full_name} already has a claim, ${claim.number}. A student has one claim.`;
   if (s.status === 'left') return `${s.full_name} is inactive.`;
   return s.status === 'on_claim' ? `${s.full_name} is on claim already.` : null;

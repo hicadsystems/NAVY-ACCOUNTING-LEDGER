@@ -114,7 +114,7 @@ export function payeesView(payees, { death = false, shares = null } = {}) {
       ]),
       h('span', { className: 'whitespace-nowrap text-sm font-medium tabular-nums', text: formatMoney(p.amount) }),
     ])),
-    death && shares && !shares.ready ? h('div', { className: 'border-t border-border px-4 py-2' }, note(`The approved shares add up to ${shares.total}%. It cannot be paid until they cover the whole amount (M7).`)) : null,
+    death && shares && !shares.ready ? h('div', { className: 'border-t border-border px-4 py-2' }, note(`The approved shares add up to ${shares.total}%. It cannot be paid until they cover the whole amount.`)) : null,
   ]);
 }
 

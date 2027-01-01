@@ -107,12 +107,12 @@ const texts = async (locator) => (await locator.allTextContents()).map((t) => t.
 
 // ---- the menu -----------------------------------------------------------------------------------------------
 
-const RAIL = ['Overview', 'Dashboard', 'Accounting', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Benefits', 'Loan Processing', 'Claim Processing', 'Navip', 'Investment Register', 'School', 'School', 'Period and Reports', 'Period Processing', 'Reports', 'Administration', 'Static Table', 'System Administration'];
+const RAIL = ['Overview', 'Dashboard', 'Accounting', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Benefits', 'Loan Processing', 'Claim Processing', 'Navip', 'Investment Register', 'School', 'Overview', 'Student Records', 'Payment Processing', 'Student Claims', 'School Administration', 'School Reports', 'Period and Reports', 'Period Processing', 'Reports', 'Administration', 'Static Table', 'System Administration'];
 const DOCUMENT_TABS = ['Document Enquiry', 'Chart of Account', 'Account History', 'Trial Balance', 'Fund Type'];
 const PERSONNEL_TABS = ['Personnel', 'Refresh From Payroll'];
 const CONTRIBUTION_TABS = ['Contribution Generated', 'Discrepancy', 'Pay Per-Rank'];
 const PAYROLL_TABS = ['Months', 'Pay Codes'];
-const LOAN_TABS = ['Loan Register', 'Batch Approval', 'Loan Repayment', 'Loan Type', 'Reports'];
+const LOAN_TABS = ['Loan Register', 'Batch Approval', 'Loan Repayment', 'Loan Refund', 'Loan Type', 'Reports'];
 const CLAIM_TABS = ['Claim Application', 'Claim Application Approval', 'Claim Type', 'Claim Report'];
 const NAVIP_TABS = ['Navip', 'Navip Report', 'Pay Per-Rank'];
 const INVESTMENT_TABS = ['Investment Register', 'Stock List'];
@@ -129,15 +129,16 @@ const TAB_ROWS = [
   ['accounts/opening', PERIOD_TABS],
   ['tables/rank', ['Rank', 'States', 'Local Government', 'Relationship', 'Bank']],
   ['admin/users', ['Manage Users', 'Manage Roles', 'Manage Password', 'Audit Trail', 'Settings']],
+  // the school's pages are lines of the menu, with no row of tabs above them
+  ...['school', 'school/students', 'school/payments', 'school/claims', 'school/admin', 'school/reports'].map((route) => [route, []]),
 ];
 const TITLES = [
   ['accounts/documents', 'Document Enquiry'], ['accounts/chart', 'Chart of Account'], ['accounts/history', 'Account History'], ['accounts/trial-balance', 'Trial Balance'], ['accounts/funds', 'Fund Type'],
   ['members', 'Personnel'], ['members/refresh', 'Refresh From Payroll'], ['contributions/monthly', 'Contribution Generated'], ['contributions/discrepancies', 'Discrepancy'], ['contributions/rates', 'Pay Per-Rank'],
   ['payroll/months', 'Payroll Months'], ['payroll/codes', 'Pay Codes'],
-  ['loans', 'Loan Register'], ['loans/payments', 'Batch Approval'], ['loans/repayments', 'Loan Repayment'], ['loans/types', 'Loan Type'], ['loans/reports', 'Loan Reports'],
-  ['claims', 'Claim Application'], ['claims/payments', 'Claim Application Approval'], ['claims/types', 'Claim Type'], ['claims/reports', 'Claim Report'], ['navip', 'Navip'], ['navip/schedule', 'Navip Report'], ['navip/amounts', 'Navip Pay Per-Rank'],
-  ['investments', 'Investment Register'], ['investments/shares', 'Stock List'],
+  ['loans', 'Loan Register'], ['loans/payments', 'Batch Approval'], ['loans/repayments', 'Loan Repayment'], ['loans/refunds', 'Loan Refund'], ['loans/types', 'Loan Type'], ['loans/reports', 'Loan Reports'], ['claims', 'Claim Application'], ['claims/payments', 'Claim Application Approval'], ['claims/types', 'Claim Type'], ['claims/reports', 'Claim Report'], ['navip', 'Navip'], ['navip/schedule', 'Navip Report'], ['navip/amounts', 'Navip Pay Per-Rank'], ['investments', 'Investment Register'], ['investments/shares', 'Stock List'],
   ['accounts/opening', 'Open Balance'], ['accounts/month-end', 'Month End Processing'], ['accounts/year-end', 'Year End Processing'],
+  ['school', 'School Overview'], ['school/students', 'Student Records'], ['school/payments', 'Payment Processing'], ['school/claims', 'Student Claims'], ['school/admin', 'School Administration'], ['school/reports', 'School Reports'],
   ['reports', 'Reports'], ['reports/balance-sheet', 'Balance Sheet Report'], ['reports/surplus', 'Surplus & Deficit Report'],
 ];
 
@@ -166,7 +167,7 @@ async function menu() {
   await phone.page.locator('#bottom-bar button').last().click();
   const sheet = phone.page.locator('#overlay-root [role="dialog"]');
   await sheet.waitFor();
-  same(await texts(sheet.locator('a')), ['Home', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Loan Processing', 'Claim Processing', 'Navip', 'Investment Register', 'School', 'Period Processing', 'Reports', 'Static Table', 'System Administration'], 'menu, 390 px: More lists the modules in the menu’s order');
+  same(await texts(sheet.locator('a')), ['Home', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Loan Processing', 'Claim Processing', 'Navip', 'Investment Register', 'Overview', 'Student Records', 'Payment Processing', 'Student Claims', 'School Administration', 'School Reports', 'Period Processing', 'Reports', 'Static Table', 'System Administration'], 'menu, 390 px: More lists the modules in the menu’s order');
   await shot(phone, 'menu-more');
   await phone.done('menu, 390 px');
 
@@ -178,7 +179,8 @@ async function menu() {
   // whoever may see Contribution Generated may see Discrepancy: one privilege
   same(screens('Contribution'), ['Contribution Generated', 'Pay Per-Rank'], 'Manage Roles: the screens of Contribution');
   same(screens('Payroll'), [...PAYROLL_TABS].sort(), 'Manage Roles: the screens of Payroll');
-  same(screens('Loan Processing'), LOAN_TABS.map((t) => (t === 'Reports' ? 'Loan Reports' : t)).sort(), 'Manage Roles: the screens of Loan Processing');
+  // whoever may see Batch Approval may see Loan Refund: one privilege
+  same(screens('Loan Processing'), LOAN_TABS.filter((t) => t !== 'Loan Refund').map((t) => (t === 'Reports' ? 'Loan Reports' : t)).sort(), 'Manage Roles: the screens of Loan Processing');
   same(screens('Period Processing'), [...PERIOD_TABS].sort(), 'Manage Roles: the screens of Period Processing');
   same(screens('Reports'), ['Balance Sheet, Surplus and Deficit'], 'Manage Roles: the statements are under Reports');
   check(screens('Static Table').length === 5, 'Manage Roles: the static tables are under Static Table');

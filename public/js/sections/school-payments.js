@@ -67,11 +67,21 @@ export async function mountPayments(outlet, { info, intent = null, query = {} })
     const total = totalLine();
     const tb = toolbar({ search: { placeholder: 'Search name, number or school', name: 'q' }, filters: [termFilter(), schoolFilter()], noun: ['student', 'students'], onChange: (v) => { term = v.term || term; lv.reload({ resetPage: true }); } });
     const lv = listView({
-      columns: [{ key: 'regNumber', label: 'Registration Number', render: (r) => mono(r.regNumber) }, { key: 'name', label: 'Full Name' }, { key: 'school', label: 'School Name' }, { key: 'city', label: 'School City' }, { key: 'level', label: 'School Type' }, money('amount', 'Amount (₦)')],
+      columns: [{ key: 'regNumber', label: 'Registration Number', render: (r) => mono(r.regNumber) }, { key: 'name', label: 'Full Name' }, { key: 'school', label: 'School Name' }, { key: 'city', label: 'School City' }, { key: 'level', label: 'School Type' }, money('amount', 'Charge (₦)'), money('fromHeld', 'From Money Held (₦)'), money('toPay', 'Amount to Pay (₦)')],
       load: ({ page }) => api.get(`${P}/schedule?${encode({ ...tb.values(), page })}`), onPick: can('school.students') ? (r) => navigate(`school/students/${r.studentId}`) : null,
-      card: { avatar: (r) => r.name, title: (r) => r.name, subtitle: (r) => `${r.regNumber} · ${r.school}`, aside: (r) => h('span', { className: 'text-sm font-medium tabular-nums', text: naira(r.amount) }) },
-      empty: { icon: 'file-text', title: 'Nobody on the Schedule', text: 'No student was charged for this term.' }, onLoaded: ({ meta }) => { tb.setCount(meta.total); total.textContent = meta.total_amount ? `Total ${formatMoney(meta.total_amount)}` : ''; },
+      card: { avatar: (r) => r.name, title: (r) => r.name, subtitle: (r) => `${r.regNumber} · ${r.school}${r.fromHeld === '0.00' ? '' : ` · ${naira(r.fromHeld)} from money held`}`, aside: (r) => h('span', { className: 'text-sm font-medium tabular-nums', text: naira(r.toPay) }) },
+      empty: { icon: 'file-text', title: 'Nobody on the Schedule', text: 'No student was charged for this term.' }, onLoaded: ({ meta }) => { tb.setCount(meta.total); total.replaceChildren(...sums(meta)); },
     });
+    /** What is asked for, and why it is less than the charge. */
+    function sums(m) {
+      if (!m.total_amount) return [];
+      const line = (words) => h('span', { className: 'block font-normal text-muted-foreground', text: words });
+      return [
+        h('span', { className: 'block', text: `Total to Pay ${formatMoney(m.total_amount)}` }),
+        m.from_held === '0.00' ? null : line(`Charge ${formatMoney(m.charged)}, less ${formatMoney(m.from_held)} from money held.`),
+        m.whole.n ? line(`Not listed: ${plural(m.whole.n, 'student')} whose whole charge, ${formatMoney(m.whole.amount)}, money held paid.`) : null,
+      ].filter(Boolean);
+    }
     box.replaceChildren(tb.el, total, lv.el);
     act(printButton('Export to PDF', 'Payment Schedule', () => `${P}/schedule/print?${encode(tb.values())}`, 'payment-schedule'), excelButton(() => `${P}/schedule/export?${encode(tb.values())}`, 'payment-schedule'));
   }
@@ -91,8 +101,8 @@ export async function mountPayments(outlet, { info, intent = null, query = {} })
       const where = (r) => { const p = r.status === 'none' ? pill('Not Received', 'error') : paperPill({ status: r.status }); return r.uploadId ? h('a', { href: `#school/payments/${r.uploadId}`, 'aria-label': `${r.school}: ${r.label}` }, p) : p; };
       const missed = (r) => (r.missed && mayAdd ? button({ label: 'Record as Defaulters', icon: 'triangle-alert', variant: 'ghost', ariaLabel: `Record as Defaulters: ${r.school}`, onClick: () => recordSchool(r, s.term) }) : null);
       standing.replaceChildren(card({ title: `Each School, ${s.term.label}`, padded: false, body: lineTable({
-        columns: [{ label: 'School', className: 'break-words font-medium', render: (r) => r.school }, { label: 'Students', num: true, render: (r) => String(r.students) }, { label: 'Due (₦)', num: true, render: (r) => some(r.due) }, { label: 'Received (₦)', num: true, render: (r) => some(r.received) }, { label: 'Payment', render: where }, { label: '', className: 'text-right', render: missed }],
-        rows: s.rows, none: 'Nothing is due for this term.', phone: (r) => ({ title: r.school, subtitle: h('span', { className: 'inline-flex flex-wrap items-center gap-2' }, [plural(r.students, 'student'), where(r)]), amounts: [['Due', some(r.due)], ['Received', some(r.received)]], action: missed(r) }),
+        columns: [{ label: 'School', className: 'break-words font-medium', render: (r) => r.school }, { label: 'Students', num: true, render: (r) => String(r.students) }, { label: 'Due (₦)', num: true, render: (r) => some(r.due) }, { label: 'From Money Held (₦)', num: true, render: (r) => some(r.fromHeld) }, { label: 'Received in All (₦)', num: true, render: (r) => some(r.received) }, { label: 'Payment', render: where }, { label: '', className: 'text-right', render: missed }],
+        rows: s.rows, none: 'Nothing is due for this term.', phone: (r) => ({ title: r.school, subtitle: h('span', { className: 'inline-flex flex-wrap items-center gap-2' }, [plural(r.students, 'student'), where(r)]), amounts: [['Due', some(r.due)], ['From Money Held', some(r.fromHeld)], ['Received in All', some(r.received)]], action: missed(r) }),
       }) }));
     }
   }
@@ -133,7 +143,7 @@ export async function mountPayments(outlet, { info, intent = null, query = {} })
     const tb = toolbar({ search: { placeholder: 'Search name, number or school', name: 'q' }, noun: ['difference', 'differences'], onChange: () => lv.reload({ resetPage: true }) });
     const lv = listView({
       columns: [
-        { key: 'regNumber', label: 'Registration Number', render: (l) => mono(l.regNumber) }, { key: 'name', label: 'Full Name', render: (l) => l.name || 'Not found' }, { key: 'school', label: 'School Name, City and Type', render: (l) => two(l.school, `${l.city || 'N/A'} · ${l.level}`) }, money('expected', 'Amount (₦)'), money('amount', 'Paid (₦)'),
+        { key: 'regNumber', label: 'Registration Number', render: (l) => mono(l.regNumber) }, { key: 'name', label: 'Full Name', render: (l) => l.name || 'Not found' }, { key: 'school', label: 'School Name, City and Type', render: (l) => two(l.school, `${l.city || 'N/A'} · ${l.level}`) }, money('expected', 'Amount (₦)'), money('amount', 'Paid (₦)'), money('held', 'Held (₦)'),
         { key: 'what', label: 'What' }, { key: 'upload', label: 'Upload', render: (l) => mono(l.upload) }, { key: 'action', label: 'Action', render: (l) => (l.settled ? pill(l.actionLabel || 'None needed', 'success') : pill('Not Settled', 'warning')) },
       ],
       load: ({ page }) => api.get(`${P}/differences?${encode({ ...tb.values(), page })}`), onPick: (l) => navigate(`school/payments/${l.uploadId}`),
@@ -180,7 +190,7 @@ export async function mountPayments(outlet, { info, intent = null, query = {} })
     const pays = mayAdd && !c.waiting;
     const form = h('form', { className: 'space-y-4', novalidate: true, autocomplete: 'off' }, [
       c.waiting ? note([`A payment waits for approval: `, h('a', { href: `#school/payments/${c.waiting.id}`, className: 'font-semibold underline underline-offset-2', text: c.waiting.number, onClick: () => dlg.close() }), '.']) : null,
-      facts([['Student', c.name], ['Registration Number', c.regNumber], ['School', c.school], ['Term', c.termLabel], ['Charged', formatMoney(c.amount)], ['Paid', formatMoney(c.paid)], ['Owed', formatMoney(c.owed)], ['Recorded', formatDisplayDate(c.defaulterOn)], ['Why', c.why]]),
+      facts([['Student', c.name], ['Registration Number', c.regNumber], ['School', c.school], ['Term', c.termLabel], ['Charged', formatMoney(c.amount)], ...(c.fromHeld === '0.00' ? [] : [['Paid from Money Held', formatMoney(c.fromHeld)]]), ['Paid in All', formatMoney(c.paid)], ['Owed', formatMoney(c.owed)], ['Recorded', formatDisplayDate(c.defaulterOn)], ['Why', c.why]]),
       pays ? grid(text('Amount Paid (₦) *', 'amount', naira(c.owed), { inputmode: 'decimal', maxlength: 24, hint: 'The whole of it, or a part.' }), date('Date Paid *', 'date', ''), text('Receipt or Teller No *', 'receipt', '', { maxlength: 50 })) : null,
     ]);
     const dlg = openDialog({ title: 'Defaulter', size: 'lg', body: form });

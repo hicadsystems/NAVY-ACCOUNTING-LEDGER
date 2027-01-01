@@ -41,9 +41,9 @@ public/
   css/                       input.css (the design tokens) and the built output.css
 docs/                        PLAN.md, waves/, reports/, design/, manual/ (the User Guide), development/, runbooks/
 scripts/                     check.js, checks/, build-icons.js, cron/, backup/, admin-*.js, key-generate.js,
-                             dev/ (sign-in for walkthroughs), guide/ (the guide's pictures), docs-book/
+                             dev/ (sign-in for walkthroughs), guide/ (the guide's pictures), docs-book/, import/ (the old books)
 storage/                     uploaded documents, development mail, the key file and backups (not in Git)
-tests/                       unit/ (npm test), e2e/ (walkthroughs in a browser)
+tests/                       unit/ (npm test), e2e/ (walkthroughs in a browser), import/ (needs a SQL Server)
 ```
 
 ## Money
@@ -153,8 +153,26 @@ await ledger.transaction(async (tx) => {
   fund or an account in code. A term, an upload, a claim and a deduction are each one document of kind `school`, posted on approval through
   `accounts.post`, with its own source key; `papers.js` holds what the four share (entered, approved, rejected, reversed). Every one of them begins
   with `accounts.hold`, the one lock of the school's money.
+- **Money held pays the student's next charge.** What an upload holds stays in its rows, on the account it was posted to. Each use of it is a row of `school_held_uses`, made and posted with the term
+  that made the charge and ended with that term's reversal (`held.repo.js`); what is left is worked out from them, never stored. Who is asked to pay and what a file is set against is the charge less
+  what was paid of it, never the charge alone. A row nobody matched is of no student and stays held.
+- **On Claim means something is left of the claim.** The deduction that takes the last of it makes the student Active in the same transaction, and its reversal puts
+  them back, unless a term has charged them since (`deductions.service.js`). Whatever gives a student a standing from a claim asks what is left, never whether a claim stands.
 - **The school agrees with the ledger** (`school:check`, and on the Overview's own figures). Each school has an account under Premiums Due and each student on
   claim one under Claim Balances, opened by the posting. A record that stood before the program comes through `bring-in.js`, which posts nothing.
+
+## The old books
+
+- **`scripts/import` brings them in**, in three commands (`docs/runbooks/old-records.md`). The old database is read in one file (`old.repo.js`), by named columns, as text, and only when it
+  cannot be written to; the load reads the folder and never that database. The screen gets counts; what has a name, a number or an amount goes into the folder alone.
+- **A step calls the module's own function**, the one the page uses, in the step's transaction (`chart.addMain`, `setup.addSchool`, `loans.setup.putType`), so the page's rules refuse a row in the
+  page's words. A later part of the old books (balances, loans) is one more file in `scripts/import/steps/` and a line in `STEPS` of `load.js`.
+- **`old_records` says which record each old one is** (`src/shared/old-records.js`). What is in it is never added again or compared again, so a person may change or delete what came in. `fund_code` of a main
+  account is the fund its balances go to.
+- **What the old books do not say is left blank, by the load alone** (`blanks` of the upload's `readRow`): sex, age, enrolment date and parental status may be NULL, and everything that shows one says
+  `NOT_GIVEN` of `school.rules.js` (on a page `notGiven()` of `school-common.js`). A form may leave such a blank as it is, and never empties what is given. The words of a parental status are in
+  `scripts/import/parental-status.js`.
+- **What came in says so:** an actor with `origin` puts it on every audit row, and a page that shows who entered something shows `BROUGHT` when `old_records` has it.
 
 ## Payroll months
 
@@ -196,10 +214,14 @@ await ledger.transaction(async (tx) => {
   total over the months, to the kobo; the last month takes the rest. All of it is in `loans.rules.js`.
 - **Approving an application posts nothing. Approving its payment does**, in the same transaction: the member's loan account is debited with the amount
   and the interest, the bank and the fund's interest account are credited. The source keys are `loan-payment:<id>` and `loan-repayment:<id>`.
-- **What came is posted whole**, whatever was due. It goes to the oldest loan first, or to the type its pay code names (`loans.divide.js`). What is above
+- **What came is posted whole**, whatever was due. It goes to the oldest loan first, or to the type its pay code names (`loans.divide.js`). A loan paid out later
+  takes up only what stood in credit: what once repaid a loan stays there. What is above
   what is owed stays in credit on the account and is taken up by the next loan. The person who approves has seen it.
 - **The order of the locks**: the fund's waiting payments, the payment, the members' standing in the order of their ids, the loans, the ledger.
 - **A mistake is reversed whole**, a payment only while nothing is repaid on its loans; never from the Documents page.
+- **Money in credit is refunded in `loans.refunds.js`**, all or a part, never while a loan of the member in that fund is owed or on its way. The source key
+  is `loan-refund:<id>`. A refund is taken from receipts (`loan_refund_parts`), the oldest first, and they count without it. Before a receipt is reversed,
+  `mayGiveBack` refuses while a refund of it stands. In the order of the locks, waiting refunds come after waiting payments and before the members' standing.
 - **Other modules use `loans.api.js` alone**: `owes`, `settle` and `unsettle` for claims, `bringIn` for old loans, which posts nothing.
 
 ## Backend layering
@@ -376,7 +398,8 @@ seed. A table holding money or a rate is a module's own screen, not a Static Tab
 ## Excel
 
 The owner's rule (29/12/2026): every upload has a designed `.xlsx` template and every export the same care. One form for all, in
-`src/shared/excel.js`; a module never styles a workbook of its own.
+`src/shared/excel.js`; a module never styles a workbook of its own. The same holds for a workbook made by
+hand for an office: it is built with these functions, in this design, upload or export (owner, 01/01/2027).
 
 - **A template** is `buildTemplateWorkbook(sheetName, columns, notes, { title, about, examples })`, downloaded from the page that takes
   the file. The sheet to fill has NAVY-PAYROLL's heading (the owner, 30/12/2026): the navy's band, a grey band that says what it is, a gap, the columns on row 4, and rows to fill from row 5. Each column says `header`, `required`, `kind` (`money`, `number`, `date`) or
@@ -395,6 +418,7 @@ The owner's rule (29/12/2026): every upload has a designed `.xlsx` template and 
 
 - `npm test`: unit tests (Node's runner, `tests/unit/`). `npm run test:db`: the engine and its routes against a real
   MySQL, in databases of their own. `npm run test:speed`: the books with 200,000 lines; `test:speed:members`: 30,000 members; `test:speed:statements`: the statements over both; `test:speed:payroll`: a payroll month of 30,000 members and 200,000 lines; `test:speed:investments`: 5,000 investments; `test:speed:loans`: 5,000 loans. Every money rule has a test.
+- `npm run test:import`: the old database read from a real SQL Server, named by `TEST_OLD_DB_*`; it skips, and says so, without one. `test:speed:import`: 15,000 old students.
 - `npm run ledger:check`: every balance worked out again from the journal; also every night.
 - `npm run check` (`scripts/check.js`) fails on a stored procedure, function, trigger or view; a generated column; `parseFloat`,
   `Number(` or `toFixed` in money code, or `decimalNumbers: true`; a hex or literal white colour in `public/`; an inline

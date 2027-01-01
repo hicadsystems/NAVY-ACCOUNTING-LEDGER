@@ -36,12 +36,13 @@ function schoolRow(r) {
 }
 async function overview(user) {
   const [set, rows, counts, statuses, waiting, of] = await Promise.all([accounts.current(), repo.bySchool(), repo.counts(), repo.byParentStatus(), money.waiting(user), money.figures()]);
-  const nothing = { due: '0.00', received: '0.00', owed: '0.00' };
+  const nothing = { due: '0.00', received: '0.00', fromHeld: '0.00', owed: '0.00' };
   const schools = rows.map(schoolRow).map((s) => ({ ...s, ...(of.schools.get(s.id) || nothing) })).filter((s) => s.active || s.students);
   return {
-    accountsSet: !!set, schools, counts: { ...counts, onClaim: total(schools, 'onClaim') }, waiting, money: { term: of.term, due: of.due, received: of.received, owed: of.owed, leftOfClaims: of.leftOfClaims, defaulters: of.defaulters },
+    accountsSet: !!set, schools, counts: { ...counts, onClaim: total(schools, 'onClaim') }, waiting, money: { term: of.term, due: of.due, received: of.received, fromHeld: of.fromHeld, owed: of.owed, leftOfClaims: of.leftOfClaims, defaulters: of.defaulters },
     levels: Object.entries(rules.LEVELS).map(([level, label]) => ({ level, label, schools: schools.filter((s) => s.level === level).length, students: total(schools.filter((s) => s.level === level), 'students') })),
-    parents: Object.entries(rules.PARENT_STATUSES).map(([status, label]) => ({ status, label, students: (statuses.find((s) => s.status === status) || { n: 0 }).n })),
+    parents: Object.entries(rules.PARENT_STATUSES).map(([status, label]) => ({ status, label, students: (statuses.find((s) => s.status === status) || { n: 0 }).n }))
+      .concat(statuses.filter((s) => s.status === null).map((s) => ({ status: null, label: rules.NOT_GIVEN, students: s.n }))),
   };
 }
 /** The total of the strengths is there only when every school's is known: a part of it would read as the whole. */
@@ -80,7 +81,7 @@ async function namesOf(f) {
   const name = (rows, id) => (rows.find((r) => r.id === id) || { name: 'All' }).name;
   return { school: name(schools, f.schoolId), class: name(classes, f.classId) };
 }
-const ageText = (s) => (s.age === null ? '' : String(s.age));
+const ageText = (s) => (s.age === null ? rules.NOT_GIVEN : String(s.age));
 
 const rollFacts = (rows, names, { sort, status, f }) => [
   ['School', names.school], ['Class', names.class], ['Status', ROLL_STATUS[status]], ['Parent Status', rules.PARENT_STATUSES[f.parentStatus] || 'All'],
@@ -116,21 +117,21 @@ async function exportRoll(query, by) {
       column('regNumber', 'Registration Number', 20), column('name', 'Full Name', 30), column('parent', 'Parent Name', 30), column('genderLabel', 'Gender', 10), number('age', 'Age', 8), column('school', 'School Name', 24), column('levelLabel', 'School Type', 14),
       column('class', 'Class', 14), column('boardingLabel', 'Day or Boarding', 18), column('parentStatusLabel', 'Parent Status', 16), column('statusLabel', 'Status', 12),
     ],
-    rows: rows.map((s) => ({ ...s, parent: s.parentName || s.oldParentName })), notes: rows.length ? [] : ['No student is in this list.'],
+    rows: rows.map((s) => ({ ...s, age: s.age ?? rules.NOT_GIVEN, parent: s.parentName || s.oldParentName })), notes: rows.length ? [] : ['No student is in this list.'],
   });
   return { buffer, fileName: `NAVY-LEDGER_nominal-roll_${clock.today()}.xlsx` };
 }
 
 /** Print List on Student Records: the list as the screen has it. */
 async function printStudents(query, generatedBy) {
-  const f = { status: { former: 'left', claim: 'on_claim' }[query.tab] || 'current', schoolId: toId(query.schoolId), q: searchText(query.q) };
+  const f = { status: { former: 'left', claim: 'on_claim' }[query.tab] || 'current', schoolId: toId(query.schoolId), lacks: pick(students.LACKS, query.lacks, ''), q: searchText(query.q) };
   const [rows, names] = await Promise.all([whole(f, 'name', MOST_PAPER, 'printout'), namesOf(f)]);
   const [former, claim] = [f.status === 'left', f.status === 'on_claim'];
   const held = claim ? await repo.claimsOf(rows.map((s) => s.id)) : new Map();
   const last = former ? [{ label: 'Left', key: 'left', w: '16%' }] : claim ? [{ label: 'Claim', key: 'claim', kind: 'money', w: '11%' }, { label: 'Claim Left', key: 'claimLeft', kind: 'money', w: '11%' }] : [{ label: 'Phone', key: 'phone', w: '12%' }];
   const buffer = await renderPdf('student-list', { fund: rules.SCHEME_NAME,
     title: former ? 'FORMER STUDENTS' : claim ? 'STUDENTS ON CLAIM' : 'STUDENTS', generatedBy, subtitle: sub(count(rows.length, 'student')),
-    facts: [{ label: 'School', value: names.school }, { label: 'Students', value: String(rows.length) }, ...(f.q ? [{ label: 'Search', value: f.q }] : [])],
+    facts: [{ label: 'School', value: names.school }, { label: 'Students', value: String(rows.length) }, ...(f.lacks ? [{ label: 'Not Given', value: students.LACKS[f.lacks] }] : []), ...(f.q ? [{ label: 'Search', value: f.q }] : [])],
     table: {
       dense: true,
       columns: [

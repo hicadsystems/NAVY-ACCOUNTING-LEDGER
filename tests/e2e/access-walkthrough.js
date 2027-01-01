@@ -25,6 +25,8 @@ const IDLE_BASE = process.env.IDLE_BASE || 'http://localhost:3001';
 const SHOTS = process.env.SHOTS || '';
 const ADMIN = { username: 'admin', password: 'Ledger@123' };
 // a role that may look at the dashboard and the static tables and nothing else
+// what this person's menu holds after the dashboard
+const SCHOOL_LINES = 'Personnel,Overview,Student Records,Payment Processing,Student Claims,School Administration,School Reports,Reports,Static Table';
 const LIMITED = { username: 'school', password: 'Ledger@123' };
 const TABLES = ['rank', 'states', 'local-government', 'relationship'];
 // the accounting screens and every action each has
@@ -140,7 +142,7 @@ async function adminDesktop(browser, theme) {
   await page.waitForSelector('text=Open Balance Is Not Loaded');
   check(page.url().endsWith('#dashboard'), 'lands on the dashboard');
   const railItems = await page.locator('#rail nav a').count();
-  check(railItems === 14, 'the rail shows all 14 modules', `${railItems}`);
+  check(railItems === 19, 'the rail shows all 19 lines', `${railItems}`);
   check(await page.evaluate(() => document.documentElement.getAttribute('data-theme') || 'light') === theme, `the page is drawn ${theme}`);
   await shot(page, `admin-dashboard-${theme}`);
 
@@ -359,7 +361,7 @@ async function adminPhone(browser, theme) {
   await page.click('#bottom-bar button');
   await page.waitForSelector('#overlay-root [role="dialog"]');
   const tiles = await page.locator('#overlay-root [role="dialog"] a').count();
-  check(tiles === 14, 'More lists every module', `${tiles}`);
+  check(tiles === 19, 'More lists every line of the menu', `${tiles}`);
   await page.keyboard.press('Escape');
   await page.click('#phone-header button[aria-label="Account"]');
   await Promise.all([page.waitForURL(/index\.html/), page.getByRole('menuitem', { name: 'Sign Out' }).click()]);
@@ -416,15 +418,15 @@ async function limitedRole(browser, viewport, theme) {
   check(page.url().endsWith('#dashboard'), 'lands on the dashboard');
   if (phone) {
     const bottom = await page.locator('#bottom-bar > *').allInnerTexts();
-    check(bottom.map((t) => t.trim()).join(',') === 'Home,Personnel,School,Tables,More', 'the bottom bar shows Home, Personnel, School, Tables and More only', bottom.join(','));
+    check(bottom.map((t) => t.trim()).join(',') === 'Home,Personnel,School,Students,More', 'the bottom bar shows Home, Personnel, School, Students and More only', bottom.join(','));
     await page.click('#bottom-bar button');
     await page.waitForSelector('#overlay-root [role="dialog"]');
     const tiles = await page.locator('#overlay-root [role="dialog"] a').allInnerTexts();
-    check(tiles.length === 5 && !tiles.some((t) => /Admin/.test(t)), 'More lists no System Administration', tiles.join(','));
+    check(tiles.map((t) => t.trim()).join(',') === `Home,${SCHOOL_LINES}`, 'More lists no System Administration', tiles.join(','));
     await page.keyboard.press('Escape');
   } else {
     const rail = await page.locator('#rail nav a').allInnerTexts();
-    check(rail.length === 5 && !rail.some((t) => /Admin/.test(t)), 'the rail shows no System Administration', rail.join(','));
+    check(rail.map((t) => t.trim()).join(',') === `Dashboard,${SCHOOL_LINES}`, 'the rail shows no System Administration', rail.join(','));
   }
 
   await page.goto(`${BASE}/app.html#tables/rank`);

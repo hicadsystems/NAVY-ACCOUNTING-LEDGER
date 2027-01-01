@@ -3,6 +3,7 @@
 /* The SQL of the loan types, their rates by date and the limits of each rank, with the changes that wait. */
 const db = require('../../db');
 const { personColumns, personJoin } = require('../../shared/person');
+const { brought } = require('../../shared/old-records');
 
 const PEOPLE = `${personColumns('eu', 'entered_user')}, ${personColumns('du', 'decided_user')}`;
 const people = (t) => `${personJoin('eu', `${t}.entered_by`)} ${personJoin('du', `${t}.decided_by`)}`;
@@ -24,21 +25,21 @@ const updateType = (id, v, conn) => db.query('UPDATE loan_types SET ? WHERE id =
 const funds = (conn = null) => db.query('SELECT id, code, name FROM funds WHERE is_active = 1 AND loan_main_id IS NOT NULL ORDER BY name', [], conn);
 const fund = async (id, conn = null) => (await db.query('SELECT id, code, name, loan_main_id, bank_account_id, interest_account_id, is_active FROM funds WHERE id = ?', [id], conn))[0] || null;
 
-const CHANGE = `SELECT c.*, f.name AS fund_name, ${PEOPLE} FROM loan_type_changes c JOIN funds f ON f.id = c.fund_id ${people('c')}`;
+const CHANGE = `SELECT c.*, f.name AS fund_name, ${brought('loan_type', 'c.id')} AS brought, ${PEOPLE} FROM loan_type_changes c JOIN funds f ON f.id = c.fund_id ${people('c')}`;
 const changesWaiting = (conn = null) => db.query(`${CHANGE} WHERE c.status = 'waiting' ORDER BY c.id`, [], conn);
 const changesOf = (typeId, conn = null) => db.query(`${CHANGE} WHERE c.type_id = ? ORDER BY c.id DESC LIMIT 50`, [typeId], conn);
 const insertChange = async (v, conn) => (await db.query('INSERT INTO loan_type_changes SET ?', [{ ...v, waiting_code: v.code, created_by: v.entered_by }], conn)).insertId;
 
 // ---- rates ----
 
-const rates = (conn = null) => db.query(`SELECT r.*, ${PEOPLE} FROM loan_rates r ${people('r')} WHERE r.status <> 'rejected' ORDER BY r.type_id, r.from_date DESC, r.id DESC`, [], conn);
+const rates = (conn = null) => db.query(`SELECT r.*, ${brought('loan_rate', 'r.id')} AS brought, ${PEOPLE} FROM loan_rates r ${people('r')} WHERE r.status <> 'rejected' ORDER BY r.type_id, r.from_date DESC, r.id DESC`, [], conn);
 /** The approved ones of a type, as rules.rateOn takes them. */
 const approvedRates = (typeId, conn = null) => db.query(`SELECT id, from_date, rate FROM loan_rates WHERE type_id = ? AND approved_from IS NOT NULL${conn ? ' FOR SHARE' : ''}`, [typeId], conn);
 const insertRate = async (v, conn) => (await db.query('INSERT INTO loan_rates SET ?', [{ ...v, waiting_type_id: v.type_id, created_by: v.entered_by }], conn)).insertId;
 
 // ---- limits ----
 
-const limitSets = (conn = null) => db.query(`SELECT s.*, ${PEOPLE} FROM loan_limit_sets s ${people('s')} WHERE s.status IN ('waiting', 'approved') ORDER BY s.type_id, s.id`, [], conn);
+const limitSets = (conn = null) => db.query(`SELECT s.*, ${brought('loan_limits', 's.id')} AS brought, ${PEOPLE} FROM loan_limit_sets s ${people('s')} WHERE s.status IN ('waiting', 'approved') ORDER BY s.type_id, s.id`, [], conn);
 const limitsOf = (setIds, conn = null) => (setIds.length ? db.query('SELECT set_id, rank_id, amount FROM loan_limits WHERE set_id IN (?)', [setIds], conn) : []);
 /** The most a rank may borrow of a type, or null when no limit is set for it. */
 const limitFor = async (typeId, rankId, conn = null) => ((await db.query(`SELECT l.amount FROM loan_limit_sets s JOIN loan_limits l ON l.set_id = s.id WHERE s.current_type_id = ? AND l.rank_id = ?${conn ? ' FOR SHARE' : ''}`, [typeId, rankId], conn))[0] || {}).amount || null;

@@ -1,6 +1,6 @@
 ---
 title: Loan Processing
-summary: Enter and approve loan applications, pay them, follow what comes back from payroll and at the counter, and print the loan reports.
+summary: Enter and approve loan applications, pay them, follow what comes back from payroll and at the counter, refund what was deducted above it, and print the loan reports.
 order: 50
 module: loans
 ---
@@ -172,7 +172,7 @@ There is nothing to enter. When a second person approves a [payroll month](#payr
 
 - What was really deducted is posted, whatever was due.
 - A member with more than one loan repays the oldest first. If the pay code belongs to one loan type, the money goes to the loan of that type first.
-- When more is deducted than the member owes, the payroll month says so before it is approved. The money is posted and stands in credit on the member's loan account. It goes to their next loan.
+- When more is deducted than the member owes, the payroll month says so before it is approved. The money is posted and stands in credit on the member's loan account. It goes to their next loan, or is given back with [Loan Refund](#loans/refunds).
 
 ### Record money paid outside payroll {#loans-record-repayment needs="loans.repayments add"}
 
@@ -194,9 +194,54 @@ More than is owed is not taken. For many members on one deposit, press **Loan Re
 
 What payroll deducted is reversed with its [payroll month](#payroll-reverse-month), not here.
 
+If money of that month or repayment was refunded since, it cannot be reversed. The message names the refund: reverse it on [Loan Refund](#loans/refunds) first.
+
+## Loan Refund {#loans-refunds screen=loans.payments}
+
+Money deducted above what a member owed is given back here, by cheque. **In Credit** lists every member of the fund with such money: how much, since when, and how much of it already waits to be refunded. The other tabs list the refunds.
+
+![Members with money in credit](shot:loans-refunds-page)
+
+Nothing is refunded while the member owes on a loan of that fund, or has one that is entered or approved and not paid yet. That loan takes the money up, and the page says which one it is.
+
+**Print List** and **Download Excel** give the members in credit that the page shows.
+
+### Refund money in credit {#loans-refund needs="loans.payments add"}
+
+1. Open [Loan Refund](#loans/refunds). Under **In Credit**, find the member and press the row.
+2. Enter the **Amount**. All that can be refunded is filled in; enter less to give back a part.
+3. Enter the **Cheque No** of 6 digits and the **Cheque Date**, and choose the **Bank**.
+4. Press **Send for Approval**.
+
+![Refunding a member](shot:loans-refund-form)
+
+Nothing is posted yet. What waits cannot be refunded a second time.
+
+### Approve a refund {#loans-approve-refund needs="loans.payments approve"}
+
+1. Open [Loan Refund](#loans/refunds) and press **Waiting for Approval**, then the refund.
+2. Compare the name and the amount with the cheque.
+3. Read **What Approval Posts**. The member's loan account is debited and the bank credited. Under it are the bank balance after the refund, and what is left on the member's loan account.
+4. Press **Approve and Post** and confirm who you are, or press **Reject** and give the reason.
+
+![A refund waiting for approval](shot:loans-refund-waiting)
+
+The system looks again at what is in credit when you approve. If it changed, the page shows the new figures and you decide again. Once the refund is posted, press **Payment Voucher** for the paper to sign.
+
+### Reverse a refund {#loans-reverse-refund needs="loans.payments add"}
+
+1. On [Loan Refund](#loans/refunds), open the refund under **Posted** and press **Reverse**.
+2. Give the reason, and press **Ask for the Reversal**.
+
+{needs="loans.payments approve"} The second person opens it and presses **Approve the Reversal**. The money then stands in credit again.
+
+A refund is not reversed while the member owes on a loan that was paid out after it: that loan would take the money. Record what the member brings back as a [repayment](#loans-record-repayment) of that loan.
+
 ## Loan Type {#loans-types screen=loans.types}
 
 What may be borrowed, at what rate, and how much by rank. Every change on this page takes a second person. Until then the old one is in force.
+
+What was brought in from the old system waits here too, and says so beside **Where It Is From**. A loan type from there has no pay codes yet.
 
 ![The loan types](shot:loans-types-page)
 
@@ -351,6 +396,35 @@ do:
   - click: button "Record a Repayment"
   - wait: button "Send for Approval"
 crop: modal
+```
+
+```shot loans-refunds-page
+open: #loans/refunds
+as: accountant
+fund: Welfare Loan Fund
+crop: #app-main
+```
+
+```shot loans-refund-form
+open: #loans/refunds
+as: accountant
+fund: Welfare Loan Fund
+do:
+  - click: css #app-main tbody tr:has-text("90015"), #app-main button:has-text("90015")
+  - fill: css input[name="chequeNumber"] = 000476
+crop: modal
+```
+
+```shot loans-refund-waiting
+open: #loans/refunds?tab=waiting
+as: approver
+fund: Welfare Loan Fund
+do:
+  - click: css #app-main tbody tr:has-text("000475"), #app-main button:has-text("000475")
+  - wait: button "Approve and Post"
+crop: modal
+sources:
+  - public/js/sections/loans-posted.js
 ```
 
 ```shot loans-types-page

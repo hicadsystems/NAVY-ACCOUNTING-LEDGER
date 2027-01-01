@@ -17,9 +17,10 @@
  *   payments   a file with mistakes; the right one, each difference settled, posted, and reversed (desktop light)
  *   late       a school that sent nothing; a defaulter pays later (phone dark)
  *   claims     a claim granted, a school's fees paid from it, the claim's status on paper; both reversed (desktop dark)
- *   files      claims by file, one granted and one rejected; fees by file (phone light)
+ *   files      claims by file, one granted and one rejected; fees by file, to the last of a claim (phone light)
  *   reports    every list on paper and in Excel, as the Auditor; the old names in Search Screens
- * Last: the second term, stopped by its checks, put right, started and reversed; every page and tab at 1440 and 390 px,
+ * Last: a file with money below and above the charge is posted; the second term, stopped by its checks, put right and started,
+ * with that money paying of its charge; the file is not reversed while the term stands; the term reversed; every page and tab at 1440 and 390 px,
  * light and dark; and ledger:check and school:check find no difference.
  */
 const crypto = require('crypto');
@@ -441,6 +442,28 @@ async function files() {
   await opened(boss.page, `Voucher ${voucher}`);
   await approve(boss, { scope: dialog(boss.page) });
   same((await of(a)).left, '174999.50', 'files: what is left of the claim, to the kobo');
+
+  // the rest of it: the page says who is Active again before the approval, and the claim is then used up
+  await go(who, 'school/claims?tab=deductions');
+  await press(main(page), 'Reimbursement Upload');
+  await opened(page, 'Reimbursement Upload');
+  await page.locator('#school-file').setInputFiles(await book('fees.xlsx', ['Reg_Number', 'Amount'], [{ Reg_Number: a.regNumber, Amount: 174999.5 }]));
+  await page.getByText('No mistakes.').waitFor();
+  await fillIn(dialog(page), { voucher: 'FEES/0002' });
+  await press(dialog(page), 'Send for Approval');
+  await toast(page, 'sent for approval.');
+  const last = (await who.api(`${S}/deductions?q=${encodeURIComponent('FEES/0002')}`)).data[0];
+  await go(boss, `school/claims?deduction=${last.id}`);
+  await opened(boss.page, 'Voucher FEES/0002');
+  await visible(dialog(boss.page), 'It takes the last of the claim of').waitFor();
+  await shot(boss, 'claim-ends');
+  await approve(boss, { scope: dialog(boss.page) });
+  await go(who, `school/claims/${(await of(a)).id}`);
+  await visible(main(page), 'Used Up').waitFor();
+  await go(who, `school/students/${a.id}?tab=claim`);
+  await visible(main(page), 'The claim is used up, so the student is Active').waitFor();
+  await shot(who, 'claim-used-up');
+  same((await who.api(`${S}/students/${a.id}`)).data.status, 'active', 'files: a claim used up makes the student Active again');
   await who.done('files, the school');
   await boss.done('files, the approver');
 }
@@ -486,30 +509,67 @@ async function reports() {
 async function terms() {
   const who = await person('school', { expected: ['409', '422'] });
   const { page } = who;
+  const boss = await person('approver');
+  const postTo = async (url, sent) => { const r = await who.context.request.post(`${BASE}${url}`, { ...sent, headers: HEADERS }); if (!r.ok()) throw new Error(`${url}: ${await r.text()}`); return (await r.json()).data; };
+  const post = (url, data) => postTo(url, { data });
+  // money held of two students and of one nobody knows: 400.50 below a charge, 500 above one, and 1,000
+  const at = await schoolId(who, SCHOOL.files);
+  const list = (await who.api(`${S}/payments/schedule?schoolId=${at}`)).data;
+  const [short, over] = list;
+  const file = await book('ojo-held.xlsx', ['REG_NUMBER', 'SCHOOLNAME', 'AMOUNT'], [[short.regNumber, 400.5], [over.regNumber, 1500], ['SWS-9999', 1000], ...list.slice(2).map((r) => [r.regNumber, 1000])].map(([reg, AMOUNT]) => ({ REG_NUMBER: reg, SCHOOLNAME: SCHOOL.files, AMOUNT })));
+  const up = (await postTo(`${S}/payments/uploads`, { multipart: { schoolId: String(at), file } })).id;
+  const paper = async () => (await who.api(`${S}/payments/uploads/${up}`)).data;
+  for (const l of (await who.api(`${S}/payments/uploads/${up}/lines`)).data) await post(`${S}/payments/uploads/${up}/lines/${l.id}`, { version: (await paper()).version, action: l.state === 'short' ? 'defaulter' : 'hold', reason: 'As the school said' });
+  await post(`${S}/payments/uploads/${up}/send`, { version: (await paper()).version });
+  await go(boss, `school/payments/${up}`);
+  await approve(boss);
+  await visible(main(boss.page), 'Still Held').waitFor();
+  same((await paper()).left, '1900.50', 'held: what came below, above and of nobody is held');
+
   await go(who, 'school/admin?tab=term');
   await fillIn(main(page), { starts: '11/01/2027' });
   await press(main(page), 'Initiate Term');
   await visible(main(page), 'Checks Before Second Term 2026/2027').waitFor();
   check(await main(page).getByRole('button', { name: 'Send for Approval' }).isDisabled(), 'terms: a school nobody has settled stops the next term');
   await shot(who, 'term-stopped');
-  const post = async (url, data) => { const r = await who.context.request.post(`${BASE}${url}`, { data, headers: HEADERS }); if (!r.ok()) throw new Error(`${url}: ${await r.text()}`); };
   const s = (await who.api(`${S}/payments/standing`)).data;
   for (const r of s.rows.filter((x) => x.missed)) await post(`${S}/payments/defaulters`, { term: s.term.id, schoolId: r.schoolId, reason: 'The school sent nothing' });
   for (const level of ['primary', 'secondary']) await post(`${S}/fees`, { session: '2026/2027', term: 2, level, parentStatus: 'Civilians', boarding: 'boarding', amount: '98000' });
   await press(main(page), 'Initiate Term');
   await main(page).locator('button:not([disabled])', { hasText: 'Send for Approval' }).waitFor();
+  await visible(main(page), 'Money held pays ₦900.50 of it, for 2 students.').waitFor();
+  await shot(who, 'term-held');
   await press(main(page), 'Send for Approval');
   await toast(page, 'Sent for approval.');
-  const boss = await person('approver');
   await go(boss, 'school/admin?tab=term');
+  await visible(main(boss.page), 'Money held pays ₦900.50 of it, for 2 students.').waitFor();
+  check(await main(boss.page).getByText('School Payments Held').count() > 0, 'held: the posting shown before the approval takes it off the money held');
   await approve(boss, { name: 'Approve and Start' });
   await visible(main(boss.page), 'Now: ').waitFor();
   same((await who.api(`${S}/terms`)).data.now.label, 'Second Term 2026/2027', 'terms: the second term is started');
+  const asked = Object.fromEntries((await who.api(`${S}/payments/schedule?schoolId=${at}`)).data.map((c) => [c.regNumber, c.toPay]));
+  same(`${asked[short.regNumber]} ${asked[over.regNumber]}`, '599.50 500.00', 'held: the schedule asks each for the charge less the money held');
+  await go(who, `school/payments?tab=schedule`);
+  await visible(main(page), '₦900.50 from money held').waitFor();
+  await shot(who, 'schedule-held');
+  await go(who, `school/students/${over.studentId}?tab=payments`);
+  await visible(main(page), 'Money Held').waitFor();
+  await visible(main(page), 'Second Term 2026/2027: 500.00').waitFor();
+  check(true, 'held: the student’s page says what was held and what it paid');
+  await shot(who, 'student-held');
+  await go(who, `school/payments/${up}`);
+  await visible(main(page), 'Reverse that term first').waitFor();
+  check(/₦900\.50 of the charge of Second Term 2026\/2027/.test(await main(page).innerText()) && !(await main(page).getByRole('button', { name: 'Reverse', exact: true }).count()), 'held: the file is not reversed while the term that used its money stands, and the page names the term');
+  same((await paper()).left, '1000.00', 'held: what is of nobody stays held');
+  await shot(who, 'upload-held');
   await go(who, 'school/admin?tab=term');
   await reverse(who, main(page), /Reverse Second Term/);
   await go(boss, 'school/admin?tab=term');
   await approve(boss, { name: 'Approve Reversal' });
   same((await who.api(`${S}/terms`)).data.now.label, TERM, 'terms: reversed, the first term is the present one again');
+  same((await paper()).left, '1900.50', 'held: and the money is held again, to the kobo');
+  await go(who, `school/payments/${up}`);
+  await main(page).getByRole('button', { name: 'Reverse', exact: true }).first().waitFor();
   await go(who, 'school');
   await visible(main(page), 'The school agrees with the ledger').waitFor();
   await who.done('terms, the school');
@@ -532,6 +592,8 @@ async function pages(viewport, theme) {
     for (const name of names) { await tab(who, name); await fits(`${address} ${name}`); }
   }
   for (const [what, list] of [['payments', 'payments/uploads'], ['claims', 'claims?show=all']]) { await go(who, `school/${what}/${(await who.api(`${S}/${list}`)).data[0].id}`); await fits(`one of ${what}`); }
+  const [paid] = (await who.api(`${S}/payments/uploads?q=ojo-held`)).data;
+  if (paid) { await go(who, `school/students/${(await who.api(`${S}/payments/uploads/${paid.id}/lines`)).data.find((l) => l.studentId).studentId}?tab=payments`); await fits('a student with money held'); }
   const label = `pages, ${viewport.width} px ${theme}`;
   check(!wide.length, `${label}: ${n} pages and tabs open and fit`, wide.join('; '));
   await who.done(label);

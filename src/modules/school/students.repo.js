@@ -1,6 +1,7 @@
 'use strict';
 
 /* The students and their history. */
+const clock = require('../../shared/clock');
 const db = require('../../db');
 const { escapeLike } = require('../../shared/request');
 const { words } = require('../../shared/service-number');
@@ -25,13 +26,18 @@ const FROM = `school_students s JOIN school_schools h ON h.id = s.school_id JOIN
 // nobody is linked yet; a guardian's student only while an old record names a parent
 const TO_LINK = "s.member_id IS NULL AND s.parent_id IS NULL AND (s.guardian_id IS NULL OR s.old_parent_name IS NOT NULL) AND s.status <> 'left'";
 
+// what the old books did not say and nobody has filled in yet; one that is shown as Not Given is found here
+const LACKS = {
+  gender: 's.gender IS NULL', age: 'COALESCE(f.birth_date, s.birth_date) IS NULL AND s.age_given IS NULL', enrolledOn: 's.enrolled_on IS NULL', parentStatus: `(${STATUS}) IS NULL`,
+};
+
 const SORTS = {
   name: 's.full_name', reg: 's.reg_key', school: 'h.name', class: 'h.level, c.position',
   // youngest first: by the date of birth, or by the day an age given puts it at
   age: 'COALESCE(f.birth_date, s.birth_date, DATE_SUB(s.age_given_on, INTERVAL s.age_given YEAR)) DESC',
 };
 
-function filter({ status, schoolId, classId, parentStatus, toLink, q }) {
+function filter({ status, schoolId, classId, parentStatus, lacks, toLink, q }) {
   const parts = [];
   const params = [];
   const add = (sql, ...values) => { parts.push(sql); params.push(...values); };
@@ -41,6 +47,7 @@ function filter({ status, schoolId, classId, parentStatus, toLink, q }) {
   if (schoolId) add('s.school_id = ?', schoolId);
   if (classId) add('s.class_id = ?', classId);
   if (parentStatus) add(`${STATUS} = ?`, parentStatus);
+  if (lacks) add(`(${(lacks === 'any' ? Object.values(LACKS) : [LACKS[lacks]]).map((l) => `(${l})`).join(' OR ')})`);
   const names = words(q);
   if (names.length) {
     const any = names.map((w) => `%${escapeLike(w)}%`);
@@ -101,11 +108,16 @@ async function insertMany(rows, { by, what, reason }, conn) {
     const part = rows.slice(i, i + 500);
     await db.query(`INSERT INTO school_students (${WRITTEN.join(', ')}, created_by) VALUES ?`, [part.map((r) => [...WRITTEN.map(valueOf(r)), by])], conn);
     await db.query(
-      "INSERT INTO school_student_events (student_id, kind, happened_on, what, reason, created_by) SELECT id, 'enrolled', enrolled_on, ?, ?, ? FROM school_students WHERE reg_key IN (?)",
-      [what, reason, by, part.map((r) => r.reg_key)],
+      "INSERT INTO school_student_events (student_id, kind, happened_on, what, reason, created_by) SELECT id, 'enrolled', COALESCE(enrolled_on, ?), ?, ?, ? FROM school_students WHERE reg_key IN (?)",
+      [clock.today(), what, reason, by, part.map((r) => r.reg_key)],
       conn
     );
   }
+}
+/** Students just brought in who have left already, all on one day for one reason, with the line of history that says so. */
+async function leaveMany(regKeys, { on, reason, what, why, by }, conn) {
+  await db.query("UPDATE school_students SET status = 'left', left_on = ?, left_reason = ? WHERE reg_key IN (?)", [on, reason, regKeys], conn);
+  await db.query("INSERT INTO school_student_events (student_id, kind, happened_on, what, reason, created_by) SELECT id, 'left', ?, ?, ?, ? FROM school_students WHERE reg_key IN (?)", [on, what, why, by, regKeys], conn);
 }
 /** `fields`: some of the written columns, or the status and its dates. */
 async function update(id, fields, conn) {
@@ -120,10 +132,9 @@ async function lastReturn(studentId, conn) {
   return (await db.query("SELECT MAX(happened_on) AS day FROM school_student_events WHERE student_id = ? AND kind = 'returned'", [studentId], conn))[0].day;
 }
 
-/** Whether a granted claim of the student stands. */
-const hasClaim = async (studentId, conn) => (await db.query("SELECT id FROM school_claims WHERE live_student_id = ? AND status = 'granted'", [studentId], conn)).length > 0;
-
 const LEFT = 'amount - used_before - paid_out';
+/** Whether something is left of a granted claim of the student: only then are they on claim. */
+const hasClaim = async (studentId, conn) => (await db.query(`SELECT id FROM school_claims WHERE live_student_id = ? AND status = 'granted' AND ${LEFT} > 0`, [studentId], conn)).length > 0;
 /** The granted claim of each of these students: a Map of student id to { amount, claim_left }. */
 const claimsOf = async (ids) => new Map((ids.length ? await db.query(`SELECT live_student_id AS id, amount, ${LEFT} AS claim_left FROM school_claims WHERE status = 'granted' AND live_student_id IN (?)`, [ids]) : []).map((r) => [r.id, r]));
 /** What is left on the claims of every student of a filter. */
@@ -165,5 +176,5 @@ const bySchool = () => db.query(
 const byParentStatus = () => db.query(`SELECT ${STATUS} AS status, COUNT(*) AS n FROM school_students s LEFT JOIN members m ON m.id = s.member_id WHERE s.status <> 'left' GROUP BY 1`);
 
 module.exports = {
-  STATUS, count, list, counts, find, ofMember, ofPerson, payrollChildren, insert, insertMany, update, addEvent, events, lastReturn, hasClaim, claimsOf, leftOnClaims, byRegKeys, membersBySurname, sharedChildren, giveStudents, bySchool, byParentStatus,
+  STATUS, count, list, counts, find, ofMember, ofPerson, payrollChildren, insert, insertMany, leaveMany, update, addEvent, events, lastReturn, hasClaim, claimsOf, leftOnClaims, byRegKeys, membersBySurname, sharedChildren, giveStudents, bySchool, byParentStatus,
 };

@@ -196,12 +196,13 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP6C | On `main` 31/12/2026: `docs/reports/WP6C.md` |
 | WP9A | On `main`, 29/12/2026. The owner confirmed parental status from the payroll class and the session from September; uploaded students start as Day until told otherwise |
 | WP10 | On `main`, 29/12/2026, without Close the Year (A5). Nothing can be placed until a fund's four investment accounts are chosen and approved; old deposits and shares come in with WP11 (`bringIn`) |
-| WP7 | On `main` 01/01/2027: `docs/reports/WP7.md`. Nothing can be lent until a fund's loan types, rates and limits are approved. Money above what a member owes stays in credit for their next loan; giving it back is not built (Q25) |
+| WP7 | On `main` 01/01/2027: `docs/reports/WP7.md`. Nothing can be lent until a fund's loan types, rates and limits are approved. Money above what a member owes stays in credit for their next loan; it is given back on Loan Refund (WP7B) |
+| WP7B | On `main` 01/01/2027: `docs/reports/WP7B.md`. Money above what a member owes is refunded by cheque, entered by one person and approved by another |
 | WP10Y | On `main` 31/12/2026: `docs/reports/WP10Y.md`. A closed year cannot be opened again from a page (A4) |
 | WP8 | May be built: WP7, which it takes loans from, is on `main` (`loans.api.js`: `owes`, `settle`, `unsettle`). Its questions are answered (section 10, 31/12/2026 and 01/01/2027) |
 | WP9 | On `main` 31/12/2026: `docs/reports/WP9.md`. A fund may have no members' account. |
-| WP9B | Under way since 01/01/2027: `docs/waves/wave-9b-money-held.md` |
-| WP11 | Under way since 01/01/2027: the old books are read (`docs/legacy/old-books.md`); Q1 and Q26 wait for the owner and the accounts office. What waits for no answer is WP11A: `docs/waves/wave-11a-old-setup-and-school.md` |
+| WP9B | On `main` 01/01/2027: `docs/reports/WP9B.md`. Students whose claim was used up before are charged from the next term: tell the school before its next Initiate Term |
+| WP11 | Under way since 01/01/2027: the old books are read (`docs/legacy/old-books.md`); Q1 and Q26 wait for the owner and the accounts office. The set-up and school records (WP11A) are on `main` since 01/01/2027: `docs/reports/WP11A.md`. Loaded into a practice ledger from the real records: 12,696 of 12,712 students, 16 without a name refused, a second load added nothing. The old words for a parental status are answered (section 10). Balances, members and loans come next |
 | WP12, WP13 | Waiting |
 
 ## 10. Decisions
@@ -283,3 +284,13 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 01/01/2027 | A NAVIP payout is the schedule's sum (months in each rank at the amount then in force) plus 12%, as the old NAVIP schedule (`NavipRepository.cs:124-130`), kept as a dated setting a second person approves. The old claim screen's 10% (`ClaimTypeRepository.cs:170-172`) is not carried: it was put on one month's amount for the rank, not on the schedule. This replaces "keep both" for C4 | administrator, from the rule that we do as the old code does |
 | 01/01/2027 | The new books begin the day after the funds are credited | owner |
 | 01/01/2027 | What each member has in NAVIP and the Dependant Fund, and owes on loans, is worked out from the payroll's history; what cannot be named to a person is kept in one sum (Q8) | owner |
+| 01/01/2027 | Loan money above what a member owes, which no other loan takes up, is refunded from the fund's bank; a second person approves (Q25) | owner |
+| 01/01/2027 | The old parental-status words: NCO and A/SOL are Ratings, MDCO and MBCO Officers, CD and CB Civilians (B: boarding). Navy, D and Army stay Not Given for the schools to fill in (Q27) | owner |
+| 01/01/2027 | The books begin the day after January 2027's money is credited (Q1) | owner |
+| 01/01/2027 | The parallel run (WP12), all five as recommended: beside the accounts office's own records, the bank statements, payroll's printouts and the paper; the first whole month after the opening balances are approved, its payroll worked out by the old payroll, not December; a fault that touched money is put right, reversed and entered again, and one more whole month is run; the head of accounts and the Auditor sign, and the owner alone says when the ledger becomes the books of record; on the live server, with a backup before the first day | owner |
+| 01/01/2027 | The accounts office keeps a cash book today. The owner's team runs the live server, its backups and its checks | owner |
+| 01/01/2027 | There is no trial balance. The opening figures are built: members and loans from payroll's history, investments from the certificates, what else is owed from the office's list, and each fund's own balance is what is left; the head of accounts checks and signs (Q1) | owner |
+| 01/01/2027 | Bank balances on the first day are the accounts office's own figures. They are entered as given and not checked by us; they go on from there in the ledger (Q26) | owner |
+| 01/01/2027 | Nobody on the project collects bank balances. The accounts office enters each fund's own on the day it starts, in the app: on Open Balance, or later as a journal (debit the bank, credit the fund's own balance), approved by a second person. Nothing waits for it, and a fund may start without it; payments do wait, since a bank cannot pay more than it holds. This replaces the bank sheet (Q26) | owner |
+| 01/01/2027 | A loan once repaid stays repaid: money that repaid it does not move to a loan paid out later, whatever type its pay code names. The later loan takes up only what stood in credit | Owner |
+| 01/01/2027 | The school's pages are lines of the side menu, as the approved demo has them. The app had them as a row of tabs; put right, and `tests/unit/menu-as-approved.test.js` now compares the whole menu with the demo | Owner |

@@ -71,7 +71,7 @@ export async function mountPayment(outlet, { params }) {
           ['Entered By', signed(u.enteredBy, u.enteredAt)], ['Approved By', ['posted', 'reversed'].includes(u.status) ? signed(u.decidedBy, u.decidedAt) : ''], ['Documents', documentsOf(u, load)],
         ] },
         { title: 'The Money', rows: [
-          ['Total in the File', formatMoney(u.total)], ...(u.advice ? [['Total on the School’s Advice', formatMoney(u.advice)]] : []), ['Paying Charges', formatMoney(u.applied)], ['Held, Not Applied', formatMoney(u.held)], ...(late ? [] : [['Differences', String(u.differences)], ['Not Settled', String(u.unsettled)]]),
+          ['Total in the File', formatMoney(u.total)], ...(u.advice ? [['Total on the School’s Advice', formatMoney(u.advice)]] : []), ['Paying Charges', formatMoney(u.applied)], ['Held, Not Applied', formatMoney(u.held)], ...(u.left !== null && u.held !== '0.00' ? [['Used Since, for the Next Charge', formatMoney(u.used)], ['Still Held', formatMoney(u.left)]] : []), ...(late ? [] : [['Differences', String(u.differences)], ['Not Settled', String(u.unsettled)]]),
         ] },
       ]) })),
       late ? null : tabs.el, late ? null : box,
@@ -99,14 +99,17 @@ export async function mountPayment(outlet, { params }) {
 
   function lines(box) {
     const differ = tab === 'differ';
+    const held = differ && u.held !== '0.00';
+    const since = held && u.left !== null; // what was used of it, once it is posted
+    const sum = (key, label) => ({ key, label, render: (l) => some(l[key]), ...NUM });
     const tb = toolbar({ search: { placeholder: 'Search name or number', name: 'q' }, noun: differ ? ['difference', 'differences'] : ['row', 'rows'], onChange: () => lv.reload({ resetPage: true }) });
     const lv = listView({
       columns: [
         { key: 'regNumber', label: 'Registration Number', render: (l) => mono(l.regNumber) }, { key: 'name', label: 'Full Name', render: (l) => l.name || 'Not found' }, { key: 'expected', label: 'Amount (₦)', render: (l) => some(l.expected), ...NUM }, { key: 'amount', label: 'Paid (₦)', render: (l) => some(l.amount), ...NUM },
-        ...(differ ? [{ key: 'what', label: 'What', render: (l) => pill(l.what, TONE[l.state]) }, { key: 'action', label: 'Action', render: done }] : []),
+        ...(differ ? [{ key: 'what', label: 'What', render: (l) => pill(l.what, TONE[l.state]) }, { key: 'action', label: 'Action', render: done }] : []), ...(held ? [sum('held', 'Held (₦)')] : []), ...(since ? [sum('used', 'Used (₦)'), sum('left', 'Left (₦)')] : []),
       ],
       load: ({ page }) => api.get(`${url}/lines?${encode({ tab: differ ? '' : 'agree', q: tb.values().q, page })}`),
-      card: { title: (l) => l.name || 'Not found', subtitle: (l) => `${l.regNumber} · expected ${naira(l.expected)}, paid ${naira(l.amount)}`, aside: differ ? (l) => pill(l.what, TONE[l.state]) : null, body: differ ? done : null },
+      card: { title: (l) => l.name || 'Not found', subtitle: (l) => `${l.regNumber} · expected ${naira(l.expected)}, paid ${naira(l.amount)}${held && l.held !== '0.00' ? `, held ${naira(l.held)}${since ? `, ${naira(l.left)} left` : ''}` : ''}`, aside: differ ? (l) => pill(l.what, TONE[l.state]) : null, body: differ ? done : null },
       empty: differ ? { icon: 'circle-check', title: 'No Differences', text: 'The file agrees with the schedule.' } : { icon: 'file-text', title: 'No Rows', text: 'No row agrees.' }, onLoaded: ({ meta }) => tb.setCount(meta.total),
     });
     box.replaceChildren(tb.el, lv.el);
@@ -127,10 +130,10 @@ export async function mountPayment(outlet, { params }) {
   async function settle(l, action) {
     const who = l.name || l.regNumber;
     const amount = formatMoney(l.amount);
-    const held = l.amount !== '0.00' ? ` The ${amount} paid is held, not applied.` : '';
+    const held = l.amount !== '0.00' ? ` The ${amount} paid is held, and goes to the student’s next charge.` : '';
     const words = {
-      defaulter: `${who} will owe ${formatMoney(l.expected)}, the whole charge.${held}`,
-      hold: l.state === 'over' ? `${formatMoney(l.expected)} pays the charge, and what is above it is held, not applied.` : `${amount} is received and held: no charge takes it.`,
+      defaulter: `${who} will owe ${formatMoney(l.expected)}, the whole of what is due.${held}`,
+      hold: l.state === 'over' ? `${formatMoney(l.expected)} pays what is due, and what is above it is held for the student’s next charge.` : l.studentId ? `${amount} is received and held, and goes to the student’s next charge.` : `${amount} is received and held. It is of no student, so it stays held.`,
       drop: `The row for ${l.regNumber} is left out: no money is taken to have come for it.`, match: `The file says ${l.regNumber}, ${l.school}, ${amount}.`,
       correct: `The file says ${formatMoney(l.fileAmount)} for ${who}. Correct it only where the school’s own list shows it was typed wrongly.`,
     }[action];

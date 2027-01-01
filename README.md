@@ -76,6 +76,7 @@ recovery codes, and the places they are signed in.
 | `npm start`, `npm run dev` | Run the server (dev restarts on a change) |
 | `npm test` | Unit tests |
 | `npm run test:db`, `test:speed`, `test:speed:members`, `test:speed:statements`, `test:speed:payroll`, `test:speed:investments`, `test:speed:loans`, `test:speed:school`, `test:speed:school-money` | The money rules and the members against a real MySQL; the books with 200,000 lines; 30,000 members; the statements over both; a payroll month of 200,000 lines; 5,000 investments; 5,000 loans |
+| `npm run import:read`, `import:try`, `import:load` | The old system's set-up and school records, into the ledger (`docs/runbooks/old-records.md`). `npm run test:import` tests the reading against a SQL Server, and skips without one; `test:speed:import` loads 15,000 students |
 | `npm run ledger:check` | Works out every balance again from the journal and names each difference |
 | `npm run school:check` | Compares the school's charges, payments and claims with the ledger, for each school and student, and names each difference |
 | `npm run investments:check` | Compares the Investment Register with the ledger's investment accounts and names each difference |

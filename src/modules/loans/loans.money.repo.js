@@ -37,6 +37,8 @@ const standing = (fundId, memberIds, conn, lock = 'FOR SHARE') => inParts(member
 ));
 const codes = (receiptIds, conn) => inParts(receiptIds, (part) => db.query('SELECT receipt_id, type_id, amount FROM loan_receipt_codes WHERE receipt_id IN (?) ORDER BY id', [part], conn));
 const parts = (receiptIds, conn) => inParts(receiptIds, (part) => db.query('SELECT id, receipt_id, loan_id, amount FROM loan_receipt_parts WHERE receipt_id IN (?) ORDER BY id FOR UPDATE', [part], conn));
+/** What was given back of these receipts and stands (loans.refunds.js): Map(receipt id -> decimal text). */
+const refunded = async (receiptIds, conn) => new Map((await inParts(receiptIds, (part) => db.query('SELECT receipt_id, SUM(amount) AS amount FROM loan_refund_parts WHERE receipt_id IN (?) AND reversed_at IS NULL GROUP BY receipt_id FOR SHARE', [part], conn))).map((r) => [r.receipt_id, r.amount]));
 
 const removeParts = async (ids, conn) => { for (const part of chunks(ids)) await db.query('DELETE FROM loan_receipt_parts WHERE id IN (?)', [part], conn); };
 const addParts = async (rows, conn) => { for (const part of chunks(rows)) await db.query('INSERT INTO loan_receipt_parts (receipt_id, loan_id, amount) VALUES ?', [part], conn); };
@@ -107,11 +109,11 @@ async function repaidSince(loanIds, conn) {
 /** Everything of one member goes to the record they are joined into (members.settle.js): the funds it touched. */
 async function give(fromId, toId, conn) {
   const funds = (await db.query('SELECT fund_id FROM loan_standings WHERE member_id IN (?) ORDER BY fund_id FOR UPDATE', [[fromId, toId]], conn)).map((r) => r.fund_id);
-  for (const table of ['loans', 'loan_receipts', 'loan_repayment_items']) await db.query(`UPDATE ${table} SET member_id = ? WHERE member_id = ?`, [toId, fromId], conn);
+  for (const table of ['loans', 'loan_receipts', 'loan_repayment_items', 'loan_refunds']) await db.query(`UPDATE ${table} SET member_id = ? WHERE member_id = ?`, [toId, fromId], conn);
   await db.query('DELETE FROM loan_standings WHERE member_id = ?', [fromId], conn);
   return [...new Set(funds)];
 }
 
 module.exports = {
-  hold, lent, stops, standing, codes, parts, removeParts, addParts, writeOwed, writeCredit, insertReceipts, underKey, reverseKey, newestReceipt, namedTypes, owedBy, repaidSince, give,
+  hold, lent, stops, standing, codes, parts, refunded, removeParts, addParts, writeOwed, writeCredit, insertReceipts, underKey, reverseKey, newestReceipt, namedTypes, owedBy, repaidSince, give,
 };

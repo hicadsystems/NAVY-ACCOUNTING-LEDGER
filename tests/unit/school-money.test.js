@@ -49,12 +49,21 @@ test('a fee takes no more than is left of the claim, once a term, and nothing wi
   assert.deepEqual(of('1.00', '5.00', true), ['0.00', 'Already deducted for this term.']);
 });
 
+test('money held pays up to the new charge, the oldest first, and only of its own student', () => {
+  const held = [[1, '300.00'], [1, '900.01'], [1, '5.00'], [2, '0.01'], [3, '50.00']].map(([student_id, held_left], at) => ({ student_id, held_left, at }));
+  const put = (charges) => rules.putHeld(new Map(charges.map(([who, amount]) => [who, k(amount)])), held).map((u) => [u.from.at, money.toDecimal(u.amount)]);
+  assert.deepEqual(put([[1, '1200.00'], [2, '600.00']]), [[0, '300.00'], [1, '900.00'], [3, '0.01']]); // 0.01 and 5.00 of the first stay held
+  assert.deepEqual(put([[1, '300.00']]), [[0, '300.00']]);
+  assert.deepEqual(put([[4, '1200.00']]), []);
+});
+
 test('every posting balances to the kobo, and one with nothing in it is none', () => {
   const [bank, held, premium, cost, a, b] = [1, 2, 3, 4, 5, 6].map((accountId) => ({ accountId }));
   const balanced = (lines) => assert.equal(rules.sum(lines.map((l) => k(l.debit))), rules.sum(lines.map((l) => k(l.credit))));
   const all = [
     rules.chargeLines([{ account: a, amount: k('0.01') }, { account: b, amount: k('6000.10') }], premium, 'Second Term'), rules.uploadLines({ bank, held }, [{ account: a, amount: k('4000.33') }], k('0.07'), 'U'),
     rules.claimLines({ cost }, a, k('400000.00'), 'C'), rules.deductionLines({ bank }, [{ account: a, amount: k('0.33') }, { account: b, amount: k('0.34') }], 'V'),
+    rules.heldLines([{ account: held, amount: k('0.33') }, { account: bank, amount: k('0.01') }], [{ account: a, amount: k('0.20') }, { account: b, amount: k('0.14') }]),
   ];
   all.forEach(balanced);
   assert.deepEqual(all[1].map((l) => [l.accountId, l.debit, l.credit]), [[1, '4000.40', '0.00'], [5, '0.00', '4000.33'], [2, '0.00', '0.07']]);

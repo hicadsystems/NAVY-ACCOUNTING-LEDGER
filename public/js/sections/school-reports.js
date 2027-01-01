@@ -13,11 +13,11 @@ import { pageHeader } from '../ui/page-header.js';
 import { inPageTabs } from '../ui/tabs.js';
 import { toolbar } from '../ui/toolbar.js';
 import { listView } from '../ui/list-view.js';
-import { chargesTable } from './school-student.js';
+import { chargesTable, heldTable } from './school-student.js';
 import { claimTiles, paidTable } from './school-claims.js';
 import { studentSelect, tabAsked } from './school-money.js';
 import { encode, lineTable, mono } from './accounts-common.js';
-import { excelButton, loadOptions, orNone, printButton, statusPill } from './school-common.js';
+import { excelButton, loadOptions, notGiven, orNone, printButton, statusPill } from './school-common.js';
 
 const TABS = [['roll', 'Nominal Roll'], ['record', 'Students Fin Record'], ['summary', 'School Summary Reports']];
 const ELSEWHERE = [
@@ -56,8 +56,8 @@ export async function mountSchoolReports(outlet, { info, intent = null, query = 
     });
     const lv = listView({
       columns: [
-        { key: 'regNumber', label: 'Registration Number', render: (s) => mono(s.regNumber) }, { key: 'name', label: 'Full Name' }, { key: 'parentName', label: 'Parent Name', render: (s) => orNone(s.parentName || s.oldParentName) }, { key: 'genderLabel', label: 'Gender' }, { key: 'age', label: 'Age' },
-        { key: 'school', label: 'School Name' }, { key: 'levelLabel', label: 'School Type' }, { key: 'class', label: 'Class' }, { key: 'parentStatusLabel', label: 'Parent Status', render: (s) => orNone(s.parentStatusLabel) }, { key: 'status', label: 'Status', render: statusPill },
+        { key: 'regNumber', label: 'Registration Number', render: (s) => mono(s.regNumber) }, { key: 'name', label: 'Full Name' }, { key: 'parentName', label: 'Parent Name', render: (s) => orNone(s.parentName || s.oldParentName) }, { key: 'genderLabel', label: 'Gender' }, { key: 'age', label: 'Age', render: (s) => notGiven(s.age) },
+        { key: 'school', label: 'School Name' }, { key: 'levelLabel', label: 'School Type' }, { key: 'class', label: 'Class' }, { key: 'parentStatusLabel', label: 'Parent Status' }, { key: 'status', label: 'Status', render: statusPill },
       ],
       load: ({ page }) => api.get(`/api/school/reports/roll?${encode({ ...tb.values(), page })}`), onPick: can('school.students') ? (s) => navigate(`school/students/${s.id}`) : null,
       card: { avatar: (s) => s.name, title: (s) => s.name, subtitle: (s) => `${s.regNumber} · ${s.class} · ${s.school}`, aside: statusPill },
@@ -79,7 +79,7 @@ export async function mountSchoolReports(outlet, { info, intent = null, query = 
       const granted = m.claim && m.claim.status === 'granted';
       seen.replaceChildren(h('div', { className: 'space-y-4' }, [
         h('h2', { className: 'text-base font-semibold' }, [m.student.name, h('span', { className: 'font-normal text-muted-foreground', text: ` · ${m.student.regNumber} · ${m.student.class} · ${m.student.school}` })]),
-        granted ? claimTiles(m.claim) : null, card({ title: 'Claim History', padded: false, body: granted ? paidTable(m.paid, m.claim.paidOut) : h('p', { className: 'p-4 text-sm text-muted-foreground', text: 'No claim has been granted to this student.' }) }), card({ title: 'Payment History', padded: false, body: chargesTable(m) }),
+        granted ? claimTiles(m.claim) : null, card({ title: 'Claim History', padded: false, body: granted ? paidTable(m.paid, m.claim.paidOut) : h('p', { className: 'p-4 text-sm text-muted-foreground', text: 'No claim has been granted to this student.' }) }), card({ title: 'Payment History', padded: false, body: chargesTable(m) }), card({ title: 'Money Held', padded: false, body: heldTable(m) }),
       ]));
       actions.replaceChildren(printButton('Export to PDF', 'Student Financial Record', () => `/api/school/reports/students/${s.id}/print`, `student-record_${m.student.regNumber.replace(/[^A-Za-z0-9-]+/g, '-')}`));
     } });

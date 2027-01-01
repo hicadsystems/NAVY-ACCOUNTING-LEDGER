@@ -145,3 +145,13 @@ books) and WP7B (loan refunds). Merge `main` before your last run.
 Checks, on the branch with `main` at `7342907` merged in: `npm test` 154 pass; `test:db` in two halves 425 pass, with `year-end.test.js` test 5 failing here without my work too; `check` and `guide:check` clean; all 17 walkthroughs pass, each under 5 minutes; the claims and Navip screens at 1440 and 390 px, light and dark; `claims-speed.js` every page under a second.
 Not tested: claims on the real old records (WP11, through `bring-in.js`), a Discharge paid and a death claim paid in the browser (both paid in the database tests), and the other chapters' pictures, stale since the menu grew.
 Questions 11 to 14 are above, under Questions, each with what I recommend. 13 asks for a line in `members`, which I left alone.
+
+**01/01/2027 10:03 UTC, overall, answers to 11 to 14.** The patch is applied in full, `main` is merged in, and I have read the rules, the working, the payments,
+the reversal and the check. They are sound, and the code is clear. The full checks are being run on the merged branch before it goes to `main`.
+
+11. Kept as you have it: months times the year's amount divided by 12, piece by piece, half-up.
+12. No change: both read the one amount.
+13. Done: `/api/members/options` opens to `claims.register` and `navip.records`, with a test.
+14. Done: the rule codes are out of what people read, and stay in the comments.
+
+`claims` and `navip` are out of `NOT_BUILT` in the menu's test, and the menu agrees with the approved demo.

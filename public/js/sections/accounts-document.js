@@ -24,6 +24,8 @@ import { openDocumentForm } from './accounts-document-form.js';
 
 const SCREEN = 'accounts.documents';
 const OWN = 'You entered this, so another person must approve it.';
+/** What Loan Processing posted, and the page it is opened and reversed from. */
+const FROM_LOANS = { payment: { says: 'the payment', screen: 'loans.payments', kind: 'payments' }, repayment: { says: 'the repayment', screen: 'loans.repayments', kind: 'receipts' }, refund: { says: 'the refund to', screen: 'loans.payments', kind: 'refunds' } };
 const ABOUT = 'This is about your own member record, so another person must approve it.';
 
 export const printDocument = (d) => openPdfPreview({ url: `/api/documents/${d.id}/print`, title: `${d.kindLabel} ${d.number}`, filename: `NAVY-LEDGER_${getFund().code}_${d.number}.pdf` });
@@ -53,10 +55,11 @@ export async function openDocument(id, { onChange = () => {} } = {}) {
 
   function draw() {
     const may = (action) => can(SCREEN, action);
+    const loan = d.from && FROM_LOANS[d.from.what];
     const link = (x) => h('button', { type: 'button', className: 'font-semibold underline underline-offset-2', text: x.number, onClick: () => { dlg.close(); openDocument(x.id, { onChange }); } });
     const notes = [
       from && note(['Posted from payroll: ', h('a', { href: `#payroll/months/${from.id}`, className: 'font-semibold underline underline-offset-2', text: from.label, onClick: () => dlg.close() }), '. It is reversed from there, as one payroll month.'], 'info'),
-      d.from && note(d.from.what === 'claim' ? 'Posted from a claim that settled a loan. It is reversed with the claim.' : [`Posted from Loan Processing, ${d.from.what === 'payment' ? 'the payment' : 'the repayment'} ${d.from.label}. It is reversed from there. `, can(d.from.what === 'payment' ? 'loans.payments' : 'loans.repayments') ? h('button', { type: 'button', className: 'font-semibold underline underline-offset-2', text: 'Open It', onClick: async () => { const { openPosted } = await import('./loans-posted.js'); dlg.close(); openPosted(d.from.what === 'payment' ? 'payments' : 'receipts', { id: d.from.id }, onChange); } }) : ''], 'info'),
+      d.from && note(d.from.what === 'claim' ? 'Posted from a claim that settled a loan. It is reversed with the claim.' : [`Posted from Loan Processing, ${loan.says} ${d.from.label}. It is reversed from there. `, can(loan.screen) ? h('button', { type: 'button', className: 'font-semibold underline underline-offset-2', text: 'Open It', onClick: async () => { const { openPosted } = await import('./loans-posted.js'); dlg.close(); openPosted(loan.kind, { id: d.from.id }, onChange); } }) : ''], 'info'),
       investment && note(['Posted from the Investment Register: ', h('a', { href: `#investments/${investment.id}`, className: 'font-semibold underline underline-offset-2', text: investment.voucher, onClick: () => dlg.close() }), '. It is reversed from there.'], 'info'),
       d.kind === 'closing' && note(['It closed the year ', can('accounts.yearend') ? h('a', { href: '#accounts/year-end', className: 'font-semibold underline underline-offset-2', text: d.date.slice(0, 4), onClick: () => dlg.close() }) : d.date.slice(0, 4), ', taking income and expenses to the Surplus Account. It is never edited or reversed: a correction goes to the open month.'], 'info'),
       school && note(['Posted from the School: ', h('a', { href: `#${school.href}`, className: 'font-semibold underline underline-offset-2', text: school.label, onClick: () => dlg.close() }), '. It is reversed from there.'], 'info'),

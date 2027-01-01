@@ -4,9 +4,10 @@
 /*
  * npm run demo:school-money: a made-up term of the school for a development database, after demo:school. A School Scheme
  * Fund is added with a bank account and the accounts the school posts to, chosen by the school person and approved by the
- * approver; one claim is brought in as the old records will be, and the opening balances hold the same. Then the way it
- * goes for people: the First Term is started; one school's file agrees and is posted; one waits for the approver; one has
- * differences still to settle; one school never paid; claims are granted and a school's fees are paid from them.
+ * approver; one claim and money held of two students are brought in as the old records will be, and the opening balances hold
+ * the same. Then the way it goes for people: the First Term is started, and the money held pays of it; one school's file is
+ * posted, with one payment above the charge that is held for the next term; one waits for the approver; one has differences
+ * still to settle; one school never paid; claims are granted and a school's fees are paid from them.
  *
  * With --fund-only it stops once the fund and its accounts are in the chart: the walk-through does the rest on the screens.
  *
@@ -57,13 +58,15 @@ async function main() {
   const set = await accounts.enter({ fund: fund.id, bank, due, premium, held, cost, claim }, who.school);
   await accounts.approve(set.id, who.approver);
 
-  // a claim of before the program, and the opening balances that hold what is left of it
+  // a claim and money held of before the program, and the opening balances that hold what is left of them
   const students = await db.query("SELECT s.id, s.reg_number, s.school_id, h.name AS school, h.level FROM school_students s JOIN school_schools h ON h.id = s.school_id WHERE s.status = 'active' ORDER BY s.id");
   const of = {};
   students.forEach((s) => { (of[s.school_id] = of[s.school_id] || []).push(s); });
   const schools = Object.values(of).sort((a, b) => b.length - a.length || a[0].school_id - b[0].school_id);
   const old = schools[0][0];
   await ledger.transaction((tx) => bringIn.claim(tx, who.school, { studentId: old.id, basis: 'died', reason: 'From the old records', amount: old.level === 'primary' ? '200000.00' : '400000.00', usedBefore: '65000.00' }));
+  // one had paid less than the charge, and one more than a whole charge: that one is asked for nothing in the First Term
+  await ledger.transaction((tx) => bringIn.held(tx, who.school, { rows: [{ studentId: schools[0][3].id, amount: '350.50', reason: 'In the old records: paid below the charge' }, { studentId: schools[0][4].id, amount: '1250.00', reason: 'In the old records: paid above the charge' }] }));
   const rows = (await bringIn.toOpen()).map((r) => [r.code, r.debit === '0.00' ? '' : r.debit, r.credit === '0.00' ? '' : r.credit]);
   const [bankCode] = (await db.query('SELECT code FROM accounts WHERE id = ?', [bank])).map((a) => a.code);
   rows.unshift([bankCode, BANK_OPENING, '']);
@@ -82,8 +85,8 @@ async function main() {
 
   // what each school sent
   const file = async (name, list) => ({ originalname: name, buffer: Buffer.from(await excel.buildListWorkbook('Sheet1', ['REG_NUMBER', 'SCHOOLNAME', 'AMOUNT'].map((h) => ({ key: h, header: h })), list)) });
-  const charged = async (schoolId) => (await db.query('SELECT s.reg_number, h.name AS school, c.amount FROM school_charges c JOIN school_students s ON s.id = c.student_id JOIN school_schools h ON h.id = c.school_id WHERE c.term_id = ? AND c.school_id = ? ORDER BY s.id', [termId, schoolId]))
-    .map((c) => ({ REG_NUMBER: c.reg_number, SCHOOLNAME: c.school, AMOUNT: Number.parseInt(c.amount, 10) }));
+  const charged = async (schoolId) => (await db.query('SELECT s.reg_number, h.name AS school, c.amount - c.held_paid AS amount FROM school_charges c JOIN school_students s ON s.id = c.student_id JOIN school_schools h ON h.id = c.school_id WHERE c.term_id = ? AND c.school_id = ? AND c.held_paid < c.amount ORDER BY s.id', [termId, schoolId]))
+    .map((c) => ({ REG_NUMBER: c.reg_number, SCHOOLNAME: c.school, AMOUNT: Number.parseInt(c.amount.replace('.', ''), 10) / 100 }));
   const slug = (s) => s.toLowerCase().replace(/\s+/g, '-');
   const upload = async (school, change = (r) => r) => { const list = change(await charged(school[0].school_id)); return (await payments.save(await file(`${slug(school[0].school)}-first-term.xlsx`, list), { term: termId, schoolId: school[0].school_id }, who.school)).id; };
   const settleAll = async (id, how) => {
@@ -96,7 +99,8 @@ async function main() {
   const approve = async (service, id) => { const x = await service.get(id, who.approver); await service.approve(id, { version: x.version, seen: x.seen }, second); };
 
   const [first, next, third, fourth] = schools;
-  const a = await upload(first);
+  const a = await upload(first, (list) => list.map((r, i) => (i === list.length - 1 ? { ...r, AMOUNT: r.AMOUNT + 300 } : r)));
+  await settleAll(a, { over: 'hold' });
   await send(a);
   await approve(payments, a);
   const b = await upload(next, (list) => list.map((r, i) => (i === 0 ? { ...r, AMOUNT: r.AMOUNT / 2 } : r)));
@@ -112,7 +116,7 @@ async function main() {
   const pay = async (school) => { const p = await deductions.propose({ schoolId: school[0].school_id }); return (await deductions.enter({ schoolId: school[0].school_id, voucher: p.voucher, total: p.totals.toPay }, who.school)).id; };
   await approve(deductions, await pay(first));
   await pay(next);
-  console.log(`demo:school-money: School Scheme Fund with ${rows.length} opening balances, First Term ${session} started, uploads of three schools, ${claimed.length + 1} claims and two vouchers. December 2026 is open.`);
+  console.log(`demo:school-money: School Scheme Fund with ${rows.length} opening balances, First Term ${session} started, money held used and held, uploads of three schools, ${claimed.length + 1} claims and two vouchers. December 2026 is open.`);
 }
 
 main()

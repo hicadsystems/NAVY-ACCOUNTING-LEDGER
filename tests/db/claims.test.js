@@ -375,6 +375,12 @@ test('every route refused without its privilege; the papers; the check agrees', 
   assert.equal((await ada.get(`/api/claims/${waiting}/print/calculation`)).status, 200);
   const doc = (await db.query('SELECT document_id FROM claim_documents LIMIT 1'))[0].document_id;
   assert.equal(ok(await nobody.get(`/api/claims/documents/${doc}`)).href.startsWith('claims/'), true);
+  // the claim form and Navip find a member with a claims privilege alone
+  for (const screen of ['claims.register', 'navip.records']) {
+    const finder = await app.person({ username: `find-${screen.slice(0, 5)}`, fund: w.funds.a, may: [`${screen}:view`] });
+    assert.equal((await finder.get('/api/members/options?q=NN')).status, 200, screen);
+  }
+  assert.equal((await nobody.get('/api/members/options?q=NN')).status, 403);
   const clerk = await app.person({ username: 'clerk', fund: w.funds.a, may: ['accounts.documents:view', 'accounts.documents:add'] });
   const version = ok(await clerk.get(`/api/documents/${doc}`)).version;
   no(await clerk.post(`/api/documents/${doc}/reverse`, { version, reason: 'Not from here', date: today }), 409, 'NOT_FROM_HERE');

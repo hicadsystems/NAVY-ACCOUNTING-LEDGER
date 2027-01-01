@@ -18,7 +18,7 @@ import { openDialog } from '../ui/dialog.js';
 import { inPageTabs } from '../ui/tabs.js';
 import { toast } from '../ui/toast.js';
 import { lineTable, note } from './accounts-common.js';
-import { date, loadOptions, read, readDate, select, send, statusPill, text } from './school-common.js';
+import { date, loadOptions, notGiven, read, readDate, select, send, statusPill, text } from './school-common.js';
 import { face, memberLink } from './members-common.js';
 import { claimTiles, paidTable } from './school-claims.js';
 import { naira, some, tabAsked } from './school-money.js';
@@ -28,10 +28,19 @@ import { studentForm } from './school-student-form.js';
 const TABS = [['details', 'Details'], ['payments', 'Payments'], ['claim', 'Claim'], ['history', 'History']];
 /** Each term charged to a student, on the student's page and in Students Fin Record. */
 export const chargesTable = (m) => lineTable({
-  columns: [{ label: 'Term', render: (c) => c.termLabel }, { label: 'School', className: 'break-words', render: (c) => c.school }, { label: 'Charged (₦)', num: true, render: (c) => naira(c.amount) }, { label: 'Paid (₦)', num: true, render: (c) => some(c.paid) }, { label: 'Owed (₦)', num: true, render: (c) => some(c.owed) }, { label: 'Status', render: chargePill }],
-  rows: m.charges, none: 'No term has been charged to this student.', foot: m.charges.length ? ['Total', '', naira(m.totals.charged), naira(m.totals.paid), naira(m.totals.owed), ''] : null,
-  phone: (c) => ({ title: c.termLabel, subtitle: h('span', { className: 'inline-flex flex-wrap items-center gap-2' }, [c.school, chargePill(c)]), amounts: [['Charged', naira(c.amount)], ['Paid', some(c.paid)], ['Owed', some(c.owed)]] }),
+  columns: [{ label: 'Term', render: (c) => c.termLabel }, { label: 'School', className: 'break-words', render: (c) => c.school }, { label: 'Charged (₦)', num: true, render: (c) => naira(c.amount) }, { label: 'From Money Held (₦)', num: true, render: (c) => some(c.fromHeld) }, { label: 'Paid in All (₦)', num: true, render: (c) => some(c.paid) }, { label: 'Owed (₦)', num: true, render: (c) => some(c.owed) }, { label: 'Status', render: chargePill }],
+  rows: m.charges, none: 'No term has been charged to this student.', foot: m.charges.length ? ['Total', '', naira(m.totals.charged), some(m.totals.fromHeld), naira(m.totals.paid), naira(m.totals.owed), ''] : null,
+  phone: (c) => ({ title: c.termLabel, subtitle: h('span', { className: 'inline-flex flex-wrap items-center gap-2' }, [c.school, chargePill(c)]), amounts: [['Charged', naira(c.amount)], ['From Money Held', some(c.fromHeld)], ['Paid in All', some(c.paid)], ['Owed', some(c.owed)]] }),
 });
+/** Money held of a student, with what each paid of a later charge; in the same two places. */
+export const heldTable = (m) => lineTable({
+  columns: [{ label: 'From', render: source }, { label: 'Why', className: 'break-words', render: (k) => k.why }, { label: 'Paid', className: 'break-words', render: paidBy }, { label: 'Held (₦)', num: true, render: (k) => naira(k.amount) }, { label: 'Used (₦)', num: true, render: (k) => some(k.used) }, { label: 'Left (₦)', num: true, render: (k) => some(k.left) }],
+  rows: m.held, none: 'No money is held for this student.', foot: m.held.length ? ['Total', '', '', naira(m.totals.held), some(m.totals.heldUsed), some(m.totals.heldLeft)] : null,
+  phone: (k) => ({ title: source(k), subtitle: [h('span', { className: 'block', text: k.why }), ...k.uses.map(useLine)], amounts: [['Held', naira(k.amount)], ['Used', some(k.used)], ['Left', some(k.left)]] }),
+});
+const source = (k) => (k.uploadId ? h('span', {}, [can('school.payments') ? h('a', { href: `#school/payments/${k.uploadId}`, className: 'whitespace-nowrap font-mono text-xs font-medium text-secondary hover:underline', text: k.from }) : h('span', { className: 'whitespace-nowrap font-mono text-xs', text: k.from }), h('span', { className: 'block text-xs text-muted-foreground', text: k.termLabel })]) : k.from);
+const useLine = (x) => h('span', { className: 'block', text: `${x.termLabel}: ${naira(x.amount)}` });
+const paidBy = (k) => (k.uses.length ? h('span', {}, k.uses.map(useLine)) : 'Nothing yet');
 const chargePill = (c) => pill(c.statusLabel, { paid: 'success', defaulter: 'error', due: 'warning' }[c.status] || 'neutral');
 
 export async function mountStudent(outlet, { params, query = {} }) {
@@ -47,7 +56,7 @@ export async function mountStudent(outlet, { params, query = {} }) {
     const may = can('school.students', 'edit');
     const body = h('div', { dataset: { studentTab: '' } });
     const tabs = inPageTabs({ tabs: TABS.map(([key, label]) => ({ key, label })), active: tab, onChange: (key) => { tab = key; show(); } });
-    const show = () => body.replaceChildren({ history, payments: () => chargesTable(money), claim, details: () => details(may) }[tab]());
+    const show = () => body.replaceChildren({ history, payments, claim, details: () => details(may) }[tab]());
     fill(outlet, [
       h('a', { href: '#school/students', className: 'mb-2 inline-flex items-center gap-1 text-sm font-medium text-secondary hover:underline phone:hidden' }, [icon('arrow-left'), 'Student Records']),
       h('div', { className: 'mb-4 flex flex-wrap items-center gap-4 phone:gap-3' }, [
@@ -63,6 +72,13 @@ export async function mountStudent(outlet, { params, query = {} }) {
     show();
   }
 
+  function payments() {
+    return h('div', { className: 'space-y-4' }, [
+      card({ title: 'Termly Charges', padded: false, body: chargesTable(money) }),
+      card({ title: 'Money Held', padded: false, body: h('div', {}, [h('p', { className: 'px-4 pt-3 text-sm text-muted-foreground', text: 'What came above or below a charge. It pays the student’s next charge, and what is above that charge stays held.' }), h('div', { className: 'pt-3' }, heldTable(money))]) }),
+    ]);
+  }
+
   function details(may) {
     const p = s.parent;
     const g = s.guardian;
@@ -74,8 +90,8 @@ export async function mountStudent(outlet, { params, query = {} }) {
       ]) : null,
       h('div', { className: 'grid grid-cols-2 items-start gap-4 phone:grid-cols-1' }, [
         card({ title: 'Student', body: facts([
-          ['Registration Number', s.regNumber], ['Surname', s.surname], ['First Name', s.firstName], ['Middle Name', s.middleName], ['Parental Status', s.parentStatusLabel], ['Date of Birth', formatDisplayDate(s.birthDate)], ['Age', s.age === null ? '' : String(s.age)], ['Sex', s.genderLabel],
-          ['Email', s.email], ['Phone Number', s.phone], ['Class', s.class], ['School', s.school], ['Class Category', s.classCategory], ['Day or Boarding', s.boardingLabel], ['Status', s.statusLabel], ['Enrolment Date', formatDisplayDate(s.enrolledOn)],
+          ['Registration Number', s.regNumber], ['Surname', s.surname], ['First Name', s.firstName], ['Middle Name', s.middleName], ['Parental Status', s.parentStatusLabel], ['Date of Birth', formatDisplayDate(s.birthDate) || (s.age === null ? notGiven(null) : '')], ['Age', String(notGiven(s.age))], ['Sex', s.genderLabel],
+          ['Email', s.email], ['Phone Number', s.phone], ['Class', s.class], ['School', s.school], ['Class Category', s.classCategory], ['Day or Boarding', s.boardingLabel], ['Status', s.statusLabel], ['Enrolment Date', notGiven(formatDisplayDate(s.enrolledOn))],
           ...(s.status === 'left' ? [['Exit Date', formatDisplayDate(s.leftOn)], ['Exit Reason', s.leftReason]] : []),
         ]) }),
         h('div', { className: 'min-w-0 space-y-4' }, [
@@ -97,7 +113,7 @@ export async function mountStudent(outlet, { params, query = {} }) {
     if (!c) return card({ body: emptyState({ icon: 'graduation-cap', title: 'No Claim', text: 'A claim is entered under Student Claims, Initiate Claim.' }) });
     if (c.status !== 'granted') return note(['The claim ', can('school.claims') ? link : c.number, ` for ${formatMoney(c.amount)} waits for approval.`]);
     return h('div', { className: 'space-y-4' }, [
-      s.status === 'left' ? note('The student has left. What is left of the claim stays until a person decides about it.', 'info') : null, claimTiles(c), paidTable(money.paid, c.paidOut), can('school.claims') ? h('p', { className: 'text-sm' }, ['Claim ', h('span', { className: 'text-secondary' }, link), ` was granted for ${c.basis.toLowerCase()}.`]) : null,
+      s.status === 'left' ? note('The student has left. What is left of the claim stays until a person decides about it.', 'info') : null, s.status === 'active' && c.usedUp ? note('The claim is used up, so the student is Active and is charged from the next term that starts. A student has one claim, ever.', 'info') : null, claimTiles(c), paidTable(money.paid, c.paidOut), can('school.claims') ? h('p', { className: 'text-sm' }, ['Claim ', h('span', { className: 'text-secondary' }, link), ` was granted for ${c.basis.toLowerCase()}.`]) : null,
     ]);
   }
 

@@ -200,7 +200,7 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP10Y | On `main` 31/12/2026: `docs/reports/WP10Y.md`. A closed year cannot be opened again from a page (A4) |
 | WP8 | May be built: WP7, which it takes loans from, is on `main` (`loans.api.js`: `owes`, `settle`, `unsettle`). Its questions are answered (section 10, 31/12/2026 and 01/01/2027) |
 | WP9 | On `main` 31/12/2026: `docs/reports/WP9.md`. A fund may have no members' account. |
-| WP9B | Under way since 01/01/2027: `docs/waves/wave-9b-money-held.md` |
+| WP9B | On `main` 01/01/2027: `docs/reports/WP9B.md`. Students whose claim was used up before are charged from the next term: tell the school before its next Initiate Term |
 | WP11 | Under way since 01/01/2027: the old books are read (`docs/legacy/old-books.md`); Q1 and Q26 wait for the owner and the accounts office. What waits for no answer is WP11A: `docs/waves/wave-11a-old-setup-and-school.md` |
 | WP12, WP13 | Waiting |
 

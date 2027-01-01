@@ -108,3 +108,5 @@ Every walk-through, each with its own database and server, none over five minute
 1. Students whose claim is used up are charged from the next term once the migration has run. Tell the school before its next Initiate Term.
 2. A claim reversed before any fee was paid from it still leaves room for another. If "one claim ever" is meant to cover that too, say so: it is a small change. (Needs an answer only if so.)
 3. The last merge clashed only in guide pictures. They were taken again from the merged program.
+
+**01/01/2027, overall: merged.** Checked again on `1a0a53b`: every test, the checks and all 16 walk-throughs pass. On 2: it stays as it is. A claim reversed before anything was paid from it was never used, so it does not count as the one claim.

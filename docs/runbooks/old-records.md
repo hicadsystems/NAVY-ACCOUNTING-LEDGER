@@ -35,7 +35,7 @@ container only.
 docker network create --internal old-books
 read -rs OLD_PASSWORD; export OLD_PASSWORD        # type it, then Enter: it is not shown
 docker run -d --name old-books --network old-books --memory 4g \
-  -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$OLD_PASSWORD" mcr.microsoft.com/mssql/server:2022-latest
+  -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="${OLD_PASSWORD}" mcr.microsoft.com/mssql/server:2022-latest
 docker cp /path/to/old.bak old-books:/tmp/old.bak
 docker exec -u 0 old-books chown mssql /tmp/old.bak
 ```
@@ -43,7 +43,7 @@ docker exec -u 0 old-books chown mssql /tmp/old.bak
 Wait a minute for it to start, then ask what the backup calls its two files:
 
 ```bash
-sql() { docker exec -e SQLCMDPASSWORD="$OLD_PASSWORD" old-books /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa "$@"; }
+sql() { docker exec -e SQLCMDPASSWORD="${OLD_PASSWORD}" old-books /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa "$@"; }
 sql -W -s '|' -Q "RESTORE FILELISTONLY FROM DISK = '/tmp/old.bak'" | cut -d'|' -f1-3
 ```
 
@@ -71,7 +71,7 @@ sql -Q "ALTER DATABASE OldBooks SET READ_ONLY"
 
 ```bash
 export OLD_DB_HOST=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' old-books)
-export OLD_DB_NAME=OldBooks OLD_DB_USER=sa OLD_DB_PASSWORD="$OLD_PASSWORD"
+export OLD_DB_NAME=OldBooks OLD_DB_USER=sa OLD_DB_PASSWORD="${OLD_PASSWORD}"
 npm run import:read -- --folder ~/old-books
 ```
 

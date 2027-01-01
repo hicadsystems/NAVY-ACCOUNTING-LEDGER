@@ -66,7 +66,7 @@ async function run(ctx, say) {
       const same = await claimsRepo.ofStudent(row.studentId, ctx.conn);
       if (!same) return null;
       const now = [same.amount, same.claim_left].map(money.parse);
-      return now[0] === row.claim.amount && now[1] === row.claim.left ? { id: same.id } : { stops: 'The student has another claim here. Put it right on Claims, and run the load again.' };
+      return now[0] === row.claim.amount && now[1] === row.claim.left ? { id: same.id } : { id: same.id, stops: 'The student has another claim here. Put it right on Claims, and run the load again.' };
     },
     add: async (row) => {
       if (late.has(row.studentId)) throw lateClaim();

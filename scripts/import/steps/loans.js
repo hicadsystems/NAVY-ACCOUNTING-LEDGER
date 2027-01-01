@@ -43,7 +43,7 @@ async function types(ctx, say) {
       const same = now || change;
       if (!same) return null;
       const wrong = [key(same.name) !== key(row.name) && `The description is ${same.name} here and ${row.name} in the old books.`, String(same.months) !== row.months && `The tenure is ${same.months} months here and ${row.months || 'empty'} in the old books.`, same.fund_id !== row.fundId && 'It is of another fund here.'].filter(Boolean);
-      return wrong.length ? { stops: stop(wrong.join(' ')) } : { id: change ? change.id : now.id };
+      return { id: change ? change.id : now.id, ...(wrong.length ? { stops: stop(wrong.join(' ')) } : {}) };
     },
     add: async (row) => (await setup.putType(ctx.tx, null, { code: row.number, name: row.name, fundId: row.fundId, months: row.months, payCodes: '' }, ctx.actor)).id,
   });

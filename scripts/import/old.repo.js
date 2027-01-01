@@ -57,13 +57,15 @@ const STAYS = Object.freeze([
 const SQL = { text: (c) => c, int: (c) => `CONVERT(varchar(20), ${c})`, money: (c) => `CONVERT(varchar(50), ${c}, 2)`, decimal: (c) => `CONVERT(varchar(50), ${c})`, date: (c) => `CONVERT(varchar(10), ${c}, 23)` };
 const selectOf = (table) => `SELECT ${Object.entries(TABLES[table]).map(([c, kind]) => `${SQL[kind](`[${c}]`)} AS [${c}]`).join(', ')} FROM [${table}] ${ONLY[table] || ''} ORDER BY 1`;
 
+// this computer or a container on it, whose certificate the server made for itself; any other server has to show a real one
+const NEAR = /^(localhost|127\.|::1$|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/;
 /** settings: { host, port, database, user, password }. The driver is a development dependency: this never runs on the server. */
 async function connect(settings) {
   let mssql;
   try { mssql = require('mssql'); } catch (_) { throw new Refusal('The SQL Server driver is not installed here. It is a development dependency: run npm ci without --omit=dev.'); } // eslint-disable-line global-require
   const pool = new mssql.ConnectionPool({
     server: settings.host, port: settings.port, database: settings.database, user: settings.user, password: settings.password, connectionTimeout: 15000, requestTimeout: 300000,
-    pool: { max: 1, min: 0 }, options: { encrypt: true, trustServerCertificate: ['127.0.0.1', 'localhost', '::1'].includes(settings.host), readOnlyIntent: true, appName: 'import:read' },
+    pool: { max: 1, min: 0 }, options: { encrypt: true, trustServerCertificate: NEAR.test(settings.host), readOnlyIntent: true, appName: 'import:read' },
   });
   return pool.connect();
 }

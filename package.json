@@ -21,6 +21,7 @@
     "test:speed:investments": "node tests/speed/investments-speed.js",
     "test:speed:school": "node tests/speed/school-speed.js",
     "test:speed:school-money": "node tests/speed/school-money-speed.js",
+    "test:speed:import": "node tests/speed/old-books-speed.js",
     "check": "node scripts/check.js",
     "migrate": "node migrate.js up",
     "migrate:make": "node migrate.js make",

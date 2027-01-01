@@ -49,4 +49,19 @@ async function list(folder, name) {
   return { rows, text: all.join('\n') };
 }
 
-module.exports = { empty, remove, fill, put, list };
+/** The lists a new database of the ledger starts with: ranks, states, and the scheme's 17 schools. */
+async function seed(db) {
+  for (const name of ['001_static_tables', '007_school']) {
+    const sql = fs.readFileSync(path.join(__dirname, '..', '..', 'src', 'db', 'seeds', `${name}.sql`), 'utf8').split('\n').filter((l) => !l.startsWith('--')).join('\n');
+    for (const one of sql.split(/;\s*\n/)) if (one.trim()) await db.query(one);
+  }
+}
+/** How many rows each table has: what a try must leave as it was. */
+async function sizes(db) {
+  const tables = (await db.query("SELECT TABLE_NAME AS name FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE' ORDER BY 1")).map((t) => t.name);
+  const out = {};
+  for (const name of tables) out[name] = (await db.query('SELECT COUNT(*) AS n FROM ??', [name]))[0].n;
+  return out;
+}
+
+module.exports = { empty, remove, fill, put, list, seed, sizes };

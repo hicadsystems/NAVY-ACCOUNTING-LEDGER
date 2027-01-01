@@ -25,7 +25,7 @@ async function lines(ctx, say) {
     find: (row) => {
       const same = here.get(row.number);
       const wrong = same && differ([['The description', row.name, same.name]]);
-      return same && (wrong ? { stops: stop(wrong) } : { id: same.id });
+      return same && (wrong ? { id: same.id, stops: stop(wrong) } : { id: same.id });
     },
     add: async (row) => (await chart.addLine(ctx.tx, ctx.actor, { code: row.number, name: row.name })).id,
   });
@@ -86,7 +86,7 @@ async function mains(ctx, say, lineOf) {
     find: (row) => {
       const same = here.get(row.number);
       const wrong = same && differ([['The description', row.name, same.name], ['The sub type', row.kind, same.kind], ['The balance sheet line', row.lineCode, same.line_code]]);
-      return same && (wrong ? { stops: stop(wrong) } : { id: same.id });
+      return same && (wrong ? { id: same.id, stops: stop(wrong) } : { id: same.id });
     },
     add: async (row) => (await chart.addMain(ctx.tx, ctx.actor, { name: row.name, kind: row.kind, shortCode: row.short, lineId: row.lineId }, row.number)).id,
   });
@@ -114,7 +114,7 @@ async function accounts(ctx, say, mainOf) {
     find: (row) => {
       const same = here.get(row.number);
       const wrong = same && differ([['The description', row.name, same.name]]);
-      return same && (wrong ? { stops: stop(wrong) } : { id: same.id });
+      return same && (wrong ? { id: same.id, stops: stop(wrong) } : { id: same.id });
     },
     add: async (row) => (await chart.addAccount(ctx.tx, ctx.actor, { mainId: row.mainId, name: row.name }, row.serial)).id,
   });

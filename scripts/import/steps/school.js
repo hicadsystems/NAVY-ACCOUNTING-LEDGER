@@ -32,7 +32,7 @@ async function schools(ctx, say) {
         if (byCode) row.help = `Here the code ${row.number} is ${byCode.name}. If it is the same school, make the names the same on ${PAGE}; if not, enter this one there with another code. Then run the load again.`;
         return null;
       }
-      if (row.level && same.level !== row.level) return { stops: `${same.name} is a ${same.level} school here and a ${row.level} one in the old books. Put it right on ${PAGE}, and run the load again.` };
+      if (row.level && same.level !== row.level) return { id: same.id, stops: `${same.name} is a ${same.level} school here and a ${row.level} one in the old books. Put it right on ${PAGE}, and run the load again.` };
       const other = [['code', row.number, same.code], ['address', row.address, same.address], ['state', row.stateId, same.state_id]].filter(([, old, now]) => old && key(old) !== key(now)).map(([label]) => label);
       if (other.length) say.differs('School', row.number, row.name, `The old books have another ${other.join(', ')} for it${other.includes('address') ? ` (address: ${row.address})` : ''}. It is left as it is here.`);
       return { id: same.id };
@@ -103,7 +103,7 @@ async function fees(ctx, say) {
     find: (row) => {
       const same = here.get(row.oldKey);
       if (!same) return null;
-      return money.parse(same.amount) === row.kobo ? { id: same.id } : { stops: `Here this group’s fee is another amount. Make the two the same on ${PAGE}, and run the load again.` };
+      return money.parse(same.amount) === row.kobo ? { id: same.id } : { id: same.id, stops: `Here this group’s fee is another amount. Make the two the same on ${PAGE}, and run the load again.` };
     },
     add: async (row) => (await setup.addFee(ctx.tx, { session: row.session, term: row.term, level: row.level, parentStatus: row.parentStatus, boarding: row.boarding, amount: row.kobo === null ? '' : money.toDecimal(row.kobo) }, ctx.actor)).id,
   });

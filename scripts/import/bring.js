@@ -5,7 +5,7 @@
  *
  *   brought in, or matched, by an earlier run     There Already; or, when it was taken away here since, Not Brought In
  *   find(row) answers { id, why }                 it is here under the same number or name: There Already
- *   find(row) answers { stops: 'why' }            somebody entered something different here: the load keeps nothing
+ *   find(row) answers { id, stops: 'why' }           somebody entered something different here: the load keeps nothing
  *   add(row) answers the new id                   Added, by the page's own function and its checks; what they refuse is Refused
  *
  * `ctx`: { tx, conn, actor, ... } of load.js; `say`: the step's results (found.js). A row: { oldKey, what, number, name }, with
@@ -46,6 +46,8 @@ async function bring(ctx, say, kind, rows, { find, add, onKnown = null }) {
     } else {
       const same = await find(row);
       if (same && same.stops) {
+        // nothing will be kept; what hangs on it is still looked at, so that the list names every difference at once
+        ids.set(row.oldKey, { id: same.id, added: false });
         tell('stops', same.stops);
       } else if (same) {
         ids.set(row.oldKey, { id: same.id, added: false });

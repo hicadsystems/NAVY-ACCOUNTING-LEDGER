@@ -407,8 +407,8 @@ async function types() {
   await go(approve, 'loans/types');
   await tab(approve, 'Review Loan Type');
   await yes('rates', 'Rate approved.');
-  await main(approve.page).locator('[data-rate="to-come"]').filter({ hasText: '10% from 01/01/2027' }).waitFor();
-  check(true, 'types: the new rate is approved, and stands to come from 01/01/2027');
+  await main(approve.page).locator('[data-rate="to-come"]').filter({ hasText: /10% from 01\/01\/\d{4}/ }).waitFor();
+  check(true, 'types: the new rate is approved, and stands to come from its date');
   await go(enter, 'loans/types');
   let dlg = await form(enter, 'Create Loan Type');
   await press(dlg, 'Send for Approval');

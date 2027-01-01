@@ -24,6 +24,7 @@ const work = require('../../src/modules/loans/loans.work');
 const payments = require('../../src/modules/loans/loans.payments');
 const repayments = require('../../src/modules/loans/loans.repayments');
 const service = require('../../src/modules/loans/loans.service');
+const clock = require('../../src/shared/clock');
 const ExcelJS = require('exceljs');
 
 const MONTH = '202612';
@@ -64,7 +65,8 @@ async function main() {
     const amounts = Object.fromEntries(ranks.map((r, i) => [r.id, r.name === 'Retired' ? '0' : String(least + step * Math.min(i, 18))]));
     await setup.approve('limits', (await setup.enterLimits({ typeId, amounts }, who.accountant)).id, who.approver);
   }
-  await setup.enterRate({ typeId: types.WL.id, rate: '10', from: '2027-01-01' }, who.accountant);
+  // a rate to come is one whose date lies ahead on whatever day this is run
+  await setup.enterRate({ typeId: types.WL.id, rate: '10', from: `${Number(clock.today().slice(0, 4)) + 1}-01-01` }, who.accountant);
 
   // the Car Refurbishing Loan Fund starts in December: its bank balances come by file, as every fund's do
   if (!(await ledger.hasEntries(funds.CRF.id))) {

@@ -171,7 +171,7 @@ test('a part: the rest stays in credit, and what waits is not asked for twice', 
   const one = ok(await ask(2, '100.00'), 201).id;
   const over = await ask(2, '50.51');
   no(over, 422, 'VALIDATION_ERROR');
-  assert.match(over.body.error.fields.amount, /150\.50 stands in credit and .*100\.00 of it already waits to be refunded: more than .*50\.50 is not refunded/);
+  assert.match(over.body.error.fields.amount, /150\.50 stands in credit and .*100\.00 of it already waits to be refunded: no more than .*50\.50 can be refunded/);
   const two = ok(await ask(2, '50.50'), 201).id;
   // the second is approved first: the first still has its own
   assert.deepEqual((await refunds.get(two, ben)).posts.after.credit, '100.00');

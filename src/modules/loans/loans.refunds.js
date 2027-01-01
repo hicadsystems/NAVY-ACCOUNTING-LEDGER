@@ -48,7 +48,7 @@ async function free(fundId, memberId, waiting, { before = Infinity, held = null,
   const others = waiting.filter((r) => r.member_id === memberId && r.id < before).reduce((t, r) => money.add(t, money.parse(r.amount)), 0n);
   return { credit, others, free: credit > others ? credit - others : 0n, loan: await refunds.blocking(fundId, memberId, conn) };
 }
-const tooMuch = (f) => `${money.format(f.credit)} stands in credit${f.others > 0n ? ` and ${money.format(f.others)} of it already waits to be refunded` : ''}: more than ${money.format(f.free)} is not refunded.`;
+const tooMuch = (f) => `${money.format(f.credit)} stands in credit${f.others > 0n ? ` and ${money.format(f.others)} of it already waits to be refunded` : ''}: no more than ${money.format(f.free)} can be refunded.`;
 
 async function once(work) {
   try {

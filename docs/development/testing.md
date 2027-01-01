@@ -138,7 +138,7 @@ NODE_PATH=$(npm root -g) node tests/e2e/<name>-walkthrough.js
 | `statements-walkthrough.js` | Reports, the balance sheet, the surplus and deficit, the accounts behind a figure. It makes its own database and server |
 | `payroll-walkthrough.js` | Payroll months from taking in to reversing, IPPIS, months changed or withdrawn, pay codes, who may do what. It makes its own database, made-up payroll and server |
 | `investments-walkthrough.js` | The Investment Register from placing to reversing, shares, a fund's accounts, printouts, who may do what. It makes its own database and server |
-| `loans-walkthrough.js` | Loan Processing from the application to the last repayment: payments, payroll, the counter, stops, types and limits, uploads, reports, who may do what. It makes its own database, made-up payroll and server |
+| `loans-walkthrough.js` | Loan Processing from the application to the last repayment: payments, payroll, the counter, refunds, stops, types and limits, uploads, reports, who may do what. It makes its own database, made-up payroll and server |
 | `school-walkthrough.js` | The School's records: students, linking parents, the upload, schools, fees and amounts, the reports, who may do what. It makes its own database, made-up payroll and server |
 | `demo-walkthrough.js` | A quick pass through the whole app on the demo data |
 | `security-walkthrough.js` | Two-step sign-in, lockout, Reset 2FA, the request header, start-up refusals, the daily run, backup and restore. It starts its own servers |

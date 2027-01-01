@@ -73,7 +73,7 @@ export async function openPosted(kind, { id, fundId }, onChange = () => {}) {
       columns && p.itemCount > p.items.length ? h('p', { className: 'text-sm text-muted-foreground', text: `The first ${p.items.length} of ${p.itemCount} are shown.${kind === 'payments' ? ' The Batch List has them all.' : ''}` }) : null,
       p.posts ? posting(p.posts) : null,
       p.posts && p.posts.held ? note(`${p.bank} has ${formatMoney(p.posts.held)}${p.posts.short ? ', which is less than this pays. It cannot be approved until the bank holds it' : ''}.`, p.posts.short ? 'error' : 'quiet') : null,
-      p.posts && p.posts.after ? facts([[`${p.bank} After`, formatMoney(p.posts.after.bank)], ['Loan Account After', p.posts.after.credit === '0.00' ? 'Nil' : `${formatMoney(p.posts.after.credit)} left in credit`]]) : null,
+      p.posts && p.posts.after ? facts([['Bank Balance After', formatMoney(p.posts.after.bank)], ['Member’s Loan Account After', p.posts.after.credit === '0.00' ? 'Nil' : `${formatMoney(p.posts.after.credit)} left in credit`]]) : null,
       waits ? note(`The opposite of ${p.document.number} is posted in ${p.openLabel}, whole${k.opposite}.`, 'quiet') : null,
     ]));
     footer(waits);

@@ -141,17 +141,22 @@ function asValidation(err, cfg) {
   return err;
 }
 
+/** A row in the caller's transaction: its id. For the load of the old books; the page adds one with create. */
+async function add(tx, slug, body, actor) {
+  const cfg = tableOf(slug);
+  const { values, active } = await validate(cfg, body, null, tx.connection);
+  const id = await repo.insert(cfg, values, active, actor && actor.userId, tx.connection);
+  const after = await repo.rawRow(cfg, id, tx.connection);
+  await audit.record(tx, actor, { action: 'INSERT', table: cfg.table, recordId: id, after });
+  return id;
+}
+/** Every row of a table, active or not. */
+const every = (slug, conn) => repo.list(tableOf(slug), { limit: 100000, offset: 0 }, conn);
+
 async function create(slug, body, actor) {
   const cfg = tableOf(slug);
   try {
-    const id = await db.transaction(async (tx) => {
-      const { values, active } = await validate(cfg, body, null, tx.connection);
-      const newId = await repo.insert(cfg, values, active, actor && actor.userId, tx.connection);
-      const after = await repo.rawRow(cfg, newId, tx.connection);
-      await audit.record(tx, actor, { action: 'INSERT', table: cfg.table, recordId: newId, after });
-      return newId;
-    });
-    return await get(slug, id);
+    return await get(slug, await db.transaction((tx) => add(tx, slug, body, actor)));
   } catch (err) {
     throw asValidation(err, cfg);
   }
@@ -242,4 +247,4 @@ async function printList(slug, query = {}, generatedBy = '') {
   return { buffer, fileName: `NAVY-LEDGER_${slug}_list.pdf` };
 }
 
-module.exports = { printList, getMeta, list, get, create, update, remove, PAGE_SIZE };
+module.exports = { printList, getMeta, list, get, add, every, create, update, remove, PAGE_SIZE };

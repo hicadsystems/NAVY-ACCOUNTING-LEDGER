@@ -78,12 +78,14 @@ const lockSchool = async (rawId, conn) => {
   if (!s) throw notFound('This school is not in the list.');
   return s;
 };
-const createSchool = (body, actor) => save(SCHOOL_KEYS, async (tx) => {
+/** In the caller's transaction, as addFee is: the page, and the load of the old books. */
+const addSchool = async (tx, body, actor) => {
   const row = await readSchool(body, tx.connection);
   const id = await repo.insertSchool(row, actor.userId, tx.connection);
   await audit.record(tx, actor, { action: 'INSERT', table: 'school_schools', recordId: row.code, after: row });
   return schoolShape(await repo.findSchool(id, tx.connection));
-});
+};
+const createSchool = (body, actor) => save(SCHOOL_KEYS, (tx) => addSchool(tx, body, actor));
 const updateSchool = (rawId, body, actor) => save(SCHOOL_KEYS, async (tx) => {
   const old = await lockSchool(rawId, tx.connection);
   await repo.updateSchool(old.id, await readSchool(body, tx.connection, old), tx.connection);
@@ -167,7 +169,7 @@ function readAmount(raw, field, errors) {
   return null;
 }
 const FEE_KEYS = { uq_school_fees: ['amount', 'This group already has a fee for that term. Change that one.'] };
-const createFee = (body, actor) => save(FEE_KEYS, async (tx) => {
+const addFee = async (tx, body, actor) => {
   const errors = {};
   const b = body || {};
   if (!rules.isSession(b.session)) errors.session = 'Choose the session.';
@@ -181,7 +183,8 @@ const createFee = (body, actor) => save(FEE_KEYS, async (tx) => {
   const id = await repo.insertFee(row, actor.userId, tx.connection);
   await audit.record(tx, actor, { action: 'INSERT', table: 'school_fees', recordId: `${row.session} ${row.term}`, after: row });
   return feeShape(await repo.findFee(id, tx.connection));
-});
+};
+const createFee = (body, actor) => save(FEE_KEYS, (tx) => addFee(tx, body, actor));
 const updateFee = (rawId, body, actor) => save(FEE_KEYS, async (tx) => {
   const old = await repo.findFee(toId(rawId) || 0, tx.connection, true);
   if (!old) throw notFound('This fee is not in the list.');
@@ -256,5 +259,5 @@ async function rejectAmounts(rawId, body, actor) {
 }
 
 module.exports = {
-  KINDS, options, schools, schoolShape, createSchool, updateSchool, useSchool, classes, createClass, updateClass, useClass, fees, feeShape, createFee, updateFee, amounts, enterAmounts, approveAmounts, rejectAmounts,
+  KINDS, options, schools, schoolShape, addSchool, createSchool, updateSchool, useSchool, classes, createClass, updateClass, useClass, fees, feeShape, addFee, createFee, updateFee, amounts, enterAmounts, approveAmounts, rejectAmounts,
 };

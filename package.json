@@ -80,6 +80,7 @@
     "docx": "9.5.1",
     "lucide-static": "1.49.0",
     "marked": "15.0.12",
+    "mssql": "12.8.9",
     "tailwindcss": "3.4.19"
   }
 }

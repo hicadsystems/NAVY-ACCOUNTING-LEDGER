@@ -107,6 +107,11 @@ async function insertMany(rows, { by, what, reason }, conn) {
     );
   }
 }
+/** Students just brought in who have left already, all on one day for one reason, with the line of history that says so. */
+async function leaveMany(regKeys, { on, reason, what, why, by }, conn) {
+  await db.query("UPDATE school_students SET status = 'left', left_on = ?, left_reason = ? WHERE reg_key IN (?)", [on, reason, regKeys], conn);
+  await db.query("INSERT INTO school_student_events (student_id, kind, happened_on, what, reason, created_by) SELECT id, 'left', ?, ?, ?, ? FROM school_students WHERE reg_key IN (?)", [on, what, why, by, regKeys], conn);
+}
 /** `fields`: some of the written columns, or the status and its dates. */
 async function update(id, fields, conn) {
   const keys = Object.keys(fields);
@@ -165,5 +170,5 @@ const bySchool = () => db.query(
 const byParentStatus = () => db.query(`SELECT ${STATUS} AS status, COUNT(*) AS n FROM school_students s LEFT JOIN members m ON m.id = s.member_id WHERE s.status <> 'left' GROUP BY 1`);
 
 module.exports = {
-  STATUS, count, list, counts, find, ofMember, ofPerson, payrollChildren, insert, insertMany, update, addEvent, events, lastReturn, hasClaim, claimsOf, leftOnClaims, byRegKeys, membersBySurname, sharedChildren, giveStudents, bySchool, byParentStatus,
+  STATUS, count, list, counts, find, ofMember, ofPerson, payrollChildren, insert, insertMany, leaveMany, update, addEvent, events, lastReturn, hasClaim, claimsOf, leftOnClaims, byRegKeys, membersBySurname, sharedChildren, giveStudents, bySchool, byParentStatus,
 };

@@ -68,6 +68,14 @@ async function chosen(tx, sent, role, errors, { user, actor }) {
   return Object.keys(errors).length ? null : add(tx, actor, row, role);
 }
 
+/** A person in the caller's transaction, by the form's rules: the id. For the load of the old books. */
+async function enter(tx, actor, body, role) {
+  const errors = {};
+  const row = await read(body, errors, { conn: tx.connection });
+  throwIf(errors);
+  return add(tx, actor, row, role);
+}
+
 const again = (err) => (err && err.code === 'ER_DUP_ENTRY' ? conflict(TAKEN, 'DUPLICATE') : err);
 
 async function create(body, { actor }) {
@@ -100,4 +108,4 @@ async function update(rawId, body, { actor }) {
   } catch (err) { throw again(err); }
 }
 
-module.exports = { list, options, get, create, update, chosen };
+module.exports = { list, options, get, create, update, chosen, enter };

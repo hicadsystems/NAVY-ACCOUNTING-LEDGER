@@ -47,18 +47,18 @@ async function listLines(fund) {
   });
 }
 
-async function createLine(body, actor) {
+/** A line in the caller's transaction: { id, code }. */
+async function addLine(tx, actor, body) {
   const { values, errors } = readFields(body, { code: ['Balance Sheet Code', 10, true], name: ['Description', 100, true] });
   const code = values.code.toUpperCase();
   if (!errors.code && !/^[A-Z0-9]+$/.test(code)) errors.code = 'Letters and digits only.';
-  if (!errors.code && (await repo.lines.all()).some((l) => l.code === code)) errors.code = `${code} is already a line.`;
+  if (!errors.code && (await repo.lines.all(tx.connection)).some((l) => l.code === code)) errors.code = `${code} is already a line.`;
   throwIf(errors);
-  return db.transaction(async (tx) => {
-    const id = await repo.lines.insert({ code, name: values.name }, actor.userId, tx.connection);
-    await audit.record(tx, actor, { action: 'INSERT', table: 'balance_sheet_lines', recordId: code, after: await repo.lines.find(id, tx.connection) });
-    return { id, code };
-  }).catch((err) => { throw asRefusal(err, code); });
+  const id = await repo.lines.insert({ code, name: values.name }, actor.userId, tx.connection);
+  await audit.record(tx, actor, { action: 'INSERT', table: 'balance_sheet_lines', recordId: code, after: await repo.lines.find(id, tx.connection) });
+  return { id, code };
 }
+const createLine = (body, actor) => db.transaction((tx) => addLine(tx, actor, body)).catch((err) => { throw asRefusal(err, 'That code'); });
 
 async function updateLine(rawId, body, actor) {
   const { values, errors } = readFields(body, { name: ['Description', 100, true] });
@@ -121,15 +121,21 @@ async function readMain(body, before, conn) {
   return { name: values.name, kind: values.kind, short_code: values.shortCode || null, balance_sheet_line_id: lineId, is_active: readActive(body.active) };
 }
 
+/**
+ * A main account in the caller's transaction: { id, code }. `given`: the number it has in the old books, which it keeps; the
+ * page gives none, and the next free one of its class is taken.
+ */
+async function addMain(tx, actor, body, given = null) {
+  if (given && !/^[1-5]\d{3}$/.test(given)) throw validationError('The number of a main account is four digits, the first from 1 to 5.');
+  const first = given ? given[0] : String(body.class);
+  const values = await readMain({ ...body, class: first }, null, tx.connection);
+  const code = given || nextMainCode(first, await repo.mains.highest(first, tx.connection));
+  const id = await repo.mains.insert({ ...values, code }, actor.userId, tx.connection);
+  await audit.record(tx, actor, { action: 'INSERT', table: 'main_accounts', recordId: code, after: await repo.mains.raw(id, tx.connection) });
+  return { id, code };
+}
 async function createMain(body, actor) {
-  const id = await db.transaction(async (tx) => {
-    const values = await readMain(body, null, tx.connection);
-    const first = String(body.class);
-    const code = nextMainCode(first, await repo.mains.highest(first, tx.connection));
-    const newId = await repo.mains.insert({ ...values, code }, actor.userId, tx.connection);
-    await audit.record(tx, actor, { action: 'INSERT', table: 'main_accounts', recordId: code, after: await repo.mains.raw(newId, tx.connection) });
-    return newId;
-  }, { attempts: 3 }).catch((err) => { throw asRefusal(err, 'That code'); });
+  const { id } = await db.transaction((tx) => addMain(tx, actor, body), { attempts: 3 }).catch((err) => { throw asRefusal(err, 'That code'); });
   return getMain(id);
 }
 
@@ -194,14 +200,15 @@ const accountCode = (mainCode, serial) => `${mainCode}-${String(serial).padStart
 /**
  * The next account under a main account, in the caller's transaction: { id, code }. For work that opens its own accounts
  * (the school's); a person adds one with createAccount. The main account's row is the lock: two at once get two serials.
+ * `given`: the serial it has in the old books, which it keeps.
  */
-async function openAccount(tx, actor, { mainId, name }) {
+async function openAccount(tx, actor, { mainId, name, given = null }) {
   const main = await repo.mains.lock(mainId, tx.connection);
   if (!main) throw validationError('Choose the main account from the list.', { mainId: 'Choose the main account from the list.' });
   if (!main.is_active) throw validationError(`${main.code} ${main.name} is inactive.`, { mainId: `${main.code} ${main.name} is inactive.` });
   const control = await repo.mains.controlOf(mainId, tx.connection);
   if (control) throw validationError(`${main.code} ${main.name} holds the members’ accounts of ${control.name}. They are opened with the member, not added here.`, { mainId: 'Members’ accounts only.' });
-  const serial = (await repo.accounts.highest(mainId, tx.connection)) + 1;
+  const serial = given || (await repo.accounts.highest(mainId, tx.connection)) + 1;
   if (serial > 9999) throw conflict(`There is no free number left under ${main.code} ${main.name}.`, 'NO_CODE_LEFT');
   const code = accountCode(main.code, serial);
   const id = await repo.accounts.insert({ main_id: mainId, serial, code, name }, actor.userId, tx.connection);
@@ -209,16 +216,19 @@ async function openAccount(tx, actor, { mainId, name }) {
   return { id, code };
 }
 
-async function createAccount(body, actor) {
+/** An ordinary account in the caller's transaction, with the page's rules: { id, code }. `given`: the serial it keeps. */
+async function addAccount(tx, actor, body, given = null) {
   const { values, errors } = readFields(body, { name: ['Description', 150, true] });
   const mainId = toId(body && body.mainId);
   if (!mainId) errors.mainId = 'Main Account is required.';
   throwIf(errors);
-  const { id } = await db.transaction(async (tx) => {
-    const made = await openAccount(tx, actor, { mainId, name: values.name });
-    if ((await school.ownMains(tx.connection)).has(mainId)) throw validationError('The accounts under this main account are opened by the school’s own postings, not added here.', { mainId: 'The school’s accounts only.' });
-    return made;
-  }, { attempts: 3 }).catch((err) => { throw asRefusal(err, 'That number'); });
+  // the main account's row is held first, so that it does not become the school's in between
+  await repo.mains.lock(mainId, tx.connection);
+  if ((await school.ownMains(tx.connection)).has(mainId)) throw validationError('The accounts under this main account are opened by the school’s own postings, not added here.', { mainId: 'The school’s accounts only.' });
+  return openAccount(tx, actor, { mainId, name: values.name, given });
+}
+async function createAccount(body, actor) {
+  const { id } = await db.transaction((tx) => addAccount(tx, actor, body), { attempts: 3 }).catch((err) => { throw asRefusal(err, 'That number'); });
   return getAccount(id);
 }
 
@@ -325,6 +335,6 @@ async function printTab(fund, tab, query, generatedBy) {
 }
 
 module.exports = {
-  listLines, createLine, updateLine, removeLine, listMains, getMain, createMain, updateMain, removeMain,
-  listAccounts, getAccount, openAccount, createAccount, updateAccount, removeAccount, listMembers, choices, printTab,
+  KINDS, listLines, addLine, createLine, updateLine, removeLine, listMains, getMain, addMain, createMain, updateMain, removeMain,
+  listAccounts, getAccount, openAccount, addAccount, createAccount, updateAccount, removeAccount, listMembers, choices, printTab,
 };

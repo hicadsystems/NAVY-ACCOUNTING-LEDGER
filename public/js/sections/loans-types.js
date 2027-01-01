@@ -64,11 +64,11 @@ export async function mountLoanTypes(outlet, { info, intent = null }) {
 
   // ---- what waits ----
 
-  function waits({ kind, id, title, own, by, at, body: more, done }) {
+  function waits({ kind, id, title, own, by, at, origin, body: more, done }) {
     const buttons = can(SCREEN, 'approve') ? [own ? null : button({ label: 'Reject', icon: 'x', className: RED, onClick: reject }), button({ label: 'Approve', icon: 'shield-check', variant: 'primary', disabled: own, onClick: approve })].filter(Boolean) : [];
     return h('div', { dataset: { waits: kind } }, card({
       title: `Waiting for Approval: ${title}`,
-      body: h('div', { className: 'space-y-4' }, [own ? ownNote('this') : null, more, facts([['Entered By', signed(by, at)]]), buttons.length ? h('div', { className: 'flex flex-wrap justify-end gap-2 phone:[&>*]:flex-1' }, buttons) : null]),
+      body: h('div', { className: 'space-y-4' }, [own ? ownNote('this') : null, more, facts([['Entered By', signed(by, at)], ...(origin ? [['Where It Is From', origin]] : [])]), buttons.length ? h('div', { className: 'flex flex-wrap justify-end gap-2 phone:[&>*]:flex-1' }, buttons) : null]),
     }));
     async function approve() {
       if (await confirmAnd({ reason: `Approve: ${title}. It is in force from then on.`, confirmLabel: 'Approve', buttons, work: () => api.post(`${URL_}/${kind}/${id}/approve`) })) toast(done);
@@ -89,7 +89,7 @@ export async function mountLoanTypes(outlet, { info, intent = null }) {
         const now = d.types.find((t) => t.id === c.typeId);
         const was = (label, a, b) => [label, now && String(a) !== String(b) ? `${b || 'none'} (now ${a || 'none'})` : b];
         return waits({
-          kind: 'types', id: c.id, own: c.own, by: c.enteredBy, at: c.enteredAt, title: now ? `change to ${now.name}` : `new loan type ${c.code}, ${c.name}`, done: now ? 'Loan type changed.' : 'Loan type approved. Give it a rate and limits next.',
+          kind: 'types', id: c.id, own: c.own, by: c.enteredBy, at: c.enteredAt, origin: c.origin, title: now ? `change to ${now.name}` : `new loan type ${c.code}, ${c.name}`, done: now ? 'Loan type changed.' : 'Loan type approved. Give it a rate and limits next.',
           body: facts([was('Description', now && now.name, c.name), was('Fund Type', now && now.fund, c.fund), was('Tenure (Months)', now && now.months, c.months), was('Pay Codes', now && now.payCodes, c.payCodes), was('In Use', now && (now.active ? 'Yes' : 'No'), c.active ? 'Yes' : 'No')]),
         });
       }),
@@ -155,13 +155,13 @@ export async function mountLoanTypes(outlet, { info, intent = null }) {
     if (!d.types.length) return [h('div', { className: CARD }, emptyState({ icon: 'hand-coins', title: 'No Loan Types', text: 'A rate belongs to a loan type.' }))];
     const nameOf = (id) => (d.types.find((t) => t.id === id) || {}).name;
     return [
-      ...d.rates.filter((r) => r.standing === 'waiting').map((r) => waits({ kind: 'rates', id: r.id, own: r.own, by: r.enteredBy, at: r.enteredAt, title: `${nameOf(r.typeId)}, ${r.rate}% from ${formatDisplayDate(r.from)}`, body: note('A loan takes the rate in force on its effective date and keeps it. Loans already entered for a date from then on are worked out again when they are approved and paid.', 'quiet'), done: 'Rate approved.' })),
+      ...d.rates.filter((r) => r.standing === 'waiting').map((r) => waits({ kind: 'rates', id: r.id, own: r.own, by: r.enteredBy, at: r.enteredAt, origin: r.origin, title: `${nameOf(r.typeId)}, ${r.rate}% from ${formatDisplayDate(r.from)}`, body: note('A loan takes the rate in force on its effective date and keeps it. Loans already entered for a date from then on are worked out again when they are approved and paid.', 'quiet'), done: 'Rate approved.' })),
       h('div', { className: 'grid grid-cols-2 items-start gap-4 phone:grid-cols-1' }, d.types.map((t) => {
         const own = d.rates.filter((r) => r.typeId === t.id && r.standing !== 'waiting').sort((a, b) => b.from.localeCompare(a.from));
         return card({
           title: t.name, padded: false,
           body: own.length ? own.map((r) => h('div', { className: 'flex items-center gap-3 border-t border-border px-4 py-2.5 first:border-t-0', dataset: { rate: r.standing } }, [
-            h('span', { className: 'min-w-0 flex-1' }, [h('b', { className: 'block text-sm font-semibold', text: `${r.rate}% from ${formatDisplayDate(r.from)}` }), h('span', { className: 'block break-words text-xs text-muted-foreground', text: `Entered by ${r.enteredBy ? r.enteredBy.name : 'someone'}, approved by ${r.decidedBy ? r.decidedBy.name : 'someone'}` })]), pill(...RATE[r.standing]),
+            h('span', { className: 'min-w-0 flex-1' }, [h('b', { className: 'block text-sm font-semibold', text: `${r.rate}% from ${formatDisplayDate(r.from)}` }), h('span', { className: 'block break-words text-xs text-muted-foreground', text: `Entered by ${r.enteredBy ? r.enteredBy.name : 'someone'}, approved by ${r.decidedBy ? r.decidedBy.name : 'someone'}${r.origin ? `. ${r.origin}` : ''}` })]), pill(...RATE[r.standing]),
           ])) : emptyState({ icon: 'hand-coins', title: 'No Rate Yet', text: 'Nobody can apply until a rate is approved.' }),
         });
       })),
@@ -184,7 +184,7 @@ export async function mountLoanTypes(outlet, { info, intent = null }) {
         const now = d.limits[w.typeId] || {};
         const changed = d.ranks.filter((r) => (now[r.id] || null) !== (w.amounts[r.id] || null));
         return waits({
-          kind: 'limits', id: w.id, own: w.own, by: w.enteredBy, at: w.enteredAt, title: `limits of ${w.type}`, done: 'Limits approved.',
+          kind: 'limits', id: w.id, own: w.own, by: w.enteredBy, at: w.enteredAt, origin: w.origin, title: `limits of ${w.type}`, done: 'Limits approved.',
           body: h('div', { className: 'space-y-2' }, [h('p', { className: 'text-sm', text: changed.length ? `${plural(changed.length, 'rank')} changed:` : 'No rank changes.' }), lineTable({ columns: [{ label: 'Rank', render: (r) => r.name }, { label: 'Now (₦)', num: true, render: (r) => (now[r.id] ? amount(now[r.id]) || '0.00' : 'Not set') }, { label: 'To Be (₦)', num: true, render: (r) => amount(w.amounts[r.id]) || '0.00' }], rows: changed, phone: (r) => ({ title: r.name, amounts: [['Now', now[r.id] ? amount(now[r.id]) || '0.00' : 'Not set'], ['To Be', amount(w.amounts[r.id]) || '0.00']] }) })]),
         });
       }),

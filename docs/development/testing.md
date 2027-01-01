@@ -14,6 +14,12 @@
 | `npm run test:speed:loans` | How fast Loan Processing answers with 5,000 loans and 15,000 deductions |
 | `npm run loans:check` | The loan register against the members' loan accounts, in the database of `.env` |
 | `npm run test:speed:school` | How fast the School answers with 5,000 students beside 30,000 members, an upload of 5,000 rows, the whole roll on paper and in Excel |
+| `npm run test:speed:school-money` | 5,000 students charged in one move, money held paying the next charge, a school's payment file and claims for 500; a move over 10 seconds or a page over a second fails it |
+| `npm run test:speed:claims` | How fast Claim Processing and Navip answer with 5,000 claims and 2,500 NAVIP records; a page over a second fails it |
+| `npm run test:speed:import` | 15,000 made-up students of the old books beside 30,000 members, tried, loaded and loaded again; each over five minutes fails it |
+| `npm run test:import` | `import:read` against a SQL Server holding made-up old books in the old database's structure; without a server it says so and skips |
+| `npm run school:check` | The School's records against its accounts in the ledger, in the database of `.env` |
+| `npm run claims:check` | The paid claims against their documents, and the loans settled from claims, in the database of `.env` |
 | `npm run guide:check` | The User Guide's chapters and pictures |
 | `node tests/e2e/<name>-walkthrough.js` | A walkthrough of the running app in a browser |
 
@@ -65,6 +71,18 @@ database user must be allowed to create databases. The figures are worked out by
   closed month; the check against the ledger.
 - `loans.test.js`, `loans-payroll.test.js`, `loans-reports.test.js`, `loans-migration.test.js`: applying, paying, repaying and reversing with figures by hand; what payroll
   deducts, short, over and for two loans; claims; the reports; the check against the ledger; the migrations up, down and up on a database with rows.
+- `loans-refunds.test.js`: money above what is owed, refunded by cheque, with figures by hand.
+- `claims.test.js`: claims and NAVIP over the real routes: the three claim types, the schedule and its 12%, beneficiaries' shares, loans settled from
+  a claim in its own fund and in another, payment, reversal, the check against the ledger; figures by hand.
+- `school.test.js`: the School's records: schools, classes, fees, students with their parents, the upload and To Link.
+- `school-money.test.js`, `school-held.test.js`, `school-claim-used.test.js`: terms, payments and claims, money held paying the next charge, and a claim
+  used up, over the real routes with figures by hand; `school-held-migration.test.js` and `school-claim-used-migration.test.js` their migrations on a
+  database with money in it.
+- `statements.test.js`, `statements-demo.test.js`: the balance sheet and the surplus and deficit, by hand and over the demo books, each held against
+  the trial balance.
+- `year-end.test.js`, `year-end-whole.test.js`, `year-end-migration.test.js`: closing a year, with investments and payroll in it, and the migration.
+- `old-books.test.js`, `old-books-blank.test.js`, `old-books-differs.test.js`: the load of the old books from made-up files (`tests/fixtures/old-books.js`):
+  tried, loaded, loaded again, what they leave blank, and what stops a load.
 - `members-guard.test.js`: every route of the app that is not a GET is called, and none changes a member.
 - `guards.test.js`: every route refuses without the privilege, for the wrong fund and for a locked session.
 
@@ -139,6 +157,10 @@ NODE_PATH=$(npm root -g) node tests/e2e/<name>-walkthrough.js
 | `payroll-walkthrough.js` | Payroll months from taking in to reversing, IPPIS, months changed or withdrawn, pay codes, who may do what. It makes its own database, made-up payroll and server |
 | `investments-walkthrough.js` | The Investment Register from placing to reversing, shares, a fund's accounts, printouts, who may do what. It makes its own database and server |
 | `loans-walkthrough.js` | Loan Processing from the application to the last repayment: payments, payroll, the counter, refunds, stops, types and limits, uploads, reports, who may do what. It makes its own database, made-up payroll and server |
+| `school-money-walkthrough.js` | The School's money: its accounts, a term, the schools' payment files, money held and claims. It makes its own database, made-up payroll and server |
+| `claims-walkthrough.js` | Claim Processing and Navip: claim types, NAVIP records and the schedule, claims entered, approved, paid and reversed, reports, who may do what. It makes its own database, made-up payroll and server |
+| `names-walkthrough.js` | The names, the menu and its order, the tabs and the sign-in page, as the approved demo has them. It makes its own database and server |
+| `profile-walkthrough.js` | My Profile: the photo, phone and e-mail, two-step sign-in set up again, recovery codes, sessions. It makes its own database and can run beside the others |
 | `school-walkthrough.js` | The School's records: students, linking parents, the upload, schools, fees and amounts, the reports, who may do what. It makes its own database, made-up payroll and server |
 | `demo-walkthrough.js` | A quick pass through the whole app on the demo data |
 | `security-walkthrough.js` | Two-step sign-in, lockout, Reset 2FA, the request header, start-up refusals, the daily run, backup and restore. It starts its own servers |

@@ -18,6 +18,7 @@ docker compose logs --tail=200 app             # or your process manager's log
 - [The screen misbehaves](#the-screen-misbehaves)
 - [Saving or deleting is refused](#saving-or-deleting-is-refused)
 - [Printouts fail](#printouts-fail)
+- [A check finds a difference](#a-check-finds-a-difference)
 - [Answers by status](#answers-by-status)
 
 ## The server will not start
@@ -119,6 +120,23 @@ The person sees **The printout could not be made**; the server log has the reaso
 | `The printout timed out` | A very long list, or a slow host: `PDF_TIMEOUT_MS` |
 
 A printout that is **too large** asks the person to narrow the list (`PDF_MAX_HTML_MB`).
+
+## A check finds a difference
+
+The daily job `ledger.check` works every balance out again from the journal. When it finds a difference it e-mails every
+active administrator (**The balances do not agree with the journal**), the Dashboard shows it, and Month End Processing
+will not close the month until it is explained. The registers have checks of their own, run by hand: `loans:check`,
+`investments:check`, `school:check` and `claims:check` ([How Money Moves](../development/accounting.md#each-register-agrees-with-the-ledger)).
+None of them changes anything.
+
+1. Take a backup (`npm run cron:backup`) and keep it apart: it is what the difference looked like.
+2. Run the check that found it on the server and keep its output, the time and who ran it.
+3. A register's check that names an account of that register often means a journal was typed on it by hand. Find it on
+   **Document Enquiry** and have it reversed there, approved by a second person, then enter the change on the register's
+   own page.
+4. Anything else, above all a difference from `ledger:check`, goes to the developers with the output. **Never correct a
+   balance, a journal line or a register row in the database by hand**: the fix is a reversal and a new entry, through
+   the app.
 
 ## Answers by status
 

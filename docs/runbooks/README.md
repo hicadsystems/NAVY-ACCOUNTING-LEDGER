@@ -42,7 +42,13 @@ For looking after a running system, and for finding where to look when something
 | Daily jobs, backup | `src/shared/jobs/`, `src/shared/backup/`, `scripts/cron/` |
 | Members from payroll | `src/modules/payroll-source/` (reading), `src/modules/members/members.refresh.js` |
 | Payroll months | `src/modules/payroll-source/payroll.months.js` (reading), `src/modules/payroll/` (matching, posting, reversing) |
+| Posting to the ledger | `src/modules/ledger/ledger.api.js`, the one way in ([How Money Moves](../development/accounting.md)) |
 | Investments | `src/modules/investments/`; `npm run investments:check` compares the register with the ledger |
+| Loans | `src/modules/loans/`; `npm run loans:check` |
+| Claims and NAVIP | `src/modules/claims/`; `npm run claims:check` |
+| The School | `src/modules/school/`; `npm run school:check` |
+| Month-end and year-end | `src/modules/periods/` |
+| The old books | `scripts/import/` ([The old records](old-records.md)) |
 | Screens and routes | `public/js/core/nav.js`, `public/js/sections/` |
 
 ## Settings
@@ -80,4 +86,7 @@ docker compose ps
 docker compose logs --tail=200 app
 curl -i http://localhost:3000/api/health
 docker compose exec app npm run migrate:status     # or: npm run migrate:status
+npm run ledger:check                               # every balance against the journal; exits 1 on a difference
+npm run loans:check && npm run investments:check && npm run school:check && npm run claims:check
+npm run cron:daily                                 # the daily jobs, once a day
 ```

@@ -148,7 +148,13 @@ async function run(ctx, say) {
   for (const s of coming) {
     const parent = parentOf.get(s.old.Parentid);
     const guardian = guardianOf.get(s.old.Guardianid);
-    if (parent && parent.member) { s.row.member_id = parent.member.id; s.row.member_name = parent.member.full_name; s.notes.push(`Linked to the member${s.lacks.includes(STATUS) ? ', whose class gives the parental status' : ''}.`); s.lacks = s.lacks.filter((l) => l !== STATUS); }
+    if (parent && parent.member) {
+      // from now on the member's payroll class gives the parental status, whatever the old books say
+      const status = rules.parentStatus({ memberId: parent.member.id, classCode: parent.member.class_code });
+      Object.assign(s.row, { member_id: parent.member.id, member_name: parent.member.full_name });
+      s.notes.push(status ? 'Linked to the member, whose payroll class gives the parental status.' : 'Linked to the member, whose payroll class is not known here yet: the parental status is Not Given until it is.');
+      s.lacks = [...s.lacks.filter((l) => l !== STATUS), ...(status ? [] : [STATUS])];
+    }
     else {
       if (parent) { s.row.old_parent_name = parent.name; s.notes.push(s.row.left ? 'The parent’s name is kept with the student.' : 'The parent’s name goes to To Link.'); }
       if (guardian) { s.row.guardian_id = guardian; s.notes.push('With the guardian.'); }
@@ -166,7 +172,7 @@ async function run(ctx, say) {
 
   // for the head of the list: how many lack what, and the words of the parental status nobody has explained yet
   const many = (texts) => { const n = new Map(); texts.forEach((t) => n.set(t, (n.get(t) || 0) + 1)); return [...n].sort((a, b) => b[1] - a[1]).map(([t, c]) => `${t}: ${c}`).join(', '); };
-  const words = coming.filter((s) => s.lacks.includes(STATUS)).map((s) => tidy.text(s.old.ParentalStatus).toUpperCase()).filter(Boolean);
+  const words = coming.filter((s) => s.lacks.includes(STATUS) && !parentalStatus.read(s.old.ParentalStatus)).map((s) => tidy.text(s.old.ParentalStatus).toUpperCase()).filter(Boolean);
   if (coming.length) ctx.heads = [['Students added without', many(coming.flatMap((s) => s.lacks)) || 'Nothing is missing'], ...(words.length ? [['Parental status, words not known', many(words)]] : [])];
 }
 

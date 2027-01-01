@@ -171,6 +171,9 @@ test('loaded: each record by the pages’ rules, saying where it is from and who
   const link = ok(await ada.get('/api/school/students?tab=link'));
   assert.deepEqual(link.map((s) => s.regNumber).sort(), [2, 3, 5, 7, 8, 11, 12, 13, 15, 16, 17, 18, 21, 23].map((n) => `MU/${String(n).padStart(4, '0')}`)); // 1 is linked, 4 has a guardian, 9 and 14 have left
 
+  // a member whose payroll class is not known here gives no parental status, and the list says so
+  assert.match(why(r.rows, 'Added', 'Student', 'MU/0001'), /^Linked to the member, whose payroll class is not known here yet: the parental status is Not Given until it is\.$/);
+
   // where it is from
   const history = await db.query('SELECT what, reason, happened_on FROM school_student_events WHERE student_id = ? ORDER BY id', [s9.id]);
   assert.deepEqual(history.map((e) => [e.what, e.reason, e.happened_on]), [[BROUGHT, null, '2021-09-13'], ['Status changed from Active to Inactive', `Graduated. ${BROUGHT}`, '2023-07-21']]);

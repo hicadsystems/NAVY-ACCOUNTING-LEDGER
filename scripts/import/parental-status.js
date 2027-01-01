@@ -2,7 +2,7 @@
 
 /*
  * The words the old books have for a parental status, besides the three the upload knows, in any case and with or without an S.
- * A word with null is known and not understood: the owner is asked what it stands for (docs/OPEN-QUESTIONS.md), and the student
+ * A word with null is known and not understood: the owner is asked what it stands for (docs/reports/WP11A.md), and the student
  * comes in with the parental status Not Given. The answer is one line here: null becomes 'Ratings', 'Officers' or 'Civilians'. A
  * word that is not in the table at all is treated as one with null.
  */

@@ -58,7 +58,7 @@ async function keepVoucher(desk, voucher, conn) {
 
 // ---- Claim School Reimbursement ----
 
-const NO_STATUS = 'The parental status is not given, so the school fee is not known. Enter it on Student Records.';
+const noStatus = (r) => (r.member_name ? 'The payroll class of the parent is not known here, so the school fee is not known. Refresh Personnel from payroll.' : 'The parental status is not given, so the school fee is not known. Enter it on Student Records.');
 /** Every student on claim in the school with the term's fee and what is taken: [{ ..., toPay, why }]. */
 async function planOf(school, term, conn = null) {
   const today = clock.today();
@@ -66,7 +66,7 @@ async function planOf(school, term, conn = null) {
     const t = rules.toTake({ fee: r.fee === null ? null : kobo(r.fee), free: r.reversal_by ? 0n : kobo(r.free), done: !!r.done });
     return {
       claimId: r.claim_id, number: r.number, studentId: r.student_id, regNumber: r.reg_number, name: r.full_name, parent: r.parent_name || null, sex: GENDERS[r.gender] || NOT_GIVEN, age: ageOn({ birthDate: r.birth_date, ageGiven: r.age_given, ageGivenOn: r.age_given_on }, today), class: r.class_name,
-      left: r.claim_left, fee: r.fee, toPay: money.toDecimal(t.amount), why: r.reversal_by ? 'The reversal of the claim waits for approval.' : !r.done && !r.parent_status ? NO_STATUS : t.why,
+      left: r.claim_left, fee: r.fee, toPay: money.toDecimal(t.amount), why: r.reversal_by ? 'The reversal of the claim waits for approval.' : !r.done && !r.parent_status ? noStatus(r) : t.why,
     };
   });
 }

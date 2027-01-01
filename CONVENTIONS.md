@@ -169,6 +169,9 @@ await ledger.transaction(async (tx) => {
   page's words. A later part of the old books (balances, loans) is one more file in `scripts/import/steps/` and a line in `STEPS` of `load.js`.
 - **`old_records` says which record each old one is** (`src/shared/old-records.js`). What is in it is never added again or compared again, so a person may change or delete what came in. `fund_code` of a main
   account is the fund its balances go to.
+- **What the old books do not say is left blank, by the load alone** (`blanks` of the upload's `readRow`): sex, age, enrolment date and parental status may be NULL, and everything that shows one says
+  `NOT_GIVEN` of `school.rules.js` (on a page `notGiven()` of `school-common.js`). A form may leave such a blank as it is, and never empties what is given. The words of a parental status are in
+  `scripts/import/parental-status.js`.
 - **What came in says so:** an actor with `origin` puts it on every audit row, and a page that shows who entered something shows `BROUGHT` when `old_records` has it.
 
 ## Payroll months

@@ -20,11 +20,32 @@ The screen shows counts only. What came of each record, with the reason, is in a
   neither of them to anybody, and delete both at the end (step 9).
 - You need Docker on Linux, 4 GB of free memory, and this repository with its development packages (`npm ci`). On Windows, do it all
   inside WSL, with Docker Engine installed there.
-- `.env` in the repository names the ledger's database (`DB_*`). Practise on a copy of the ledger first.
+- `.env` in the repository names the ledger's database (`DB_*`). Practise first, on a ledger
+  without the demonstration data ([below](#practise-first)).
 - Members must be in the ledger already (Personnel, refreshed from payroll), or no parent can be linked to one.
 - Back up the ledger ([Database recovery](database-recovery.md)), and load when nobody is working in it.
 - Choose who runs the load: a person with an account in the ledger. What is entered is entered in that person's name, so **somebody
   else** has to approve it.
+
+## Practise first
+
+Practise on a ledger of its own, **without the demonstration data**. In the demonstration data two things are entered differently from
+the old books, and they stop the load. That says nothing about the real ledger.
+
+1. Make an empty database beside the one you work with. On MySQL: `CREATE DATABASE navy_ledger_practice;`
+2. In `.env` write `DB_NAME=navy_ledger_practice`. Keep a note of the name that was there.
+3. Make the tables and the starting lists. `NODE_ENV=production`, for these two commands alone, leaves the demonstration data out:
+
+   ```bash
+   NODE_ENV=production npm run migrate:up
+   NODE_ENV=production npm run seed
+   ```
+
+   If they ask for a strong `JWT_SECRET`, `npm run key:generate` or another missing setting, see [Application deployment](deployment.md).
+4. Make the person who runs the load: `npm run admin:create`.
+5. To see parents linked, start the ledger (`npm start`), sign in as that person and refresh Personnel from payroll.
+6. Do steps 1 to 6 below.
+7. At the end put the old name back in `.env`, and drop the practice database: it holds real people's records.
 
 ## 1. Restore the backup where nothing can leave
 
@@ -107,6 +128,18 @@ Open the list (`try-`, and the day). What needs somebody comes first:
 | Added | It would be new |
 | There Already | It is in the ledger and is the same |
 
+**What the old books do not say does not stop a student.** A sex, an age, a commencement date or a parental status that is missing or cannot
+be read is left blank, and the pages say *Not Given*. A phone number or e-mail address that is not valid is left out. Nothing is guessed. The
+head of the list counts what is missing, and has each word of a parental status that nobody has explained yet, with how many students have it.
+The reason beside each student says what is missing, and what the old books said instead. Only a student without a registration number, a
+surname or a first name is refused for a blank.
+
+When the owner says what one of those words means, a developer writes it in `scripts/import/parental-status.js`, one line for each word.
+**Settle the words before the load that is kept:** a student who is in already is not changed by a later one, and is put right on the page.
+
+The classes Creche, KG, NUR 1 and NUR 2 are added before Primary 1. The old fees of a single school or class are left out: enter today's fees
+on School Administration.
+
 Look above all at schools: a school that is refused holds back all its students. Enter it on School Administration under the same
 name, and its students come with the next load.
 
@@ -132,6 +165,9 @@ possible, and the list says what still waits.
    once or twice.
 5. Choose the school's accounts on **School Administration**, and have them approved. Load. The students' claims come in.
 6. Link parents on **Student Records**, under **To Link**.
+7. Complete the students on **Student Records**: the list under **All Details** finds those with something not given, all of it or one thing
+   at a time. Print the list of a school and let the school fill it in. The parental status comes first: without it no school fee can be paid
+   from a student's claim.
 
 Before the school charges its first term: a student whose claim is not in yet would be charged like any other. So bring the claims in
 first.

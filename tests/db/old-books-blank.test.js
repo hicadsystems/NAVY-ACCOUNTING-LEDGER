@@ -112,7 +112,7 @@ test('a student is not refused for what the old books do not say: it is left bla
   assert.match(why('MU/0048'), /the parental status “A\/SOL” does not say which of ours/);
   assert.match(why('MU/0055'), /^Added: Not given in the old books: commencement date, parental status\./);
   assert.match(why('MU/0056'), /Left blank: the phone number “call me” is not valid\. Left blank: the e-mail address “not an address” is not valid\./);
-  assert.match(why('MU/0059'), /Linked to the member, whose class gives the parental status\./);
+  assert.match(why('MU/0059'), /Linked to the member, whose payroll class gives the parental status\./);
   // the head of the list adds them up, for the owner
   assert.match(first.text, /Students added without: commencement date: 20, parental status: 13, age: 5, sex: 4, phone number: 1, e-mail address: 1/);
   assert.match(first.text, /Parental status, words not known: NCO: 3, MDCO: 1, MBCO: 1, A\/SOL: 1, NAVY: 1, D: 1, CB: 1, CD: 1, ARMY: 1, ZZZ: 1/);

@@ -36,9 +36,23 @@ The page has five tabs:
 1. Open [Student Records](#school/students).
 2. Type the registration number or a name in the search box.
 3. To see one school only, choose it in **All Schools**.
-4. Press the student to open the record. **Payments** has each term charged and the money held. **History** lists every change, with who made it and when.
+4. To see only students with something missing, choose it in **All Details** ([below](#school-not-given)).
+5. Press the student to open the record. **Payments** has each term charged and the money held. **History** lists every change, with who made it and when.
 
 ![A student's record](shot:school-student-page)
+
+### Complete what is not given {#school-not-given}
+
+The old records leave some things blank: the sex, the age, the enrolment date or the parental status. Such a student shows **Not Given** there, on every page, printout and Excel file.
+
+1. Open [Student Records](#school/students).
+2. In **All Details** choose **Something Not Given**, or one thing, such as **Sex Not Given**.
+3. To ask one school, choose it in **All Schools** and press **Print List**. The printout has the same students.
+4. When the answer is there, open the student, press **Edit**, enter it and press **Save Changes**.
+
+You can correct another thing of such a student and leave the rest as it is. Once something is given it can be corrected, but not emptied.
+
+> **Note:** The **Parental Status** decides the school fee. While it is not given, no school fee is paid from the student's claim, and the remark says so. For a member's child it comes from the member's payroll class.
 
 ### Add a student {#school-add-student needs="school.students add"}
 
@@ -60,6 +74,8 @@ If the form says **This registration number is already used.**, search for the n
 1. Open the student and press **Edit**.
 2. Change what is wrong: the class, the school, a name.
 3. Press **Save Changes**. The history keeps what it was and what it became.
+
+A field without a * was left blank by the old record and may stay so ([Not Given](#school-not-given)).
 
 The registration number never changes. A member's own details come from payroll and are not changed here.
 
@@ -214,7 +230,7 @@ For many students at once, press **Claim Upload**. One reason is given for the w
 2. Choose the school. Each student on claim there is listed with what is left, the school fee and what will be paid.
 3. Check the voucher number and press **Send for Approval**.
 
-A fee is never more than what is left: the remark says when a claim runs out, or when the fee of the term is paid already. **Reimbursement Upload** pays fees from a file, each row its own amount.
+A fee is never more than what is left: the remark says when a claim runs out, when the fee of the term is paid already, or when the parental status is not given. **Reimbursement Upload** pays fees from a file, each row its own amount.
 
 ![A school's fees paid from claims](shot:school-claims-pay-window)
 
@@ -295,7 +311,7 @@ To change a school, press it in the list. A school with students keeps its level
 
 1. Open [School Administration](#school/admin) and press **Class**.
 2. Press **Edit** beside the class, or **New Class**.
-3. Enter the name and the order. The order says which class comes next at a new session.
+3. Enter the name and the order. The order says which class comes next at a new session: from Creche to KG, NUR 1, NUR 2 and Primary 1, for example.
 4. Press **Save Changes**.
 
 ### Set the school fees of a term {#school-admin-fees needs="school.setup add"}

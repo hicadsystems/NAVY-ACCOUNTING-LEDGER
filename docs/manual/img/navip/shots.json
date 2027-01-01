@@ -1,7 +1,7 @@
 {
   "navip-amounts-page": {
     "spec": "d8ee16d8abca0cf9",
-    "source": "ff38a9220e7df1cc",
+    "source": "1139407aead5ef1d",
     "devices": [
       "desktop",
       "phone"
@@ -9,7 +9,7 @@
   },
   "navip-list-page": {
     "spec": "ef1d6e2ba537046a",
-    "source": "b6b7878802b5c7b5",
+    "source": "bdb14d0b286712bf",
     "devices": [
       "desktop",
       "phone"
@@ -17,7 +17,7 @@
   },
   "navip-record-page": {
     "spec": "aeaee31e8a49f803",
-    "source": "a3a2ad74ee320093",
+    "source": "53c4941304a5ac75",
     "devices": [
       "desktop",
       "phone"
@@ -25,7 +25,7 @@
   },
   "navip-report-page": {
     "spec": "87a83ae28c1d5470",
-    "source": "12bb763b6c3adb70",
+    "source": "25c41169313935b5",
     "devices": [
       "desktop",
       "phone"

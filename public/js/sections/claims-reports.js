@@ -66,7 +66,7 @@ export async function mountClaimReports(outlet, { info, query = {}, intent = nul
     const { meta } = first;
     const sum = meta.amount;
     const count = meta.total;
-        if (now.report === 'member' && meta.member && (!person || String(person.id) !== String(meta.member.id))) { person = meta.member; drawFilters(); }
+    if (now.report === 'member' && meta.member && (!person || String(person.id) !== String(meta.member.id))) { person = meta.member; drawFilters(); }
     const name = now.report === 'member' ? `NAVY-LEDGER_claims_${(meta.member ? meta.member.serviceNumber : 'member').replace(/[^A-Za-z0-9]+/g, '-')}` : 'NAVY-LEDGER_claim-schedule';
     actions.replaceChildren(...(count ? [excelButton(() => url('/excel'), name, 'Excel'), printButton('Print', meta.title, () => url('/print'), name, 'blue')] : []));
     let page1 = first;

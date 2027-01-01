@@ -12,6 +12,7 @@ import { listView } from '../ui/list-view.js';
 import { pageHeader } from '../ui/page-header.js';
 import { toast } from '../ui/toast.js';
 import { toolbar } from '../ui/toolbar.js';
+import { formatDisplayDate } from '../core/dates.js';
 import { encode, filterRow, mono, note, num } from './accounts-common.js';
 import { ALL, LINK, figure, keepAddress, two } from './loans-common.js';
 import { BASE, SCREEN, chooseMember, maySearchMembers, openNavip, openNavipForm, scheduleText, unworked } from './navip-common.js';
@@ -28,6 +29,7 @@ export async function mountNavip(outlet, { info, query = {}, intent = null }) {
     columns: [
       { key: 'serviceNumber', label: 'Service Number', render: (r) => mono(r.serviceNumber) },
       { key: 'name', label: 'Name', render: (r) => two(r.name, r.rank) },
+      { key: 'joinedOn', label: 'Employment Date', render: (r) => (r.joinedOn ? formatDisplayDate(r.joinedOn) : 'N/A') },
       { key: 'batch', label: 'Batch', render: (r) => mono(r.batch) },
       { key: 'beneficiary', label: 'Beneficiary', render: (r) => two(r.beneficiary, [r.bank, r.accountNumber].filter(Boolean).join(' · ') || 'No bank or account') },
       num('ranks', 'Ranks', (r) => (unworked(r) ? '' : String(r.ranks))),

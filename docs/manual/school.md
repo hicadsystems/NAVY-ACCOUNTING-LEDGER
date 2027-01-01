@@ -417,7 +417,7 @@ crop: modal
 do:
   - click: css #app-main [role="tab"]:has-text("To Link")
   - fill: searchbox = SWS-900
-  - click: css #app-main tbody tr:has-text("SWS-900"), #app-main button:has-text("NWOKELU")
+  - click: css #app-main tbody tr:has-text("SWS-900"), #app-main button:has-text("Amaka")
   - wait: heading "Who Is the Parent?"
 ```
 

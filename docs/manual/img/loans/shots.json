@@ -1,7 +1,7 @@
 {
   "loans-application-form": {
     "spec": "146eec22bc7a1649",
-    "source": "209cc452758fa2f1",
+    "source": "a2c2356562281de1",
     "devices": [
       "desktop",
       "phone"
@@ -9,7 +9,7 @@
   },
   "loans-payment-form": {
     "spec": "df21f77cdb3a01c6",
-    "source": "3ce6d36f089ff9fd",
+    "source": "01e0d235de6bb5d0",
     "devices": [
       "desktop",
       "phone"
@@ -17,7 +17,7 @@
   },
   "loans-payment-waiting": {
     "spec": "b0c58e50451a0ffc",
-    "source": "3ce6d36f089ff9fd",
+    "source": "01e0d235de6bb5d0",
     "devices": [
       "desktop",
       "phone"
@@ -25,7 +25,7 @@
   },
   "loans-payments-page": {
     "spec": "a26ee502d772b2f0",
-    "source": "3ce6d36f089ff9fd",
+    "source": "01e0d235de6bb5d0",
     "devices": [
       "desktop",
       "phone"
@@ -33,7 +33,7 @@
   },
   "loans-rates-page": {
     "spec": "7edc96edffab21b9",
-    "source": "95f3b89dd2b908a7",
+    "source": "6aab5290b70e13b2",
     "devices": [
       "desktop",
       "phone"
@@ -41,7 +41,7 @@
   },
   "loans-record-page": {
     "spec": "05dac4a8ca77fdab",
-    "source": "3f09d96173fbe9e3",
+    "source": "a3d07c6d2791f727",
     "devices": [
       "desktop",
       "phone"
@@ -49,7 +49,7 @@
   },
   "loans-refund-form": {
     "spec": "58feb4cd67576db4",
-    "source": "02a69e2f20801f59",
+    "source": "f684e87b08c1b780",
     "devices": [
       "desktop",
       "phone"
@@ -57,7 +57,7 @@
   },
   "loans-refund-waiting": {
     "spec": "db030d55391accf8",
-    "source": "02a69e2f20801f59",
+    "source": "f684e87b08c1b780",
     "devices": [
       "desktop",
       "phone"
@@ -65,7 +65,7 @@
   },
   "loans-refunds-page": {
     "spec": "1b72136d05bebde6",
-    "source": "02a69e2f20801f59",
+    "source": "f684e87b08c1b780",
     "devices": [
       "desktop",
       "phone"
@@ -73,7 +73,7 @@
   },
   "loans-register-page": {
     "spec": "8eccea04e1a46588",
-    "source": "209cc452758fa2f1",
+    "source": "a2c2356562281de1",
     "devices": [
       "desktop",
       "phone"
@@ -81,7 +81,7 @@
   },
   "loans-repayment-form": {
     "spec": "d068006714caaad9",
-    "source": "5de4fbdbc6f70701",
+    "source": "fedee4c9f0dacba9",
     "devices": [
       "desktop",
       "phone"
@@ -89,7 +89,7 @@
   },
   "loans-repayments-page": {
     "spec": "da6899d293a599d2",
-    "source": "5de4fbdbc6f70701",
+    "source": "fedee4c9f0dacba9",
     "devices": [
       "desktop",
       "phone"
@@ -97,7 +97,7 @@
   },
   "loans-reports-page": {
     "spec": "f9f0df35194aa541",
-    "source": "1de1c8b4610fd4fa",
+    "source": "5bce5e62137b4dae",
     "devices": [
       "desktop",
       "phone"
@@ -105,7 +105,7 @@
   },
   "loans-types-page": {
     "spec": "afc57703fc55f362",
-    "source": "95f3b89dd2b908a7",
+    "source": "6aab5290b70e13b2",
     "devices": [
       "desktop",
       "phone"
@@ -113,7 +113,7 @@
   },
   "loans-waiting-page": {
     "spec": "22120d80c9569159",
-    "source": "3f09d96173fbe9e3",
+    "source": "a3d07c6d2791f727",
     "devices": [
       "desktop",
       "phone"

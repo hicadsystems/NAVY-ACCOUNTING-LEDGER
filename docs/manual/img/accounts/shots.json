@@ -1,7 +1,7 @@
 {
   "accounts-approve-document": {
     "spec": "5a7afdaad10e92ed",
-    "source": "08efbb10fad4852b",
+    "source": "5cc88a00a587c8fd",
     "devices": [
       "desktop",
       "phone"
@@ -17,7 +17,7 @@
   },
   "accounts-closed-year": {
     "spec": "36e56c962776c13b",
-    "source": "285b21ef597f1b84",
+    "source": "339484b718e1c0e5",
     "devices": [
       "desktop",
       "phone"
@@ -25,7 +25,7 @@
   },
   "accounts-documents-list": {
     "spec": "25aae8f18c496499",
-    "source": "08efbb10fad4852b",
+    "source": "5cc88a00a587c8fd",
     "devices": [
       "desktop",
       "phone"
@@ -41,7 +41,7 @@
   },
   "accounts-history-page": {
     "spec": "6274326fb4a74eda",
-    "source": "ddce887683b3e438",
+    "source": "3cbf0866ff76b546",
     "devices": [
       "desktop",
       "phone"
@@ -57,7 +57,7 @@
   },
   "accounts-opening-page": {
     "spec": "17abc6dd2783c7ec",
-    "source": "73dbd281be9a1524",
+    "source": "8f37d3aa0d30845b",
     "devices": [
       "desktop",
       "phone"
@@ -65,7 +65,7 @@
   },
   "accounts-payment-form": {
     "spec": "4c8fd3ee9f026c08",
-    "source": "08efbb10fad4852b",
+    "source": "5cc88a00a587c8fd",
     "devices": [
       "desktop",
       "phone"
@@ -73,7 +73,7 @@
   },
   "accounts-reverse-document": {
     "spec": "8852d5b10f56b775",
-    "source": "08efbb10fad4852b",
+    "source": "5cc88a00a587c8fd",
     "devices": [
       "desktop",
       "phone"
@@ -89,7 +89,7 @@
   },
   "accounts-year-end-page": {
     "spec": "c1eec86e4ac6cfa2",
-    "source": "285b21ef597f1b84",
+    "source": "339484b718e1c0e5",
     "devices": [
       "desktop",
       "phone"
@@ -97,7 +97,7 @@
   },
   "accounts-year-end-posting": {
     "spec": "07b064dc534a5ce3",
-    "source": "285b21ef597f1b84",
+    "source": "339484b718e1c0e5",
     "devices": [
       "desktop"
     ]

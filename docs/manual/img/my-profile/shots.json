@@ -1,7 +1,7 @@
 {
   "my-profile-overview": {
     "spec": "219a942cc172f32a",
-    "source": "bcdaaddf56c9c130",
+    "source": "f8dbce8bb3b94038",
     "devices": [
       "desktop",
       "phone"
@@ -9,7 +9,7 @@
   },
   "my-profile-security": {
     "spec": "99c5f1d94880b596",
-    "source": "bcdaaddf56c9c130",
+    "source": "f8dbce8bb3b94038",
     "devices": [
       "desktop",
       "phone"
@@ -17,7 +17,7 @@
   },
   "my-profile-signed-in": {
     "spec": "a18b3a07f7110fe6",
-    "source": "bcdaaddf56c9c130",
+    "source": "f8dbce8bb3b94038",
     "devices": [
       "desktop",
       "phone"
@@ -25,7 +25,7 @@
   },
   "my-profile-upload": {
     "spec": "802ee4a6da380eaf",
-    "source": "bcdaaddf56c9c130",
+    "source": "f8dbce8bb3b94038",
     "devices": [
       "desktop",
       "phone"

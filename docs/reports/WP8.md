@@ -155,3 +155,12 @@ the reversal and the check. They are sound, and the code is clear. The full chec
 14. Done: the rule codes are out of what people read, and stay in the comments.
 
 `claims` and `navip` are out of `NOT_BUILT` in the menu's test, and the menu agrees with the approved demo.
+
+**01/01/2027 10:20 UTC, overall: checked and merged.** On the merged branch: every unit and database test, all 17 walkthroughs, the check and the guide's check pass;
+after the small changes below, the unit tests and the claims and names walkthroughs again. Each page was looked at beside the same page of the approved demo:
+
+- Navip's list had no Employment Date, which the demo has: added.
+- The pictures of 77 places in the guide were taken again, since the menu changed.
+- The guide's picture of the parent's window named a student by a surname that changes with the made-up members: it now uses the first name.
+
+WP8 is finished. Take `main` before you go on with WP12 and WP13.

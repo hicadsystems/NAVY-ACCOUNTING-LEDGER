@@ -201,7 +201,8 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP8 | May be built: WP7, which it takes loans from, is on `main` (`loans.api.js`: `owes`, `settle`, `unsettle`). Its questions are answered (section 10, 31/12/2026 and 01/01/2027) |
 | WP9 | On `main` 31/12/2026: `docs/reports/WP9.md`. A fund may have no members' account. |
 | WP9B | Under way since 01/01/2027: `docs/waves/wave-9b-money-held.md` |
-| WP11 to WP13 | Waiting |
+| WP11 | Under way since 01/01/2027: the old books are read (`docs/legacy/old-books.md`); Q1, Q8 and Q26 wait for the owner |
+| WP12, WP13 | Waiting |
 
 ## 10. Decisions
 

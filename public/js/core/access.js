@@ -5,7 +5,7 @@
  * approve. The server checks the same privileges on every route; hiding is for the person.
  *
  *   can(screen, action = 'view')   true when the person's role holds it
- *   pageAllowed(page)              a PAGES entry: may it be opened (page.action, default view)
+ *   pageAllowed(page)              a PAGES entry: may it be opened (page.action, default view; orScreen: another screen that opens it too)
  *   moduleVisible(m)               a module from AREAS: shown in the rail, More and search
  *   moduleHref(m)                  the first page of the module the person may open
  *   visibleTabs(m)                 the module's tabs the person may open
@@ -26,7 +26,7 @@ export function can(screen, action = 'view') {
 export function pageAllowed(page) {
   if (!page) return false;
   if (page.open) return true;
-  return can(page.screen, page.action || 'view');
+  return can(page.screen, page.action || 'view') || (Boolean(page.orScreen) && can(page.orScreen));
 }
 
 const pageFor = (route) => PAGES.find((p) => matchPattern(p.pattern, route)) || null;

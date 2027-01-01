@@ -35,6 +35,7 @@ export async function mountStudents(outlet, { info, intent = null, query = {} })
   let tab = tabAsked(seen, intent, query, seen[0][0]);
   let schoolId = (intent && intent.schoolId) || '';
   let lacks = '';
+  let status = '';
   let list = null;
   let bar = null;
   const leftOf = h('p', { className: 'mb-3 text-sm font-semibold tabular-nums', role: 'status' });
@@ -58,7 +59,7 @@ export async function mountStudents(outlet, { info, intent = null, query = {} })
     actions.replaceChildren(...[
       students && can('school.students', 'add') ? button({ label: 'New Student', icon: 'plus', variant: 'primary', onClick: create }) : null,
       students && can('school.students', 'add') ? button({ label: 'New Student Upload', icon: 'upload', onClick: upload }) : null,
-      ['current', 'former', 'claim'].includes(tab) ? printButton('Print List', 'Students', () => `/api/school/students/print?${encode({ tab, q: bar.values().q, schoolId: bar.values().schoolId, lacks: bar.values().lacks })}`, 'students') : null,
+      ['current', 'former', 'claim'].includes(tab) ? printButton('Print List', 'Students', () => `/api/school/students/print?${encode({ tab, q: bar.values().q, schoolId: bar.values().schoolId, lacks: bar.values().lacks, status: bar.values().status })}`, 'students') : null,
       !students && can('school.parents', 'add') ? button({ label: role === 'parent' ? 'Add New Parent' : 'Add New Guardian', icon: 'plus', variant: 'primary', onClick: () => person(role) }) : null,
     ].filter(Boolean));
   }
@@ -67,8 +68,10 @@ export async function mountStudents(outlet, { info, intent = null, query = {} })
     const students = ['current', 'former', 'claim', 'link'].includes(tab);
     bar = toolbar({
       search: { placeholder: students ? 'Student Number / Name' : 'Name', name: 'q' }, noun: { parents: ['parent', 'parents'], guardians: ['guardian', 'guardians'] }[tab] || ['student', 'students'],
-      filters: students ? [{ name: 'schoolId', label: 'School', options: options.schools.map((s) => ({ value: s.id, label: s.name })), value: String(schoolId), placeholder: 'All Schools', width: 'w-60' }, { name: 'lacks', label: 'Not Given', options: LACKS, value: lacks, placeholder: 'All Details', width: 'w-60' }] : [],
-      onChange: (v) => { if (students) ({ schoolId, lacks } = v); list.reload({ resetPage: true }); },
+      filters: students ? [{ name: 'schoolId', label: 'School', options: options.schools.map((s) => ({ value: s.id, label: s.name })), value: String(schoolId), placeholder: 'All Schools', width: 'w-60' },
+        ...(tab === 'current' ? [{ name: 'status', label: 'Status', options: [{ value: 'active', label: 'Active' }, { value: 'on_claim', label: 'On Claim' }], value: status, placeholder: 'Active and On Claim', width: 'w-52' }] : []),
+        { name: 'lacks', label: 'Not Given', options: LACKS, value: lacks, placeholder: 'All Details', width: 'w-60' }] : [],
+      onChange: (v) => { if (students) ({ schoolId, lacks, status = '' } = v); list.reload({ resetPage: true }); },
     });
     list = { current: studentList, former: studentList, claim: claimList, link: linkList, parents: peopleList, guardians: peopleList }[tab]();
     leftOf.textContent = '';
@@ -79,7 +82,7 @@ export async function mountStudents(outlet, { info, intent = null, query = {} })
   function loaded(toolbarOf) {
     return ({ meta, error }) => {
       toolbarOf.setCount(meta.total);
-      if (!error && meta.counts) tabs.setCount('link', meta.counts.link);
+      if (!error && meta.counts) ['current', 'former', 'claim', 'link'].forEach((k) => tabs.setCount(k, meta.counts[k]));
     };
   }
   function load(toolbarOf, url, more = {}) { return ({ page }) => api.get(`${url}?${encode({ ...more, ...toolbarOf.values(), page })}`); }

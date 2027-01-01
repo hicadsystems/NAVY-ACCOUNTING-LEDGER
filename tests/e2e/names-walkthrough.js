@@ -107,7 +107,7 @@ const texts = async (locator) => (await locator.allTextContents()).map((t) => t.
 
 // ---- the menu -----------------------------------------------------------------------------------------------
 
-const RAIL = ['Overview', 'Dashboard', 'Accounting', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Benefits', 'Loan Processing', 'Investment Register', 'School', 'School', 'Period and Reports', 'Period Processing', 'Reports', 'Administration', 'Static Table', 'System Administration'];
+const RAIL = ['Overview', 'Dashboard', 'Accounting', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Benefits', 'Loan Processing', 'Investment Register', 'School', 'Overview', 'Student Records', 'Payment Processing', 'Student Claims', 'School Administration', 'School Reports', 'Period and Reports', 'Period Processing', 'Reports', 'Administration', 'Static Table', 'System Administration'];
 const DOCUMENT_TABS = ['Document Enquiry', 'Chart of Account', 'Account History', 'Trial Balance', 'Fund Type'];
 const PERSONNEL_TABS = ['Personnel', 'Refresh From Payroll'];
 const CONTRIBUTION_TABS = ['Contribution Generated', 'Discrepancy', 'Pay Per-Rank'];
@@ -125,6 +125,8 @@ const TAB_ROWS = [
   ['accounts/opening', PERIOD_TABS],
   ['tables/rank', ['Rank', 'States', 'Local Government', 'Relationship', 'Bank']],
   ['admin/users', ['Manage Users', 'Manage Roles', 'Manage Password', 'Audit Trail', 'Settings']],
+  // the school's pages are lines of the menu, with no row of tabs above them
+  ...['school', 'school/students', 'school/payments', 'school/claims', 'school/admin', 'school/reports'].map((route) => [route, []]),
 ];
 const TITLES = [
   ['accounts/documents', 'Document Enquiry'], ['accounts/chart', 'Chart of Account'], ['accounts/history', 'Account History'], ['accounts/trial-balance', 'Trial Balance'], ['accounts/funds', 'Fund Type'],
@@ -132,6 +134,7 @@ const TITLES = [
   ['payroll/months', 'Payroll Months'], ['payroll/codes', 'Pay Codes'],
   ['loans', 'Loan Register'], ['loans/payments', 'Batch Approval'], ['loans/repayments', 'Loan Repayment'], ['loans/refunds', 'Loan Refund'], ['loans/types', 'Loan Type'], ['loans/reports', 'Loan Reports'], ['investments', 'Investment Register'], ['investments/shares', 'Stock List'],
   ['accounts/opening', 'Open Balance'], ['accounts/month-end', 'Month End Processing'], ['accounts/year-end', 'Year End Processing'],
+  ['school', 'School Overview'], ['school/students', 'Student Records'], ['school/payments', 'Payment Processing'], ['school/claims', 'Student Claims'], ['school/admin', 'School Administration'], ['school/reports', 'School Reports'],
   ['reports', 'Reports'], ['reports/balance-sheet', 'Balance Sheet Report'], ['reports/surplus', 'Surplus & Deficit Report'],
 ];
 
@@ -160,7 +163,7 @@ async function menu() {
   await phone.page.locator('#bottom-bar button').last().click();
   const sheet = phone.page.locator('#overlay-root [role="dialog"]');
   await sheet.waitFor();
-  same(await texts(sheet.locator('a')), ['Home', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Loan Processing', 'Investment Register', 'School', 'Period Processing', 'Reports', 'Static Table', 'System Administration'], 'menu, 390 px: More lists the modules in the menu’s order');
+  same(await texts(sheet.locator('a')), ['Home', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Loan Processing', 'Investment Register', 'Overview', 'Student Records', 'Payment Processing', 'Student Claims', 'School Administration', 'School Reports', 'Period Processing', 'Reports', 'Static Table', 'System Administration'], 'menu, 390 px: More lists the modules in the menu’s order');
   await shot(phone, 'menu-more');
   await phone.done('menu, 390 px');
 

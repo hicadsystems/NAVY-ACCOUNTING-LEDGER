@@ -36,8 +36,9 @@ The page has five tabs:
 1. Open [Student Records](#school/students).
 2. Type the registration number or a name in the search box.
 3. To see one school only, choose it in **All Schools**.
-4. To see only students with something missing, choose it in **All Details** ([below](#school-not-given)).
-5. Press the student to open the record. **Payments** has each term charged and the money held. **History** lists every change, with who made it and when.
+4. To see only those on claim, or only those who are not, choose it in **Active and On Claim**.
+5. To see only students with something missing, choose it in **All Details** ([below](#school-not-given)).
+6. Press the student to open the record. **Payments** has each term charged and the money held. **History** lists every change, with who made it and when.
 
 ![A student's record](shot:school-student-page)
 

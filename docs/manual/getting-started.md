@@ -392,7 +392,7 @@ marks:
 ```
 
 ```shot getting-started-layout-desktop
-open: #tables/states
+open: #accounts/documents
 as: admin
 device: desktop
 marks:
@@ -420,7 +420,7 @@ do:
   - click: button "More"
 crop: modal
 marks:
-  1: link "System Administration" | A module: press it to open
+  1: link "Document Processing" | A module: press it to open
 ```
 
 ```shot getting-started-search

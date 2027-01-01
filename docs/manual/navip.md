@@ -54,8 +54,8 @@ The amounts of the NAVIP fund by rank, a month at a time. They are set on [Pay P
 ### See the amounts in force {#navip-see-amounts}
 
 1. Open [Pay Per-Rank](#navip/amounts) under **Navip**.
-2. Read the amount of each rank for a month, and the **Effective Month** it is in force from.
-3. {needs="contributions.rates add"} To change them, open [Pay Per-Rank](#contributions/rates) of Contribution in the NAVIP fund. A second person approves the change.
+2. Choose the set in **Effective Month**. Each rank shows **A Year** and **A Month** when the fund is collected once a year, or the amount of a month otherwise.
+3. {needs="contributions.rates view"} To change them, press **Change in Pay Per-Rank** at the top right. [Pay Per-Rank](#contributions/rates) of Contribution opens in the NAVIP fund, where the new amounts are entered and a second person approves them.
 
 ![Navip Pay Per-Rank](shot:navip-amounts-page)
 

@@ -380,3 +380,17 @@ test('every route refused without its privilege; the papers; the check agrees', 
   no(await clerk.post(`/api/documents/${doc}/reverse`, { version, reason: 'Not from here', date: today }), 409, 'NOT_FROM_HERE');
   await sound();
 });
+
+test('the dashboard: what of claims waits for a second person, of every fund, for whoever may open the claims', async () => {
+  const [n] = await db.query("SELECT (SELECT COUNT(*) FROM claims WHERE status = 'waiting') AS claims, (SELECT COUNT(*) FROM claim_payments WHERE status = 'waiting') AS payments, (SELECT COUNT(*) FROM claims WHERE status = 'paid' AND reversal_by IS NOT NULL) AS reversals");
+  const want = ['claims', 'payments', 'reversals'].reduce((t, k) => t + Number.parseInt(String(n[k]), 10), 0);
+  assert.ok(want > 0, 'a claim waits');
+  const dash = await app.person({ username: 'dash', fund: w.funds.b, may: [...CLAIMS, 'dashboard.home:view'] }); // another fund in view: the same claims
+  const d = ok(await dash.get('/api/dashboard'));
+  assert.deepEqual(d.figures.waitingIn.filter((p) => p.name === 'Claims'), [{ name: 'Claims', href: 'claims', count: want }]);
+  const shown = d.figures.waiting.filter((x) => (x.href || '').startsWith('claims'));
+  assert.equal(shown.length, Math.min(8, Number.parseInt(String(n.claims), 10)) + Math.min(8, Number.parseInt(String(n.payments), 10)) + Math.min(8, Number.parseInt(String(n.reversals), 10)));
+  assert.ok(shown.every((x) => x.by && x.by.username), 'each says who entered or asked for it');
+  const books = await app.person({ username: 'books', fund: w.funds.a, may: ['dashboard.home:view', 'accounts.documents:view'] });
+  assert.ok(!ok(await books.get('/api/dashboard')).figures.waitingIn.some((p) => p.name === 'Claims'), 'nothing of claims to one who may not open them');
+});

@@ -195,7 +195,11 @@ function chargeOf(gross, balance) {
 /** A short fingerprint of what a claim comes to, to tell whether it changed between the page and the approval. */
 const fingerprint = (what) => crypto.createHash('sha256').update(JSON.stringify(what, (_, v) => (typeof v === 'bigint' ? v.toString() : v))).digest('hex');
 
+/** A rate as people write it: '12.0000' is 12, '12.5000' is 12.5. */
+const percent = (rate) => String(rate).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '');
+
 module.exports = {
+  percent,
   CALCULATIONS, DEDUCTS, REASONS, DEATH, STATUSES, STANDING, WHOLE, monthsBetween, periodOf, dayOne, factorOf, inForce, navipSchedule, additionOf, dischargeSources, tenPercent,
   hundredths, sharesOf, allocate, chargeOf, fingerprint,
 };

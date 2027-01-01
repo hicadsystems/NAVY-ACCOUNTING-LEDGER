@@ -73,7 +73,7 @@ async function workOut(input, conn = null) {
         gross = money.parse(w.total);
         addition = money.parse(w.addition);
         out.steps.push({ title: 'The NAVIP schedule', rows: w.rows.map((x) => [`${x.rank}: ${x.months} months at ${money.format(money.parse(x.each))}`, x.value, `${x.from.split('-').reverse().join('/')} to ${x.to.split('-').reverse().join('/')}${x.none ? ', no amount in force' : ''}`]), label: 'Sum of the schedule', total: w.sum });
-        out.steps.push({ title: 'The addition', rows: [[`${w.rate}% of the sum, in force in ${periods.label(period)}`, w.addition, 'Rounded once, half a kobo upwards']], label: 'Claim', total: w.total });
+        out.steps.push({ title: 'The addition', rows: [[`${rules.percent(w.rate)}% of the sum, in force in ${periods.label(period)}`, w.addition, 'Rounded once, half a kobo upwards']], label: 'Claim', total: w.total });
         if (w.none) out.notes.push('Some months of the schedule had no amount in force, or the rank had none: they count at nothing, as in the old system.');
       }
     }

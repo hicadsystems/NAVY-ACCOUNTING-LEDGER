@@ -23,11 +23,29 @@ const payments = require('../../src/modules/claims/claims.payments');
 const service = require('../../src/modules/claims/claims.service');
 const loans = require('../../src/modules/loans/loans.api');
 const money = require('../../src/shared/money');
+const refresh = require('../../src/modules/members/members.refresh');
 const { check } = require('../../src/modules/claims/claims.check');
 
 const LEFT = '2026-11-30';
 const DATE = '2026-12-18';
 const BATCH = 'NAV-2612';
+
+/**
+ * Members leave the way they do: payroll says so, and Refresh From Payroll reads it. The made-up payroll, beside the
+ * development database on the same server, is written; the register is written by the refresh alone.
+ */
+async function leave(memberIds, person) {
+  const database = `${process.env.DB_NAME || 'navy_ledger'}_payroll_made_up`; // as npm run payroll:made-up names it
+  if (!/^[a-z0-9_]+$/i.test(database)) throw new Error('The database name has a character it may not have.');
+  const numbers = (await db.query('SELECT service_number FROM members WHERE id IN (?)', [memberIds])).map((m) => m.service_number);
+  await db.query(`UPDATE \`${database}\`.hr_employees SET DateLeft = ?, exittype = 'RET' WHERE Empl_ID IN (?)`, [LEFT.replace(/-/g, ''), numbers]);
+  let r = await refresh.run({ userId: null, username: 'SYSTEM', ip: null, userAgent: 'demo:claims' });
+  if (r.status === 'stopped') { // more leave than a refresh takes without asking: a person looks and says to go on
+    const last = (await db.query('SELECT id FROM member_refreshes ORDER BY id DESC LIMIT 1'))[0];
+    r = await (await refresh.start(person, { allow: last.id })).done;
+  }
+  if (!r || r.status !== 'done') throw new Error(`Payroll was not read: ${r ? r.problem : 'no answer'}`);
+}
 
 async function main() {
   if (!config.isDevelopment) throw new Error('This is for a development database only (NODE_ENV=development).');
@@ -69,7 +87,7 @@ async function main() {
   const leavers = free.slice(0, 5);
   const heirs = withHeirs ? members.find((m) => m.id === withHeirs.member_id) : null;
   const gone = [...leavers, ...(heirs ? [heirs] : [])];
-  await db.query("UPDATE members SET status = 'left', date_left = ? WHERE id IN (?)", [LEFT, gone.map((m) => m.id)]);
+  await leave(gone.map((m) => m.id), who.accountant);
   for (const [i, m] of gone.entries()) {
     const below = ranks.find((r) => r.sort_order === m.sort_order - 1);
     const dates = { ...(below ? { [below.id]: `${2012 + i}-03-01` } : {}), [m.rank_id]: `${2019 + (i % 4)}-07-01` };
@@ -112,7 +130,7 @@ async function main() {
     if (!w.problem && (!best || money.compare(money.parse(w.due), money.parse(best.due)) > 0)) best = { id, due: w.due };
   }
   if (best) {
-    await db.query("UPDATE members SET status = 'left', date_left = ? WHERE id = ?", [LEFT, best.id]);
+    await leave([best.id], who.accountant);
     const m = (await db.query('SELECT id, full_name FROM members WHERE id = ?', [best.id]))[0];
     await apply(types.discharge, m, { reason: 'Leaving the service' }, 6);
   }

@@ -166,7 +166,7 @@ async function menu() {
   await phone.page.locator('#bottom-bar button').last().click();
   const sheet = phone.page.locator('#overlay-root [role="dialog"]');
   await sheet.waitFor();
-  same(await texts(sheet.locator('a')), ['Home', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Loan Processing', 'Investment Register', 'School', 'Period Processing', 'Reports', 'Static Table', 'System Administration'], 'menu, 390 px: More lists the modules in the menu’s order');
+  same(await texts(sheet.locator('a')), ['Home', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Loan Processing', 'Claim Processing', 'Navip', 'Investment Register', 'School', 'Period Processing', 'Reports', 'Static Table', 'System Administration'], 'menu, 390 px: More lists the modules in the menu’s order');
   await shot(phone, 'menu-more');
   await phone.done('menu, 390 px');
 

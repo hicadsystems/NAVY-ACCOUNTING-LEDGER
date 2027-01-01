@@ -238,7 +238,7 @@ async function navipOne(fund, rawMember, user) {
   const buffer = await renderPdf('claim-calculation', {
     fund: n.type ? n.type.fund : ALL_FUNDS, title: 'NAVIP SCHEDULE', ref: n.member.serviceNumber, generatedBy: user.fullName, subtitle: `Batch ${n.record.batch}  |  Printed ${today()}`, orientation: 'portrait',
     facts: [fact('Name', n.member.name), fact('Service Number', n.member.serviceNumber), fact('Rank', n.member.rank), fact('Employment Date', n.member.joinedOn || '', 'date'), fact('Date Left', n.member.dateLeft || '', 'date'), fact('Beneficiary', n.record.beneficiary), fact('Bank', n.record.bank || ''), fact('Account Number', n.record.accountNumber || '')],
-    table: { columns: [{ label: 'Rank', key: 'item', kind: 'name', w: '22%' }, { label: 'Held', key: 'detail' }, { label: 'Premium', key: 'amount', kind: 'money', nowrap: true, w: '18%' }], rows: [...rows, { item: 'Premiums', detail: '', amount: w.sum, strong: true }, { item: `Addition${w.rate ? `, ${w.rate}%` : ''}`, detail: '', amount: w.addition }], totals: { item: 'Schedule', amount: w.total } },
+    table: { columns: [{ label: 'Rank', key: 'item', kind: 'name', w: '22%' }, { label: 'Held', key: 'detail' }, { label: 'Premium', key: 'amount', kind: 'money', nowrap: true, w: '18%' }], rows: [...rows, { item: 'Premiums', detail: '', amount: w.sum, strong: true }, { item: `Addition${w.rate ? `, ${rules.percent(w.rate)}%` : ''}`, detail: '', amount: w.addition }], totals: { item: 'Schedule', amount: w.total } },
     note: w.problem || '', signatures: [{ role: 'Prepared By', name: '' }, { role: 'Checked By', name: '' }],
   });
   return { buffer, fileName: `NAVY-LEDGER_navip_${n.member.serviceNumber.replace(/[^A-Za-z0-9]+/g, '-')}.pdf` };

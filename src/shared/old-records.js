@@ -17,7 +17,7 @@ const TABLES = Object.freeze({
   bank: 'ref_bank', rank: 'ref_rank', state: 'ref_state', lga: 'ref_local_government',
   line: 'balance_sheet_lines', main: 'main_accounts', account: 'accounts',
   loan_type: 'loan_type_changes', loan_rate: 'loan_rates', loan_limits: 'loan_limit_sets',
-  school: 'school_schools', class: 'school_classes', fee: 'school_fees', person: 'school_people', student: 'school_students', claim: 'school_claims',
+  school: 'school_schools', class: 'school_classes', fee: 'school_fees', person: 'school_people', student: 'school_students', claim: 'school_claims', old_claim: 'claims',
 });
 
 async function known(kind, conn) {

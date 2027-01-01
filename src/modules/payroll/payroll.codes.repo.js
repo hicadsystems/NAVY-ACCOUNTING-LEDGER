@@ -70,4 +70,7 @@ async function decide(id, { status, by, reason = null, period = null }, conn) {
   await db.query('UPDATE payroll_code_matches SET status = ?, decided_by = ?, decided_at = NOW(), reason = ?, waiting_code_id = NULL, approved_period = ? WHERE id = ?', [status, by, reason, period, id], conn);
 }
 
-module.exports = { counts, count, list, matchesOf, flagsOf, code, funds, insert, lock, replace, decide };
+/** What every code is now: [{ code, goes_to, fund_id }]. One with no approved match is not among them. */
+const latest = (conn = null) => db.query(`SELECT c.code, x.goes_to, x.fund_id FROM payroll_codes c JOIN payroll_code_matches x ON x.code_id = c.id WHERE ${LATEST}`, [], conn);
+
+module.exports = { latest, counts, count, list, matchesOf, flagsOf, code, funds, insert, lock, replace, decide };

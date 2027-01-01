@@ -211,7 +211,7 @@ service number or amount of a person.
 The run passes when, for the whole month:
 
 1. Every comparison of section 5 is equal, or each difference in the log has a cause that is not a fault of the ledger and is cleared or explained.
-2. The four checks end with no difference after the month is closed.
+2. The five checks end with no difference after the month is closed.
 3. The month was closed on Month End Processing by two people.
 4. No fault of the ledger touched money, or one did and the run went on for another whole month after it was put right (decision 3).
 

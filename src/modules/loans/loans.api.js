@@ -38,6 +38,8 @@
  *     A loan as it stands, with no posting of its own. What is owed must be in the opening balance of the member's loan account; the check
  *     (npm run loans:check) names every member where the two differ.
  *
+ *   bringInAll(tx, actor, [the same])                            -> [{ id, number }]   many at once: a fund's opening balances
+ *
  *   giveLoans(tx, fromId, toId)      one of two joined records gives the other its loans (members.settle.js)
  *   ofDocument(documentId, conn)     what of loans a document was posted by, or null: it is reversed from there and not from Documents
  */
@@ -50,7 +52,7 @@ const setup = require('./loans.setup.repo');
 const owed = require('./loans.owed.repo');
 const rules = require('./loans.rules');
 const { hold, receive, giveBack, giveLoans } = require('./loans.money');
-const { bringIn } = require('./loans.work');
+const { bringIn, bringInAll } = require('./loans.work');
 const { ofDocument } = require('./loans.documents');
 
 const shape = (l) => ({
@@ -110,4 +112,4 @@ async function unsettle(tx, actor, { sourceKey, reason, enteredBy, enteredAt }) 
   return made;
 }
 
-module.exports = { owes, settle, unsettle, bringIn, giveLoans, ofDocument };
+module.exports = { owes, settle, unsettle, bringIn, bringInAll, giveLoans, ofDocument };

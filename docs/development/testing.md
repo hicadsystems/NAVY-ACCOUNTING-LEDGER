@@ -11,6 +11,7 @@
 | `npm run test:speed:statements` | How fast the balance sheet and the surplus and deficit answer with 200,000 lines and 30,000 members' accounts |
 | `npm run test:speed:investments` | How fast the Investment Register answers with 5,000 investments |
 | `npm run investments:check` | The Investment Register against the ledger's investment accounts, in the database of `.env` |
+| `npm run test:speed:opening` | How long the load takes to work out the balances and loans of 42,000 people from 2,000,000 rows of payroll's history, its memory, and how fast Open Balance answers and approves |
 | `npm run test:speed:loans` | How fast Loan Processing answers with 5,000 loans and 15,000 deductions |
 | `npm run loans:check` | The loan register against the members' loan accounts, in the database of `.env` |
 | `npm run test:speed:school` | How fast the School answers with 5,000 students beside 30,000 members, an upload of 5,000 rows, the whole roll on paper and in Excel |

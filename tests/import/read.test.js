@@ -18,6 +18,7 @@ const { spawn } = require('node:child_process');
 const ExcelJS = require('exceljs');
 const made = require('../fixtures/old-books');
 const F = require('../fixtures/old-books-folder');
+const opening = require('../fixtures/opening-cases');
 const store = require('../../scripts/import/store');
 
 const ROOT = path.join(__dirname, '..', '..');
@@ -50,6 +51,9 @@ const read = (folder, more = {}) => new Promise((resolve) => {
   p.on('close', (code) => resolve({ code, screen }));
 });
 
+/** The old books, with the loan register, the claims and the funds that opening balances are worked out with. */
+const books = () => { const all = made.books(); Object.assign(all.tables, opening.tables()); return all; };
+
 let pool; let dir;
 test.before(async () => {
   if (skip) return;
@@ -67,17 +71,19 @@ test.before(async () => {
     if (wait.length === left.length) await run(pool, wait[0]); // none could be made: its own error
     left = wait;
   }
-  const { tables } = made.books();
+  const { tables } = books();
+  for (const name of ['pf_Funds', 'Npf_ClaimRegisters', 'pf_LoanRegisters', 'person']) MORE[name] = await needed(name, Object.keys(tables[name][0]));
   for (const [name, rows] of Object.entries(tables)) await insert(pool, name, rows.map((r) => ({ ...r, ...(MORE[name] || {}) })));
   await insert(pool, 'npf_Charts', made.ACCOUNTS_OF_MEMBERS.map(([acctcode, description, mainAccountCode]) => ({ acctcode, description, mainAccountCode, ispersonel: '1' })), { identity: false });
-  await insert(pool, 'AspNetUsers', [{ Id: '1', UserName: 'made.up', PasswordHash: SECRET, EmailConfirmed: '0', PhoneNumberConfirmed: '0', TwoFactorEnabled: '0', LockoutEnabled: '0', AccessFailedCount: '0', ...(await needed('AspNetUsers')) }]);
+  await insert(pool, 'person', [{ PersonID: '900', SVC_NO: 'HIDDEN PERSON', ...MORE.person }]); // has no loan, so is not read
+  await insert(pool, 'AspNetUsers', [{ Id: '1', UserName: 'made.up', PasswordHash: SECRET, EmailConfirmed: '0', PhoneNumberConfirmed: '0', TwoFactorEnabled: '0', LockoutEnabled: '0', AccessFailedCount: '0', ...(await needed('AspNetUsers', ['Id', 'UserName', 'PasswordHash', 'EmailConfirmed', 'PhoneNumberConfirmed', 'TwoFactorEnabled', 'LockoutEnabled', 'AccessFailedCount'])) }]);
   await run(pool, `CREATE USER [${READER.user}] FOR LOGIN [${READER.user}]; ALTER ROLE db_datareader ADD MEMBER [${READER.user}]`);
   dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'old-read-')), 'books');
 });
 /** The other columns a table insists on, filled with something plain. */
-async function needed(table) {
+async function needed(table, have) {
   const columns = await run(pool, `SELECT COLUMN_NAME AS name, DATA_TYPE AS type FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = '${table}' AND IS_NULLABLE = 'NO' AND COLUMN_DEFAULT IS NULL`);
-  const given = new Set(['Id', 'UserName', 'PasswordHash', 'EmailConfirmed', 'PhoneNumberConfirmed', 'TwoFactorEnabled', 'LockoutEnabled', 'AccessFailedCount']);
+  const given = new Set(have);
   return Object.fromEntries(columns.filter((c) => !given.has(c.name)).map((c) => [c.name, /date/.test(c.type) ? '2020-01-01' : '0']));
 }
 test.after(async () => {
@@ -107,12 +113,12 @@ test('the old books are read into files for that person alone, every value as it
   assert.match(r.screen, /0 of 13 main accounts have a fund/);
   assert.ok(!/Surname|HIDDEN|MU\/|Keeper/.test(r.screen), r.screen);
 
-  const want = made.books();
+  const want = books();
   const got = store.read({ read: (name) => fs.readFileSync(path.join(dir, name)) });
-  const byId = (rows) => [...rows].sort((a, b) => Number.parseInt(a.Id || a.id, 10) - Number.parseInt(b.Id || b.id, 10));
+  const byId = (rows) => [...rows].sort((a, b) => Number.parseInt(a.Id || a.id || a.PersonID, 10) - Number.parseInt(b.Id || b.id || b.PersonID, 10));
   for (const [name, rows] of Object.entries(want.tables)) assert.deepEqual(byId(got.old[name]), byId(rows), name);
   assert.deepEqual(got.old.membersUnder, want.membersUnder);
-  assert.deepEqual(got.stays.filter((s) => s.count).map((s) => [s.name, s.count]), [['User accounts', 1]]);
+  assert.deepEqual(got.stays.filter((s) => s.count).map((s) => [s.name, s.count]), [['User accounts', 1], ['Members', 6]]);
 
   assert.equal(fs.statSync(dir).mode & 0o777, 0o700);
   for (const name of fs.readdirSync(dir)) {

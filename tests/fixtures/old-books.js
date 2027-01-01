@@ -111,7 +111,7 @@ const CLAIMS = [
 ];
 
 function books() {
-  const tables = structuredClone({ ...LISTS, ...CHART, ...LOANS, ...SCHOOL, sr_StudentRecord: full('sr_StudentRecord', STUDENTS), sr_ClaimRecord: full('sr_ClaimRecord', CLAIMS) });
+  const tables = structuredClone({ ...LISTS, ...CHART, ...LOANS, ...SCHOOL, sr_StudentRecord: full('sr_StudentRecord', STUDENTS), sr_ClaimRecord: full('sr_ClaimRecord', CLAIMS), pf_Funds: [], Npf_ClaimRegisters: [], pf_LoanRegisters: [], person: [] });
   return { tables, membersUnder: [{ main: '1510', count: '2' }, { main: '1530', count: '1' }], stays: STAYS.map(([name, , why], i) => ({ name, why, count: i })) };
 }
 function students(tables, n) {

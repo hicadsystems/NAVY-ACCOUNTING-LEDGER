@@ -2,7 +2,8 @@
 
 /*
  * The old database (SQL Server), restored somewhere for this alone. It is only ever read, by named columns: no password, sign-in
- * record, balance, loan, contribution or posting is asked for, and of what stays behind only how many there are.
+ * record, balance, contribution or posting is asked for, and of what stays behind only how many there are. The loans and the claims are
+ * read for what members still have and owe (steps/claims-paid.js, steps/opening.js); the register's own count of months is not.
  *
  * Every value comes as text, an amount with all its decimals, so that none passes through a floating number on the way.
  */
@@ -33,9 +34,16 @@ const TABLES = Object.freeze({
   sr_ParentRecord: { id: 'int', Reg_Number: 'text', Surname: 'text', OtherNames: 'text', Workclass: 'text' },
   sr_GuardianRecord: { id: 'int', Surname: 'text', OtherNames: 'text', Address: 'text', PhoneNumber: 'text', Email: 'text' },
   sr_ClaimRecord: { id: 'int', Reg_Number: 'text', Period: 'text', Term: 'text', VoucherNumber: 'text', Transdate: 'date', Amount: 'money', DeletedDate: 'date', AmountToDate: 'decimal' },
+  pf_Funds: { Id: 'int', Code: 'text', Description: 'text' },
+  Npf_ClaimRegisters: {
+    Id: 'int', svcno: 'text', FundTypeID: 'text', Beneficiary: 'text', appdate: 'date', status: 'text', statusdate: 'date', TotalContribution: 'money', interest: 'money', loan: 'money', AmountDue: 'money',
+    amountPaid: 'money', Remark: 'text', BatchNo: 'text', acctno: 'text', bank: 'int',
+  },
+  pf_LoanRegisters: { Id: 'int', PersonID: 'int', batchNo: 'text', LoanTypeID: 'int', ApproveDate: 'date', EffectiveDate: 'date', Amount: 'money', Status: 'text', loanstatus: 'text', LoanAppNo: 'text', remarks: 'text' },
+  person: { PersonID: 'int', SVC_NO: 'text' },
 });
-// a member's own account is never read, only how many stand under each main account
-const ONLY = { npf_Charts: 'WHERE [ispersonel] = 0' };
+// a member's own account is never read, only how many stand under each main account; of the people, only the numbers of those who borrowed
+const ONLY = { npf_Charts: 'WHERE [ispersonel] = 0', person: 'WHERE [PersonID] IN (SELECT [PersonID] FROM [pf_LoanRegisters])' };
 const MEMBERS_UNDER = "SELECT LEFT(LTRIM([acctcode]), 4) AS [main], CAST(COUNT(*) AS varchar(20)) AS [count] FROM [npf_Charts] WHERE [ispersonel] = 1 GROUP BY LEFT(LTRIM([acctcode]), 4) ORDER BY 1";
 
 // what stays behind, counted: [name, table, why]
@@ -51,7 +59,7 @@ const STAYS = Object.freeze([
   ['Menu groups', 'MenuGroups', 'The menu here is the program’s own'],
   ['Menus of roles', 'RoleMenus', 'What a role may open is set on Roles and Permissions'],
   ['Members', 'person', 'Members come from payroll alone'],
-  ['Balances', 'npf_Ledgers', LATER], ['Postings', 'npf_Histories', LATER], ['Loans', 'pf_LoanRegisters', LATER], ['Contributions', 'npf_contrdisc', LATER],
+  ['Balances', 'npf_Ledgers', LATER], ['Postings', 'npf_Histories', LATER], ['Contributions', 'npf_contrdisc', LATER],
 ]);
 
 const SQL = { text: (c) => c, int: (c) => `CONVERT(varchar(20), ${c})`, money: (c) => `CONVERT(varchar(50), ${c}, 2)`, decimal: (c) => `CONVERT(varchar(50), ${c})`, date: (c) => `CONVERT(varchar(10), ${c}, 23)` };

@@ -173,7 +173,7 @@ async function run(ctx, say) {
   // for the head of the list: how many lack what, and the words of the parental status nobody has explained yet
   const many = (texts) => { const n = new Map(); texts.forEach((t) => n.set(t, (n.get(t) || 0) + 1)); return [...n].sort((a, b) => b[1] - a[1]).map(([t, c]) => `${t}: ${c}`).join(', '); };
   const words = coming.filter((s) => s.lacks.includes(STATUS) && !parentalStatus.read(s.old.ParentalStatus)).map((s) => tidy.text(s.old.ParentalStatus).toUpperCase()).filter(Boolean);
-  if (coming.length) ctx.heads = [['Students added without', many(coming.flatMap((s) => s.lacks)) || 'Nothing is missing'], ...(words.length ? [['Parental status, words not known', many(words)]] : [])];
+  if (coming.length) ctx.heads.set('Students', [['Students added without', many(coming.flatMap((s) => s.lacks)) || 'Nothing is missing'], ...(words.length ? [['Parental status, words not known', many(words)]] : [])]);
 }
 
 module.exports = { title: 'Students', run };

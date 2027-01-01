@@ -3,11 +3,13 @@
 /*
  * The load of the old books, tried or kept. It reads the folder (read.js filled it) and never the old database.
  *
- *   run({ folder, username, keep, say })     say: a line for the screen: counts and nothing else
+ *   run({ folder, username, keep, say, begins, unnamed })     say: a line for the screen: counts and nothing else
+ *                                                             begins, unnamed: for payroll's history, as the person wrote them (history/take.js)
  *
  * The whole load is done once in one transaction that is always taken back. When it finds something that somebody entered
  * differently here, nothing more happens. To keep it, each step is then done again in a transaction of its own: one that fails
- * leaves nothing, and those before it stay. Every later part of the old books (balances, loans) is one more step in STEPS.
+ * leaves nothing, and those before it stay. Every later part of the old books is one more step in STEPS. Payroll's history is read once,
+ * before the first transaction.
  *
  * Answers { kept, stops, failed }.
  */
@@ -19,10 +21,11 @@ const { BROUGHT } = require('../../src/shared/old-records');
 const users = require('../../src/modules/users/users.repo');
 const found = require('./found');
 const fundFile = require('./fund-file');
+const historyFiles = require('./history/take');
 const store = require('./store');
 const { Refusal, codeOf } = require('./refusal');
 
-const STEPS = [require('./steps/lists'), require('./steps/chart'), require('./steps/loans'), require('./steps/school'), require('./steps/students'), require('./steps/claims')];
+const STEPS = [require('./steps/lists'), require('./steps/chart'), require('./steps/loans'), require('./steps/school'), require('./steps/students'), require('./steps/claims'), require('./steps/claims-paid'), require('./steps/opening')];
 const BEHIND = 'Left Behind';
 const TITLES = [...STEPS.map((s) => s.title), BEHIND];
 const PROBLEM = 'problem.txt';
@@ -73,11 +76,13 @@ async function keepEach(ctx, all, say) {
   return null;
 }
 
-async function load({ folder, username, keep, say }) {
+async function load({ folder, username, keep, say, begins = '', unnamed = '' }) {
   const actor = await actorOf(username);
   const { old, stays, readOn } = store.read(folder);
   const funds = folder.has(fundFile.FILE) ? await fundFile.read(folder) : new Map();
-  const ctx = { old, funds, actor };
+  const history = await historyFiles.take(folder, { begins, unnamed, say });
+  // `heads`: what a step adds to the head of the list; `sheets`: its own sheets there; `counts`: its lines on the screen
+  const ctx = { old, funds, actor, history, heads: new Map(), sheets: new Map(), counts: new Map() };
   const given = new Map();
   [...funds.values()].filter(Boolean).forEach((f) => given.set(f, (given.get(f) || 0) + 1));
 
@@ -96,10 +101,12 @@ async function load({ folder, username, keep, say }) {
   const how = keeping ? (failed ? `Kept up to the step before ${failed.step.title}, which failed` : 'Kept') : NOTHING_KEPT;
   folder.write(list, await all.book({
     title: keep ? 'The Load of the Old Books' : 'A Try of the Load of the Old Books', by: username, steps: TITLES,
-    about: [['What was done', how], ['The old books were read on', readOn], ['Funds in the fund file', [...given].map(([f, n]) => `${f}: ${n} main account${n === 1 ? '' : 's'}`).join(', ') || 'None is written'], ...(ctx.heads || [])],
+    about: [['What was done', how], ['The old books were read on', readOn], ['Funds in the fund file', [...given].map(([f, n]) => `${f}: ${n} main account${n === 1 ? '' : 's'}`).join(', ') || 'None is written'], ...[...ctx.heads.values()].flat()], sheets: [...ctx.sheets.values()].flat(),
   }));
   say('');
   all.lines(TITLES).forEach(say);
+  const counts = [...ctx.counts.values()].flat();
+  if (counts.length) ['', ...counts].forEach(say);
   say('');
   if (failed) {
     folder.write(PROBLEM, `${failed.step.title}\n\n${failed.err.stack || failed.err}\n`);

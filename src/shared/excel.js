@@ -6,6 +6,7 @@
  *
  *   buildTemplateWorkbook(sheetName, columns, notes, options)   an upload template: the sheet to fill, Guidance, Lists
  *   buildExportWorkbook(sheetName, options)                     what a page shows, with its heading and totals
+ *   buildExportSheets([{ sheetName, ...options }])              several of those in one workbook
  *   readUpload(buffer, columns)                                 { headerErrors, rows: [{ rowNumber, data }] }
  *   buildListWorkbook(sheetName, columns, rows)                 a bare table, its header on row 1, as an upload is read
  *   buildCsv(columns, rows)                                     the same as CSV text
@@ -19,6 +20,7 @@
  * to hold to the kobo stays text (amountCell). An uploaded cell is returned as a string; read an amount from it with money.parse, which refuses anything
  * with more than two decimals instead of rounding it.
  */
+const { PassThrough } = require('stream');
 const ExcelJS = require('exceljs');
 const clock = require('./clock');
 const { NAVY, DIRECTORATE } = require('./organisation');
@@ -87,9 +89,8 @@ function amountCell(value) {
   return /^-?\d+(\.\d{1,2})?$/.test(text) && text.replace(/\D/g, '').length <= 15 ? Number(text) : text;
 }
 
-function onPaper(sheet, headerRow) {
-  sheet.pageSetup = { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: `${headerRow}:${headerRow}` };
-}
+const paper = (headerRow) => ({ paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: `${headerRow}:${headerRow}` });
+function onPaper(sheet, headerRow) { sheet.pageSetup = paper(headerRow); }
 
 /** A sheet that is a table from its first row down. */
 function addSheet(wb, name, columns, rows = []) {
@@ -159,51 +160,77 @@ async function buildListWorkbook(sheetName, columns, rows) {
  *   totals                              the page's own totals, as one more row, or a list of them: nothing is added up here
  *   notes: [text]                       sentences under the table
  */
-async function buildExportWorkbook(sheetName, { title, about = [], by, columns, rows, totals = null, notes = [] }) {
-  if (!title || !by) throw new Error('An export says what it is and who asked for it: give title and by.');
+async function buildExportWorkbook(sheetName, options) {
   const wb = newWorkbook();
-  const sheet = wb.addWorksheet(sheetName);
+  addExport(wb, sheetName, options);
+  // packed lightly: a fifth faster for a payroll month of 200,000 lines, and the file is a little larger
+  return wb.xlsx.writeBuffer({ zip: { compression: 'DEFLATE', compressionOptions: { level: 3 } } });
+}
+/**
+ * Several of them in one workbook: [{ sheetName, title, about, by, columns, rows, totals, notes }]. Each row is written and let go, so that
+ * a hundred thousand of them take a hundred megabytes and not two thousand.
+ */
+async function buildExportSheets(list) {
+  const stream = new PassThrough();
+  const parts = [];
+  const read = (async () => { for await (const part of stream) parts.push(part); })();
+  const wb = new ExcelJS.stream.xlsx.WorkbookWriter({ stream, useStyles: true, useSharedStrings: false, zip: { zlib: { level: 3 } } });
+  wb.creator = APP_NAME;
+  for (const { sheetName, ...options } of list) {
+    addExport(wb, sheetName, options).commit();
+    await new Promise(setImmediate); // what was written goes out before the next sheet
+  }
+  await wb.commit();
+  await read;
+  return Buffer.concat(parts);
+}
+/** One sheet of it, written from the first row to the last: one that is streamed cannot go back to a row. */
+function addExport(wb, sheetName, { title, about = [], by, columns, rows, totals = null, notes = [] }) {
+  if (!title || !by) throw new Error('An export says what it is and who asked for it: give title and by.');
+  const told = about.filter(([, value]) => value);
+  const first = told.length + 5; // the directorate, the title, what it is about, who made it and a gap come before the header
+  const sheet = wb.addWorksheet(sheetName, { views: [{ state: 'frozen', ySplit: first }], pageSetup: paper(first) });
   const all = [...rows, ...(totals ? [totals].flat().map((t) => ({ ...t, part: 'total' })) : [])];
   sheet.columns = columns.map((c) => ({ key: c.key, width: widthOf(c, all), style: { ...styleOf(c), ...(c.kind === 'money' ? { numFmt: AMOUNT } : {}) } }));
 
-  const line = (text, font) => {
+  const line = (text, font, height = null) => {
     const row = sheet.addRow([text]);
+    if (height) row.height = height;
     row.getCell(1).font = { name: FONT, ...font };
     row.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
     row.getCell(1).numFmt = '@';
-    return row;
+    row.commit();
   };
   line(`${NAVY}, ${DIRECTORATE}`, { size: 10, color: { argb: BAND } });
-  line(title, { size: 14, bold: true, color: { argb: BAND } }).height = 22;
-  about.filter(([, value]) => value).forEach(([label, value]) => line(`${label}: ${value}`, { size: 11 }));
+  line(title, { size: 14, bold: true, color: { argb: BAND } }, 22);
+  told.forEach(([label, value]) => line(`${label}: ${value}`, { size: 11 }));
   line(`Made by ${by} on ${clock.now()}`, { size: 10, italic: true });
-  sheet.addRow([]);
+  sheet.addRow([]).commit();
 
   const header = sheet.addRow(columns.map((c) => c.header));
   styleHeaderRow(header, columns);
-  const first = header.number;
-  sheet.views = [{ state: 'frozen', ySplit: first }];
-  onPaper(sheet, first);
+  header.commit();
 
   all.forEach((data) => {
     const row = sheet.addRow(pick(columns, data));
     columns.forEach((c, i) => { if (c.kind === 'money') row.getCell(i + 1).value = amountCell(data[c.key]); });
-    if (!data.part) return;
-    columns.forEach((c, i) => {
-      const cell = row.getCell(i + 1);
-      cell.font = { name: FONT, bold: true };
-      if (data.part === 'total') cell.border = { top: { style: 'thin', color: { argb: BAND_EDGE } } };
-      cell.fill = solid(PALE);
-    });
+    if (data.part) {
+      columns.forEach((c, i) => {
+        const cell = row.getCell(i + 1);
+        cell.font = { name: FONT, bold: true };
+        if (data.part === 'total') cell.border = { top: { style: 'thin', color: { argb: BAND_EDGE } } };
+        cell.fill = solid(PALE);
+      });
+    }
+    row.commit();
   });
   // a list can be filtered in Excel; a statement, with headings among its rows, cannot
   if (rows.length && !rows.some((r) => r.part)) sheet.autoFilter = { from: { row: first, column: 1 }, to: { row: first + rows.length, column: columns.length } };
   if (notes.length) {
-    sheet.addRow([]);
+    sheet.addRow([]).commit();
     notes.forEach((text) => line(text, { size: 10, italic: true }));
   }
-  // packed lightly: a fifth faster for a payroll month of 200,000 lines, and the file is a little larger
-  return wb.xlsx.writeBuffer({ zip: { compression: 'DEFLATE', compressionOptions: { level: 3 } } });
+  return sheet;
 }
 
 /*
@@ -402,6 +429,7 @@ async function readUpload(buffer, columns) {
 module.exports = {
   buildListWorkbook,
   buildExportWorkbook,
+  buildExportSheets,
   buildCsv,
   buildTemplateWorkbook,
   readUpload,

@@ -25,7 +25,7 @@ const clock = require('../../src/shared/clock');
 const { db } = h;
 const S = '/api/school';
 const MIGRATION = '20270101_2501';
-const NEXT = '20270101_26'; // what comes after ours is a batch of its own, so that ours is taken back without it
+const NEXT = '20270101_2502'; // what comes after ours is a batch of its own, so that ours is taken back without it
 const all = (...n) => n.map((x) => `MU/00${x}`);
 const from = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 let w; let app; let ada; let ben; let folder; let first;

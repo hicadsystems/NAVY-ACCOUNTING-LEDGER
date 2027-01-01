@@ -25,6 +25,7 @@ const clock = require('../../src/shared/clock');
 const { db } = h;
 const S = '/api/school';
 const MIGRATION = '20270101_2501';
+const NEXT = '20270101_26'; // what comes after ours is a batch of its own, so that ours is taken back without it
 const all = (...n) => n.map((x) => `MU/00${x}`);
 const from = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 let w; let app; let ada; let ben; let folder; let first;
@@ -51,6 +52,7 @@ async function book(url) {
 
 test.before(async () => {
   await h.create({ until: MIGRATION });
+  await migrator.migrateUp({ until: NEXT });
   await migrator.migrateUp(); // a batch of its own, to go back alone
   w = await h.world();
   await F.seed(db);
@@ -242,14 +244,14 @@ test('a claim of a student with blanks comes in; they are charged as everybody i
 });
 
 test('the migration goes back only when nothing is blank, and otherwise changes nothing', async () => {
-  const batches = (await db.query('SELECT DISTINCT batch FROM migrations WHERE name >= ?', [MIGRATION])).length;
+  await migrator.migrateDown((await db.query('SELECT DISTINCT batch FROM migrations WHERE name >= ?', [NEXT])).length); // what came after ours
   const shape = async () => (await db.query('SHOW CREATE TABLE school_students'))[0]['Create Table'].replace(/AUTO_INCREMENT=\d+ /, '');
   const then = [await shape(), await F.sizes(db)];
-  await assert.rejects(migrator.migrateDown(batches));
+  await assert.rejects(migrator.migrateDown(1));
   assert.deepEqual([await shape(), await F.sizes(db)], then);
   await assert.rejects(db.query('UPDATE school_students SET age_given = 5 WHERE reg_key = ?', ['MU/0044']), /ck_school_students_age/); // an age has its day
   await db.query("UPDATE school_students SET gender = COALESCE(gender, 'female'), enrolled_on = COALESCE(enrolled_on, '2021-09-13'), age_given_on = IF(birth_date IS NULL, COALESCE(age_given_on, '2026-12-28'), NULL), age_given = IF(birth_date IS NULL, COALESCE(age_given, 9), NULL)");
-  await migrator.migrateDown(batches);
+  await migrator.migrateDown(1);
   await assert.rejects(db.query('UPDATE school_students SET gender = NULL WHERE reg_key = ?', ['MU/0044']));
   await migrator.migrateUp();
   assert.equal(await shape(), then[0]);

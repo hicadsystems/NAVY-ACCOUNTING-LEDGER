@@ -87,7 +87,7 @@ It adds one table, `old_records`, which says which record here each old one is. 
 Run on 01/01/2027 on this branch with `main` at `26e1f2a` in it, side by side.
 
     npm run check            no problems
-    npm run guide:check      passes
+    npm run guide:check      13 chapters, 60 sections, 168 tasks, 102 pictures; the two of Loan Type taken again
     npm test                 tests 143, pass 143, fail 0
     npm run test:db          tests 393, pass 393, fail 0, skipped 0   (MySQL 8.0, with the MySQL and the MariaDB backup clients)
     npm run test:import      tests 3, pass 3, skipped 0                (SQL Server 2022; without one: skipped 3, and it says why)

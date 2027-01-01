@@ -124,3 +124,7 @@ compared two installs to the second across the blocks that came after this one; 
 - Paper was read on screen, never printed. Excel files were read back by tests, not opened in Excel. Phones: Chromium only.
 - `FORBIDDEN_WORDS` is not set on this machine, so `npm run check` checked no names in commits.
 - The speed on the live server.
+
+## After the merge
+
+The year-end test named under "The failure" now expects the day the year was really closed, as the paper prints it.

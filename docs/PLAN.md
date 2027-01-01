@@ -203,7 +203,8 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | WP9 | On `main` 31/12/2026: `docs/reports/WP9.md`. A fund may have no members' account. |
 | WP9B | On `main` 01/01/2027: `docs/reports/WP9B.md`. Students whose claim was used up before are charged from the next term: tell the school before its next Initiate Term |
 | WP11 | Under way since 01/01/2027: the old books are read (`docs/legacy/old-books.md`); Q1 and Q26 wait for the owner and the accounts office. The set-up and school records (WP11A) are on `main` since 01/01/2027: `docs/reports/WP11A.md`. Loaded into a practice ledger from the real records: 12,696 of 12,712 students, 16 without a name refused, a second load added nothing. The old words for a parental status are answered (section 10). Balances, members and loans come next |
-| WP12, WP13 | Waiting |
+| WP12 | The plan is agreed and on `main` (`docs/waves/wave-12-parallel-run.md`). The run waits for its section 2: the opening figures, the banks, the server. February 2027 at the earliest |
+| WP13 | May go on |
 
 ## 10. Decisions
 

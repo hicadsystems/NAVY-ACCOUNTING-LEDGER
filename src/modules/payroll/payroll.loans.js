@@ -9,6 +9,7 @@
  *       loan account, whatever was due (loans.rules.js, LN9)
  *   aboveOwed(fundId, items, conn)   who of these is deducted more than they owe: it is posted all the same and stands in credit on the
  *       member's loan account. The person who approves has to have seen the sum, so it comes back with the approval
+ *   mayReverse(tx, sourceKey)        throws while a refund of what it brought stands (loans.refunds.js)
  *   reversed(tx, sourceKey)          a posting was reversed: what it brought counts no more
  *
  * The trustee line, the document, the source key, the preview and the reversal are payroll's.
@@ -18,7 +19,7 @@ const periods = require('../../shared/period');
 const { conflict } = require('../../shared/errors');
 const ledger = require('../ledger/ledger.api');
 const documents = require('../documents/documents.service');
-const { receive, giveBack, aboveOwed, hold } = require('../loans/loans.money');
+const { receive, mayGiveBack, giveBack, aboveOwed, hold } = require('../loans/loans.money');
 
 async function credits(tx, actor, { fundId, period, classCode, sourceKey, items }) {
   if ((await ledger.standingKeys([sourceKey], tx.connection)).has(sourceKey)) throw conflict('These loan repayments are already taken in.', 'ALREADY_POSTED');
@@ -30,4 +31,4 @@ async function credits(tx, actor, { fundId, period, classCode, sourceKey, items 
   };
 }
 
-module.exports = { ready: true, credits, aboveOwed, hold, reversed: giveBack };
+module.exports = { ready: true, credits, aboveOwed, hold, mayReverse: mayGiveBack, reversed: giveBack };

@@ -6,15 +6,18 @@
  *
  *   await hold(tx, fundId, memberIds)       first of all: one at a time for a member
  *   await receive(tx, actor, { ... })       what came, under the source key it is posted with
- *   await giveBack(tx, sourceKey)           its posting is reversed: it counts no more
+ *   await mayGiveBack(tx, sourceKey)        throws while a refund of its money stands, and names it
+ *   await giveBack(tx, sourceKey)           its posting is reversed: it counts no more. Asks mayGiveBack itself
  *   await reckon(tx, fundId, memberIds)     works out what is owed of each loan and what stands in credit (loans.divide.js)
  *
  * Order of the locks: the members' loan accounts by their ids, then their loans, then the ledger's own.
  */
 const money = require('../../shared/money');
+const { conflict } = require('../../shared/errors');
 const { divide } = require('./loans.divide');
 const rules = require('./loans.rules');
 const repo = require('./loans.money.repo');
+const refunds = require('./loans.refunds.repo');
 
 const ordered = (ids) => [...new Set(ids)].sort((a, b) => a - b);
 const by = (rows, key) => { const m = new Map(); for (const r of rows) { if (m.has(r[key])) m.get(r[key]).push(r); else m.set(r[key], [r]); } return m; };
@@ -32,14 +35,14 @@ async function reckon(tx, fundId, rawIds) {
   const loans = await repo.lent(fundId, memberIds, conn);
   const [stops, receipts] = [by(await repo.stops(loans.map((l) => l.id), conn), 'loan_id'), await repo.standing(fundId, memberIds, conn)];
   const ids = receipts.map((r) => r.id);
-  const [codes, kept] = [by(await repo.codes(ids, conn), 'receipt_id'), by(await repo.parts(ids, conn), 'receipt_id')];
+  const [codes, kept, refunded] = [by(await repo.codes(ids, conn), 'receipt_id'), by(await repo.parts(ids, conn), 'receipt_id'), await repo.refunded(ids, conn)];
   const [loansOf, receiptsOf] = [by(loans, 'member_id'), by(receipts, 'member_id')];
   const [gone, added, owed, credits] = [[], [], [], []];
   for (const s of before) {
     const own = loansOf.get(s.member_id) || [];
     const came = receiptsOf.get(s.member_id) || [];
     const d = divide(own.map((l) => forDivision(l, stops.get(l.id))), came.map((r) => ({
-      id: r.id, period: r.period, loanId: r.loan_id, amount: money.parse(r.amount), codes: (codes.get(r.id) || []).map((c) => ({ typeId: c.type_id, amount: money.parse(c.amount) })),
+      id: r.id, period: r.period, loanId: r.loan_id, amount: money.parse(r.amount), refunded: money.parse(refunded.get(r.id) || '0.00'), codes: (codes.get(r.id) || []).map((c) => ({ typeId: c.type_id, amount: money.parse(c.amount) })),
     })));
     for (const r of came) {
       const [now, was] = [d.parts.get(r.id).map((p) => ({ loanId: p.loanId, amount: money.toDecimal(p.amount) })), kept.get(r.id) || []];
@@ -80,9 +83,27 @@ async function receive(tx, actor, { fundId, kind, period, receivedOn, classCode,
   return reckon(tx, fundId, memberIds);
 }
 
+/**
+ * Money that was given back must have been above what was owed, so what it came from stays while the refund stands: the receipt it was
+ * taken from, and any earlier one without which the member would still have owed then. Of money that was not covered before, as
+ * after two records were joined, only the first is asked.
+ */
+async function mayGiveBack(tx, sourceKey) {
+  const conn = tx.connection;
+  for (const [fundId, rows] of by(await repo.underKey(sourceKey, conn), 'fund_id')) await hold(tx, fundId, rows.map((r) => r.member_id));
+  let stands = await refunds.takenFrom(sourceKey, conn);
+  for (const f of stands ? [] : await refunds.after(sourceKey, conn)) {
+    const at = await refunds.standingAt(f, conn);
+    const above = money.parse(at.came) - money.parse(at.lent) - money.parse(at.given);
+    if (above >= 0n && above < money.parse(f.going)) { stands = f; break; }
+  }
+  if (stands) throw conflict(`${money.format(money.parse(stands.amount))} of this money was refunded to ${stands.full_name}, ${stands.service_number}, by ${stands.document_number} (cheque ${stands.cheque_number}). Reverse that refund on Loan Refund first.`, 'REFUND_STANDS');
+}
+
 /** The posting of this key is reversed in this transaction: what it brought counts no more. Answers whether it had brought anything for a loan. */
 async function giveBack(tx, sourceKey) {
   const conn = tx.connection;
+  await mayGiveBack(tx, sourceKey);
   const byFund = by(await repo.underKey(sourceKey, conn), 'fund_id');
   for (const [fundId, rows] of byFund) {
     const memberIds = rows.map((r) => r.member_id);
@@ -113,4 +134,4 @@ async function giveLoans(tx, fromId, toId) {
   for (const fundId of funds) await reckon(tx, fundId, [toId]);
 }
 
-module.exports = { hold, reckon, receive, giveBack, aboveOwed, giveLoans, forDivision };
+module.exports = { hold, reckon, receive, mayGiveBack, giveBack, aboveOwed, giveLoans, forDivision };

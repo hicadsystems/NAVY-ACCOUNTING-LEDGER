@@ -136,9 +136,11 @@ const aroundMonth = (fundIds, period, conn = null) => db.query(
 );
 /** What came in a year of each loan. */
 const inYear = (fundIds, year, conn = null) => db.query(`SELECT p.loan_id, SUM(p.amount) AS amount ${PARTS} AND r.fund_id IN (?) AND r.period BETWEEN ? AND ? AND p.loan_id IS NOT NULL GROUP BY p.loan_id`, [fundIds, `${year}01`, `${year}12`], conn);
-/** What came in a month above everything the member owed: [{ fund_id, fund_name, member_id, service_number, full_name, class_code, amount, kind }]. */
+/** What came in a month above everything the member owed, and was not taken up by a later loan; what was refunded of it since is in it: [{ fund_id, fund_name, member_id, service_number, full_name, class_code, amount }]. */
 const above = (fundIds, period, conn = null) => db.query(
-  `SELECT r.fund_id, f.name AS fund_name, r.member_id, m.service_number, m.full_name, m.class_code, SUM(p.amount) AS amount ${PARTS.replace('WHERE', 'JOIN members m ON m.id = r.member_id JOIN funds f ON f.id = r.fund_id WHERE')} AND r.fund_id IN (?) AND r.period = ? AND p.loan_id IS NULL
+  `SELECT r.fund_id, f.name AS fund_name, r.member_id, m.service_number, m.full_name, m.class_code, SUM(p.amount) AS amount
+     FROM (SELECT receipt_id, amount FROM loan_receipt_parts WHERE loan_id IS NULL UNION ALL SELECT receipt_id, amount FROM loan_refund_parts WHERE reversed_at IS NULL) p
+     JOIN loan_receipts r ON r.id = p.receipt_id JOIN members m ON m.id = r.member_id JOIN funds f ON f.id = r.fund_id WHERE r.live_key IS NOT NULL AND r.fund_id IN (?) AND r.period = ?
     GROUP BY r.fund_id, f.name, r.member_id, m.service_number, m.full_name, m.class_code`, [fundIds, period], conn
 );
 
@@ -163,7 +165,7 @@ const postingsOf = (loanId, conn = null) => db.query(
        UNION SELECT n.document_id FROM loan_repayment_items i JOIN loan_repayments n ON n.id = i.repayment_id WHERE i.loan_id = ? AND n.document_id IS NOT NULL UNION SELECT n.reversal_document_id FROM loan_repayment_items i JOIN loan_repayments n ON n.id = i.repayment_id WHERE i.loan_id = ? AND n.reversal_document_id IS NOT NULL)
     ORDER BY d.document_date, d.id LIMIT 200`, [loanId, loanId, loanId, loanId, loanId], conn
 );
-const creditOf = (fundIds, memberId, conn = null) => db.query('SELECT s.in_credit, f.name AS fund_name FROM loan_standings s JOIN funds f ON f.id = s.fund_id WHERE s.fund_id IN (?) AND s.member_id = ? AND s.in_credit > 0', [fundIds, memberId], conn);
+const creditOf = (fundIds, memberId, conn = null) => db.query('SELECT s.fund_id, s.in_credit, f.name AS fund_name FROM loan_standings s JOIN funds f ON f.id = s.fund_id WHERE s.fund_id IN (?) AND s.member_id = ? AND s.in_credit > 0', [fundIds, memberId], conn);
 
 // ---- stopping and starting ----
 
@@ -180,8 +182,9 @@ const decideStop = (id, { status, by, reason = null }, conn) => db.query('UPDATE
 const waitingCounts = async (fundIds, conn = null) => (await db.query(
   `SELECT (SELECT COUNT(*) FROM loans WHERE fund_id IN (?) AND status = 'waiting') AS applications, (SELECT COUNT(*) FROM loan_payments WHERE fund_id IN (?) AND (status = 'waiting' OR (status = 'posted' AND reversal_by IS NOT NULL))) AS payments,
           (SELECT COUNT(*) FROM loan_repayments WHERE fund_id IN (?) AND (status = 'waiting' OR (status = 'posted' AND reversal_by IS NOT NULL))) AS repayments,
+          (SELECT COUNT(*) FROM loan_refunds WHERE fund_id IN (?) AND (status = 'waiting' OR (status = 'posted' AND reversal_by IS NOT NULL))) AS refunds,
           (SELECT COUNT(*) FROM loan_stops s JOIN loans l ON l.id = s.waiting_loan_id WHERE l.fund_id IN (?)) AS stops`,
-  [fundIds, fundIds, fundIds, fundIds],
+  [fundIds, fundIds, fundIds, fundIds, fundIds],
   conn
 ))[0];
 
@@ -209,22 +212,30 @@ const withoutAccount = (fundIds, conn = null) => db.query(
   `SELECT f.name AS fund_name, m.service_number, l.application_number, l.owed FROM loans l JOIN funds f ON f.id = l.fund_id JOIN members m ON m.id = l.member_id
     WHERE l.fund_id IN (?) AND l.owed > 0 AND NOT EXISTS (SELECT 1 FROM accounts a WHERE a.fund_id = f.id AND a.main_id = f.loan_main_id AND a.member_id = l.member_id) ORDER BY f.name, l.id LIMIT 200`, [fundIds], conn
 );
-/** Loans whose own story does not come to what they owe, receipts not divided whole, and payments and repayments whose document is not as they say. */
+/** Loans whose own story does not come to what they owe, receipts not divided whole, and payments, repayments and refunds whose document is not as they say. */
 const broken = (fundIds, conn = null) => db.query(
   `SELECT f.name AS fund_name, l.application_number AS what, CONCAT('the register has ', l.owed, ' owed, and what was lent and received comes to ', COALESCE(l.brought_owed, l.total) - COALESCE(t.came, 0.00)) AS says
      FROM loans l JOIN funds f ON f.id = l.fund_id LEFT JOIN (SELECT p.loan_id, SUM(p.amount) AS came ${PARTS} GROUP BY p.loan_id) t ON t.loan_id = l.id
     WHERE l.fund_id IN (?) AND l.status IN ('paid', 'repaid') AND l.owed <> COALESCE(l.brought_owed, l.total) - COALESCE(t.came, 0.00)
    UNION ALL
-   SELECT f.name, r.source_key, CONCAT('the receipt of ', r.amount, ' is divided into ', COALESCE(SUM(p.amount), 0.00)) FROM loan_receipts r JOIN funds f ON f.id = r.fund_id LEFT JOIN loan_receipt_parts p ON p.receipt_id = r.id
-    WHERE r.fund_id IN (?) AND r.live_key IS NOT NULL GROUP BY r.id, f.name, r.source_key, r.amount HAVING r.amount <> COALESCE(SUM(p.amount), 0.00)
+   SELECT f.name, r.source_key, CONCAT('the receipt of ', r.amount, ' is divided into ', COALESCE(t.divided, 0.00) + COALESCE(g.given, 0.00)) FROM loan_receipts r JOIN funds f ON f.id = r.fund_id
+     LEFT JOIN (SELECT receipt_id, SUM(amount) AS divided FROM loan_receipt_parts GROUP BY receipt_id) t ON t.receipt_id = r.id LEFT JOIN (SELECT receipt_id, SUM(amount) AS given FROM loan_refund_parts WHERE reversed_at IS NULL GROUP BY receipt_id) g ON g.receipt_id = r.id
+    WHERE r.fund_id IN (?) AND r.live_key IS NOT NULL AND r.amount <> COALESCE(t.divided, 0.00) + COALESCE(g.given, 0.00)
    UNION ALL
    SELECT f.name, y.label, 'its document is not as the register has it' FROM loan_payments y JOIN funds f ON f.id = y.fund_id LEFT JOIN documents d ON d.id = y.document_id
     WHERE y.fund_id IN (?) AND y.document_id IS NOT NULL AND NOT (d.fund_id = y.fund_id AND d.status = y.status AND d.total_debit = y.amount + y.interest)
    UNION ALL
    SELECT f.name, y.reference, 'its document is not as the register has it' FROM loan_repayments y JOIN funds f ON f.id = y.fund_id LEFT JOIN documents d ON d.id = y.document_id
     WHERE y.fund_id IN (?) AND y.document_id IS NOT NULL AND NOT (d.fund_id = y.fund_id AND d.status = y.status AND d.total_debit = y.amount)
+   UNION ALL
+   SELECT f.name, CONCAT('the refund of ', y.amount, ' to ', y.label), 'its document is not as the register has it' FROM loan_refunds y JOIN funds f ON f.id = y.fund_id LEFT JOIN documents d ON d.id = y.document_id
+    WHERE y.fund_id IN (?) AND y.document_id IS NOT NULL AND NOT (d.fund_id = y.fund_id AND d.status = y.status AND d.total_debit = y.amount)
+   UNION ALL
+   SELECT f.name, CONCAT('the refund of ', y.amount, ' to ', y.label), CONCAT('what it was taken from comes to ', COALESCE(SUM(IF(r.live_key IS NULL, 0.00, x.amount)), 0.00)) FROM loan_refunds y JOIN funds f ON f.id = y.fund_id
+     LEFT JOIN loan_refund_parts x ON x.refund_id = y.id AND x.reversed_at IS NULL LEFT JOIN loan_receipts r ON r.id = x.receipt_id
+    WHERE y.fund_id IN (?) GROUP BY y.id, f.name, y.amount, y.label, y.status HAVING COALESCE(SUM(IF(r.live_key IS NULL, 0.00, x.amount)), 0.00) <> IF(y.status = 'posted', y.amount, 0.00)
    LIMIT 200`,
-  [fundIds, fundIds, fundIds, fundIds],
+  [fundIds, fundIds, fundIds, fundIds, fundIds, fundIds],
   conn
 );
 

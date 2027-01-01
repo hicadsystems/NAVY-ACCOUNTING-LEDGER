@@ -293,6 +293,7 @@ async function askReversal(rawId, body, actor) {
     const m = await hold(tx, rawId, body, ['posted']);
     if (m.reversal_by) throw conflict('This month’s reversal waits for approval.', 'REVERSAL_WAITING');
     if (await waitingSupplement(m, tx.connection)) throw conflict('A supplement of this month waits for approval. Approve or reject it first.', 'SUPPLEMENT_WAITING');
+    for (const p of await repo.postings(m.id, tx.connection)) await loans.mayReverse(tx, p.source_key);
     await repo.update(m.id, { reversal_by: actor.userId, reversal_at: repo.NOW, reversal_reason: reason, reversal_refused_by: null, reversal_refused: null }, tx.connection);
     await change(tx, actor, m, [{ field: 'reversal', from: null, to: 'waiting' }, { field: 'reason', from: null, to: reason }]);
     return { id: m.id };

@@ -8,6 +8,7 @@ const { ALL_FUNDS } = require('../../shared/organisation');
 const { renderPdf, today } = require('../../shared/printouts');
 const { buildExportWorkbook } = require('../../shared/excel');
 const { conflict } = require('../../shared/errors');
+const { printVoucher } = require('../documents/documents.print');
 const rules = require('./loans.rules');
 const repo = require('./loans.repo');
 const setup = require('./loans.setup');
@@ -74,6 +75,19 @@ async function month(fund, query) {
     columns: [{ key: 'serviceNumber', label: 'Service Number', paper: 'Service No', code: true, w: '13%' }, { key: 'name', label: 'Full Name', name: true }, { key: 'type', label: 'Loan Type', w: '16%' }, { key: 'from', label: 'Comes From', w: '11%' }, { key: 'due', label: 'Due', kind: 'money', w: '14%' }, { key: 'came', label: 'Received', kind: 'money', w: '14%' }, { key: 'status', label: 'Status', w: '11%' }],
   };
 }
+
+/** The members with money in credit, by the search of the page. */
+async function inCredit(fund, query) {
+  const { scope, q, totals, rows } = await service.creditRows(fund, query);
+  return {
+    title: 'Loan Money in Credit', scope, landscape: true, facts: [['Members', String(totals.n)], ...(q ? [['Search', q]] : [])], totals: { credit: totals.amount, waiting: totals.waiting }, empty: 'No member has loan money in credit.',
+    rows: (await rows()).map((r) => ({ ...r, remarks: r.loan ? r.loan.says : '' })),
+    columns: [{ key: 'serviceNumber', label: 'Service Number', paper: 'Service No', code: true, w: '11%' }, { key: 'name', label: 'Full Name', name: true }, ...(scope.all ? [{ key: 'fund', label: 'Fund', w: '14%' }] : []), { key: 'credit', label: 'In Credit', kind: 'money', w: '12%' }, { key: 'since', label: 'Since', kind: 'date', w: '9%' },
+      { key: 'waiting', label: 'Waiting to Be Refunded', kind: 'money', w: '12%' }, { key: 'remarks', label: 'Remarks', w: '24%' }],
+  };
+}
+/** The payment voucher of a refund, as the other loan payments have it. */
+const refundVoucher = async (fund, id, user) => printVoucher(fund, await service.refundDocument(fund, id), user.fullName);
 
 /** The loan types, and the limits of every rank. */
 async function types(user) {
@@ -174,4 +188,4 @@ async function scheduleExcel(fund, id, user) {
   return { ...r, fileName: `NAVY-LEDGER_loan-schedule_${l.number}.xlsx` };
 }
 
-module.exports = { PAPERS: Object.keys(PAPERS), onPaper, inExcel, register, month, types, limits, report, paymentList, cpoFile, paper, scheduleExcel };
+module.exports = { PAPERS: Object.keys(PAPERS), onPaper, inExcel, register, month, inCredit, refundVoucher, types, limits, report, paymentList, cpoFile, paper, scheduleExcel };

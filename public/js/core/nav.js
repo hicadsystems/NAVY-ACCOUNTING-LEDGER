@@ -111,6 +111,7 @@ export const AREAS = [
           { route: 'loans', label: 'Loan Register', screen: 'loans.register' },
           { route: 'loans/payments', label: 'Batch Approval', screen: 'loans.payments' },
           { route: 'loans/repayments', label: 'Loan Repayment', screen: 'loans.repayments' },
+          { route: 'loans/refunds', label: 'Loan Refund', screen: 'loans.payments' },
           { route: 'loans/types', label: 'Loan Type', screen: 'loans.types' },
           { route: 'loans/reports', label: 'Reports', screen: 'loans.reports' },
         ],
@@ -266,6 +267,7 @@ export const PAGES = [
   ...[
     ['payments', 'Batch Approval', 'Batch Approval', 'loans.payments', 'loans-payments.js', 'mountLoanPayments'],
     ['repayments', 'Loan Repayment', 'Repayment', 'loans.repayments', 'loans-repayments.js', 'mountRepayments'],
+    ['refunds', 'Loan Refund', 'Refund', 'loans.payments', 'loans-refunds.js', 'mountRefunds'],
     ['types', 'Loan Type', 'Loan Type', 'loans.types', 'loans-types.js', 'mountLoanTypes'],
     ['reports', 'Loan Reports', 'Loan Reports', 'loans.reports', 'loans-reports.js', 'mountLoanReports'],
   ].map(([route, title, short, screen, file, mount]) => ({ pattern: `loans/${route}`, module: 'loans', tab: `loans/${route}`, title, short, screen, fund: true, view: { file, mount } })),

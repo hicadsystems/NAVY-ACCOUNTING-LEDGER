@@ -7,9 +7,10 @@
  *
  *   three loan types, Welfare and Emergency in the Welfare Loan Fund and Car Refurbishing in its own, each with a rate and the limits
  *   of every rank; a new rate of the Welfare Loan from January waits;
- *   eight loans that were in the old books are brought in as they stand, with what is owed posted by one journal in each fund. Two are of the people whose
+ *   eleven loans that were in the old books are brought in as they stand, with what is owed posted by one journal in each fund. Two are of the people whose
  *   deductions wait in December's payroll of class 1; two of class 3 were missed by payroll, and one of them paid at the counter;
- *   a batch of two is paid; another payment, a repayment, an application that does not pass and a stop are left waiting.
+ *   a batch of two is paid; another payment, a repayment, an application that does not pass and a stop are left waiting;
+ *   three members were deducted more than they owed: one may be refunded, a part for one of them waits, and the third has a loan waiting to be paid.
  *
  * Every person in it is invented. Refused outside development and when there are loans already.
  */
@@ -23,11 +24,15 @@ const setup = require('../../src/modules/loans/loans.setup');
 const work = require('../../src/modules/loans/loans.work');
 const payments = require('../../src/modules/loans/loans.payments');
 const repayments = require('../../src/modules/loans/loans.repayments');
+const refunds = require('../../src/modules/loans/loans.refunds');
+const payrollLoans = require('../../src/modules/payroll/payroll.loans');
 const service = require('../../src/modules/loans/loans.service');
 const clock = require('../../src/shared/clock');
 const ExcelJS = require('exceljs');
 
 const MONTH = '202612';
+// deducted on a payroll of its own, all of it after the last instalment: above what the last three of BROUGHT owe
+const ABOVE = ['13250.01', '9500.00', '6000.00'];
 // code, name, fund, months, the rate from 1 January 2025, the pay codes, and the most the lowest rank may borrow, with what each rank above adds
 const TYPES = [
   ['WL', 'Welfare Loan', 'WLF', 24, '12', 'PL501, PL502', 100000, 25000], ['EL', 'Emergency Loan', 'WLF', 12, '6', '', 50000, 12500], ['CR', 'Car Refurbishing Loan', 'CRF', 36, '10', '', 200000, 50000],
@@ -36,6 +41,7 @@ const TYPES = [
 const BROUGHT = [
   ['1', 0, 'WL', '250000.00', '2026-06-15', 5], ['1', 1, 'WL', '90000.00', '2026-03-16', 8], ['3', 1, 'WL', '120000.00', '2026-01-20', 10], ['3', 2, 'EL', '60000.00', '2026-02-10', 9],
   ['4', 1, 'WL', '100000.00', '2025-08-12', 15], ['5', 2, 'EL', '30000.00', '2025-12-15', 11], ['4', 3, 'CR', '300000.00', '2025-11-20', 12], ['5', 4, 'CR', '240000.00', '2026-05-18', 6],
+  ['2', 3, 'EL', '50000.00', '2025-12-10', 11], ['2', 5, 'EL', '40000.00', '2025-12-10', 11], ['1', 6, 'EL', '30000.00', '2025-12-10', 11],
 ];
 
 async function openingFile(rows) {
@@ -96,6 +102,14 @@ async function main() {
     await documents.approve(fund, id, { version: (await documents.get(fund, id, who.approver)).version }, who.approver, who.approver);
   }
 
+  // what payroll went on deducting, posted as payroll's own months post it
+  const over = brought.slice(-ABOVE.length);
+  await ledger.transaction(async (tx) => {
+    const sourceKey = 'demo-loans:above';
+    const { lines, total } = await payrollLoans.credits(tx, who.approver, { fundId: funds.WLF.id, period: MONTH, classCode: '', sourceKey, items: over.map((b, i) => ({ memberId: b.m.id, amount: ABOVE[i], codes: [] })) });
+    await documents.createPosted(tx, who.approver, { fundId: funds.WLF.id, kind: 'journal', date: '2026-12-04', reference: 'PAYROLL-ARREARS', narration: 'Loan deductions of earlier months, paid over together', sourceKey, enteredBy: who.accountant.userId, lines: [{ accountId: accounts['1020-0003'], debit: total, credit: '0.00' }, ...lines] });
+  });
+
   const apply = async (classCode, n, code, amount, more = {}) => (await work.apply(types[code].fund, { memberId: of(classCode, n).id, typeId: types[code].id, amount, months: types[code].months, effectiveOn: '2026-12-15', ...more }, who.loans)).id;
   const approve = async (fund, id) => { const l = await service.get(fund, id, who.approver); await work.approve(fund, id, { version: l.version, seen: l.seen, reason: '' }, who.approver, who.approver); };
   const post = async (kind, module_, fund, id) => { const p = await service.postedOne(kind, fund, id, who.approver); await module_.approve(fund, id, { version: p.version, seen: p.posts.seen }, who.approver, who.approver); };
@@ -115,6 +129,8 @@ async function main() {
   await work.reject(funds.WLF, refused, { version: (await service.get(funds.WLF, refused, who.approver)).version, reason: 'The member asked for it to be withdrawn.' }, who.approver, who.approver);
   await apply('4', 6, 'CR', '200000.00', { remarks: 'Engine and tyres' });
 
+  await refunds.enter(funds.WLF, { memberId: over[1].m.id, amount: '4000.00', bankAccountId: accounts['1010-0003'], chequeNumber: '000475', chequeDate: '2026-12-22' }, who.accountant);
+
   const [, , missed, counter, stopped, ending] = brought;
   const receive = async (b, amount, receivedOn, reference) => (await repayments.enter(funds.WLF, { loanId: b.id, amount, receivedOn, reference, note: 'Paid at the counter', bankAccountId: accounts['1010-0003'] }, who.loans)).id;
   await post('repayments', repayments, funds.WLF, await receive(counter, '5300.00', '2026-12-18', 'TLR-004410'));
@@ -124,7 +140,7 @@ async function main() {
 
   const { accounts: n, differences } = await service.check(Object.values(funds).map((f) => f.id));
   if (differences.length) throw new Error(`the register does not agree with the ledger: ${differences.map((d) => d.says).join(' ')}`);
-  console.log(`demo:loans: ${TYPES.length} loan types, ${BROUGHT.length} loans brought in, a batch paid, repayments at the counter, and one of each step waiting. ${n} loan accounts agree with the ledger.`);
+  console.log(`demo:loans: ${TYPES.length} loan types, ${BROUGHT.length} loans brought in, a batch paid, repayments at the counter, money above what was owed, and one of each step waiting. ${n} loan accounts agree with the ledger.`);
 }
 
 main()

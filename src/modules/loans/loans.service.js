@@ -1,8 +1,9 @@
 'use strict';
 
 /*
- * What the register shows: the list and its figures, one loan with all that happened to it, a month of repayments, the payments and the
- * repayments, and whether the register agrees with the ledger. The changes are in loans.work.js, loans.payments.js and loans.repayments.js.
+ * What the register shows: the list and its figures, one loan with all that happened to it, a month of repayments, the payments, the
+ * repayments and the refunds, and whether the register agrees with the ledger. The changes are in loans.work.js, loans.payments.js, loans.repayments.js and
+ * loans.refunds.js.
  */
 const clock = require('../../shared/clock');
 const money = require('../../shared/money');
@@ -10,7 +11,7 @@ const periods = require('../../shared/period');
 const { parseIsoDate } = require('../../shared/dates');
 const { person } = require('../../shared/person');
 const { can } = require('../../middleware/access');
-const { forbidden, notFound, validationError } = require('../../shared/errors');
+const { conflict, forbidden, notFound, validationError } = require('../../shared/errors');
 const { toId, searchText, paging, readMonth } = require('../../shared/request');
 const ledger = require('../ledger/ledger.api');
 const { bankAccounts } = require('../investments/investments.repo');
@@ -23,6 +24,8 @@ const months = require('./loans.months');
 const work = require('./loans.work');
 const payments = require('./loans.payments');
 const repayments = require('./loans.repayments');
+const refunds = require('./loans.refunds');
+const credit = require('./loans.refunds.repo');
 const { ofDocument } = require('./loans.documents');
 
 const count = (n) => Number.parseInt(n, 10);
@@ -83,12 +86,12 @@ async function list(fund, query) {
 async function overview(fund, query) {
   const scope = await scopeOf(fund, query);
   const typeId = toId(query.type);
-  const [t, credit, waiting, agree, types, ...tabs] = await Promise.all([
+  const [t, above, waiting, agree, types, ...tabs] = await Promise.all([
     repo.tiles(scope.fundIds), repo.inCredit(scope.fundIds), repo.waitingCounts(scope.fundIds), check(scope.fundIds), setup.types(), ...['approve', 'progressing', 'repaid', 'closed'].map((tab) => repo.totals({ fundIds: scope.fundIds, tab, typeId })),
   ]);
   return {
     fund: scope.name, all: scope.all, mayAll: scope.mayAll, lends: scope.lends, waiting: { count: count(t.waiting), amount: t.waiting_amount }, approved: { count: count(t.approved), amount: t.approved_amount }, running: count(t.running), owed: t.owed,
-    credit: { members: count(credit.members), amount: credit.amount }, waitingFor: Object.fromEntries(Object.entries(waiting).map(([k, n]) => [k, count(n)])),
+    credit: { members: count(above.members), amount: above.amount }, waitingFor: Object.fromEntries(Object.entries(waiting).map(([k, n]) => [k, count(n)])),
     counts: { approve: tabs[0].n, progressing: tabs[1].n, repaid: tabs[2].n, closed: tabs[3].n }, types: types.filter((x) => scope.fundIds.includes(x.fund_id)).map((x) => ({ id: x.id, name: x.name })), check: { agrees: agree.agrees, differences: agree.differences.slice(0, 20), count: agree.differences.length },
   };
 }
@@ -169,7 +172,7 @@ async function get(fund, rawId, user) {
     received: received.map((r) => receiptShape(r, user)), waiting: waiting.map((w) => ({ id: w.id, reference: w.reference, amount: w.item_amount, reversal: w.status === 'posted', receivedOn: w.received_on })),
     stops: stops.map((s) => stopShape(s, user)), waitingStop: waits ? stopShape(waits, user) : null,
     payment: last ? { id: last.id, label: last.label, status: last.status, cheque: last.cheque_number, date: last.cheque_date, reversalWaits: last.status === 'posted' && !!last.reversal_by, document: last.document_id ? { id: last.document_id, number: last.document_number } : null } : null,
-    story: story(l, pay, stops), postings: await repo.postingsOf(id), openLabel: periods.label(fund.period), openPeriod: fund.period,
+    story: story(l, pay, stops), postings: await repo.postingsOf(id), openLabel: fund.period ? periods.label(fund.period) : '', openPeriod: fund.period,
     can: {
       decide: l.status === 'waiting' && may('register', 'approve'), reject: ['waiting', 'approved'].includes(l.status) && may('register', 'approve'), pay: l.status === 'approved' && may('payments', 'add'), repay: l.status === 'paid' && may('repayments', 'add'),
       stop: l.status === 'paid' && !waits && may('register', 'add') ? (l.pause === 'retired' ? ['reactivate'] : l.pause ? ['reactivate', 'retired'] : ['stop', 'retired']) : [], decideStop: !!waits && may('register', 'approve'),
@@ -209,16 +212,22 @@ async function month(fund, query) {
   };
 }
 
-// ---- payments and repayments ----
+// ---- payments, repayments and refunds ----
 
 const STATUS = Object.freeze({ waiting: { label: 'Waiting for Approval', tone: 'warning' }, posted: { label: 'Posted', tone: 'success' }, rejected: { label: 'Rejected', tone: 'error' }, reversed: { label: 'Reversed', tone: 'neutral' } });
 const REVERSAL = { label: 'Reversal Waiting', tone: 'warning' };
+const standingOf = (p) => (p.status === 'posted' && p.reversal_by ? REVERSAL : STATUS[p.status]);
 const postedShape = (p) => ({
-  id: p.id, fundId: p.fund_id, fund: p.fund_name, amount: p.amount, status: p.status, standing: p.status === 'posted' && p.reversal_by ? REVERSAL : STATUS[p.status], by: person(p, 'entered_user'), at: p.entered_at, bank: `${p.bank_code} ${p.bank_name}`,
+  id: p.id, fundId: p.fund_id, fund: p.fund_name, amount: p.amount, status: p.status, standing: standingOf(p), by: person(p, 'entered_user'), at: p.entered_at, bank: `${p.bank_code} ${p.bank_name}`,
 });
 const paymentShape = (p) => ({ ...postedShape(p), label: p.label, cheque: p.cheque_number, date: p.cheque_date, loans: p.loan_count, interest: p.interest });
 const repaymentShape = (p) => ({ ...postedShape(p), reference: p.reference, note: p.note, date: p.received_on, people: p.item_count, origin: p.origin });
-const KINDS = Object.freeze({ payments: { table: payments.TABLE, shape: paymentShape, screen: 'loans.payments', posts: payments.willPost }, repayments: { table: repayments.TABLE, shape: repaymentShape, screen: 'loans.repayments', posts: repayments.willPost } });
+const refundShape = (p) => ({ ...postedShape(p), label: p.full_name, cheque: p.cheque_number, date: p.cheque_date, memberId: p.member_id, name: p.full_name, serviceNumber: p.service_number, rank: p.rank_name });
+const KINDS = Object.freeze({
+  payments: { table: payments.TABLE, shape: paymentShape, screen: 'loans.payments', posts: payments.willPost, notThere: 'That payment is not in this fund.' },
+  repayments: { table: repayments.TABLE, shape: repaymentShape, screen: 'loans.repayments', posts: repayments.willPost, notThere: 'That repayment is not in this fund.' },
+  refunds: { table: refunds.TABLE, shape: refundShape, screen: 'loans.payments', posts: refunds.willPost, notThere: 'That refund is not in this fund.' },
+});
 
 async function postedList(kind, fund, query) {
   const scope = await scopeOf(fund, query);
@@ -233,25 +242,60 @@ const ITEMS_SHOWN = 100;
 const loanItem = (l) => ({ id: l.loan_id, number: l.application_number, serviceNumber: l.service_number, name: l.full_name, rank: l.rank_name, type: l.type_name, months: l.months, amount: l.amount, interest: l.interest, total: l.total });
 const personItem = (i) => ({ id: i.loan_id, serviceNumber: i.service_number, name: i.full_name, type: i.type_name || 'Their loans in this fund', number: i.application_number || '', amount: i.amount });
 
-/** One payment or repayment: what it is for, what approving posts, what it posted, and what may be done with it. */
+/** One payment, repayment or refund: what it is for, what approving posts, what it posted, and what may be done with it. */
 async function postedOne(kind, fund, rawId, user) {
   const { table, screen, posts } = KINDS[kind];
   const id = toId(rawId);
   const p = id ? await posted.find(table, fund.id, id) : null;
-  if (!p) throw notFound(kind === 'payments' ? 'That payment is not in this fund.' : 'That repayment is not in this fund.');
+  if (!p) throw notFound(KINDS[kind].notThere);
   const will = p.status === 'waiting' ? await posts(p).catch((err) => { if (err.status && err.status < 500) return { problem: err.message, lines: [], seen: '' }; throw err; }) : null;
-  const items = kind === 'payments' ? (will && will.rows ? will.rows : await posted.paymentLoans(id)).map(loanItem) : (await posted.repaymentItems(id, { limit: ITEMS_SHOWN })).map(personItem);
+  const items = kind === 'refunds' ? [] : kind === 'payments' ? (will && will.rows ? will.rows : await posted.paymentLoans(id)).map(loanItem) : (await posted.repaymentItems(id, { limit: ITEMS_SHOWN })).map(personItem);
   const about = !!user.memberId && await posted.touches(table, id, user.memberId);
   const may = (action) => can(user, screen, action);
   return {
-    ...KINDS[kind].shape(p), version: p.version, items: items.slice(0, ITEMS_SHOWN), itemCount: kind === 'payments' ? p.loan_count : p.item_count, own: p.entered_by === user.id, about,
+    ...KINDS[kind].shape(p), version: p.version, items: items.slice(0, ITEMS_SHOWN), itemCount: kind === 'refunds' ? 1 : kind === 'payments' ? p.loan_count : p.item_count, own: p.entered_by === user.id, about,
     enteredBy: person(p, 'entered_user'), enteredAt: p.entered_at, decidedBy: person(p, 'decided_user'), decidedAt: p.decided_at, rejectReason: p.reject_reason,
-    posts: will ? { month: will.month, date: will.date, late: will.late, lines: will.lines, seen: will.seen, problem: will.problem, held: will.held, short: will.short } : null,
+    posts: will ? { month: will.month, date: will.date, late: will.late, lines: will.lines, seen: will.seen, problem: will.problem, held: will.held, short: will.short, after: will.after || null } : null,
     document: p.document_id ? { id: p.document_id, number: p.document_number, date: p.document_date } : null, reversalDocument: p.reversal_document_id ? { id: p.reversal_document_id, number: p.reversal_number, date: p.reversal_date } : null,
     reversal: p.reversal_by ? { waiting: p.status === 'posted', by: person(p, 'asked_user'), at: p.reversal_at, reason: p.reversal_reason, approvedBy: person(p, 'reversed_user'), approvedAt: p.reversed_at, own: p.reversal_by === user.id } : null,
-    refused: p.reversal_refused ? { by: person(p, 'refused_user'), reason: p.reversal_refused } : null, openPeriod: fund.period, openLabel: periods.label(fund.period),
+    refused: p.reversal_refused ? { by: person(p, 'refused_user'), reason: p.reversal_refused } : null, openPeriod: fund.period, openLabel: fund.period ? periods.label(fund.period) : '',
     can: { decide: p.status === 'waiting' && may('approve'), reverse: p.status === 'posted' && !p.reversal_by && may('add'), decideReversal: p.status === 'posted' && !!p.reversal_by && may('approve') },
   };
+}
+
+// ---- money in credit ----
+
+/** A member with money in credit: how much may be refunded, and the loan that stops it. */
+function creditShape(r) {
+  const [held, waits] = [money.parse(r.in_credit), money.parse(r.waiting)];
+  return {
+    fundId: r.fund_id, fund: r.fund_name, memberId: r.member_id, serviceNumber: r.service_number, name: r.full_name, rank: r.rank_name, credit: r.in_credit, since: r.since, waiting: r.waiting, free: r.loan_id || waits >= held ? '0.00' : money.toDecimal(held - waits),
+    loan: r.loan_id ? { id: r.loan_id, number: r.application_number, type: r.type_name, says: refunds.why({ ...r, status: r.loan_status }) } : null,
+  };
+}
+/** The members of the page by its filters: { scope, q, rows }. */
+async function creditRows(fund, query) {
+  const scope = await scopeOf(fund, query);
+  const q = searchText(query.q);
+  return { scope, q, totals: await credit.totals({ fundIds: scope.fundIds, q }), rows: async (limit = 1000000, offset = 0) => (await credit.inCredit({ fundIds: scope.fundIds, q }, limit, offset)).map(creditShape) };
+}
+async function creditList(fund, query) {
+  const { scope, totals: t, rows } = await creditRows(fund, query);
+  const p = paging(t.n, query.page);
+  return { ...p, rows: await rows(p.pageSize, p.offset), meta: { fund: scope.name, mayAll: scope.mayAll, amount: t.amount, waiting: t.waiting } };
+}
+/** What a refund starts from: the member's money in this fund, and the bank accounts. */
+async function refundStart(fund, rawId) {
+  const [r] = toId(rawId) ? await credit.inCredit({ fundIds: [fund.id], memberId: toId(rawId) }, 1, 0) : [];
+  if (!r) throw notFound('This member has no money in credit in this fund.');
+  return { ...creditShape(r), last: periods.lastDay(fund.period), today: clock.today(), bankAccounts: (await bankAccounts(fund.id)).map((a) => ({ id: a.id, code: a.code, name: a.name })) };
+}
+/** The document a refund was posted by, whose voucher it has. */
+async function refundDocument(fund, rawId) {
+  const p = toId(rawId) ? await posted.find(refunds.TABLE, fund.id, toId(rawId)) : null;
+  if (!p) throw notFound(KINDS.refunds.notThere);
+  if (!p.document_id) throw conflict('A refund has a payment voucher once it is approved and posted.', 'STATUS_CHANGED');
+  return p.document_id;
 }
 
 /** Every loan of a payment, for its paper. */
@@ -285,10 +329,10 @@ async function waiting(fundId, user, limit) {
     if (count(n.stops)) items.push(...await some('stops', (l) => `Loan: ${work.STOPS[l.stop_kind]}`, (l) => names.get(`stop:${l.id}`) || null));
     places.push({ name: 'Loan Register', href: 'loans', count: count(n.applications) }, { name: 'Loans to Stop or Start', href: 'loans?tab=progressing', count: count(n.stops) });
   }
-  for (const [kind, screen, title, href] of [['payments', 'payments', 'Loan Payment', 'loans/payments?status=waiting'], ['repayments', 'repayments', 'Loan Repayment', 'loans/repayments?view=waiting']]) {
+  for (const [kind, screen, title, name, href] of [['payments', 'payments', 'Loan Payment', 'Batch Approval', 'loans/payments?status=waiting'], ['repayments', 'repayments', 'Loan Repayment', 'Loan Repayment', 'loans/repayments?view=waiting'], ['refunds', 'payments', 'Loan Refund', 'Loan Refund', 'loans/refunds?tab=waiting']]) {
     if (!sees(screen)) continue;
-    if (count(n[kind])) items.push(...(await posted.list(KINDS[kind].table, { fundIds: [fundId], status: 'waiting' }, limit, 0)).map((p) => ({ title: p.status === 'posted' ? `Reversal: ${title}` : title, text: p.label || p.reference, amount: p.amount, by: person(p, 'entered_user'), href })));
-    places.push({ name: kind === 'payments' ? 'Batch Approval' : 'Loan Repayment', href, count: count(n[kind]) });
+    if (count(n[kind])) items.push(...(await posted.list(KINDS[kind].table, { fundIds: [fundId], status: 'waiting' }, limit, 0)).map((p) => ({ title: p.status === 'posted' ? `Reversal: ${title}` : title, text: p.full_name || p.label || p.reference, amount: p.amount, by: person(p, 'entered_user'), href })));
+    places.push({ name, href, count: count(n[kind]) });
   }
   return { items, places };
 }
@@ -301,14 +345,17 @@ async function figures(fund, user) {
 
 // ---- one member ----
 
-/** A member's loans in the funds of the person asking: { owed, credit, loans }. */
+/** A member's loans in the funds of the person asking: { owed, credit, loans, refunds }. */
 async function ofMember(memberId) {
   const lending = await setup.funds();
   const mine = [];
   for (const f of lending) if (await mayWorkInEvery([f.id])) mine.push(f.id);
-  if (!mine.length) return { owed: '0.00', credit: [], loans: [] };
+  if (!mine.length) return { owed: '0.00', credit: [], loans: [], refunds: [] };
   const rows = (await repo.list({ fundIds: mine, tab: 'all', memberIds: [memberId] }, 200, 0)).map(shape);
-  return { owed: money.toDecimal(rows.reduce((t, l) => money.add(t, money.parse(l.owed || '0.00')), 0n)), credit: (await repo.creditOf(mine, memberId)).map((c) => ({ fund: c.fund_name, amount: c.in_credit })), loans: rows };
+  return {
+    owed: money.toDecimal(rows.reduce((t, l) => money.add(t, money.parse(l.owed || '0.00')), 0n)), credit: (await repo.creditOf(mine, memberId)).map((c) => ({ fundId: c.fund_id, fund: c.fund_name, amount: c.in_credit })), loans: rows,
+    refunds: (await credit.ofMember(mine, memberId)).map((p) => ({ id: p.id, fundId: p.fund_id, fund: p.fund_name, amount: p.amount, cheque: p.cheque_number, date: p.cheque_date, standing: standingOf(p), document: p.document_id ? { id: p.document_id, number: p.document_number } : null })),
+  };
 }
 
 // ---- the register against the ledger ----
@@ -328,7 +375,7 @@ async function check(fundIds) {
   }
   for (const r of await repo.withoutAccount(fundIds)) differences.push({ fund: r.fund_name, says: `${r.fund_name}, ${r.service_number}: ${r.application_number} owes ${r.owed}, and there is no loan account.` });
   for (const b of await repo.broken(fundIds)) differences.push({ fund: b.fund_name, says: `${b.fund_name}, ${b.what}: ${b.says}.` });
-  return { agrees: !differences.length, accounts: rows.length, differences };
+  return { agrees: !differences.length, accounts: rows.length, refunds: await credit.count(fundIds), differences };
 }
 
-module.exports = { STATUS, scopeOf, readFilter, shape, list, overview, start, planOf, get, monthRows, month, postedList, postedOne, paymentItems, toPay, repayable, waiting, figures, documentOf, ofMember, check };
+module.exports = { STATUS, scopeOf, readFilter, shape, list, overview, start, planOf, get, monthRows, month, postedList, postedOne, paymentItems, toPay, repayable, creditRows, creditList, refundStart, refundDocument, waiting, figures, documentOf, ofMember, check };

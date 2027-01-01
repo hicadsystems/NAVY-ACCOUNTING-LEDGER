@@ -112,7 +112,7 @@ const DOCUMENT_TABS = ['Document Enquiry', 'Chart of Account', 'Account History'
 const PERSONNEL_TABS = ['Personnel', 'Refresh From Payroll'];
 const CONTRIBUTION_TABS = ['Contribution Generated', 'Discrepancy', 'Pay Per-Rank'];
 const PAYROLL_TABS = ['Months', 'Pay Codes'];
-const LOAN_TABS = ['Loan Register', 'Batch Approval', 'Loan Repayment', 'Loan Type', 'Reports'];
+const LOAN_TABS = ['Loan Register', 'Batch Approval', 'Loan Repayment', 'Loan Refund', 'Loan Type', 'Reports'];
 const INVESTMENT_TABS = ['Investment Register', 'Stock List'];
 const PERIOD_TABS = ['Open Balance', 'Month End Processing', 'Year End Processing'];
 const TAB_ROWS = [
@@ -130,7 +130,7 @@ const TITLES = [
   ['accounts/documents', 'Document Enquiry'], ['accounts/chart', 'Chart of Account'], ['accounts/history', 'Account History'], ['accounts/trial-balance', 'Trial Balance'], ['accounts/funds', 'Fund Type'],
   ['members', 'Personnel'], ['members/refresh', 'Refresh From Payroll'], ['contributions/monthly', 'Contribution Generated'], ['contributions/discrepancies', 'Discrepancy'], ['contributions/rates', 'Pay Per-Rank'],
   ['payroll/months', 'Payroll Months'], ['payroll/codes', 'Pay Codes'],
-  ['loans', 'Loan Register'], ['loans/payments', 'Batch Approval'], ['loans/repayments', 'Loan Repayment'], ['loans/types', 'Loan Type'], ['loans/reports', 'Loan Reports'], ['investments', 'Investment Register'], ['investments/shares', 'Stock List'],
+  ['loans', 'Loan Register'], ['loans/payments', 'Batch Approval'], ['loans/repayments', 'Loan Repayment'], ['loans/refunds', 'Loan Refund'], ['loans/types', 'Loan Type'], ['loans/reports', 'Loan Reports'], ['investments', 'Investment Register'], ['investments/shares', 'Stock List'],
   ['accounts/opening', 'Open Balance'], ['accounts/month-end', 'Month End Processing'], ['accounts/year-end', 'Year End Processing'],
   ['reports', 'Reports'], ['reports/balance-sheet', 'Balance Sheet Report'], ['reports/surplus', 'Surplus & Deficit Report'],
 ];
@@ -172,7 +172,8 @@ async function menu() {
   // whoever may see Contribution Generated may see Discrepancy: one privilege
   same(screens('Contribution'), ['Contribution Generated', 'Pay Per-Rank'], 'Manage Roles: the screens of Contribution');
   same(screens('Payroll'), [...PAYROLL_TABS].sort(), 'Manage Roles: the screens of Payroll');
-  same(screens('Loan Processing'), LOAN_TABS.map((t) => (t === 'Reports' ? 'Loan Reports' : t)).sort(), 'Manage Roles: the screens of Loan Processing');
+  // whoever may see Batch Approval may see Loan Refund: one privilege
+  same(screens('Loan Processing'), LOAN_TABS.filter((t) => t !== 'Loan Refund').map((t) => (t === 'Reports' ? 'Loan Reports' : t)).sort(), 'Manage Roles: the screens of Loan Processing');
   same(screens('Period Processing'), [...PERIOD_TABS].sort(), 'Manage Roles: the screens of Period Processing');
   same(screens('Reports'), ['Balance Sheet, Surplus and Deficit'], 'Manage Roles: the statements are under Reports');
   check(screens('Static Table').length === 5, 'Manage Roles: the static tables are under Static Table');

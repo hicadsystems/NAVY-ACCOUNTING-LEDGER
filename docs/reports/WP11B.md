@@ -82,7 +82,50 @@ Others:
 
 ## Checks
 
-CHECKS
+| Check | Output |
+|---|---|
+| `npm run check` | no problems |
+| `npm test` | 169 pass, 0 fail |
+| `npm run test:db` | 445 tests: 442 pass, 0 fail, 3 skipped, as on `main` (no MariaDB client on this machine) |
+| `npm run test:import`, against SQL Server 2022 | 3 pass: every column and row of the new tables as it stands, and no person without a loan |
+| `npm run guide:check` | 15 chapters, 116 pictures, none to retake |
+| `npm run test:speed:opening` | below |
+| `npm run test:speed:import`, `test:speed:loans` | 15,018 students loaded in 5.4 s; every page of loans under a second |
+| The migration on a database with a batch that waited | down gives back what was there, up again is the same |
+| The demo's own walkthrough, all runs | 37 of 37 pass |
+
+**A speed run** makes 2,394,000 rows for 42,000 people and knows each balance and loan beforehand. Contributions, loans, members and the unnamed sum came out equal to the kobo:
+
+| | |
+|---|---|
+| Tried, loaded, loaded again | 45 s, 54 s, 39 s |
+| Most memory | 585 MB |
+| Open Balance while it waits | 0.5 to 0.7 s |
+| Approved: NAVIP, the loans, the Dependant Fund | 5.6 s, 16.9 s, 2.7 s |
+| `ledger:check` and `loans:check` after it | 1.2 s, no problems |
+
+**The 17 walkthroughs**, each on a database and port of its own:
+
+| Walkthrough | Passed | Seconds | | Walkthrough | Passed | Seconds |
+|---|---|---|---|---|---|---|
+| access | 222 | 135 | | payroll | 89 | 52 |
+| claims | 79 | 71 | | profile | 179 | 61 |
+| demo | 56 | 111 | | school | 59 | 47 |
+| installable | all | 50 | | school-money | 67 | 66 |
+| investments | 65 | 80 | | security | 259 | 279 |
+| ledger | 142 | 93 | | statements | 106 | 32 |
+| loans | 109 | 111 | | static-tables | 863 | 99 |
+| members | 86 | 69 | | system-admin | 326 | 125 |
+| names | 370 | 199 | | | | |
+
+None failed. Three ran side by side on four processors when `security` took 279 seconds. It has to listen on the machine's network address: with `HOST=127.0.0.1` in `.env` it cannot finish, so it was run with `HOST=0.0.0.0`.
+
+**After the approval on a fresh database** `ledger:check`, `loans:check` and `claims:check` agree and a member's page has the balance, the loans and the old claim (`tests/db/opening-load.test.js`). In the browser, the loans
+walkthrough has a new lane, `brought`: the office adds its bank, takes it out and adds it again; neither that person nor somebody with an old page can approve; another person approves on a phone; then the member's page, the loan register and
+the contributions page are opened.
+
+**Looked at beside the demo.** Open Balance while it waits (desktop and phone, light and dark) is the same as in the demo. A member's Contributions and Loans, the Loan Register and Contribution Generated were looked at on a desktop, light.
+They show the opening figures rightly. This work did not change those four, and they differ from the demo where they already did: the filters stand above the tiles on the Loan Register, and a member's loans have other columns.
 
 ## Not verified
 

@@ -211,7 +211,7 @@ Everything here is entered by one person and approved by another. What is missin
 ### C. Try it, and read the list
 
 ```bash
-npm run import:try -- --folder ~/old-books --as your.name --begins 01/01/2027 --unnamed NAV=2210-0005,DEP=2210-0006
+npm run import:try -- --folder ~/old-books --as your.name --begins 01/02/2027 --unnamed NAV=2210-0005,DEP=2210-0006
 ```
 
 `--begins` is the first day of the new books. `--unnamed` names, for each fund, the account for the numbers that are no member's: the fund's code, `=`, the
@@ -300,7 +300,7 @@ else. If you wrote `OLD_DB_*` in `.env`, take them out. The history files of pay
 | It could not be done (ELOGIN) | The password is not the one the container was started with |
 | The old books are not whole in that folder | A reading was cut off. Read again |
 | The step ... failed | `problem.txt` in the folder. It can hold a name: do not send it |
-| Say the first day of the new books | `--begins` with the first day of a month, such as `--begins 01/01/2027` |
+| Say the first day of the new books | `--begins` with the first day of a month, such as `--begins 01/02/2027` |
 | ... is not in payroll's history | The month before the books begin is missing. Add a file that has it |
 | Months are missing in payroll's history | It says which, and of which payroll. Add a file that has them |
 | Someone else changed these balances | Somebody added an account while the page was open. Load the page again and look once more |

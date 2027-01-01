@@ -1,14 +1,15 @@
 'use strict';
 
 /*
- * What stood before the program: a term, what a student was charged in it and had paid, and a claim with what was used of
- * it. For the load of the old records (WP11) and the demo's; no page has it, and nothing here posts. The opening balances
+ * What stood before the program: a term, what a student was charged in it and had paid, a claim with what was used of it, and
+ * money held of a student, which pays their next charge like any other. For the load of the old records (WP11) and the demo's; no page has it, and nothing here posts. The opening balances
  * must hold the same on the same accounts: toOpen() says which and how much, and the check names what does not agree.
  *
  * In the caller's transaction, in this order, once the school's accounts are approved:
  *   term(tx, actor, { session, term, startsOn, current })                                  { id }
  *   charges(tx, actor, { termId, rows: [{ studentId, amount, paid, defaulter: { on, reason } | null }] })
  *   claim(tx, actor, { studentId, basis, reason, amount, usedBefore, termId })             { id, number }
+ *   held(tx, actor, { rows: [{ studentId, amount, reason, accountId }] })                  money held of a student; accountId: the one chosen now without it
  *   toOpen(conn)                                                                           [{ accountId, code, name, debit, credit }]
  */
 const audit = require('../../shared/audit');
@@ -18,6 +19,7 @@ const { conflict } = require('../../shared/errors');
 const accounts = require('./accounts.service');
 const accountsRepo = require('./accounts.repo');
 const checkRepo = require('./check.repo');
+const heldRepo = require('./held.repo');
 const claims = require('./claims.repo');
 const rules = require('./money.rules');
 const students = require('./students.repo');
@@ -71,14 +73,24 @@ async function claim(tx, actor, v) {
     number, student_id: s.id, school_id: s.school_id, class_id: s.class_id, term_id: v.termId || null, origin: 'brought', basis: v.basis || 'other', reason: v.reason, amount: v.amount, used_before: v.usedBefore || '0.00', account_id: accountId, status: 'granted', created_by: actor.userId,
   }, conn);
   await accountsRepo.updateDesk({ claims: desk.claims + 1 }, conn);
-  if (s.status === 'active') await students.update(s.id, { status: 'on_claim' }, conn);
+  if (s.status === 'active' && money.parse(v.amount) > money.parse(v.usedBefore || '0.00')) await students.update(s.id, { status: 'on_claim' }, conn);
   await audit.record(tx, actor, { action: 'INSERT', table: 'school_claims', recordId: number, changes: [set('brought in', 'with the old records'), set('student', `${s.full_name}, ${s.reg_number}`), set('amount', v.amount), set('used before', v.usedBefore || '0.00')] });
   return { id, number };
 }
 
-/** What the opening balances must hold for what was brought in and stands: a debit for each school, a credit for each student. */
-async function toOpen(conn = null) {
-  return (await checkRepo.standing(conn)).filter((r) => r.standing !== '0.00').map((r) => ({ accountId: r.account_id, code: r.code, name: r.name, debit: r.whose === 'school' ? r.standing : '0.00', credit: r.whose === 'school' ? '0.00' : r.standing }));
+async function held(tx, actor, { rows }) {
+  const { set: at } = await begin(tx);
+  if (!rows.length) return;
+  const known = new Set((await byIds(rows.map((r) => r.studentId), tx.connection)).map((s) => s.id));
+  if (!rows.every((r) => known.has(r.studentId))) throw conflict('Money held is brought in for a student who is here.', 'NO_STUDENT');
+  await heldRepo.bring(rows.map((r) => ({ studentId: r.studentId, accountId: r.accountId || at.held_account_id, amount: r.amount, reason: r.reason })), actor.userId, tx.connection);
+  await audit.record(tx, actor, { action: 'INSERT', table: 'school_held_brought', recordId: 'School', changes: [set('brought in', `money held, students: ${new Set(rows.map((r) => r.studentId)).size}`), set('total', money.toDecimal(rules.sum(rows.map((r) => money.parse(r.amount)))))] });
 }
 
-module.exports = { term, charges, claim, toOpen };
+/** What the opening balances must hold for what was brought in and stands: a debit for each school, a credit for each student on claim and for money held. */
+async function toOpen(conn = null) {
+  const kept = (await heldRepo.standing(conn)).filter((r) => r.standing !== '0.00').map((r) => ({ accountId: r.account_id, code: r.code, name: r.name, debit: '0.00', credit: r.standing }));
+  return [...(await checkRepo.standing(conn)).filter((r) => r.standing !== '0.00').map((r) => ({ accountId: r.account_id, code: r.code, name: r.name, debit: r.whose === 'school' ? r.standing : '0.00', credit: r.whose === 'school' ? '0.00' : r.standing })), ...kept];
+}
+
+module.exports = { term, charges, claim, held, toOpen };

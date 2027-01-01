@@ -2,7 +2,8 @@
 'use strict';
 
 /*
- * npm run test:speed:school-money: 5,000 students charged in one move, a session's move of all of them, and what follows:
+ * npm run test:speed:school-money: 5,000 students charged in one move, two more moves in which money held of every one of them
+ * pays of the charge (the second of them a session's move), and what follows:
  * a school's payment file, claims for 500 and their fees. A move or a posting over 10 seconds fails the run, and so
  * does a page over a second. A database of its own, dropped at the end.
  */
@@ -10,6 +11,9 @@ const excel = require('../../src/shared/excel');
 const clock = require('../../src/shared/clock');
 const h = require('../db/harness').open('smspeed');
 const { start, EVERY } = require('../db/api');
+const bringIn = require('../../src/modules/school/bring-in');
+const documents = require('../../src/modules/documents/documents.service');
+const ledger = require('../../src/modules/ledger/ledger.api');
 
 clock.today = () => '2026-12-28';
 const { db } = h;
@@ -55,6 +59,7 @@ async function main() {
       const p = (await timed(`${label}: what it will do`, () => ben.get(`${S}/terms`))).waiting;
       await timed(`${label}: approved and posted, ${p.charged} charged`, () => ben.post(`${S}/terms/${id}/approve`, { version: p.version, seen: p.seen }));
       if (p.charged < 3500) throw new Error(`only ${p.charged} were charged`);
+      return p;
     };
     const approve = async (label, path, id) => { const p = did(label, await ben.get(`${S}/${path}/${id}`)); await timed(label, () => ben.post(`${S}/${path}/${id}/approve`, { version: p.version, seen: p.seen })); };
 
@@ -103,9 +108,17 @@ async function main() {
     // a move waits until each charge is paid or recorded: a school with nothing left to record answers so, and is passed
     const everySchool = async () => { for (const s of schools) await ada.post(`${S}/payments/defaulters`, { schoolId: s.id, reason: 'Nothing came' }); };
     await everySchool();
-    await move('Initiate Term again', { starts: '2026-12-10' });
+    // money held of every student: half of them less than a charge, half more than one, so that it is used over both moves
+    const all = await db.query('SELECT id FROM school_students ORDER BY id');
+    await ledger.transaction((tx) => bringIn.held(tx, w.people.enter, { rows: all.map((s, i) => ({ studentId: s.id, amount: i % 2 ? '250.25' : '1600.75', reason: 'In the old records' })) }));
+    const total = ((BigInt(STUDENTS) / 2n) * 185100n).toString().replace(/(\d\d)$/, '.$1');
+    await ledger.transaction((tx) => documents.createPosted(tx, w.people.approve, { fundId: w.funds.a, kind: 'opening', date: '2026-12-01', reference: 'OPEN', narration: 'Opening balances', sourceKey: 'speed:opening', enteredBy: w.people.enter.userId, lines: [{ accountId: w.acc.surplus, debit: total, credit: '0.00' }, { accountId: held, debit: '0.00', credit: total }] }));
+    const again = await move('Initiate Term again, with money held of all', { starts: '2026-12-10' });
+    if (again.held.students !== again.charged) throw new Error(`money held of ${again.held.students} was used`);
+    for (const [label, url] of [['Terms', '/terms'], ['Payment Schedule', '/payments/schedule'], ['The check beside the ledger', '/check']]) await timed(label, () => ada.get(S + url), PAGE_MS);
     await everySchool();
-    await move('New Session Processing', { starts: '2026-12-20' });
+    const last = await move('New Session Processing, with what is left', { starts: '2026-12-20' });
+    if (last.held.students < 1000) throw new Error(`money held of ${last.held.students} was used`);
     const c = did('check', await ada.get(`${S}/check`));
     if (!c.agrees) throw new Error(JSON.stringify(c.differences.slice(0, 3)));
     console.log(slow ? `\n${slow} too slow` : '\nEvery move is within 10 seconds, every page within one, and the school agrees with the ledger.');

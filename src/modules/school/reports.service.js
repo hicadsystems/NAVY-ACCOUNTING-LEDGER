@@ -36,10 +36,10 @@ function schoolRow(r) {
 }
 async function overview(user) {
   const [set, rows, counts, statuses, waiting, of] = await Promise.all([accounts.current(), repo.bySchool(), repo.counts(), repo.byParentStatus(), money.waiting(user), money.figures()]);
-  const nothing = { due: '0.00', received: '0.00', owed: '0.00' };
+  const nothing = { due: '0.00', received: '0.00', fromHeld: '0.00', owed: '0.00' };
   const schools = rows.map(schoolRow).map((s) => ({ ...s, ...(of.schools.get(s.id) || nothing) })).filter((s) => s.active || s.students);
   return {
-    accountsSet: !!set, schools, counts: { ...counts, onClaim: total(schools, 'onClaim') }, waiting, money: { term: of.term, due: of.due, received: of.received, owed: of.owed, leftOfClaims: of.leftOfClaims, defaulters: of.defaulters },
+    accountsSet: !!set, schools, counts: { ...counts, onClaim: total(schools, 'onClaim') }, waiting, money: { term: of.term, due: of.due, received: of.received, fromHeld: of.fromHeld, owed: of.owed, leftOfClaims: of.leftOfClaims, defaulters: of.defaulters },
     levels: Object.entries(rules.LEVELS).map(([level, label]) => ({ level, label, schools: schools.filter((s) => s.level === level).length, students: total(schools.filter((s) => s.level === level), 'students') })),
     parents: Object.entries(rules.PARENT_STATUSES).map(([status, label]) => ({ status, label, students: (statuses.find((s) => s.status === status) || { n: 0 }).n })),
   };

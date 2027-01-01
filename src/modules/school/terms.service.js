@@ -6,9 +6,14 @@
  * session also moves each student up a class, and those of the last class leave as Graduated. A student on claim moves up
  * and is not charged (S7).
  *
+ * Money held of a student who is charged is put to the new charge in the same document, up to the charge, the oldest first;
+ * what is above it stays held. A student who is not charged keeps it.
+ *
  * It is undone whole, the last one first, and only while nothing was done in it: its uploads, claims and deductions are
- * reversed before it. Then the charges no longer count, the classes are put back and the term before is the present one.
+ * reversed before it. Then the charges no longer count, the money held is held again, the classes are put back and the term
+ * before is the present one.
  */
+const crypto = require('crypto');
 const audit = require('../../shared/audit');
 const clock = require('../../shared/clock');
 const money = require('../../shared/money');
@@ -20,6 +25,7 @@ const { can } = require('../../middleware/access');
 const ledger = require('../ledger/ledger.api');
 const accounts = require('./accounts.service');
 const accountsRepo = require('./accounts.repo');
+const heldRepo = require('./held.repo');
 const papers = require('./papers');
 const repo = require('./terms.repo');
 const rules = require('./money.rules');
@@ -59,8 +65,20 @@ async function ladder(conn) {
   return new Map(rows.map((c) => [c.id, { row: c, next: rows.find((x) => x.level === c.level && x.is_active && x.position > c.position) || null }]));
 }
 
+/** What money held pays of the new charges; `chargeOf` a row of it is what its student is charged, or null for one who is not. */
+async function heldFor(chargeOf, conn) {
+  const ready = (await heldRepo.ready(conn)).filter((h) => chargeOf(h) !== null);
+  const uses = rules.putHeld(new Map(ready.map((h) => [h.student_id, money.parse(chargeOf(h))])), ready);
+  const by = (key) => uses.reduce((m, u) => m.set(u.from[key], (m.get(u.from[key]) || 0n) + u.amount), new Map());
+  return {
+    students: by('student_id').size, schools: by('school_id'), accounts: [...by('account_id')].map(([id, amount]) => ({ id, amount })).sort((a, b) => a.id - b.id),
+    uses: uses.map(({ from, amount }) => ({ studentId: from.student_id, lineId: from.line_id, broughtId: from.brought_id, accountId: from.account_id, amount: money.toDecimal(amount) })),
+  };
+}
+
 /**
- * What starting `next` on `starts` would do: { schools: [{ id, name, level, students, each, total }], classes, charged, total, moved, graduated, problem }.
+ * What starting `next` on `starts` would do: { schools: [{ id, name, level, students, each, total, fromHeld, toPay }], classes, charged, total, moved, graduated,
+ * held: { students, total, accounts: [{ id, amount }], uses }, toPay, problem }. `uses` says which money held pays which student's charge.
  * `next.kind` 'session' moves the classes too.
  */
 async function plan(next, starts, conn = null) {
@@ -84,9 +102,14 @@ async function plan(next, starts, conn = null) {
     s.students += h.n;
     schools.set(h.school_id, s);
   }
-  const rows = [...schools.values()].map((s) => ({ ...s, total: money.toDecimal(money.parse(s.each) * BigInt(s.students)) }));
+  const held = await heldFor((h) => (leaves(h) || !amount ? null : amount[`${h.level}_amount`]), conn);
+  const rows = [...schools.values()].map((s) => {
+    const [total, fromHeld] = [money.parse(s.each) * BigInt(s.students), held.schools.get(s.id) || 0n];
+    return { ...s, total: money.toDecimal(total), fromHeld: money.toDecimal(fromHeld), toPay: money.toDecimal(total - fromHeld) };
+  });
+  const sumOf = (key) => money.toDecimal(rules.sum(rows.map((s) => money.parse(s[key]))));
   return {
-    schools: rows, charged: rows.reduce((t, s) => t + s.students, 0), total: money.toDecimal(rules.sum(rows.map((s) => money.parse(s.total)))),
+    schools: rows, charged: rows.reduce((t, s) => t + s.students, 0), total: sumOf('total'), toPay: sumOf('toPay'), held: { students: held.students, total: sumOf('fromHeld'), accounts: held.accounts, uses: held.uses },
     classes: [...moves.values()].sort((a, b) => a.level.localeCompare(b.level) || a.position - b.position).map(({ from, to, students }) => ({ from, to, students })), moved, graduated,
     problem: amount ? null : `No termly charge is approved for ${periods.label(monthOf(starts))}. Enter it under Amounts.`,
     amount, next: [...classes.values()].map((c) => [c.row.id, c.next ? c.next.id : null]),
@@ -111,15 +134,14 @@ async function checks(now, next, conn = null) {
 async function posting(set, p, next, conn = null) {
   if (!set || !p.schools.length) return [];
   const have = await accountsRepo.opened(set.due_main_id, 'school_id', p.schools.map((s) => s.id), conn);
-  const lines = rules.chargeLines(
-    p.schools.map((s) => ({ amount: money.parse(s.total), account: have.has(s.id) ? { accountId: have.get(s.id) } : { code: `${set.due_code}, new`, name: `Premiums Due: ${s.name}` } })),
-    { accountId: set.premium_account_id },
-    rules.termLabel(next)
-  );
-  return accounts.shown(lines, conn);
+  const account = (s) => (have.has(s.id) ? { accountId: have.get(s.id) } : { code: `${set.due_code}, new`, name: `Premiums Due: ${s.name}` });
+  return accounts.shown([
+    ...rules.chargeLines(p.schools.map((s) => ({ amount: money.parse(s.total), account: account(s) })), { accountId: set.premium_account_id }, rules.termLabel(next)),
+    ...rules.heldLines(p.held.accounts.map((a) => ({ amount: a.amount, account: { accountId: a.id } })), p.schools.filter((s) => s.fromHeld !== '0.00').map((s) => ({ amount: money.parse(s.fromHeld), account: account(s) }))),
+  ], conn);
 }
-/** What is approved is what was shown: the accounts, the open month and the figures. */
-const seenOf = (standing, p) => `${standing.seen}:${p.charged}:${p.total}:${p.moved}:${p.graduated}`;
+/** What is approved is what was shown: the accounts, the open month, the figures, and which money held pays which charge. */
+const seenOf = (standing, p) => `${standing.seen}:${p.charged}:${p.total}:${p.moved}:${p.graduated}:${p.held.students}:${p.held.total}:${crypto.createHash('sha256').update(JSON.stringify([p.schools.map((s) => [s.id, s.total, s.fromHeld]), p.held.uses])).digest('hex').slice(0, 16)}`;
 
 // ---- the page ----
 
@@ -128,7 +150,7 @@ function dateProblem(now, starts) {
   const year = `${Number.parseInt(clock.today().slice(0, 4), 10) + 1}${clock.today().slice(4)}`;
   return starts > year ? 'This is more than a year from today.' : null;
 }
-const bare = ({ schools, charged, total, classes, moved, graduated, problem }) => ({ schools, charged, total, classes, moved, graduated, problem });
+const bare = ({ schools, charged, total, toPay, held, classes, moved, graduated, problem }) => ({ schools, charged, total, toPay, held: { students: held.students, total: held.total }, classes, moved, graduated, problem });
 
 async function preview(now, next, starts, conn = null) {
   const [p, tests, standing] = [await plan(next, starts, conn), await checks(now, next, conn), await accounts.standing(conn)];
@@ -145,7 +167,7 @@ async function overview(user) {
   return {
     now: now ? termShape(now) : null, next: next ? { ...next, label: rules.termLabel(next), job: jobOf(next.kind) } : null, waiting, open: standing.seen, openMonth: accounts.monthOf(standing.open),
     rejected: rejected ? { label: rules.termLabel(rejected), ...papers.told(rejected, user) } : null,
-    history: history.filter((t) => t.status !== 'waiting').map((t) => ({ ...termShape(t), charged: t.charged, total: t.charged_total, moved: t.moved, graduated: t.graduated, ...papers.told(t, user) })),
+    history: history.filter((t) => t.status !== 'waiting').map((t) => ({ ...termShape(t), charged: t.charged, total: t.charged_total, held: { students: t.held_students, total: t.held_total }, moved: t.moved, graduated: t.graduated, ...papers.told(t, user) })),
     can: { add: can(user, SCREEN, 'add'), reverse: !!now && !undo && can(user, SCREEN, 'add'), blocked: now && now.kind !== 'brought' && !waits ? undo : null },
   };
 }
@@ -183,6 +205,7 @@ async function propose(query) {
 
 const record = (tx, actor, t, action, changes) => audit.record(tx, actor, { action, table: TABLE, recordId: rules.termLabel(t), changes });
 const set = (field, to, from = null) => ({ field, from, to });
+const heldSaid = (p) => (p.held.students ? [set('students whose money held pays', p.held.students), set('paid from money held', p.held.total)] : []);
 const stopped = (list_) => list_.filter((c) => !c.ok).map((c) => c.detail).join(' ');
 
 async function enter(body, actor) {
@@ -200,7 +223,7 @@ async function enter(body, actor) {
       const stop = p.problem || stopped(await checks(now, next, conn));
       if (stop) throw conflict(stop, 'CHECKS_FAIL');
       const id = await repo.insert({ session: next.session, term: next.term, starts_on: starts, kind: next.kind, from_term_id: now ? now.id : null, status: 'waiting', entered_by: actor.userId, created_by: actor.userId }, conn);
-      await record(tx, actor, next, 'INSERT', [set('starts', starts), set('students charged', p.charged), set('charge', p.total), ...(next.kind === 'session' ? [set('students moved up', p.moved), set('students leaving', p.graduated)] : []), set('status', 'waiting')]);
+      await record(tx, actor, next, 'INSERT', [set('starts', starts), set('students charged', p.charged), set('charge', p.total), ...heldSaid(p), ...(next.kind === 'session' ? [set('students moved up', p.moved), set('students leaving', p.graduated)] : []), set('status', 'waiting')]);
       return { id };
     });
   } catch (err) {
@@ -234,14 +257,21 @@ async function approve(rawId, body, actor) {
     const charged = await repo.charged(t.id, conn);
     const total = money.toDecimal(rules.sum(charged.map((c) => money.parse(c.total))));
     if (made !== p.charged || total !== p.total) throw conflict('The students changed while this was approved. Load the page again.', 'WHAT_IS_POSTED_CHANGED');
+    await heldRepo.use(t.id, p.held.uses, actor.userId, conn);
+    const used = await heldRepo.used(t.id, conn);
+    const by = (key) => [...used.reduce((m, u) => m.set(u[key], (m.get(u[key]) || 0n) + money.parse(u.total)), new Map())].map(([accountId, amount]) => ({ amount, account: { accountId } }));
+    if (money.toDecimal(rules.sum(used.map((u) => money.parse(u.total)))) !== p.held.total) throw conflict('The money held changed while this was approved. Load the page again.', 'WHAT_IS_POSTED_CHANGED');
     const doc = made ? await accounts.post(tx, actor, to.set, {
       reference: `CHG ${label}`, narration: `${label}: premiums charged to ${count(made, 'student')}`, sourceKey: `school:term:${t.id}`, enteredBy: t.entered_by, enteredAt: t.entered_at,
-      lines: rules.chargeLines(charged.map((c) => ({ amount: money.parse(c.total), account: { accountId: c.account_id } })), { accountId: to.set.premium_account_id }, label),
+      lines: [
+        ...rules.chargeLines(charged.map((c) => ({ amount: money.parse(c.total), account: { accountId: c.account_id } })), { accountId: to.set.premium_account_id }, label),
+        ...rules.heldLines(by('held_id').sort((a, b) => a.account.accountId - b.account.accountId), by('due_id')),
+      ],
     }) : null;
     if (now) await repo.setStatus(now.id, 'past', conn);
-    await papers.write(TABLE, t.id, { ...papers.approved(actor, doc, 'current'), waiting_one: null, current_one: 1, charged: made, charged_total: total, moved: p.moved, graduated: p.graduated }, conn);
-    await record(tx, actor, t, 'UPDATE', [set('status', 'current', 'waiting'), set('students charged', made), set('charge', total), ...(t.kind === 'session' ? [set('students moved up', p.moved), set('students left', p.graduated)] : []), ...(doc ? [set('document', doc.number)] : [])]);
-    return { id: t.id, number: doc ? doc.number : null, charged: made, total };
+    await papers.write(TABLE, t.id, { ...papers.approved(actor, doc, 'current'), waiting_one: null, current_one: 1, charged: made, charged_total: total, held_students: p.held.students, held_total: p.held.total, moved: p.moved, graduated: p.graduated }, conn);
+    await record(tx, actor, t, 'UPDATE', [set('status', 'current', 'waiting'), set('students charged', made), set('charge', total), ...heldSaid(p), ...(t.kind === 'session' ? [set('students moved up', p.moved), set('students left', p.graduated)] : []), ...(doc ? [set('document', doc.number)] : [])]);
+    return { id: t.id, number: doc ? doc.number : null, charged: made, total, held: p.held.total };
   });
 }
 
@@ -292,10 +322,11 @@ async function approveReversal(rawId, body, actor) {
     if (why) throw conflict(why, 'NOT_THE_LAST');
     const doc = t.document_id ? await papers.postReversal(tx, actor, (await accounts.toPost(tx, body && body.seen)).set, t) : null;
     if (t.kind === 'session') await repo.putBack(t.id, { day: clock.today(), by: actor.userId, session: t.session }, conn);
+    await heldRepo.putBack(t.id, conn);
     await repo.endCharges(t.id, conn);
     await papers.write(TABLE, t.id, { ...papers.reversed(actor, doc), live_session: null, live_from_id: null, current_one: null }, conn);
     if (t.from_term_id) await repo.setStatus(t.from_term_id, 'current', conn);
-    await record(tx, actor, t, 'UPDATE', [set('status', 'reversed', 'current'), ...(doc ? [set('document', doc.number)] : [])]);
+    await record(tx, actor, t, 'UPDATE', [set('status', 'reversed', 'current'), ...(t.held_students ? [set('held again', t.held_total)] : []), ...(doc ? [set('document', doc.number)] : [])]);
     return { id: t.id, number: doc ? doc.number : null };
   });
 }

@@ -41,7 +41,7 @@ export async function mountSchool(outlet) {
     ]),
     tileRow([
       statTile({ label: 'Charge Due', value: formatMoney(m.due), icon: 'list', tone: 'secondary', sub: term, href: go('school.payments', 'school/payments?tab=schedule') }),
-      statTile({ label: 'Received', value: formatMoney(m.received), icon: 'circle-check', tone: 'success', sub: `${formatMoney(m.owed)} still owed`, href: go('school.payments', 'school/payments?tab=uploads') }),
+      statTile({ label: 'Received', value: formatMoney(m.received), icon: 'circle-check', tone: 'success', sub: `${m.fromHeld === '0.00' ? '' : `${formatMoney(m.fromHeld)} from money held. `}${formatMoney(m.owed)} still owed`, href: go('school.payments', 'school/payments?tab=uploads') }),
       statTile({ label: 'Waiting for Approval', value: count(o.waiting.length), icon: 'shield-check', tone: o.waiting.length ? 'warning' : 'success', sub: o.waiting.length ? 'Needs a second person' : 'Nothing waits' }),
     ]),
     h('div', { className: 'grid grid-cols-3 items-start gap-4 phone:grid-cols-1' }, [

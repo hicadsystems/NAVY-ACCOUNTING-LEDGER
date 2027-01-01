@@ -1,6 +1,6 @@
 # WP7B: loan money above what was owed, refunded
 
-Branch `loan-refund`, from `main` at `8dd31b1`. No pull request. Migration `20270101_270000`.
+Branch `loan-refund`, with `main` of 01/01/2027 (`950dc6f`) merged in. No pull request. Migration `20270101_270000`.
 
 **Result:** built and tested against the brief. Nothing was tried on real records.
 
@@ -81,7 +81,7 @@ It adds two empty tables, `loan_refunds` and `loan_refund_parts`. No table or re
     ledger:check             64 entries, 189 lines, 143 balances: no differences
     test:speed:loans         5,000 loans: every page under a second. The refund page is not among those it measures
 
-In the whole run of `tests/db` one test failed, `old-books-blank`, which took its own migration for the newest. It was put right and its file run again; the figure above counts it as it is now.
+The first four ran after `main` was merged in. That merge changed no code of the app, so the rest, which ran before it, were not repeated. In the first whole run of `tests/db` one test failed, `old-books-blank`, which took its own migration for the newest. It was put right, and the whole run was made again.
 
     loans          97 passed, 0 failed    57 s    (new lane: refund)
     names         301 passed, 0 failed   194 s

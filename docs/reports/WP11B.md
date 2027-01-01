@@ -162,9 +162,9 @@ no table and no migration. Tested in `tests/db/opening-load.test.js`, figures by
 A balance marked as paid leaves no claim behind, since nobody knows its date or amount: if such a person ever applies, the contribution account at nothing is
 what tells the approver.
 
-### The two lost months of IPPIS
+### IPPIS's missing months
 
-The owner says what is not in payroll's database can hardly be had any more. The loans themselves say what happened: car loans that ran through July and
-October 2024 without a record in either ended after exactly 24 calendar months, like the others, so payroll took them as deducted. `--lost 07/2024,10/2024`
-counts such a month for a loan deducted in the month before and in the month after it. It lessens what members owe, so it is off until the owner agrees.
-On the real files it would touch some 98 loans, about 70 of which would then be repaid in full.
+The owner, 01/01/2027: the Navy's payroll works out everybody's deductions too, so what IPPIS has counts for IPPIS's codes, and otherwise what the Navy has.
+The load did so already where the two amounts agree. Now the Navy's deduction is also that month's instalment when its amount is another one, in a month
+IPPIS has nothing of the loan for between two in which it has; the head of the list counts them. A month that neither has is not counted as deducted: such a
+loan shows as owed, and in `settled.xlsx` when its deductions stopped.

@@ -64,7 +64,6 @@ test('the first day is asked for, and the month before it has to be in the files
   for (const begins of ['15/12/2026', 'soon', '31/02/2026']) await assert.rejects(run({ begins }, false), /first day of a month/);
   await assert.rejects(run({ begins: '01/02/2027' }, false), /begin in 02\/2027, and 01\/2027 is not in payroll’s history, which ends in 12\/2026/);
   await assert.rejects(run({ ...ALL, unnamed: '3010-0009' }, false), /Write --unnamed as/);
-  await assert.rejects(run({ ...ALL, lost: '2024-10' }, false), /Write --lost as months/);
   // the Navy's last month is in the second file: without it the load stops and says so
   const second = folder.read('payroll-history-2.csv');
   folder.write('payroll-history-2.csv', `${P.HEADINGS.join(',')}\r\n`);
@@ -222,9 +221,6 @@ test('what the accounts office says was paid, or is owed no more, is left out; t
   assert.match(why(later.rows, 'Refused', 'Settled', TT(1)), /No such row comes out of payroll’s history now/);
   assert.deepEqual((await asked()).filter((x) => x[0] === TT(1)).map((x) => [x[2], x[4]]).sort(), [['05/2021', 'Yes'], ['05/2022', '']]);
   folder.drop('payroll-history-9.csv');
-
-  // October 2024, lost: member 16 was deducted in September and not in November, so nothing is counted
-  assert.match((await run({ ...ALL, lost: '10/2024' }, false)).text, /Lost months, counted as deducted for a loan deducted before and after: 10\/2024: 0 deductions/);
 
   folder.drop(settled.FILE);
   assert.deepEqual(told((await run()).rows, 'Added'), ['Opening Balances ALP']);

@@ -19,16 +19,16 @@
  *   counted only  of that last, all but a run of one amount that is not finished and went on into the last two years: amounts that change
  *                 every month (the car loan's) and old ones are tens of thousands, and no loan could be told from them
  *
- *   lost months   named by whoever runs the load (--lost): months of IPPIS whose file is gone for good. When an amount was deducted in the month
- *                 before one and in the month after it, and nothing of the type is recorded in it, it counts as deducted then too
+ *   its own       IPPIS's amount counts where IPPIS has one (read.js). In a month it has nothing of a loan for, between two months in which it
+ *                 has, what the Navy's payroll took is that month's instalment, at whatever amount it worked out
  *
- *   work({ register, deductions, months, rates, source, last, lost })
+ *   work({ register, deductions, months, rates, source, last })
  *     register     [{ number, batch, date, amount, state: 'running' | 'stopped' | 'closed', note }]
  *     deductions   [{ month, kobo, source, lent }] of this type, in the order of the months (read.js)
  *     rates        [{ from_date, rate }] approved       source(name) → { first, last, absent }       last: the last month of the history
  *   → { bring: [{ number, batch, amount, rate, months, owed, monthly, taken, effectiveOn, firstPeriod, from: 'register' | 'payroll', whole, stopped, until,
  *                 told }],   `stopped`: its deductions ended early or never began; `until`: the last month deducted, or null; `told`: its row of `look`
- *       look: [{ what, amount, months, from, to, why, brought }], finished, unlent: { sum, months } | null, filled: how many lost months counted }
+ *       look: [{ what, amount, months, from, to, why, brought }], finished, unlent: { sum, months } | null, filled: how many months counted so at another amount }
  */
 const money = require('../../../src/shared/money');
 const rules = require('../../../src/modules/loans/loans.rules');
@@ -64,27 +64,31 @@ function workedBack(monthly, rates, months) {
   return { amount: exact(rates[0]), rate: rates[0], whole: false };
 }
 
-/** The deductions with those of the lost months put in, in the order of the months. */
-function withLost(list, lost) {
-  const added = [];
-  for (const m of lost) {
-    if (list.some((d) => d.month === m)) continue;
-    for (const d of list.filter((x) => x.month === m - 1)) {
-      const same = list.find((x) => x.month === m + 1 && near(x.kobo, d.kobo, NAIRA));
-      if (same && [d, same].some((x) => x.source === 'ippis')) added.push({ ...d, month: m, source: 'ippis' });
-    }
-  }
-  return { list: added.length ? [...list, ...added].sort((a, b) => a.month - b.month) : list, filled: added.length };
+/** The deductions, with what the Navy's payroll took between two of IPPIS's at the amount of those two. */
+function withOwn(list) {
+  const ippis = new Map();
+  for (const d of list) if (d.source === 'ippis') { if (ippis.has(d.month)) ippis.get(d.month).push(d); else ippis.set(d.month, [d]); }
+  let filled = 0;
+  const given = new Set();
+  const out = list.map((d) => {
+    if (d.source === 'ippis' || ippis.has(d.month) || given.has(d.month)) return d;
+    const around = (ippis.get(d.month - 1) || []).filter((x) => (ippis.get(d.month + 1) || []).some((y) => near(x.kobo, y.kobo, NAIRA)));
+    if (around.length !== 1 || list.some((x) => x.month === d.month && near(x.kobo, around[0].kobo, NAIRA))) return d;
+    given.add(d.month);
+    filled += 1;
+    return { ...d, kobo: around[0].kobo };
+  });
+  return { list: out, filled };
 }
 
-function work({ register = [], deductions, months, rates, source, last, lost = [] }) {
+function work({ register = [], deductions, months, rates, source, last }) {
   const [bring, look] = [[], []];
   let finished = 0;
   const absent = (name, m) => { const s = source(name); return !s || s.absent.has(m); };
   /** The months between two deductions in which there should have been one. */
   const missing = (from, to, name) => { let n = 0; for (let m = from + 1; m < to && n <= GAP; m += 1) if (!absent(name, m)) n += 1; return n; };
   const ended = (d) => missing(d.month, last + 1, d.source) > GAP;
-  const { list: taken, filled } = withLost(deductions.filter((d) => d.kobo > 0n), lost);
+  const { list: taken, filled } = withOwn(deductions.filter((d) => d.kobo > 0n));
   const left = taken.map((d) => ({ ...d, used: false }));
   const back = deductions.filter((d) => d.kobo < 0n);
   const tell = (what, list, amount, why, brought = false) => look.push({ what, amount, months: list.length, from: list.length ? shown(list[0].month) : '', to: list.length ? shown(list.at(-1).month) : '', why, brought });

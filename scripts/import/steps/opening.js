@@ -161,9 +161,8 @@ function headOf(ctx, r, notLent) {
   }
   const quiet = history.quiet(history.last);
   if (quiet.length) out.push([`With nothing in ${reader.shown(history.last)}, though they had in the year before`, quiet.map((q) => `${q.payroll || 'no class'} (${SOURCES[q.source]})`).join(', ')]);
-  if (history.lost.length) out.push(['Lost months, counted as deducted for a loan deducted before and after', `${history.lost.map(reader.shown).join(', ')}: ${r.filled} deductions`]);
   const counted = [
-    [r.after, 'Deductions of later months, left out'], [history.rounded, 'Loan deductions of a part of a kobo, taken to the nearest kobo'], [r.differ.length, 'Deductions that differ between two classes'], [r.both, 'Deductions that differ between IPPIS and the Navy’s payroll, IPPIS’s taken'],
+    [r.after, 'Deductions of later months, left out'], [r.filled, 'Months IPPIS has nothing of a loan for, counted by what the Navy’s payroll took at another amount'], [history.rounded, 'Loan deductions of a part of a kobo, taken to the nearest kobo'], [r.differ.length, 'Deductions that differ between two classes'], [r.both, 'Deductions that differ between IPPIS and the Navy’s payroll, IPPIS’s taken'],
     [[...r.funds.values()].reduce((n, f) => n + f.finished, 0), 'Loans repaid in full before the books begin, not brought in'], [notLent, 'Loans of the old register that were never paid out, not brought in'],
   ];
   return [...out, ...counted.filter(([n]) => n).map(([n, label]) => [label, String(n)])];

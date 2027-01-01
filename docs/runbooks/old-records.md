@@ -220,9 +220,6 @@ npm run import:try -- --folder ~/old-books --as your.name --begins 01/02/2027 --
 `--begins` is the first day of the new books. `--unnamed` names, for each fund, the account for the numbers that are no member's: the fund's code, `=`, the
 account. The dates and accounts here are examples. Two million rows take about a minute, and the screen says how many it has read.
 
-`--lost 07/2024,10/2024` is for months of IPPIS whose file is gone for good: a loan deducted in the month before and in the month after such a month counts as deducted in it
-too. It lessens what members owe, so it is used only for the months the owner has agreed to, which the first sheet then names.
-
 Without `--begins` the history is left alone and the rest of the load runs as always.
 
 The list has four more sheets. Look at them in this order:

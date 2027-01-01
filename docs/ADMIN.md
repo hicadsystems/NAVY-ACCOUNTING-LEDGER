@@ -3,6 +3,12 @@
 The administrator plans, writes the briefs, starts the sessions, checks and merges their branches, and keeps this
 file, `docs/PLAN.md`, `docs/OPEN-QUESTIONS.md` and `docs/waves/` current. It does not write the app's code.
 
+## Two administrators
+
+`docs/PLAN.md` section 7 says whose package is whose. The second administrator does all of the checking below on their own
+branches, pushes them, and does not merge: the overall administrator checks again and merges. Each brief is on the package's
+own branch until then. What one needs to tell the other goes into the report of the package, or through the owner.
+
 ## Running sessions
 
 - At most three at once, each with a brief in `docs/waves/`.

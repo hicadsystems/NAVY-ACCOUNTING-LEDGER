@@ -160,6 +160,9 @@ by the owner), Static Tables, Reports, System Administration (users, roles, audi
 
 At most three sessions run at once. WP9 and WP10 can run beside WP5 to WP8.
 
+**Two administrators** (owner, 01/01/2027). The overall administrator keeps WP7, WP9B and WP11, checks every branch and alone merges into `main`. The second administrator runs WP8, WP12 and WP13: writes their briefs, has them built and checks them, then hands over the branch
+with its report. Migration blocks: WP8 `24`, WP11 `25`, WP12 and WP13 `26`. Each keeps to the files of its own packages.
+
 ## 8. Merging
 
 The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wait for the owner's go-ahead:**
@@ -273,3 +276,4 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 01/01/2027 | School money held, paid above or below the charge, goes towards the student's next charge | owner |
 | 01/01/2027 | What is left of a leaver's claim stays where it is, as in the old system | owner |
 | 01/01/2027 | A student whose claim is used up becomes Active again and is charged from the next term; still one claim ever | owner |
+| 01/01/2027 | A second administrator takes WP8, WP12 and WP13; the first stays the overall administrator and keeps WP7, WP9B and WP11 | owner |

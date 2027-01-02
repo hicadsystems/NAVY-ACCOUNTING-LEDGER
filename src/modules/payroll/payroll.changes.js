@@ -7,9 +7,9 @@
  *   compareOne(id, actor)        the same for one month
  *   takeNewLines(id, body, actor)   { id, lines, toPost }     what came later, taken into a month that is posted, for a supplement
  *
- * What is compared is what counts: the lines of the table each code comes from, by the Yes or No kept with the month, against the lines of the
- * table it comes from by payroll's Yes or No now. So an IPPIS file that came late and a Yes or No that changed show line by line, like an amount
- * that changed. A month of before 30/12/2026 is compared with its own table alone.
+ * What is compared is the one amount each person has of each code (payroll.choices.js), as it was taken in and as it is by payroll's tables and its
+ * Yes or No now. So an IPPIS file that came late, and a Yes or No that changed, show line by line where the amount is another one, and are no
+ * change where it is the same. A month of before 30/12/2026 is compared with its own table alone.
  *
  * A month payroll changed or withdrew gets a mark and the list of the lines that differ. Nothing is reversed by itself: a
  * person asks for that and another approves it (payroll.approve.js, the owner's answer P5). A month published again with the
@@ -27,7 +27,7 @@ const { conflict, notFound } = require('../../shared/errors');
 const { keyOf } = require('../../shared/service-number');
 const { toId } = require('../../shared/request');
 const { total } = require('../payroll-source/payroll.rules');
-const { comesFrom } = require('./payroll.choices');
+const { ownLines } = require('./payroll.choices');
 const payroll = require('../payroll-source/payroll.months');
 const lock = require('../../shared/alone');
 const repo = require('./payroll.repo');
@@ -36,8 +36,8 @@ const ledger = require('../ledger/ledger.api');
 const { asked, copyOf, saidOf } = require('./payroll.take');
 const { NOT_THERE, labelOf, sums } = require('./payroll.months');
 
-/** The lines that count now, of what was read of a month: payroll's Yes or No for the code names the table. */
-const counting = (m, lines, saysOf) => lines.filter((l) => !l.unpaid && (m.source ? true : comesFrom(saysOf(l)) === l.source));
+/** The lines that count now, of what was read of a month: one amount of a code for a person (payroll.choices.js). */
+const counting = (m, lines, saysOf) => (m.source ? lines : ownLines(lines, saysOf)).filter((l) => !l.unpaid);
 const countingNow = (m, read) => counting(m, read.lines, (l) => read.flags && read.flags.get(l.code));
 
 /** What payroll's other classes have now of the people whose lines are not here any more: Set of 'number key|code id|amount'. */
@@ -67,7 +67,7 @@ async function differ(m, now, moved, conn) {
     r.now.push(l.amount);
     r.nowFrom = l.source;
   }
-  const differs = [...rows.values()].map((r) => ({ ...r, now: r.now.length ? total(r.now) : null })).filter((r) => r.was !== r.now || (r.was !== null && r.wasFrom !== r.nowFrom));
+  const differs = [...rows.values()].map((r) => ({ ...r, now: r.now.length ? total(r.now) : null })).filter((r) => r.was !== r.now);
   const held = new Set((await repo.inOtherClasses(m, [...new Set(differs.filter((r) => r.was === null).map((r) => r.key))], conn)).map((l) => `${l.number_key}|${l.code_id}|${total([l.amount])}`));
   const isMove = (r) => (r.now === null ? moved.has(`${r.key}|${r.codeId}|${r.was}`) : r.was === null && held.has(`${r.key}|${r.codeId}|${r.now}`));
   return differs.map((r) => {
@@ -160,7 +160,7 @@ async function takeNewLines(rawId, body, actor) {
     await repo.meetCodes(copy.codes, conn);
     const ids = await repo.codeIds(copy.codes, conn);
     const stays = await repo.removeOpenLines(id, conn);
-    await repo.insertLines(id, copy.rowsFor(ids).filter(([source, , key, , codeId]) => !stays.has(`${source}|${key}|${codeId}`)), conn);
+    await repo.insertLines(id, copy.rowsFor(ids).filter(([, , key, , codeId]) => !stays.has(`${key}|${codeId}`)), conn);
     const before = new Map((await repo.codeFlags(id, conn)).map((c) => [c.code_id, { byIppis: c.by_ippis === 1, active: c.active === null ? null : c.active === 1 }])); // of a code that has only posted lines, moved to another class since
     await repo.saveMonthCodes(id, new Map([...before, ...saidOf(read, ids)]), conn);
     await repo.saveDifferences(id, [], conn);

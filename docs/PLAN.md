@@ -99,7 +99,7 @@ Binding on every package. A change to any of them needs the owner.
   payroll's six class databases. It never writes there.
 - Payroll keeps deductions in two places, its own and those imported from **IPPIS**. Each has a service number, a period, a pay
   code and an amount. A class has **one month**, and payroll's word for IPPIS on each pay code says which of the two amounts counts: IPPIS's when it
-  says Yes, and the Navy's in every other case. The other is held out and named, never posted and never dropped (the owner, 30 and 31/12/2026).
+  says Yes, and the Navy's in every other case. Where IPPIS has nothing for a person, what the Navy calculated counts (the owner, 30 and 31/12/2026 and 02/01/2027).
 - **Pay codes are set up on a screen,** not in code: accounts staff match each payroll code to a fund and to a
   contribution or a loan type. A code with no match is shown, never silently dropped.
 - Codes that are not in use in payroll are left out of that screen, unless matched or met with money. Payroll switches some off after the month
@@ -305,3 +305,4 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 02/01/2027 | People of payroll class Z are not for the ledger: they are not read from payroll, nor is a month of that class. Those already here are taken off at the next refresh; whoever has money or records here is kept as no longer in payroll | Owner |
 | 02/01/2027 | The menu follows the fund in view: a module the fund has no use for is not in it. Somebody whose work is the school alone always has the school's pages | Owner |
 | 02/01/2027 | The banner at the bottom shows only when the server itself does not answer, not when the computer has no internet | Owner |
+| 02/01/2027 | A pay code belongs to IPPIS or to the Navy and has no other version, and a person has one amount of it. For a code of IPPIS that is what IPPIS has; where IPPIS has nothing for somebody, what the Navy calculated. For any other code it is the Navy's. What the other side has beside that is not kept, held out or shown. The same amount from the other side later is no change. This replaces “the other is held out and named” of 30/12/2026, and is the rule the old history was read by (01/01/2027) | Owner |

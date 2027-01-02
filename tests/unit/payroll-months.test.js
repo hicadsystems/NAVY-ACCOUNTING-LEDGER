@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const { whereIs, historyColumn, decimal, total } = require('../../src/modules/payroll-source/payroll.rules');
 const { isDatabase } = require('../../src/modules/payroll-source/payroll.there');
 const { TABLES } = require('../../src/modules/payroll-source/payroll.columns');
-const { sourceKey, wording, comesFrom, why, HELD, mayNotApprove, mayNotApproveSupplement } = require('../../src/modules/payroll/payroll.choices');
+const { sourceKey, wording, comesFrom, ownLines, why, HELD, mayNotApprove, mayNotApproveSupplement } = require('../../src/modules/payroll/payroll.choices');
 
 const at = (year, month, previous, stage = '999.00') => ({ year: String(year), month: String(month), previous: String(previous), stage: String(stage) });
 const says = (row, period) => { const w = whereIs(row, period); return w.from || w.problem; };
@@ -68,11 +68,11 @@ test('source keys and words: one key for a class and month, another month is sai
 
 test('Yes comes from IPPIS, and everything else from the Navy', () => {
   assert.deepEqual([true, false, null, undefined].map(comesFrom), ['ippis', 'navy', 'navy', 'navy']);
-  // of a line in the other table, the words say which table counts and whether the person has it there
-  assert.match(why('other-side', 'navy'), /comes from IPPIS, and this person has it there/);
-  assert.match(why('side-missing', 'ippis'), /comes from the Navy, and the Navy has no line for this person/);
-  for (const state of HELD) for (const source of ['navy', 'ippis']) assert.ok(why(state, source), state);
-  assert.equal(HELD[0], 'side-missing', 'what a person must look at is first');
+  for (const state of HELD) assert.ok(why(state), state);
+  // one amount of a code for a person: IPPIS's, or the Navy's own where IPPIS has none; of any other code the Navy's alone
+  const says = { PR401: true, PR409: false, PR777: null };
+  const lines = [['AB/1', 'PR401', 'navy'], ['ab 1', 'PR401', 'ippis'], ['AB/2', 'PR401', 'navy'], ['AB/3', 'PR401', 'ippis'], ['AB/1', 'PR409', 'navy'], ['AB/1', 'PR409', 'ippis'], ['AB/2', 'PR409', 'ippis'], ['AB/1', 'PR777', 'navy'], ['AB/1', 'PR888', 'ippis']].map(([number, code, source]) => ({ number, code, source }));
+  assert.deepEqual(ownLines(lines, (l) => says[l.code]).map((l) => `${l.number} ${l.code} ${l.source}`), ['ab 1 PR401 ippis', 'AB/2 PR401 navy', 'AB/3 PR401 ippis', 'AB/1 PR409 navy', 'AB/1 PR777 navy']);
 });
 
 test('whoever took a month in, or sent it, or took in the lines that came later, approves none of it', () => {

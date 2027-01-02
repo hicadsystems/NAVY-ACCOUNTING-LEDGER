@@ -97,8 +97,8 @@ somebody who knows that class's payroll beside you, and **post nothing until eac
    - **The amounts.** On Pay Per-Rank, the amounts of these two funds are each for a whole year, and those of the month the money is collected in apply. Have them approved from that month or
      an earlier one before it is closed: a set cannot begin in a closed month. Without them everybody collected from is shown as Over.
    - **The first month after a collection**, look at the top of each class's month before sending it: "have been collected from already in" means the code was left Active in payroll.
-10. **IPPIS.** Read each fund's code on Pay Codes: **From IPPIS** is payroll's own word, class by class, and decides which amount is posted: IPPIS's when it says Yes, and the Navy's in every other case, an empty one too. Have payroll confirm it for
-    every code of a fund before anything is sent. Lines **missing where payroll says they come from** mean the Yes or No, or the import, is wrong. Then ask where IPPIS is imported. If online, the next package may overwrite it. Compare its total with the schedule, and its number of people
+10. **IPPIS.** Read each fund's code on Pay Codes: **From IPPIS** is payroll's own word, class by class, and decides which amount is posted: IPPIS's when it says Yes, and the Navy's in every other case, an empty one too, and where IPPIS has nothing for a person. Have payroll confirm it for
+    every code of a fund before anything is sent. A month says how many of its IPPIS amounts are the Navy's own because IPPIS has none: many of them mean the Yes or No, or the import, is wrong. Ask where IPPIS is imported. If online, the next package may overwrite it. Compare its total with the schedule, and its number of people
     with the file: the import leaves out whoever it does not find in the class and gives only their number.
 11. **Then** send it, have it approved by somebody else, look at the documents of each fund, and run `npm run ledger:check`.
 

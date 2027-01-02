@@ -6,7 +6,7 @@
  *
  *   look(period)       what stands ready for a month, class by class:
  *                      { classes: [{ code, name }], published: [periods], codes: [{ code, name, byIppis, active }],
- *                        rows: [{ classCode, className, state, reason, publication, navy, ippis: { lines, total }, codes: [{ code, source, lines, amount }], flags, active }] }
+ *                        rows (codes: one amount of a code for a person, see ownCodes; met: every code there is a line of): [{ classCode, className, state, reason, publication, navy, ippis: { lines, total }, codes: [{ code, source, lines, amount }], flags, active }] }
  *                      state 'ready', 'none' (published, with no line), 'not-ready' (with the reason) or 'not-published'.
  *                      The amount of a code is without the lines of people payroll paid nothing. flags: Map(code -> whether it comes from IPPIS), or
  *                      null when the class's list cannot be read. active: Map(code -> whether it is in use now, null when payroll's Status of the
@@ -14,7 +14,7 @@
  *   take({ classCode, period })
  *                      { from, publication, mark, lines: [{ source, number, code, amount, unpaid }], flags, active, net, staff, people }
  *                      every line that is not zero, free pay apart, each with the table it was found in ('navy' or 'ippis'). flags and
- *                      active: what the class's own list of pay codes says of IPPIS and of use, read at the same moment. No line is left out for
+ *                      active: what the class's own list of pay codes says of IPPIS and of use, read at the same moment. No line is left out here (which of two counts is payroll/payroll.choices.js's), nor for
  *                      its code's status: that is of now, and payroll works a code that is not in use out to nought. `unpaid` is one of the navy's lines, of somebody
  *                      payroll paid nothing that month: it keeps the last deductions of people who left. An IPPIS line is never `unpaid`: payroll
  *                      says nothing of net pay there. net and staff are payroll's own net pay lines, for comparing; people: Map(number key -> name)
@@ -185,6 +185,27 @@ async function monthOf(select, c, period, source = null) {
   return { from: tables[0].from, tables, flags, active, mark: crypto.createHash('sha256').update([...tables.map((t) => t.mark), ...says].join('|')).digest('hex') };
 }
 
+/**
+ * What each code comes to by the rule of payroll/payroll.choices.js (ownLines), added up by payroll's server: [{ code, source, lines, amount }]. A code
+ * of IPPIS has its IPPIS lines and the navy's of whoever has none there; any other code has the navy's alone.
+ */
+async function ownCodes(select, { tables, flags }) {
+  const [navy, ippis] = ['navy', 'ippis'].map((s) => tables.find((t) => t.source === s));
+  const fromIppis = (c) => flags.get(c.code) === true;
+  const own = [...navy.codes.filter((c) => !fromIppis(c)).map((c) => ({ ...c, source: 'navy' })), ...ippis.codes.filter(fromIppis).map((c) => ({ ...c, source: 'ippis' }))];
+  const both = navy.codes.filter(fromIppis);
+  const inIppis = new Set(ippis.codes.map((c) => c.code));
+  own.push(...both.filter((c) => !inIppis.has(c.code)).map((c) => ({ ...c, source: 'navy' })));
+  const some = both.filter((c) => inIppis.has(c.code)).map((c) => c.code);
+  if (!some.length) return own;
+  // the two tables may not be written in one alphabet, nor a number with the same strokes and spaces
+  const plain = (column) => `CONVERT(${column} USING utf8mb4) COLLATE utf8mb4_general_ci`;
+  const of = ({ sql }, more) => `SELECT ${plain("REPLACE(REPLACE(number, '/', ''), ' ', '')")} AS number, ${plain('UPPER(TRIM(code))')} AS code${more} FROM (${sql}) x WHERE UPPER(TRIM(code)) IN (?)`;
+  const rows = await select(`SELECT n.code, COUNT(*) AS n, SUM(IF(n.unpaid, 0, n.amount)) AS paid FROM (${of(navy, ', amount, unpaid')}) n
+    LEFT JOIN (SELECT DISTINCT number, code FROM (${of(ippis, '')}) y) i ON i.number = n.number AND i.code = n.code WHERE i.number IS NULL GROUP BY n.code`, [...navy.params, some, ...ippis.params, some]);
+  return [...own, ...rows.map((r) => ({ code: codeOf(r.code), source: 'navy', lines: Number.parseInt(r.n, 10), amount: totalOf([r.paid]) }))];
+}
+
 /** Payroll's own net pay and number of staff of the month, from where its lines are. */
 async function netOf(select, c, period, from, lines) {
   if (from === 'ippis') return { net: null, staff: null };
@@ -271,7 +292,7 @@ async function look(period) {
         if (!(err instanceof NotReady)) throw err;
         problem = err.message;
       }
-      const row = { classCode, className, state: 'not-ready', reason: problem, publication, navy: { lines: null, total: null }, ippis: { lines: null, total: null }, codes: [], flags: null, active: null };
+      const row = { classCode, className, state: 'not-ready', reason: problem, publication, navy: { lines: null, total: null }, ippis: { lines: null, total: null }, codes: [], met: [], flags: null, active: null };
       rows.push(row);
       if (problem) continue;
       try {
@@ -279,10 +300,10 @@ async function look(period) {
         Object.assign(row, await listOfCodes(select, c));
         if (!isPublished(publication)) continue;
         await mustBeLive(select, at, publication);
-        for (const t of (await monthOf(select, c, period)).tables) {
-          row[t.source] = { lines: t.lines, total: t.total };
-          row.codes.push(...t.codes.map((x) => ({ ...x, source: t.source })));
-        }
+        const month = await monthOf(select, c, period);
+        row.codes = await ownCodes(select, month);
+        row.met = [...new Set(month.tables.flatMap((t) => t.codes.map((x) => x.code)))];
+        for (const t of month.tables) row[t.source] = { lines: row.codes.filter((x) => x.source === t.source).reduce((n, x) => n + x.lines, 0), total: t.total };
         const none = !row.navy.lines && !row.ippis.lines;
         Object.assign(row, { state: none ? 'none' : 'ready', reason: none ? 'Payroll has no line for this class in this month.' : '' });
       } catch (err) {

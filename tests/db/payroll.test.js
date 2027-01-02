@@ -137,7 +137,7 @@ test('pay codes: entered by one, approved by another, checked against the fund, 
   await matchCode('PL501', 'loan', w.funds.a);
   const all = (await ada.get('/api/payroll/codes')).body;
   // what payroll says of IPPIS, and what is proposed from the first two letters: proposed only, for nothing is matched by it
-  assert.deepEqual(all.data.map((c) => [c.code, c.byIppis, c.proposed]).sort(), [['BP101', true, 'none'], ['PL501', false, 'loan'], ['PL502', false, 'loan'], ['PL510', false, 'loan'], ['PL601', true, 'loan'], ['PR301', null, 'contribution'], ['PR401', null, 'contribution'], ['PR402', null, 'contribution'], ['PR409', false, 'contribution']]);
+  assert.deepEqual(all.data.map((c) => [c.code, c.byIppis, c.proposed]).sort(), [['BP101', false, 'none'], ['PL501', false, 'loan'], ['PL502', false, 'loan'], ['PL510', false, 'loan'], ['PL601', true, 'loan'], ['PR301', null, 'contribution'], ['PR401', null, 'contribution'], ['PR402', null, 'contribution'], ['PR409', false, 'contribution']]);
   assert.deepEqual(all.data.find((c) => c.code === 'PR401').byClass.map((c) => c.says), [true, false, false, false, false, false]); // the classes do not say the same
   assert.deepEqual([all.data.find((c) => c.code === 'PR409').now, all.data.find((c) => c.code === 'PL510').waiting, all.data.find((c) => c.code === 'PR409').byClass], [null, null, null]);
   const row = all.data.find((c) => c.code === 'PR401');

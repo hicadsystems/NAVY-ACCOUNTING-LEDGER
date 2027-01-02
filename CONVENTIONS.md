@@ -183,7 +183,7 @@ await ledger.transaction(async (tx) => {
 
 - **A class has one month**, taken in whole once payroll has published it. An amount comes from IPPIS when payroll says
   Yes for the pay code (`py_elementtype.ipis`, in the class's own list) and from the Navy in every other case. It is kept with the month as it was read (`payroll_month_codes`). It is
-  never a fact of a person, a month or a match. The other table's line is held out and named. Its lines are kept
+  never a fact of a person, a month or a match. Where IPPIS has nothing for a person, the Navy's own amount counts: one amount of a code for a person (`ownLines`). Lines are kept
   here as they were read (`payroll_lines`) and never edited: a wrong line is put right in payroll and the month taken in again.
 - **The rules of a month are together in `payroll.choices.js`.** Another answer from the Navy changes that file and nothing beside it.
 - **Every line has a state and is counted.** One that cannot be posted is held out with its reason in words. None is guessed at,
@@ -367,6 +367,7 @@ seed. A table holding money or a rate is a module's own screen, not a Static Tab
   The colours are the old system's navy, blue and white. Every text pair is 4.5:1 or better except white on the old
   blue (4.07:1: buttons, the current menu item, the light end of avatars), which the owner keeps.
 - Lists are 25 a page from the server. Every add is a dialog (a bottom sheet on a phone).
+- **Only `#page` scrolls.** It and `#shell` are `relative`, so that nothing placed inside a page makes the window itself longer: `scrollIntoView` would then push the whole app out of it.
 - **Wide tables never scroll sideways:** show the columns a person scans; the row opens the full record.
 - Details are label and value on one row (`facts`), "N/A" when empty.
 - **A member is always picked with the search select:** after 2 characters, by service number or name, 10 at a time

@@ -21,7 +21,7 @@ const { PACKAGES } = require('../../src/modules/payroll-source/payroll.rules');
 // code, description, and whether it comes from IPPIS, the same in every class until says() changes one; PL510 has neither Yes nor No. All of them are Active until use() changes one
 const CODES = [
   ['PR401', 'NAVIP CONTRIBUTION', 'Yes'], ['PR402', 'DEPENDANT FUND CONTR', 'Yes'], ['PR409', 'NAVIP ARREARS', 'No'], ['PR301', 'PENSION', 'Yes'], ['PL501', 'WELFARE LOAN', 'No'], ['PL502', 'CAR REFURBISHING LOAN', 'No'],
-  ['PL510', 'SPECIAL LOAN 2026', null], ['PL601', 'HOUSING FUND LOAN', 'Yes'], ['BP101', 'BASIC SALARY', 'Yes'],
+  ['PL510', 'SPECIAL LOAN 2026', null], ['PL601', 'HOUSING FUND LOAN', 'Yes'], ['BP101', 'BASIC SALARY', 'No'],
 ];
 
 const classDatabase = (database, classCode) => (classCode === '1' ? database : `${database}_${classCode}`);

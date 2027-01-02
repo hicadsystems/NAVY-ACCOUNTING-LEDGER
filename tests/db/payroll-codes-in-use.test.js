@@ -111,7 +111,7 @@ test('money of a code that has gone out of use since is posted like any other; n
 test('a month the code is not collected in says nothing of it', async () => {
   const july = await take('3', JULY);
   const m = await page(july);
-  assert.deepEqual([m.lines, m.noIppis, m.sums.unknown.lines, m.sums.sideMissing.lines, m.sums.leftOut.lines, m.posting.map((f) => [f.fund, f.amount])], [1, false, 0, 0, 0, [['Beta Fund', '10.00']]]);
+  assert.deepEqual([m.lines, m.noIppis, m.sums.unknown.lines, m.sums.leftOut.lines, m.posting.map((f) => [f.fund, f.amount])], [1, false, 0, 0, [['Beta Fund', '10.00']]]);
   assert.deepEqual(ok(await ada.get(`/api/payroll/months/${july}/against?state=missing`)).filter((r) => r.fund === 'Alpha Fund'), []);
   assert.deepEqual(m.funds.map((f) => f.name), ['Beta Fund'], 'nobody is asked for Alpha');
 });

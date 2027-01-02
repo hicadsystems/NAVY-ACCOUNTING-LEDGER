@@ -121,18 +121,19 @@ async function december(who, funds, payroll) {
   for (const classCode of ['3', '4', '5']) {
     const rows = of(classCode).map((r, i) => ({ ...r, amount: i === 4 ? half(r.expected) : i === 8 ? money.toDecimal(money.add(money.parse(r.expected), 25000n)) : r.expected })).filter((_, i) => i !== 6);
     await publish(classCode, rows);
-    // their contribution comes from the Navy, and IPPIS brings their pension, which is not the ledger's; the first of class 3 has it in both
+    // their contribution comes from the Navy, and IPPIS brings their pension, which is not the ledger's
     await months.says(conn, database, classCode, { PR401: 'No' });
-    await months.ippis(conn, database, classCode, MONTH, [...rows.map((r) => line(r, 'PR301', half(r.expected))), ...(classCode === '3' ? [line(rows[0], 'PR401', rows[0].expected)] : [])]);
+    await months.ippis(conn, database, classCode, MONTH, rows.map((r) => line(r, 'PR301', half(r.expected))));
     taken += rows.length;
   }
+  // PR402 comes from IPPIS, which has nothing for the third: the Navy's own figure is used
   const [a, b, c, d, ...rest] = of('1');
   await months.says(conn, database, '1', { PR401: 'No', PL502: null });
   await publish('1', [a, { ...b, amount: half(b.expected) }, ...rest], [
-    line(a, 'PR402', half(a.expected)), line(c, 'PR409', '2500.00'), line(a, 'PL501', '12000.00'), line(b, 'PL502', '4000.00'), line(b, 'PL510', '7500.50'), line('NN/00417', 'PR401', '6000.00'),
+    line(c, 'PR402', half(c.expected)), line(c, 'PR409', '2500.00'), line(a, 'PL501', '12000.00'), line(b, 'PL502', '4000.00'), line(b, 'PL510', '7500.50'), line('NN/00417', 'PR401', '6000.00'),
   ]);
   await months.ippis(conn, database, '1', MONTH, [
-    line(a, 'PR402', half(a.expected)), line(b, 'PR402', half(b.expected)), line(d, 'PR402', '-500.00'), line(c, 'PR401', c.expected), line(d, 'PR401', half(d.expected)), line(a, 'PR301', a.expected),
+    line(a, 'PR402', half(a.expected)), line(b, 'PR402', half(b.expected)), line(d, 'PR402', '-500.00'), line(a, 'PR301', a.expected),
   ]);
   // two codes that are not in use now: one matched long ago, and one nobody has asked for, which Pay Codes shows only when asked
   for (const classCode of ['1', '2', '3', '4', '5', '6']) {
@@ -140,7 +141,7 @@ async function december(who, funds, payroll) {
     await months.use(conn, database, classCode, { PL601: 'Inactive' });
   }
   const [e, ...others] = of('2');
-  await publish('2', [e]);
+  await publish('2', []);
   await months.ippis(conn, database, '2', MONTH, others.map((r) => line(r, 'PR401', r.expected)));
   // two of class 2 are paid their Dependant Fund with class 6, from the Navy there
   await months.says(conn, database, '6', { PR402: 'No' });

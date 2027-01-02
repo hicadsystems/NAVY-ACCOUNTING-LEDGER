@@ -67,16 +67,16 @@ async function summary(rawId, user) {
       totals: { name: 'Total', dr: p.amount, cr: p.amount },
     });
   }
-  // those beside the line that counts, and those not for the ledger, are only summed here: nothing is missing in either, and Excel has each
-  const summed = [[d.sums.otherSide, 'Held out: the person has the line that counts too'], [d.sums.notOurs, 'Not for the ledger']].filter(([x]) => x.lines);
+  // those not for the ledger are only summed here, and Excel has each
+  const summed = [[d.sums.notOurs, 'Not for the ledger']].filter(([x]) => x.lines);
   const named = d.sums.leftOut.lines - summed.reduce((n, [x]) => n + x.lines, 0);
-  const left = named <= MOST ? (await months.lines(d.id, { list: 'all' }, ALL)).rows.filter((l) => !['matched', 'other-side', 'not-ours'].includes(l.state)) : null;
+  const left = named <= MOST ? (await months.lines(d.id, { list: 'all' }, ALL)).rows.filter((l) => !['matched', 'not-ours'].includes(l.state)) : null;
   const leftRows = [
     ...(left ? left.map((l) => ({ svc: l.number, name: l.name || 'N/A', code: l.code, from: l.fromLabel, why: l.why, amount: l.amount })) : [{ svc: '', name: `${named} lines, each in the Excel file`, code: '', why: '', amount: total([d.sums.leftOut.amount, ...summed.map(([x]) => negative(x.amount))]) }]),
     ...summed.map(([x, reason]) => ({ svc: '', name: `${x.lines} ${x.lines === 1 ? 'line' : 'lines'}`, code: '', why: reason, amount: x.amount })),
   ];
-  const codes = (await months.codes(d.id, {})).rows.map((c) => ({ ...c, description: c.description || 'N/A', from: c.fromLabel, to: !c.goesTo ? 'Not matched' : !c.fund ? 'Not for the ledger' : c.counts ? c.fund : 'Held out', lines: String(c.lines) }));
-  const part = (from) => { const own = codes.filter((c) => c.from === FROM[from]); return own.length ? [...own, { description: `Total from ${from === 'navy' ? 'the Navy' : 'IPPIS'}`, lines: String(d.tables[from].lines), amount: d.tables[from].total, sum: true }] : []; };
+  const codes = (await months.codes(d.id, {})).rows.map((c) => ({ ...c, description: `${c.description || 'N/A'}${c.navyLines ? ` (${c.navyLines} of the lines the Navy’s own)` : ''}`, from: c.fromLabel, to: !c.goesTo ? 'Not matched' : !c.fund ? 'Not for the ledger' : c.fund, lines: String(c.lines), count: c.lines }));
+  const part = (from) => { const own = codes.filter((c) => c.from === FROM[from]); return own.length ? [...own, { description: `Total of the codes from ${from === 'navy' ? 'the Navy' : 'IPPIS'}`, lines: String(own.reduce((n, c) => n + c.count, 0)), amount: total(own.map((c) => c.amount)), sum: true }] : []; };
   const buffer = await renderPdf('payroll-posting-summary', {
     fund: [...new Set(parts.map((p) => p.fund))].join(', ') || ALL_FUNDS, title: 'PAYROLL POSTING SUMMARY', generatedBy: user.fullName, subtitle: subtitle(m), facts: [...factsOf(m), ...scheduleOf(d)], notes: collectionNotes(d),
     summary: [{ label: 'Lines', value: String(d.lines) }, { label: 'Total in Payroll', value: naira(d.total) }, { label: 'Posted', value: naira(d.sums.posted.amount) }, { label: 'Not Posted', value: naira(total([d.total, negative(d.sums.posted.amount)])) }],

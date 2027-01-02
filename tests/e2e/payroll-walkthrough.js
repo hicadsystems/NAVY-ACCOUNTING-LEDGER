@@ -227,7 +227,9 @@ async function month() {
   const fromIppis = ippisLines.filter((l) => l.code === 'PR402' && !l.amount.startsWith('-'));
   // PL501 and PL502 are repayments of loans; payroll has neither Yes nor No for PL502: it is the Navy's, like PL501
   const repaid = navy.filter((l) => ['PL501', 'PL502'].includes(l.code));
-  const ours = [...fromNavy, ...repaid, ...fromIppis];
+  // and PR402 of somebody IPPIS has nothing for is the Navy's own figure
+  const used = navy.filter((l) => l.code === 'PR402');
+  const ours = [...fromNavy, ...used, ...repaid, ...fromIppis];
   await go(enter, 'payroll/months');
   same(await main(page).locator('[data-grid] [data-class]').count(), 6, 'months: one box for each class');
   const id = await takeIn(enter, '1');
@@ -235,13 +237,21 @@ async function month() {
   const text = await main(page).innerText();
   check(text.includes(naira(plus(lines))) && text.includes(`${lines.length}`), 'month: every line of payroll is in, and the total is payroll’s own', `${lines.length} lines, ${naira(plus(lines))}`);
   check(text.includes(naira(plus(ours))), 'month: what will be posted is each contribution from where payroll says it comes, and the loan deductions', naira(plus(ours)));
-  check(text.includes(`Navy ${naira(plus([...fromNavy, ...repaid]))} · IPPIS ${naira(plus(fromIppis))}`), 'month: and how much of it comes from each', `${naira(plus([...fromNavy, ...repaid]))}, ${naira(plus(fromIppis))}`);
+  check(text.includes(`Navy ${naira(plus([...fromNavy, ...used, ...repaid]))} · IPPIS ${naira(plus(fromIppis))}`), 'month: and how much of it comes from each', `${naira(plus([...fromNavy, ...used, ...repaid]))}, ${naira(plus(fromIppis))}`);
+  check(used.length === 1 && text.includes(`IPPIS has no line for 1 deduction of its pay codes, so the Navy’s own figure is used: ${naira(plus(used))}.`), 'month: where IPPIS has nothing for somebody, the Navy’s own figure is used and it says so');
   // nobody has a loan in this demo, so all of it is above what is owed: said before anything is posted, with the names
   await press(main(page).locator('[data-over="16000.00"]'), 'See Them');
   check(/NN\/90002 · Deducted 12,000\.00, owes 0\.00/.test(await dialog(page).innerText()), 'month: money above what is owed on loans is named, person by person');
   await press(dialog(page), 'Close');
   await shot(enter, 'month-checking');
 
+  // jumping down a long page moves the page alone: the app itself never leaves the window
+  const moved = await page.evaluate(() => {
+    document.querySelector('#app-main [role=tablist]').scrollIntoView({ block: 'start' });
+    for (const el of [document.documentElement, document.body, document.getElementById('shell')]) el.scrollTop = 500;
+    return [document.documentElement.scrollTop, document.body.scrollTop, document.getElementById('shell').scrollTop, document.getElementById('shell').getBoundingClientRect().top];
+  });
+  same(moved.join(), '0,0,0,0', 'month: jumping down the page does not push the app out of the window');
   // the lists
   await tab(enter, 'Matched');
   await choose(page, main(page), 'from', /^\s*IPPIS\s*$/);
@@ -263,20 +273,15 @@ async function month() {
   await visible(main(page), 'NAVIP ARREARS').waitFor();
   await tab(enter, 'Left Out');
   await visible(main(page), 'Not for the Ledger').waitFor();
-  same(await main(page).locator('tbody tr').first().innerText().then((t) => /Missing Where It Should Be/.test(t)), true, 'month: what is missing where it should be comes first');
-  await main(page).getByRole('note').filter({ hasText: 'missing where payroll says' }).getByRole('button', { name: 'See Them' }).click();
-  await rows(page, 2);
-  await main(page).locator('tbody tr').first().click();
-  check(/This code comes from the Navy, and the Navy has no line for this person/.test(await dialog(page).innerText()), 'month: and the line says which of the two has none');
-  await press(dialog(page), 'Close');
-  await choose(page, main(page), 'state', 'Has the Line That Counts Too');
-  await rows(page, 1);
+  same(/Missing Where|Held out|Line That Counts/.test(await main(page).innerText()), false, 'month: nothing is said of another version of a code');
   await choose(page, main(page), 'state', 'Not Above Zero');
   await main(page).locator('tbody tr').filter({ hasText: '-500.00' }).waitFor();
   same(await main(page).locator('tbody tr').count(), 1, 'month: a line below zero is held out and named');
   await tab(enter, 'By Pay Code');
   await main(page).locator('tfoot').getByText(naira(plus(lines)).slice(1)).first().waitFor();
   check(true, 'month: the sums of the pay codes come to the total');
+  const shownCodes = await main(page).locator('tbody tr').evaluateAll((l) => l.map((x) => x.cells[0].innerText.trim()));
+  same(shownCodes.length, new Set(shownCodes).size, 'month: each pay code is there once');
   await tab(enter, 'Posting');
   same(await main(page).locator('[data-posting][data-posted="0"]').count(), 3, 'month: it will post in three funds');
   await shot(enter, 'month-posting');
@@ -316,7 +321,7 @@ async function month() {
   const dependant = await person('auditor', { fund: 'Dependant Fund' });
   await go(dependant, 'contributions/monthly');
   await main(dependant.page).locator('tbody tr').first().waitFor();
-  const sent = [...new Set(fromIppis.map((l) => l.number))];
+  const sent = [...new Set([...fromIppis, ...used].map((l) => l.number))];
   same((await dependant.api('/api/contributions?month=202612')).meta.members, sent.length, 'month: the Dependant Fund expects those payroll sent, and nobody else');
   await dependant.done('month, the Dependant Fund');
 
@@ -620,7 +625,7 @@ async function away(before) {
   await confirmed(approve, 'Approve and Post', 'approved and posted.');
   const first = plus((await who.api(`/api/payroll/months/${id}`)).data.postings);
 
-  // the IPPIS lines come: a member who gave nothing in the class they are in, and one of the two in both of payroll's tables
+  // the IPPIS lines come: a member who gave nothing in the class they are in, and one of the two under a code that is the Navy's in this class, which is no line
   const [{ number }] = await onServer(`SELECT his_empno AS number FROM \`${dbOf('6')}\`.py_masterpayded LIMIT 1`);
   const somebody = (await onServer(`SELECT m.service_number AS number FROM \`${DATABASE}\`.members m WHERE m.class_code IN ('3', '4', '5') AND m.status = 'active' AND NOT EXISTS (SELECT 1 FROM \`${DATABASE}\`.payroll_lines l WHERE l.member_id = m.id AND l.state = 'matched') LIMIT 1`))[0].number;
   await onServer(`INSERT INTO \`${dbOf('6')}\`.py_ipis_payhistory (numb, period, bpc, Type, bpm) VALUES ('${somebody}', '202612', 'PR401', 'PR401', 4321.50), ('${number}', '202612', 'PR402', 'PR402', 1.00)`);

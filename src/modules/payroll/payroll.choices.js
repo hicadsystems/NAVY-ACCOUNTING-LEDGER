@@ -7,14 +7,17 @@
  * THE RULE of 30/12/2026, the owner's: "The IPPIS (Yes or No) is what determines if the amount to be paid or deducted comes from IPPIS or
  * Navy." A class has one month, and payroll's own Yes or No for a pay code, in the class's own list, says which of payroll's two tables
  * that code's amounts are taken from. It is never a fact of a person, of a month or of a match made here. comesFrom() says it in words
- * and payroll.match.repo.js does it, by what was read with the lines: a Yes or No changed later alters nothing that was taken in.
+ * and ownLines() does it, by what was read with the lines: a Yes or No changed later alters nothing that was taken in.
  *
  *   Yes (or 1)   the line in the IPPIS table counts          anything else, and a code that is not in the list   the line among the navy's own counts
  *                The owner, 31/12/2026: "any pay code that does not have IPPIS as Yes belongs to Navy". So it is always known
- *   The other table's line of the code is held out and named, never dropped and never posted:
- *     other-side     the person has the line that counts too, so nothing is missing
- *     side-missing   they have not: payroll has the deduction, but not where the code says. Counted and shown first; it does not stop the month
- *   A code that is not for the ledger, or that nobody has matched, is said to be that and neither of these. So is a line of the navy's of somebody payroll
+ *   The owner, 02/01/2027: "We have just one pay code. If it belongs to IPPIS then that's it; there is no Navy version of it", and: "Navy calculates
+ *   the entire amount, so if an IPPIS amount is missing you can always use what Navy calculated". So a person has one amount of a code (ownLines):
+ *     a code of IPPIS   the IPPIS line; for somebody IPPIS has no line for, the navy's own
+ *     a code of the navy   the navy's line, whatever the IPPIS table has under it
+ *   What is not that amount is no line of the month: not kept, not counted and not shown. A deduction whose amount is the same is no change when it
+ *   comes from the other table later
+ *   A line of the navy's of somebody payroll
  *   paid nothing (not paid, below): that is asked of the navy's lines alone, for payroll says nothing of net pay beside an IPPIS line, and
  *   an IPPIS line of somebody with no net pay from the navy counts like any other.
  *
@@ -36,8 +39,8 @@
  *   negative lines   what a member's lines give a fund is added up, those below zero with the others. When the sum is
  *                    not above zero none of them is posted: they are held out and named
  *   fractions        a line with more than two decimals is held out and named. Nothing is rounded
- *   two numbers      a line of a member under a second number is the same deduction again, and is held out; the line under
- *                    the number in use stands. Two spellings of ONE number add up
+ *   two numbers      a line of a member under a second number is the same deduction again, and is held out; IPPIS's
+ *                    line stands for a code of IPPIS, and then the one under the number in use. Two spellings of ONE number add up
  *   two classes      a line another class of the same month holds already is held out: whichever was taken in first
  *   nothing yet      codes of the ledger come from IPPIS and it has no line for the month: that is said before the month is taken in, and the
  *                    person goes on or waits (noIppis). The month remembers that they went on
@@ -53,6 +56,7 @@
  *   the narration    names the payroll month, and the month it is posted in when that is another one
  */
 const periods = require('../../shared/period');
+const { keyOf } = require('../../shared/service-number');
 
 const OWN_TEXT = 'You took this month in or sent it, so another person must approve it.';
 const mayNotApprove = (m, userId) => m.taken_by === userId || m.sent_by === userId;
@@ -61,6 +65,13 @@ const mayNotApproveSupplement = (m, s, userId) => s.sent_by === userId || m.adde
 
 /** Which of payroll's tables a code's amounts are taken from: IPPIS when payroll says Yes, and the navy's own in every other case. */
 const comesFrom = (byIppis) => (byIppis === true ? 'ippis' : 'navy');
+/** THE RULE: of the lines read, the one amount each person has of each code. `saysOf(line)` is payroll's Yes or No for the line's code. */
+function ownLines(lines, saysOf) {
+  const at = (l) => `${keyOf(l.number)}|${l.code}`;
+  const ofIppis = (l) => comesFrom(saysOf(l)) === 'ippis';
+  const there = new Set(lines.filter((l) => l.source === 'ippis' && ofIppis(l)).map(at));
+  return lines.filter((l) => (l.source === 'ippis' ? ofIppis(l) : !ofIppis(l) || !there.has(at(l))));
+}
 const FROM = Object.freeze({ navy: 'Navy', ippis: 'IPPIS' });
 
 const noIppis = (period) => `No IPPIS lines for ${periods.label(period)} yet.`;
@@ -77,14 +88,9 @@ const WHY = Object.freeze({
   'not-above-zero': 'The member’s lines do not add up to more than zero',
   fraction: 'More than two decimals',
 });
-// of a line in the table its code does not come from, by the table it is in
-const WHY_SIDE = Object.freeze({
-  'other-side': { navy: 'This code comes from IPPIS, and this person has it there', ippis: 'This code comes from the Navy, and this person has it there' },
-  'side-missing': { navy: 'This code comes from IPPIS, and IPPIS has no line for this person', ippis: 'This code comes from the Navy, and the Navy has no line for this person' },
-});
-const why = (state, source) => (WHY_SIDE[state] ? WHY_SIDE[state][source] : WHY[state] || '');
+const why = (state) => WHY[state] || '';
 // in the order they are listed: what a person must look at first
-const HELD = ['side-missing', 'not-ours', 'loan', 'repeated', 'not-above-zero', 'fraction', 'not-paid', 'other-side'];
+const HELD = ['not-ours', 'loan', 'repeated', 'not-above-zero', 'fraction', 'not-paid'];
 
 const sourceKey = ({ fundCode, classCode, period, supplement = 0 }) => `payroll:${fundCode}:${classCode}:${period}${supplement ? `:s${supplement}` : ''}`;
 
@@ -102,4 +108,4 @@ const proposal = (code) => PROPOSED[String(code).slice(0, 2).toUpperCase()] || n
 /** Whether a contribution code is proposed as arrears, by its name: DEPENDANT FUND ARRS, NAVIP ARREARS. Another person approves it with the match. */
 const proposedArrears = (description) => /\bARR(EAR)?S?\b/i.test(String(description ?? ''));
 
-module.exports = { OWN_TEXT, ADDED_TEXT, proposal, proposedArrears, NOT_OURS, mayNotApprove, mayNotApproveSupplement, comesFrom, FROM, noIppis, oldMonth, why, HELD, sourceKey, wording };
+module.exports = { OWN_TEXT, ADDED_TEXT, proposal, proposedArrears, NOT_OURS, mayNotApprove, mayNotApproveSupplement, comesFrom, ownLines, FROM, noIppis, oldMonth, why, HELD, sourceKey, wording };

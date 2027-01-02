@@ -94,7 +94,7 @@ function sums(rows) {
   const of = (keys) => { const own = keys.flatMap((k) => parts[k] || []); return { lines: own.reduce((n, r) => n + r.line_count, 0), amount: total(own.map((r) => r.amount)) }; };
   return {
     posted: of(['posted']), toPost: of(['toPost']), unmatched: of(['no-member']), unknown: of(['no-code']), held: of(HELD), leftOut: of(['no-member', 'no-code', ...HELD]), loans: of(['loan']), notOurs: of(['not-ours']),
-    sideMissing: of(['side-missing']), otherSide: of(['other-side']), all: of(Object.keys(parts)),
+    all: of(Object.keys(parts)),
   };
 }
 
@@ -147,7 +147,7 @@ async function aboveOwed(m, funds) {
 
 async function get(rawId, user) {
   const m = await find(rawId);
-  const [rows, postings, supplements, differences, others, late] = await Promise.all([standing(m.id), repo.postings(m.id), repo.supplements(m.id), repo.differenceCounts(m.id), repo.fundsOf(m.id), repo.arrearsOf(m.id)]);
+  const [rows, postings, supplements, differences, others, late, own] = await Promise.all([standing(m.id), repo.postings(m.id), repo.supplements(m.id), repo.differenceCounts(m.id), repo.fundsOf(m.id), repo.arrearsOf(m.id), repo.navyForIppis(m.id)]);
   const waiting = supplements.find((s) => s.status === 'waiting') || null;
   const s = sums(rows);
   const next = waiting ? waiting.number : Math.max(0, ...supplements.map((x) => x.number)) + 1;
@@ -164,7 +164,7 @@ async function get(rawId, user) {
   return {
     id: m.id, version: m.version, status: m.status, label: labelOf(m), old: m.source ? SOURCES[m.source] : null, classCode: m.class_code, className: m.class_name, period: m.period, month: periods.label(m.period),
     readFrom: m.read_from, packageId: m.package_id, runId: m.run_id, publishedAt: m.published_at,
-    lines: m.line_count, total: plain(m.line_total), sums: s, tables: tablesOf(rows), noIppis: !!m.no_ippis, addedBy: person(m, 'added_user'), addedAt: m.added_at,
+    lines: m.line_count, total: plain(m.line_total), sums: s, tables: tablesOf(rows), noIppis: !!m.no_ippis, navyForIppis: { lines: own.line_count, amount: plain(own.amount) }, addedBy: person(m, 'added_user'), addedAt: m.added_at,
     net: { ours: plain(m.net_total), published: plain(m.published_net), same: m.net_total === null || m.published_net === null ? null : plain(m.net_total) === plain(m.published_net) },
     staff: { ours: m.staff_count, published: m.published_staff, same: m.staff_count === null || m.published_staff === null ? null : m.staff_count === m.published_staff },
     outside: m.ippis_lines ? { total: m.outside_total, gap: m.gap === null ? null : plain(m.gap) } : null,
@@ -221,11 +221,11 @@ async function lines(rawId, query, pageSize = PAGE_SIZE) {
   return { ...p, rows: (await repo.lines(m.id, f, { limit: p.pageSize, offset: p.offset })).map(lineShape), month: m };
 }
 
-/** Each pay code of the month in each of payroll's tables: its lines and its sum, whether they count, and where it goes. `unmatched=1`: those nobody has matched. */
+/** Each pay code of the month, once: its lines and their sum, where it comes from, how many of them are the navy's own because IPPIS has none (navyLines), and where it goes. `unmatched=1`: those nobody has matched. */
 async function codes(rawId, query) {
   const m = await find(rawId);
   const rows = await repo.monthCodes(m.id, { unmatched: query.unmatched === '1' });
-  return { month: m, rows: rows.map((c) => ({ id: c.id, code: c.code, description: c.description, lines: c.line_count, amount: plain(c.amount), from: c.source, fromLabel: FROM[c.source], byIppis: c.by_ippis === null ? null : c.by_ippis === 1, active: c.active === null ? null : c.active === 1, counts: !!m.source || c.counts === 1, goesTo: c.goes_to || null, fund: c.fund_name })) };
+  return { month: m, rows: rows.map((c) => ({ id: c.id, code: c.code, description: c.description, lines: c.line_count, amount: plain(c.amount), from: c.source, fromLabel: FROM[c.source], navyLines: c.navy_lines, byIppis: c.by_ippis === null ? null : c.by_ippis === 1, active: c.active === null ? null : c.active === 1, goesTo: c.goes_to || null, fund: c.fund_name })) };
 }
 
 const AGAINST = { twice: 'twice', short: 'short', over: 'over', missing: 'missing', counted: 'counted', alone: 'alone', arrears: 'arrears' };

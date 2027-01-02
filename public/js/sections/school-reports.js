@@ -47,7 +47,7 @@ export async function mountSchoolReports(outlet, { info, intent = null, query = 
   async function roll(box) {
     const options = await loadOptions();
     const tb = toolbar({
-      search: { placeholder: 'Search name, number or parent', name: 'q' }, noun: ['student', 'students'], onChange: () => lv.reload({ resetPage: true }),
+      oneLine: true, search: { placeholder: 'Search students', name: 'q' }, noun: ['student', 'students'], onChange: () => lv.reload({ resetPage: true }),
       filters: [
         { name: 'schoolId', label: 'School', options: options.schools.map((s) => ({ value: s.id, label: s.name })), placeholder: 'All Schools', width: 'w-52' }, { name: 'classId', label: 'Class', options: options.classes.map((c) => ({ value: c.id, label: c.name })), placeholder: 'All Classes', width: 'w-40' },
         { name: 'status', label: 'Status', options: STATUSES, placeholder: 'Current', width: 'w-36' }, { name: 'parentStatus', label: 'Parental Status', options: options.parentStatuses, placeholder: 'All Parents', width: 'w-40' },

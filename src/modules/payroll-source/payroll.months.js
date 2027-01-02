@@ -34,7 +34,7 @@
 const crypto = require('crypto');
 const periods = require('../../shared/period');
 const { keyOf } = require('../../shared/service-number');
-const { TABLES } = require('./payroll.columns');
+const { TABLES, isLeftOut } = require('./payroll.columns');
 const { withPayroll, isSetUp, PayrollFault } = require('./payroll.db');
 const { name, isDatabase, tableOf, listOf, whatIsThere, noPackageNow } = require('./payroll.there');
 const { SOURCES, PACKAGES, whereIs, historyColumn, decimal, isYes, isActive, total: totalOf } = require('./payroll.rules');
@@ -64,7 +64,7 @@ async function open(select) {
   need(central, 'runs');
   const run = await noPackageNow(select, central.runs);
   const classes = (await select(`SELECT ${listOf(central.classes)} FROM ${tableOf(central.classes)}`))
-    .map((c) => ({ code: String(c.code ?? '').trim(), name: String(c.name ?? '').trim(), database: String(c.database ?? '').trim() })).filter((c) => c.code);
+    .map((c) => ({ code: String(c.code ?? '').trim(), name: String(c.name ?? '').trim(), database: String(c.database ?? '').trim() })).filter((c) => c.code && !isLeftOut(c.code));
   return { central, run, classes };
 }
 

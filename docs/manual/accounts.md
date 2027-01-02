@@ -125,7 +125,7 @@ The system gives the code and it never changes. The **Main Account** and **Balan
 
 {needs="accounts.chart delete"} An account nothing was ever posted to can be deleted with **Delete**. Any other account is refused: make it **Inactive**.
 
-Member accounts are opened with the member and are only listed here.
+**Member Accounts** lists each member's own account in the fund: what they have saved in a fund with contributions, or what they still owe in a fund that lends. The number is the fund's main account and the service number. These accounts are opened with the member and are only listed here. Press one to see its postings.
 
 ## Account History {#accounts-history screen=accounts.history}
 

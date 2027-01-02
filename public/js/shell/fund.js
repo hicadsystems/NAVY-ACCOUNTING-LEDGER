@@ -13,7 +13,7 @@
  *   fundTitle(text)    the phone header's title with the fund under it: a tap opens Change Fund
  */
 import { api, setPageFund, setFundChangedHandler } from '../core/api.js';
-import { homeHref } from '../core/access.js';
+import { homeHref, setFundUses } from '../core/access.js';
 import { monthLabel } from '../core/dates.js';
 import { icon } from '../core/icons.js';
 import { navigate } from '../core/router.js';
@@ -36,6 +36,7 @@ export function setFunds(next) {
   fund = next.fund || null;
   funds = next.funds || [];
   setPageFund(fund && fund.id);
+  setFundUses(fund && (funds.find((f) => f.id === fund.id) || {}).uses);
 }
 
 export function onFundChange(fn) {

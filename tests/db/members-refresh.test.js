@@ -128,6 +128,35 @@ test('added, changed, left, returned, renumbered, and a number nobody can place'
   assert.equal((await db.query('SELECT COUNT(*) AS n FROM member_settlements'))[0].n, 1);
 });
 
+test('a payroll class that is not for the ledger: nobody of it comes in, and who is moved to it goes', async () => {
+  const all = (await db.query('SELECT id, service_number, number_key FROM members m WHERE in_payroll = 1 AND joined_into_id IS NULL AND NOT EXISTS (SELECT 1 FROM member_settlements s WHERE m.id IN (s.member_id, s.suggested_id, s.other_id)) ORDER BY id DESC LIMIT 2'));
+  const [plainOne, withMoney] = all;
+  const classOf = async (m) => (await payroll.query('SELECT payrollclass FROM hr_employees WHERE Empl_ID = ?', [m.service_number]))[0].payrollclass;
+  const was = new Map();
+  for (const m of all) was.set(m.id, await classOf(m));
+  await db.query("UPDATE users SET member_id = ? WHERE id = ?", [withMoney.id, me.userId]);
+  await payroll.query("INSERT INTO py_payrollclass (classcode, classname) VALUES ('Z', 'Not for Pay')");
+  await payroll.query("UPDATE hr_employees SET payrollclass = 'Z' WHERE Empl_ID IN (?)", [[plainOne.service_number, withMoney.service_number]]);
+  const r = await run();
+  assert.equal(r.status, 'done', r.problem);
+  assert.deepEqual([r.gone, r.added], [0, 0]);
+  assert.equal(await by(plainOne.service_number), undefined); // nothing recorded: off the register
+  const kept = await by(withMoney.service_number);
+  assert.deepEqual([kept.id, kept.in_payroll], [withMoney.id, 0]);
+  assert.equal((await db.query("SELECT COUNT(*) AS n FROM member_settlements WHERE member_id = ? AND status = 'open'", [withMoney.id]))[0].n, 0);
+  assert.equal((await db.query("SELECT COUNT(*) AS n FROM payroll_classes WHERE code = 'Z'"))[0].n, 0);
+  assert.ok(r.notices.list.some((n) => /^1 person of a payroll class that is not for the ledger taken off/.test(n.text)) && r.notices.list.some((n) => /^1 of that class is kept/.test(n.text)));
+  const before = await picture();
+  const second = await run();
+  assert.deepEqual([counts(second), await picture()], [[0, 0, 0, 0, 0, 0], before]);
+  // taken out of the class again: both are in the register
+  for (const m of [plainOne, withMoney]) await payroll.query('UPDATE hr_employees SET payrollclass = ? WHERE Empl_ID = ?', [was.get(m.id), m.service_number]);
+  await payroll.query("DELETE FROM py_payrollclass WHERE classcode = 'Z'");
+  const third = await run();
+  assert.deepEqual([third.added, third.returned, (await by(withMoney.service_number)).in_payroll, !!(await by(plainOne.service_number))], [1, 1, 1, true]);
+  await db.query('UPDATE users SET member_id = NULL WHERE id = ?', [me.userId]);
+});
+
 test('a number that comes back answers its own question', async () => {
   await payroll.add(13);
   const r = await run();

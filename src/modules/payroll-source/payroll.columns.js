@@ -14,6 +14,8 @@
  *            'both' where payroll's own papers do not agree (docs/legacy/payroll.md 2.2): looked for in both
  *   needs    the keys without which the table says nothing: when one is missing the whole table is not taken
  *   label    the table's name on the screens
+ *
+ * NO_CLASS: payroll's classes whose people are not for the ledger (the owner, 02/01/2027): nobody of them is read, and no month.
  */
 const TABLES = Object.freeze({
   people: {
@@ -175,4 +177,7 @@ const TABLES = Object.freeze({
   },
 });
 
-module.exports = { TABLES };
+const NO_CLASS = Object.freeze(['Z']);
+const isLeftOut = (classCode) => NO_CLASS.includes(String(classCode ?? '').trim().toUpperCase());
+
+module.exports = { TABLES, isLeftOut };

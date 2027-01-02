@@ -327,20 +327,34 @@ const NAMES = [...STATEMENT_NAMES, 'Personnel', 'Contribution Generated', 'Discr
 const cards = (page) => main(page).locator('section a');
 const names = (page) => cards(page).locator('b').allInnerTexts();
 
-async function list() {
-  const who = await person('admin');
+/** The list is `all`, in this order, and each of `open` opens its page. */
+async function opens(who, all, open, label) {
   const { page } = who;
   await go(who, 'reports');
-  same(await names(page), NAMES, 'list: every report whose page is built, in the demo’s order');
-  for (const [i, name] of NAMES.entries()) {
+  same(await names(page), all, `${label}: every report whose page is built, in the demo’s order`);
+  for (const [i, name] of all.entries()) {
+    if (!open.includes(name)) continue;
     await go(who, 'reports');
     await onto(page, () => cards(page).nth(i).click());
     const heading = await main(page).locator('h1').first().innerText();
     const mode = { 'Trial Balance': 'Main Ledger' }[name];
     const want = { 'Audit Trail': 'Account History', 'Payroll Posting Summary': 'Payroll Months', ...Object.fromEntries(LOAN_NAMES.map((n) => [n, { 'Loan Repayment': n, 'Loan Type and Loan Per Rank': 'Loan Type' }[n] || 'Loan Reports'])), ...CLAIM_NAMES, 'Nominal Roll': 'School Reports', 'School Summary Reports': 'School Reports', 'Students Fin Record': 'School Reports', 'Print Payment Schedule': 'Payment Processing', 'Print Discrepancy Report': 'Payment Processing', 'Defaulter for the Year': 'Payment Processing', 'Claim Payment Proposal': 'Student Claims', 'Claim Status': 'Student Claims', 'School Fee': 'School Administration', 'Static Table': 'Ranks', 'System Audit Trail': 'Audit Trail' }[name] || name;
     const shown = mode ? await main(page).locator('.custom-dropdown-wrapper[name="mode"] input:not(.custom-dropdown-hidden)').first().inputValue() : undefined;
-    same([heading, shown], [want, mode], `list: ${name} opens its page${mode ? ` on ${mode}` : ''}`);
+    same([heading, shown], [want, mode], `${label}: ${name} opens its page${mode ? ` on ${mode}` : ''}`);
   }
+}
+
+// the list follows the fund in view: NAVIP has contributions, the Welfare Loan Fund lends
+const SAVED_NAMES = ['Contribution Generated', 'Discrepancy', 'Pay Per-Rank', 'Navip Report', 'Navip Pay Per-Rank'];
+async function list() {
+  const lending = await person('admin', { fund: 'Welfare Loan Fund' });
+  await opens(lending, NAMES.filter((n) => !SAVED_NAMES.includes(n)), LOAN_NAMES, 'list, a fund that lends');
+  await lending.done('list, a fund that lends');
+
+  const who = await person('admin');
+  const { page } = who;
+  const mine = NAMES.filter((n) => !LOAN_NAMES.includes(n));
+  await opens(who, mine, mine, 'list');
   await go(who, 'reports');
   const box = main(page).locator('input[type="search"]');
   await box.fill('surplus');

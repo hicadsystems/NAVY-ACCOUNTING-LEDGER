@@ -550,7 +550,7 @@ async function ticketWho(ticket) {
 
 /** The funds to choose from, at sign-in and from the top bar. Every signed-in person may work in every fund. */
 async function listFunds() {
-  return authRepo.listFunds();
+  return (await authRepo.listFunds()).map(({ contributions, loans, navip, school, ...f }) => ({ ...f, uses: Object.entries({ contributions, loans, navip, school }).filter(([, yes]) => yes).map(([k]) => k) }));
 }
 
 /** Moves the session to another fund. It is kept here, on the server: no request says which fund it is for. */

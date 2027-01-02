@@ -16,6 +16,7 @@ const clock = require('../../shared/clock');
 const settings = require('../../shared/settings');
 const { conflict } = require('../../shared/errors');
 const source = require('../payroll-source/payroll.reader');
+const { isLeftOut } = require('../payroll-source/payroll.columns');
 const { compare } = require('./members.compare');
 const payroll = require('./members.payroll');
 const repo = require('./members.refresh.repo');
@@ -82,6 +83,29 @@ function compareFamily(data, had, idOfKey, changes) {
 
 // ---- writing ----
 
+/**
+ * People here whose class in payroll is not for the ledger: taken off the register when nothing is recorded of them, else
+ * kept with what is recorded, as no longer in payroll. Nobody is asked about either. { ids, kept, notices }
+ */
+async function leaveOut(here, plan, leftOut, conn) {
+  const back = new Set(plan.updates.filter((u) => u.set.in_payroll).map((u) => u.member.id));
+  const gone = new Set(plan.gone.map((g) => g.member.id));
+  const theirs = here.members.filter((m) => (gone.has(m.id) || (!m.in_payroll && !back.has(m.id))) && (isLeftOut(m.class_code) || (m.in_payroll && leftOut.has(m.number_key))));
+  if (!theirs.length) return { ids: [], kept: [], notices: [] };
+  const ids = theirs.map((m) => m.id);
+  const these = new Set(ids);
+  const recorded = await repo.withRecords(ids, conn);
+  plan.gone = plan.gone.filter((g) => !these.has(g.member.id));
+  plan.events = plan.events.filter((e) => !these.has(e.ref.id));
+  const off = theirs.filter((m) => !recorded.has(m.id));
+  await repo.takeOff(off.map((m) => m.id), conn);
+  const kept = theirs.filter((m) => recorded.has(m.id) && m.in_payroll).map((m) => m.id);
+  const notices = [];
+  if (off.length) notices.push({ number: '', text: `${off.length} ${off.length === 1 ? 'person' : 'people'} of a payroll class that is not for the ledger taken off the register: nothing was recorded of them.` });
+  if (kept.length) notices.push({ number: '', text: `${kept.length} of that class ${kept.length === 1 ? 'is' : 'are'} kept as no longer in payroll, because money or other records here are theirs.` });
+  return { ids, kept, notices };
+}
+
 async function apply(runId, data, actor, allowed) {
   return db.transaction(async (tx) => {
     const conn = tx.connection;
@@ -91,6 +115,7 @@ async function apply(runId, data, actor, allowed) {
     const read = payroll.people(data.people, data.sent.people);
     const chosen = payroll.chooseSpelling(read.groups, (key) => numberOf.get(key));
     const plan = compare(here, chosen.rows, today);
+    const noClass = await leaveOut(here, plan, data.leftOut, conn);
     const count = (kind) => plan.events.filter((e) => e.kind === kind).length;
     const counts = { people: chosen.rows.length, left: count('left'), returned: count('returned'), renumbered: count('renumbered'), gone: plan.gone.length, added: plan.adds.length };
     if (!chosen.rows.length) throw new Stop('Payroll answered with nobody who has a service number.', counts);
@@ -114,10 +139,11 @@ async function apply(runId, data, actor, allowed) {
     // the numbers before the people who take them
     await repo.addFormerNumbers(plan.renumbered.map(({ member }) => [member.id, member.service_number, member.number_key, today]), conn);
     await repo.dropFormerNumbers(plan.renumbered.map(({ member, row }) => [member.id, row.key]), conn);
+    await repo.markGone(noClass.kept, today, conn);
     const setOf = new Map(plan.updates.map((u) => [u.member.id, u]));
     const updates = [];
     const ranksToAdd = [];
-    const goneIds = new Set(plan.gone.map((g) => g.member.id));
+    const goneIds = new Set([...plan.gone.map((g) => g.member.id), ...noClass.ids]);
     for (const m of here.members) {
       if (goneIds.has(m.id)) continue;
       const u = setOf.get(m.id);
@@ -136,7 +162,7 @@ async function apply(runId, data, actor, allowed) {
     for (const { row } of plan.adds) ranksToAdd.push([ids.get(row.key), LONG_AGO, rankOf(row.set.rank_text), row.set.rank_text ?? null]);
     await repo.addRanks(ranksToAdd, conn);
     await repo.matchOldRanks([...new Set([...here.members, ...updates].map((m) => m.rank_text).filter(Boolean))].map((t) => [t, rankOf(t)]).filter(([, id]) => id), conn);
-    await repo.markGone([...goneIds], today, conn);
+    await repo.markGone(plan.gone.map((g) => g.member.id), today, conn);
 
     const idOf = (ref) => (ref ? ref.id || ids.get(ref.key) : null);
     await repo.closeQuestions(plan.closes, conn);
@@ -169,7 +195,7 @@ async function apply(runId, data, actor, allowed) {
     }
 
     const notices = [
-      ...read.notices, ...chosen.notices, ...plan.notices, ...family.notices,
+      ...noClass.notices, ...read.notices, ...chosen.notices, ...plan.notices, ...family.notices,
       ...[...strange].map(([text, n]) => ({ number: '', text: `The rank "${text}" of ${n} ${n === 1 ? 'member' : 'members'} is not in the Rank table, so no contribution can be worked out for them.` })),
     ];
     const result = { ...counts, status: 'done', missing: data.missing, notices: { total: notices.length, list: notices.slice(0, MAX_NOTICES) } };

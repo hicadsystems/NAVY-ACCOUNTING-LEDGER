@@ -176,10 +176,17 @@ async function findSession(sessionId, conn = null) {
 
 // ---- the fund a session works in ----
 
-/** The active funds, by name, with their open month. */
+/**
+ * The active funds, by name, with their open month and what each has (`uses`), which the menu follows: `contributions` and
+ * `loans` when it has the members' account for them, `navip` when NAVIP is paid from it, `school` when the school's money is
+ * kept in it. Until that is set up for any fund, NAVIP is offered by the funds with contributions, and the school by all.
+ */
 async function listFunds(conn = null) {
   return db.query(
-    `SELECT f.id, f.code, f.name, fp.period
+    `SELECT f.id, f.code, f.name, fp.period, f.contribution_main_id IS NOT NULL AS contributions, f.loan_main_id IS NOT NULL AS loans,
+            IF(EXISTS (SELECT 1 FROM claim_types t WHERE t.calculation = 'navip' AND t.status = 'approved'),
+               EXISTS (SELECT 1 FROM claim_types t WHERE t.calculation = 'navip' AND t.status = 'approved' AND t.fund_id = f.id), f.contribution_main_id IS NOT NULL) AS navip,
+            IF(EXISTS (SELECT 1 FROM school_account_sets s WHERE s.current_one = 1), EXISTS (SELECT 1 FROM school_account_sets s WHERE s.current_one = 1 AND s.fund_id = f.id), 1) AS school
        FROM funds f LEFT JOIN fund_periods fp ON fp.open_fund_id = f.id
       WHERE f.is_active = 1 ORDER BY f.name`,
     [],

@@ -7,6 +7,8 @@ module: members
 
 **Personnel** has one record for each person payroll knows, whatever fund they are in. Members are copied from payroll. Nothing on a record is typed here except the beneficiaries: a mistake in a name, a rank or a bank account is corrected in payroll, and the next refresh brings it.
 
+People of payroll class **Z** are not in the ledger and are not listed.
+
 Where payroll does not give a detail, the record says **Not sent by payroll**.
 
 ## Personnel {#members-register screen=members.register}

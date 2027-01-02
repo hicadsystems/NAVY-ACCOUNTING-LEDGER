@@ -124,7 +124,7 @@ Every screen has the same parts, so once you know them you can find your way any
 
 ## Where Things Are {#getting-started-menu}
 
-The sidebar groups the modules under six headings, in the same order and with the same names as the old system. You see only the lines your role may open. Each module has a chapter of its own in this guide.
+The sidebar groups the modules under six headings, in the same order and with the same names as the old system. You see only the lines your role may open, and only those the fund you work in has: a fund that takes no contributions has no **Contribution**, and a fund that lends nothing has no **Loan Processing**. Change the fund to see the others. Each module has a chapter of its own in this guide.
 
 - **Overview**: the [Dashboard](#dashboard-home-page), the fund's figures and what waits for you.
 - {needs="accounts.documents view"} **Accounting**, **Document Processing**: receipts, payments and journals, the chart of accounts, account history, the trial balance and the funds. See [Document Enquiry](#accounts-documents).
@@ -262,7 +262,7 @@ The app updates itself with the server. When a new version is ready, a message a
 
 The app never reloads by itself. If something on the page is not saved, pressing **Reload** asks you first.
 
-> **Tip:** If your network is down, the app shows **You Are Offline**. Check your network and try again.
+> **Tip:** If the server does not answer, a line at the bottom says **The server cannot be reached**. What you save then is not kept. The line goes by itself once the server answers.
 
 ## The Lock Screen {#getting-started-lock-screen}
 

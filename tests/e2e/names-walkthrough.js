@@ -147,7 +147,12 @@ async function menu() {
     const who = await person('admin', { theme });
     const { page } = who;
     await go(who, 'dashboard');
-    same(await texts(page.locator('#rail nav > *')), RAIL, `menu, ${theme}: the names and their order`);
+    // the menu follows the fund in view: what a fund does not have is not in it
+    same(await texts(page.locator('#rail nav > *')), RAIL.filter((t) => t !== 'Loan Processing'), `menu, ${theme}: the names and their order, in a fund with contributions`);
+    const lending = await person('admin', { theme, fund: NEW_FUND });
+    await go(lending, 'dashboard');
+    same(await texts(lending.page.locator('#rail nav > *')), RAIL.filter((t) => !['Contribution', 'Navip'].includes(t)), `menu, ${theme}: the same in a fund that lends`);
+    await lending.done(`menu, ${theme}, a fund that lends`);
     for (const [route, tabs] of TAB_ROWS) {
       await go(who, route);
       same(await texts(page.locator('#module-tabs a:visible')), tabs, `menu, ${theme}: the tabs of ${route}`);
@@ -167,7 +172,7 @@ async function menu() {
   await phone.page.locator('#bottom-bar button').last().click();
   const sheet = phone.page.locator('#overlay-root [role="dialog"]');
   await sheet.waitFor();
-  same(await texts(sheet.locator('a')), ['Home', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Loan Processing', 'Claim Processing', 'Navip', 'Investment Register', 'Overview', 'Student Records', 'Payment Processing', 'Student Claims', 'School Administration', 'School Reports', 'Period Processing', 'Reports', 'Static Table', 'System Administration'], 'menu, 390 px: More lists the modules in the menu’s order');
+  same(await texts(sheet.locator('a')), ['Home', 'Document Processing', 'Personnel', 'Contribution', 'Payroll', 'Claim Processing', 'Navip', 'Investment Register', 'Overview', 'Student Records', 'Payment Processing', 'Student Claims', 'School Administration', 'School Reports', 'Period Processing', 'Reports', 'Static Table', 'System Administration'], 'menu, 390 px: More lists the modules in the menu’s order');
   await shot(phone, 'menu-more');
   await phone.done('menu, 390 px');
 
@@ -288,11 +293,21 @@ async function type(page, text) {
   return page.locator('#palette-results [role="option"]');
 }
 
+// the jobs of contributions and Navip are offered in a fund that has them; all the others in the fund that lends
+const SAVED = /^(Contribution|Navip) · /;
 async function search() {
-  const who = await person('admin', { fund: NEW_FUND });
+  await searchIn(NEW_FUND, SEARCHES.filter(([, line]) => !SAVED.test(line)), 'Contribution Generated');
+  await searchIn('NAVIP', SEARCHES.filter(([, line]) => SAVED.test(line)), 'Loan Register');
+}
+
+async function searchIn(fund, list, absent) {
+  const who = await person('admin', { fund });
   const { page } = who;
   await go(who, 'dashboard');
-  for (const [names, line, route, want] of SEARCHES) {
+  await (await type(page, absent)).first().waitFor({ timeout: 1500 }).catch(() => null);
+  check(!(await texts(page.locator('#palette-results [role="option"] b'))).some((t) => t.endsWith(`· ${absent}`)), `search: ${absent} is not offered in ${fund}`);
+  await page.keyboard.press('Escape');
+  for (const [names, line, route, want] of list) {
     for (const [i, name] of names.entries()) {
       const options = await type(page, name);
       const offered = await texts(options.locator('b'));

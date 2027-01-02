@@ -10,8 +10,8 @@
  */
 const OPENS = 'src/modules/payroll-source/payroll.db.js';
 const SOURCE = /^src\/modules\/payroll-source\//;
-const CONNECTS = [OPENS, 'src/db/index.js', 'scripts/dev/made-up-payroll.js', 'scripts/dev/payroll-rehearsal/databases.js'];
-const SETTINGS = [OPENS, 'src/config/index.js', 'scripts/dev/made-up-payroll.js', 'scripts/dev/payroll-rehearsal/databases.js'];
+const CONNECTS = [OPENS, 'src/db/index.js', 'scripts/dev/made-up-payroll.js', 'scripts/dev/demo-all.js', 'scripts/dev/payroll-rehearsal/databases.js'];
+const SETTINGS = [OPENS, 'src/config/index.js', 'scripts/dev/made-up-payroll.js', 'scripts/dev/demo-all.js', 'scripts/dev/payroll-rehearsal/databases.js'];
 const REGISTER = 'src/modules/members/members.refresh.repo.js';
 const MIGRATION = /^src\/db\/migrations\//;
 const SELF = 'scripts/checks/payroll.js';

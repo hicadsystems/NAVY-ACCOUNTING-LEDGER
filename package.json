@@ -55,6 +55,7 @@
     "payroll:grants": "node scripts/payroll-grants.js",
     "payroll:made-up": "node scripts/dev/made-up-payroll.js",
     "payroll:rehearsal": "node scripts/dev/payroll-rehearsal/index.js",
+    "demo:all": "node scripts/dev/demo-all.js",
     "demo:books": "node scripts/dev/demo-books.js",
     "demo:claims": "node scripts/dev/demo-claims.js",
     "demo:investments": "node scripts/dev/demo-investments.js",

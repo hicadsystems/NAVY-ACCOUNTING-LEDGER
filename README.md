@@ -81,6 +81,7 @@ recovery codes, and the places they are signed in.
 | `npm run school:check` | Compares the school's charges, payments and claims with the ledger, for each school and student, and names each difference |
 | `npm run investments:check` | Compares the Investment Register with the ledger's investment accounts and names each difference |
 | `npm run loans:check` | Compares the loan register with the members' loan accounts in the ledger and names each difference |
+| `npm run demo:all` | A database of its own (`navy_ledger_demo`) with everything the User Guide's pictures show, and the lines for `.env`: the `demo:` commands below, in order (development only) |
 | `npm run demo:books` | Fills the demo funds with made-up documents and five closed months (development only) |
 | `npm run demo:members` | After `demo:books`: made-up members and payroll months read from a made-up payroll, contributions and beneficiaries (development only; needs the `PAYROLL_DB_` lines `npm run payroll:made-up` prints in `.env`) |
 | `npm run demo:investments` | After `demo:books` (and `demo:members`): a made-up Investment Register that agrees with those books (development only) |

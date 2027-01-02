@@ -5,7 +5,7 @@ const db = require('../../db');
 const { escapeLike } = require('../../shared/request');
 const { keyOf, words } = require('../../shared/service-number');
 const { personColumns, personJoin } = require('../../shared/person');
-const { APPLIES, COUNTS } = require('./payroll.match.repo');
+const { APPLIES } = require('./payroll.match.repo');
 
 const CHUNK = 5000;
 const q = (sql, params, conn) => db.query(sql, params, conn);
@@ -15,12 +15,12 @@ const q = (sql, params, conn) => db.query(sql, params, conn);
 /** What payroll had for each class, and what each code of it came to. The classes and the codes are kept already. */
 async function saveSeen(period, rows, conn) {
   if (!rows.length) return;
+  const found = rows.flatMap((r) => r.codes.map((c) => [r.classCode, c]));
   await q(
     `INSERT INTO payroll_seen (class_code, period, state, reason, published_at, navy_lines, navy_total, ippis_lines, ippis_total, seen_at) VALUES ? AS n
      ON DUPLICATE KEY UPDATE state = n.state, reason = n.reason, published_at = n.published_at, navy_lines = n.navy_lines, navy_total = n.navy_total, ippis_lines = n.ippis_lines, ippis_total = n.ippis_total, seen_at = n.seen_at`,
     [rows.map((r) => [r.classCode, period, r.state, r.reason.slice(0, 255), r.publication ? r.publication.publishedAt : null, r.navy.lines, r.navy.total, r.ippis.lines, r.ippis.total, new Date()])], conn
   );
-  const found = rows.flatMap((r) => r.codes.map((c) => [r.classCode, c]));
   const ids = found.length ? await codeIds([...new Set(found.map(([, c]) => c.code))], conn) : new Map();
   const seenIds = new Map((await q('SELECT id, class_code FROM payroll_seen WHERE period = ?', [period], conn)).map((r) => [r.class_code, r.id]));
   await q('DELETE c FROM payroll_seen_codes c JOIN payroll_seen s ON s.id = c.seen_id WHERE s.period = ?', [period], conn);
@@ -50,8 +50,8 @@ async function saveInUse(codes, conn) {
 /** What payroll had for the ledger when it was looked at: a row for each class, table and code that is matched, and counts. */
 const seenForLedger = (period) => q(
   `SELECT s.class_code, x.source, m.goes_to, SUM(x.amount) AS amount FROM payroll_seen s JOIN payroll_seen_codes x ON x.seen_id = s.id
-     LEFT JOIN payroll_class_codes k ON k.class_code = s.class_code AND k.code_id = x.code_id JOIN (${APPLIES}) m ON m.code_id = x.code_id AND m.goes_to <> 'none'
-    WHERE s.period = ? AND (x.source = 'ippis') = COALESCE(k.by_ippis, 0) GROUP BY s.class_code, x.source, m.goes_to`, [period, period]
+     JOIN (${APPLIES}) m ON m.code_id = x.code_id AND m.goes_to <> 'none'
+    WHERE s.period = ? GROUP BY s.class_code, x.source, m.goes_to`, [period, period]
 );
 /** The classes with a code of the ledger that comes from IPPIS: a Set of their codes. */
 const fromIppis = async (period, conn = null) => new Set((await q(`SELECT DISTINCT k.class_code FROM payroll_class_codes k JOIN (${APPLIES}) m ON m.code_id = k.code_id AND m.goes_to <> 'none' WHERE k.by_ippis = 1`, [period], conn)).map((r) => r.class_code));
@@ -194,14 +194,25 @@ async function lines(monthId, f, { limit, offset }) {
 const codeFlags = (monthId, conn) => q('SELECT DISTINCT code_id, by_ippis, active FROM payroll_month_codes WHERE month_id = ?', [monthId], conn);
 const lineTotals = async (monthId, conn) => (await q("SELECT COUNT(*) AS `lines`, COALESCE(SUM(amount), 0) AS total, CAST(COALESCE(SUM(source = 'ippis'), 0) AS SIGNED) AS ippis_lines, COALESCE(SUM(IF(source = 'ippis', amount, 0)), 0) AS ippis_total FROM payroll_lines WHERE month_id = ?", [monthId], conn))[0];
 
-/** The sum of each code of a month in each of payroll's tables, whether it counts there, and where it goes now. `unmatched` alone, or all. */
+/** Of a month's lines for the ledger, the navy's own of codes that come from IPPIS: whoever IPPIS has no line for. { line_count, amount } */
+const navyForIppis = async (monthId) => (await q(
+  `SELECT COUNT(*) AS line_count, COALESCE(SUM(l.amount), 0) AS amount FROM payroll_month_codes k JOIN payroll_lines l ON l.month_id = k.month_id AND l.code_id = k.code_id AND l.source = 'navy' AND l.state = 'matched'
+    WHERE k.month_id = ? AND k.source = 'navy' AND k.by_ippis = 1`, [monthId]
+))[0];
+
+/**
+ * Each code of a month once: the sum of its lines, where it comes from, and where it goes now. Of one that comes from IPPIS, `navy_lines` and
+ * `navy_amount` are the navy's own among them. `unmatched` alone, or all.
+ */
 async function monthCodes(monthId, { unmatched = false } = {}) {
   return q(
-    `SELECT c.id, c.code, c.description, k.source, k.by_ippis, k.line_count, k.amount, ${COUNTS.replace('l.source', 'k.source')} AS counts, IF(l.match_id IS NULL AND NOT l.unknown, 'none', x.goes_to) AS goes_to, k.active, f.name AS fund_name
-       FROM payroll_month_codes k JOIN payroll_codes c ON c.id = k.code_id
+    `SELECT c.id, c.code, c.description, k.source, k.by_ippis, k.line_count, k.amount, k.navy_lines, k.navy_amount, IF(l.match_id IS NULL AND NOT l.unknown, 'none', x.goes_to) AS goes_to, k.active, f.name AS fund_name
+       FROM (SELECT code_id, IF(MAX(by_ippis) = 1, 'ippis', MIN(source)) AS source, MAX(by_ippis) AS by_ippis, MAX(active) AS active, CAST(SUM(line_count) AS SIGNED) AS line_count, SUM(amount) AS amount,
+                    CAST(SUM(IF(by_ippis = 1 AND source = 'navy', line_count, 0)) AS SIGNED) AS navy_lines, SUM(IF(by_ippis = 1 AND source = 'navy', amount, 0)) AS navy_amount
+               FROM payroll_month_codes WHERE month_id = ? GROUP BY code_id) k JOIN payroll_codes c ON c.id = k.code_id
        LEFT JOIN (SELECT code_id, MIN(match_id) AS match_id, MAX(state = 'no-code') AS unknown FROM payroll_lines WHERE month_id = ? GROUP BY code_id) l ON l.code_id = k.code_id
        LEFT JOIN payroll_code_matches x ON x.id = l.match_id LEFT JOIN funds f ON f.id = x.fund_id
-      WHERE k.month_id = ? ${unmatched ? 'AND l.match_id IS NULL AND l.unknown' : ''} ORDER BY c.code, k.source`,
+      ${unmatched ? 'WHERE l.match_id IS NULL AND l.unknown' : ''} ORDER BY c.code`,
     [monthId, monthId]
   );
 }
@@ -361,13 +372,13 @@ async function saveDifferences(monthId, rows, conn) {
 }
 
 /**
- * The lines that counted when they were taken in, by number and code, without those of people payroll did not pay:
- * [{ number_key, payroll_number, code_id, source, amount, ours }]. All the lines of a month of before 30/12/2026 counted.
+ * The lines as they were taken in, by number and code, without those of people payroll did not pay:
+ * [{ number_key, payroll_number, code_id, source, amount, ours }].
  */
 async function taken(m, conn = null) {
   return q(
     `SELECT l.number_key, MIN(l.payroll_number) AS payroll_number, l.code_id, l.source, SUM(l.amount) AS amount, MAX(l.state <> 'not-ours') AS ours, MAX(l.posting_id IS NOT NULL) AS posted FROM payroll_lines l
-       ${m.source ? '' : `JOIN payroll_month_codes k ON k.month_id = l.month_id AND k.code_id = l.code_id AND k.source = l.source AND ${COUNTS}`} WHERE l.month_id = ? AND l.unpaid = 0 GROUP BY l.number_key, l.code_id, l.source`,
+      WHERE l.month_id = ? AND l.unpaid = 0 GROUP BY l.number_key, l.code_id, l.source`,
     [m.id], conn
   );
 }
@@ -377,19 +388,19 @@ async function inOtherClasses(m, keys, conn) {
   if (!keys.length) return [];
   return q(
     `SELECT l.number_key, l.code_id, SUM(l.amount) AS amount FROM payroll_months o JOIN payroll_lines l ON l.month_id = o.id
-      WHERE o.live IS NOT NULL AND o.period = ? AND o.class_code <> ? AND l.unpaid = 0 AND l.state NOT IN ('repeated', 'other-side', 'side-missing') AND l.number_key IN (?) GROUP BY o.id, l.number_key, l.code_id`,
+      WHERE o.live IS NOT NULL AND o.period = ? AND o.class_code <> ? AND l.unpaid = 0 AND l.state <> 'repeated' AND l.number_key IN (?) GROUP BY o.id, l.number_key, l.code_id`,
     [m.period, m.class_code, keys], conn
   );
 }
 
-/** Takes the lines out that are not posted, where nothing of the same number, code and table is: what payroll has now takes their place. Answers what stays: a Set of 'source|number key|code id'. */
+/** Takes the lines out that are not posted, where nothing of the same number and code is: what payroll has now takes their place. Answers what stays: a Set of 'number key|code id'. */
 async function removeOpenLines(monthId, conn) {
-  const kept = await q('SELECT DISTINCT source, number_key, code_id FROM payroll_lines WHERE month_id = ? AND posting_id IS NOT NULL', [monthId], conn);
+  const kept = await q('SELECT DISTINCT number_key, code_id FROM payroll_lines WHERE month_id = ? AND posting_id IS NOT NULL', [monthId], conn);
   await q(
-    `DELETE l FROM payroll_lines l LEFT JOIN (SELECT DISTINCT source, number_key, code_id FROM payroll_lines WHERE month_id = ? AND posting_id IS NOT NULL) p ON p.source = l.source AND p.number_key = l.number_key AND p.code_id = l.code_id
+    `DELETE l FROM payroll_lines l LEFT JOIN (SELECT DISTINCT number_key, code_id FROM payroll_lines WHERE month_id = ? AND posting_id IS NOT NULL) p ON p.number_key = l.number_key AND p.code_id = l.code_id
       WHERE l.month_id = ? AND l.posting_id IS NULL AND p.code_id IS NULL`, [monthId, monthId], conn
   );
-  return new Set(kept.map((r) => `${r.source}|${r.number_key}|${r.code_id}`));
+  return new Set(kept.map((r) => `${r.number_key}|${r.code_id}`));
 }
 
 // a difference whose own line is posted. A posted line is always a matched one, so the lines are found by number; by their code alone MySQL reads every line of the code each time
@@ -431,6 +442,6 @@ async function giveLines(fromId, toId, conn) {
 
 module.exports = {
   NOW, saveSeen, saveClassCodes, saveInUse, meetCodes, seenForLedger, fromIppis, forLedger, standsElsewhere, takePlace, saveMonthCodes, codeFlags, lineTotals, removeOpenLines, addClasses, saveCodes, codeIds, seen, seenPeriods, classes, className, months, month, lock, live, standingMonths, insertMonth, insertLines, update, remove,
-  countLines, lines, monthCodes, toPost, credits, forContributions, arrearsOf, fundsOf, byCode, loanItems, addPosting, postings, accountsOf, monthOfDocument, markReversed, supplements, insertSupplement, decideSupplement,
+  countLines, lines, monthCodes, navyForIppis, toPost, credits, forContributions, arrearsOf, fundsOf, byCode, loanItems, addPosting, postings, accountsOf, monthOfDocument, markReversed, supplements, insertSupplement, decideSupplement,
   saveDifferences, taken, inOtherClasses, differenceCounts, differences, giveLines,
 };

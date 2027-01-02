@@ -109,7 +109,7 @@ export async function mountPayrollMonths(outlet, { query = {} }) {
       dlg.setFooter([button({ label: 'Close', onClick: () => dlg.close() })]);
       return;
     }
-    const without = c.noIppis ? note(`No IPPIS lines for ${r.label} yet. What comes from IPPIS is not in this month until they come. Wait for them, or take the month in now and add them later.`) : null;
+    const without = c.noIppis ? note(`No IPPIS lines for ${r.label} yet. Wait for them, or take the month in now: the Navy’s own figures are then used for what comes from IPPIS.`) : null;
     const sure = await confirmDialog({ title: 'Take In Payroll Month', confirmLabel: without ? 'Take In Without IPPIS' : 'Take In', cancelLabel: without ? 'Wait' : 'Cancel', icon: 'download', message: h('div', { className: 'space-y-3' }, [h('p', { className: 'text-sm leading-relaxed', text: `Read ${name} from payroll? Nothing is posted until it has been checked and approved.` }), without, known]) });
     if (!sure) return;
     const take = (withoutIppis) => whileWaiting({ title: 'Taking In', text: `Reading ${plural(c.lines, 'line')} from payroll and matching them. A large class takes up to a minute.`, work: () => api.post('/api/payroll/months', { classCode: c.classCode, period: r.period, withoutIppis }).catch((err) => { if (err.code !== 'NO_IPPIS') throw err; return { none: err.message }; }), buttons: [look, compare] });

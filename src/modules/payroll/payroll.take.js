@@ -5,7 +5,7 @@
  *
  *   lookAt(period, actor)                      what stands ready, kept for the Months page
  *   take({ classCode, period, withoutIppis }, actor)
- *                                              { id, repeated }: the month's own copy of every line of both of payroll's tables, matched
+ *                                              { id, repeated }: the month's own copy of its lines, one amount of a code for a person, matched
  *   copyOf(read)                               { lineTotal, ippisLines, ippisTotal, rowsFor(ids) }: what was read, as the month keeps it
  *
  * Taking in is all or nothing, one at a time for a class and month, and asking twice gives the same month:
@@ -23,7 +23,7 @@ const { AppError, conflict, validationError } = require('../../shared/errors');
 const { keyOf } = require('../../shared/service-number');
 const payroll = require('../payroll-source/payroll.months');
 const { SOURCES, total } = require('../payroll-source/payroll.rules');
-const { comesFrom, noIppis, oldMonth } = require('./payroll.choices');
+const { comesFrom, ownLines, noIppis, oldMonth } = require('./payroll.choices');
 const repo = require('./payroll.repo');
 const { match, goesTo } = require('./payroll.match.repo');
 
@@ -51,7 +51,7 @@ async function lookAt(period) {
       await repo.saveClassCodes(r.classCode, r, tx.connection);
     }
     await repo.saveInUse(seen.codes, tx.connection);
-    await repo.meetCodes([...new Set(seen.rows.flatMap((r) => r.codes.map((c) => c.code)))], tx.connection);
+    await repo.meetCodes([...new Set(seen.rows.flatMap((r) => r.met))], tx.connection);
     await repo.saveSeen(period, seen.rows, tx.connection);
   }, { attempts: 5 });
   return { period, ready: seen.rows.filter((r) => r.state === 'ready').length, published: seen.published };
@@ -91,13 +91,14 @@ async function take(body, actor) {
   }, { busy: () => { throw conflict(`${label} is being taken in now. Load the page again in a moment.`, 'TAKING_IN'); } });
 }
 
-/** What was read, as a month keeps it. `codes` are all of its lines; ids is Map(code -> id). */
+/** What was read, as a month keeps it: one amount of a code for a person (payroll.choices.js). `codes` are those of its lines; ids is Map(code -> id). */
 function copyOf(m) {
-  const ippis = m.lines.filter((l) => l.source === 'ippis');
+  const lines = ownLines(m.lines, (l) => m.flags.get(l.code));
+  const ippis = lines.filter((l) => l.source === 'ippis');
   return {
-    codes: [...new Set(m.lines.map((l) => l.code))], lineTotal: total(m.lines.map((l) => l.amount)), ippisLines: ippis.length, ippisTotal: total(ippis.map((l) => l.amount)),
+    codes: [...new Set(lines.map((l) => l.code))], lineCount: lines.length, lineTotal: total(lines.map((l) => l.amount)), ippisLines: ippis.length, ippisTotal: total(ippis.map((l) => l.amount)),
     publication: { ...m.publication, staff: /^\d+$/.test(m.publication.staff || '') ? m.publication.staff : null }, net: m.net === null ? null : total(m.net), staff: m.staff,
-    rowsFor: (ids) => m.lines.map((l) => {
+    rowsFor: (ids) => lines.map((l) => {
       const key = keyOf(l.number);
       return [l.source, l.number, key, (m.people.get(key) || '').slice(0, 255) || null, ids.get(l.code), l.amount, l.unpaid ? 1 : 0];
     }),
@@ -119,16 +120,16 @@ async function keep(tx, ask, m, label, actor) {
   const conn = tx.connection;
   const copy = copyOf(m);
   const without = !copy.ippisLines && await wantsIppis(ask.period, m.flags, conn);
-  if (without && !ask.withoutIppis) throw conflict(`${noIppis(ask.period)} Some of this class’s pay codes come from IPPIS. Wait for it, or take the month in without it.`, 'NO_IPPIS');
+  if (without && !ask.withoutIppis) throw conflict(`${noIppis(ask.period)} Some of this class’s pay codes come from IPPIS. Wait for it, or take the month in with the Navy’s own figures for them.`, 'NO_IPPIS');
   await repo.meetCodes(copy.codes, conn);
   const ids = await repo.codeIds(copy.codes, conn);
-  const id = await repo.insertMonth({ ...ask, ...copy, from: m.from, mark: m.mark, lineCount: m.lines.length, noIppis: without, by: actor.userId }, conn);
+  const id = await repo.insertMonth({ ...ask, ...copy, from: m.from, mark: m.mark, noIppis: without, by: actor.userId }, conn);
   await repo.insertLines(id, copy.rowsFor(ids), conn);
   await repo.saveMonthCodes(id, saidOf(m, ids), conn);
   await match({ id, period: ask.period }, conn);
   await audit.record(tx, actor, {
     action: 'INSERT', table: 'payroll_months', recordId: label,
-    changes: [{ field: 'status', from: null, to: 'checking' }, { field: 'package', from: null, to: m.publication.packageId }, { field: 'lines', from: null, to: m.lines.length }, { field: 'total', from: null, to: copy.lineTotal },
+    changes: [{ field: 'status', from: null, to: 'checking' }, { field: 'package', from: null, to: m.publication.packageId }, { field: 'lines', from: null, to: copy.lineCount }, { field: 'total', from: null, to: copy.lineTotal },
       { field: 'IPPIS lines', from: null, to: copy.ippisLines }, ...(without ? [{ field: 'taken in without IPPIS', from: null, to: 'yes' }] : [])],
   });
   return id;

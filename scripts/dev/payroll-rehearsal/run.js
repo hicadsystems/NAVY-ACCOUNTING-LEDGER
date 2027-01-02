@@ -59,9 +59,9 @@ async function run(say) {
         same(`${c.name} ${period}: the lines posted from ${from === 'navy' ? 'the Navy' : 'IPPIS'} are payroll's own deductions`, lines.filter((l) => l.from === from).map(key).sort(), has[from].map(key).sort());
         same(`${c.name} ${period}: the postings say how much of them came from ${from === 'navy' ? 'the Navy' : 'IPPIS'}`, naira(plus(m.postings.map((p) => p[from]))), naira(plus(has[from].map((l) => l.amount))));
       }
-      // PR401 is payroll's No for IPPIS, and the IPPIS file has it for two people: neither is posted, and each says why
-      same(`${c.name} ${period}: what IPPIS has of a code that comes from the Navy is held out and named`, (await b.lines(m.id)).filter((l) => l.code === 'PR401' && l.from === 'ippis').map((l) => [l.number, naira(kobo(l.amount)), l.why, l.posted]).sort(),
-        [[number(c.code, 1), '1111.00', 'This code comes from the Navy, and this person has it there', false], [number(c.code, 8), '888.00', 'This code comes from the Navy, and the Navy has no line for this person', false]]);
+      // PR401 is payroll's No for IPPIS, and the IPPIS file has it for two people: neither is a line of the month
+      same(`${c.name} ${period}: what IPPIS has of a code that comes from the Navy is no line of the month`, (await b.lines(m.id)).filter((l) => l.code === 'PR401' && l.from === 'ippis').map((l) => [l.number, naira(kobo(l.amount)), l.why, l.posted]).sort(),
+        []);
       const all = [...has.navy, ...has.ippis];
       const posted = m.postings.map((p) => p.amount);
       same(`${c.name} ${period}: the postings add up to both`, naira(plus(posted)), naira(plus(all.map((l) => l.amount))));

@@ -9,10 +9,10 @@ module: payroll
 
 A class has one month. Some of its amounts come from IPPIS and the others from the Navy. Payroll itself says which, for each pay code:
 
-- **From IPPIS** is **Yes**: the amount IPPIS has is the one that counts.
-- Anything else: the amount the Navy has is the one that counts.
+- **From IPPIS** is **Yes**: the amount IPPIS has is used. For anyone IPPIS has no amount for, the Navy's own figure is used.
+- Anything else: the amount the Navy has is used.
 
-If payroll also has the deduction in the other place, that line is not posted. It is listed under **Left Out** with the reason, so nothing is posted twice and nothing is lost.
+So each person has one amount for a pay code, and each pay code is listed once.
 
 One month can post to several funds, so these pages do not depend on the fund in the top bar.
 
@@ -64,7 +64,7 @@ A month can be taken in only once. If someone took it in already, that one opens
 If some of a class's pay codes come from IPPIS and payroll has no IPPIS line for the month, the box says **No IPPIS lines yet**, and you are told before the month is taken in.
 
 1. To wait for them, press **Wait**. Nothing is taken in.
-2. To go on, press **Take In Without IPPIS**. What comes from IPPIS is added later: see [Add lines that came later](#payroll-supplement).
+2. To go on, press **Take In Without IPPIS**. The Navy's own figures are used. When IPPIS comes, press **Compare With Payroll**: only an amount that is different, or a person who was not there, is a change. See [Add lines that came later](#payroll-supplement).
 
 ## One Month {#payroll-one-month screen=payroll.months}
 
@@ -84,7 +84,7 @@ Press a month to open it. The figures at the top say how many lines came, what w
 | **By Pay Code** | What the lines of each pay code come to. **Print Summary** has it too |
 | **Posting** | What will be posted in each fund, or was |
 
-Each line says whether it is from the **Navy** or **IPPIS**. To see one of them only, choose it under **From**.
+Each line says whether it is from the **Navy** or **IPPIS**. When IPPIS has nothing for someone, the line is from the Navy though the pay code comes from IPPIS, and the month says how many there are. To see one of them only, choose it under **From**.
 
 Only matched lines are posted. The others stop nothing: they are shown, and they are counted.
 
@@ -93,8 +93,7 @@ Only matched lines are posted. The others stop nothing: they are shown, and they
 1. Open **Unknown Codes**. If there are any, match them on [Pay Codes](#payroll/codes), then come back and press **Match Again**.
 2. Open **Unmatched**. A number may belong to a member the ledger has not read yet. Read the members on [Refresh From Payroll](#members/refresh), then press **Match Again**.
 3. Open **Short**, **Over** and **Missing**. What payroll took is what is posted. A mistake is corrected in payroll.
-4. If a note says that lines are missing where payroll says they come from, press **See Them**. The Navy has the deduction and IPPIS does not, or the other way round. Ask payroll which is right. Nothing is posted for them until payroll is corrected and the month is taken in again.
-5. Open **Posting** and read what each fund will be posted. The money goes into the fund's **NHQ Trustee Account** on Fund Type, and each member is credited: a contribution on the contribution account, a loan repayment on the loan account. The bank account does not move until the money is transferred to it by a journal.
+4. Open **Posting** and read what each fund will be posted. The money goes into the fund's **NHQ Trustee Account** on Fund Type, and each member is credited: a contribution on the contribution account, a loan repayment on the loan account. The bank account does not move until the money is transferred to it by a journal.
 
 To start again, press **Discard**. Nothing was posted, and the month can be taken in again.
 
@@ -155,7 +154,7 @@ A second person approves the supplement: not the one who took the new lines in o
 
 ### See what payroll changed {#payroll-changed-month}
 
-Every posted month is compared with payroll each day. When it differs, the month says **Changed by Payroll** and lists each line as it was taken in and as payroll has it now. It says so too when payroll changed whether a pay code comes from IPPIS, and the amount now comes from the other place.
+Every posted month is compared with payroll each day. When it differs, the month says **Changed by Payroll** and lists each line as it was taken in and as payroll has it now. An amount that is the same is no change, whether it comes from the Navy or from IPPIS.
 
 1. Open the month that says **Changed by Payroll**.
 2. Read the lines that differ.

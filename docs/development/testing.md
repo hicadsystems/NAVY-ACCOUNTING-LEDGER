@@ -102,7 +102,7 @@ when either takes over a minute or a page over a second.
 
 `npm run payroll:rehearsal -- run` runs the payroll app itself with made-up people through two months in six classes, publishes them with its own exporter, joins
 the ledger to it, and tries what goes wrong in life. The IPPIS file
-also holds a pay code payroll says comes from the Navy, so that a deduction in both places, and one only in the wrong place, are seen to be held out. It takes well under a minute, prints every check and fails when one does not hold. `setup` only makes the two payrolls; `drop` takes
+also holds a pay code payroll says comes from the Navy, so that it is seen to be no line of the month. It takes well under a minute, prints every check and fails when one does not hold. `setup` only makes the two payrolls; `drop` takes
 databases, logins, keys and packages away again.
 
 It needs, all on this machine:

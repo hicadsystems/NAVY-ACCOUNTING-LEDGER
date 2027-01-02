@@ -90,9 +90,9 @@ test('whether a code comes from IPPIS is read from the class’s own list, with 
 test('looking: each class with its state and what each code came to, and payroll’s own words for the codes', async () => {
   const seen = await payroll.look(M);
   const of = (c) => seen.rows.find((r) => r.classCode === c);
-  assert.deepEqual([of('3').state, of('3').navy, of('3').ippis], ['ready', { lines: 4, total: '2699.15' }, { lines: 2, total: '15.34' }]);
-  // a code's sum is without the 999.00 of whoever payroll paid nothing
-  assert.deepEqual(of('3').codes.map((c) => [c.source, c.code, c.lines, c.amount]).sort(), [['ippis', 'PR401', 1, '12.34'], ['ippis', 'PR402', 1, '3.00'], ['navy', 'PR401', 3, '1750.25'], ['navy', 'PR402', 1, '-50.10']]);
+  assert.deepEqual([of('3').state, of('3').navy, of('3').ippis], ['ready', { lines: 3, total: '2699.15' }, { lines: 2, total: '15.34' }]);
+  // both codes are of IPPIS: the navy's 1,000.00 of NN/90001 is not among them, for IPPIS has 12.34 for them. A code's sum is without the 999.00 of whoever payroll paid nothing
+  assert.deepEqual(of('3').codes.map((c) => [c.source, c.code, c.lines, c.amount]).sort(), [['ippis', 'PR401', 1, '12.34'], ['ippis', 'PR402', 1, '3.00'], ['navy', 'PR401', 2, '750.25'], ['navy', 'PR402', 1, '-50.10']]);
   assert.deepEqual([of('4').state, of('4').ippis.lines, of('5').state, of('5').flags.get('PR409')], ['ready', 0, 'not-published', false]);
   assert.deepEqual(seen.published, ['202611', '202612']);
   assert.equal(seen.codes.find((c) => c.code === 'PR401').name, 'NAVIP CONTRIBUTION');

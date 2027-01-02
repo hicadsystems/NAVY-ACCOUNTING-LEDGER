@@ -24,7 +24,7 @@ const number = (i) => `NN/${100000 + i}`;
 
 /**
  * Seven lines for two of three people and six for the third: 200,000, each with the table it is in. Two funds for everybody, one from IPPIS
- * and one from the Navy, a loan, the IPPIS deduction once more in the Navy's table for one of three, and the rest not ours.
+ * and one from the Navy, a loan, a line in the table its code does not come from for one of three, which is not taken in, and the rest not ours.
  */
 function* allLines() {
   for (let i = 1; i <= PEOPLE; i += 1) {
@@ -102,7 +102,7 @@ async function main() {
     const { id } = await timed(`Taking in ${lines.length} lines of ${PEOPLE} members`, WORK_MS, () => ada.post('/api/payroll/months', { classCode: '5', period: M }));
     const get = async (who = ada) => (await who.get(`/api/payroll/months/${id}`)).body.data;
     let m = await get();
-    if (m.lines !== 200000 || m.sums.toPost.lines !== 2 * PEOPLE || m.sums.otherSide.lines < 9000) throw new Error(JSON.stringify([m.lines, m.sums]));
+    if (m.lines < 190000 || m.lines >= 200000 || m.sums.toPost.lines !== 3 * PEOPLE) throw new Error(JSON.stringify([m.lines, m.sums]));
     await db.query('ANALYZE TABLE members, member_ranks, payroll_lines, payroll_month_codes');
 
     const pages = async (what, list) => {

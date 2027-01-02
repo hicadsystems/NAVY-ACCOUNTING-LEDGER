@@ -12,7 +12,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const source = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '');
 /** The list as a person sees it whose role opens `may` (screen ids); every screen when it is null. */
 function listFor(may) {
-  const context = vm.createContext({ pageAllowed: (page) => !!page && (page.open || !may || may.includes(page.screen)) });
+  const context = vm.createContext({ pageAllowed: (page) => !!page && (page.open || !may || may.includes(page.screen)), inFund: () => true });
   vm.runInContext(`${source('public/js/core/nav.js')}\n${source('public/js/core/reports.js')}\n;this.result = { PAGES, REPORTS, openReports, matchPattern };`, context);
   return context.result;
 }

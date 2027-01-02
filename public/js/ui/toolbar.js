@@ -5,6 +5,7 @@
  *     search    { placeholder, value, name } or null for none
  *     filters   [{ name, label, options, value, placeholder: 'All Ranks', width: 'w-56' }]
  *               options: ['A', 'B'] or [{ value, label }]
+ *     oneLine   many filters kept on one line on a desktop: they grow narrower instead of going to a second line
  *     onChange(values)  called (search debounced 300 ms) with { [search.name || 'q']: ..., [filter name]: ... }
  *     actions   extra nodes at the end (desktop) or after Filter (phone)
  *     noun      ['account', 'accounts'] for the count ("12 accounts")
@@ -22,7 +23,7 @@ import { buttonClass, button } from './button.js';
 import { pillClass } from './pill.js';
 import { openDialog } from './dialog.js';
 
-export function toolbar({ search = { placeholder: 'Search' }, filters = [], onChange = () => {}, actions = [], noun = ['row', 'rows'] } = {}) {
+export function toolbar({ search = { placeholder: 'Search' }, filters = [], onChange = () => {}, actions = [], noun = ['row', 'rows'], oneLine = false } = {}) {
   const values = {};
   const searchName = (search && search.name) || 'q';
   if (search) values[searchName] = search.value || '';
@@ -48,7 +49,7 @@ export function toolbar({ search = { placeholder: 'Search' }, filters = [], onCh
     });
   }
   const searchBox = input
-    ? h('label', { className: 'relative min-w-0 flex-1 desk:max-w-xs' }, [
+    ? h('label', { className: cx('relative min-w-0 flex-1 desk:max-w-xs', oneLine ? 'desk:min-w-44' : 'desk:min-w-60') }, [
         h('span', { className: 'sr-only', text: 'Search' }),
         h('span', { className: 'pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground' }, icon('search')),
         input,
@@ -57,7 +58,7 @@ export function toolbar({ search = { placeholder: 'Search' }, filters = [], onCh
 
   // desktop filters: selects inline (choices.js turns them into dropdowns once they are on the page)
   const deskFilters = defs.map((f) =>
-    h('div', { className: cx(f.width || 'w-56', 'phone:hidden') }, selectInput({ name: f.name, options: f.options || [], value: values[f.name], placeholder: f.placeholder || `All ${f.label}`, 'aria-label': f.label }))
+    h('div', { className: cx(f.width || 'w-56', oneLine && 'min-w-0', 'phone:hidden') }, selectInput({ name: f.name, options: f.options || [], value: values[f.name], placeholder: f.placeholder || `All ${f.label}`, 'aria-label': f.label }))
   );
 
   // phone: one Filter button opening a sheet
@@ -93,7 +94,7 @@ export function toolbar({ search = { placeholder: 'Search' }, filters = [], onCh
   }
 
   const count = h('span', { className: 'ml-auto whitespace-nowrap text-sm text-muted-foreground phone:hidden' });
-  const el = h('div', { className: 'mb-3 flex flex-wrap items-end gap-3 phone:gap-2' }, [searchBox, ...deskFilters, filterBtn, ...(actions || []), count]);
+  const el = h('div', { className: cx('mb-3 flex flex-wrap items-end gap-3 phone:gap-2', oneLine && 'desk:flex-nowrap desk:gap-2') }, [searchBox, ...deskFilters, filterBtn, ...(actions || []), count]);
 
   // desktop selects report on their wrapper
   el.addEventListener('change', (e) => {

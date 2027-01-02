@@ -142,7 +142,7 @@ async function adminDesktop(browser, theme) {
   await page.waitForSelector('text=Open Balance Is Not Loaded');
   check(page.url().endsWith('#dashboard'), 'lands on the dashboard');
   const railItems = await page.locator('#rail nav a').count();
-  check(railItems === 19, 'the rail shows all 19 lines', `${railItems}`);
+  check(railItems === 17, 'the rail shows the 17 lines of a fund that lends (no Contribution, no Navip)', `${railItems}`);
   check(await page.evaluate(() => document.documentElement.getAttribute('data-theme') || 'light') === theme, `the page is drawn ${theme}`);
   await shot(page, `admin-dashboard-${theme}`);
 
@@ -361,7 +361,7 @@ async function adminPhone(browser, theme) {
   await page.click('#bottom-bar button');
   await page.waitForSelector('#overlay-root [role="dialog"]');
   const tiles = await page.locator('#overlay-root [role="dialog"] a').count();
-  check(tiles === 19, 'More lists every line of the menu', `${tiles}`);
+  check(tiles === 17, 'More lists every line of that menu', `${tiles}`);
   await page.keyboard.press('Escape');
   await page.click('#phone-header button[aria-label="Account"]');
   await Promise.all([page.waitForURL(/index\.html/), page.getByRole('menuitem', { name: 'Sign Out' }).click()]);

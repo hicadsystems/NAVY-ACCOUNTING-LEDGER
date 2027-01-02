@@ -188,12 +188,13 @@ export async function mountLoanTypes(outlet, { info, intent = null }) {
           body: h('div', { className: 'space-y-2' }, [h('p', { className: 'text-sm', text: changed.length ? `${plural(changed.length, 'rank')} changed:` : 'No rank changes.' }), lineTable({ columns: [{ label: 'Rank', render: (r) => r.name }, { label: 'Now (₦)', num: true, render: (r) => (now[r.id] ? amount(now[r.id]) || '0.00' : 'Not set') }, { label: 'To Be (₦)', num: true, render: (r) => amount(w.amounts[r.id]) || '0.00' }], rows: changed, phone: (r) => ({ title: r.name, amounts: [['Now', now[r.id] ? amount(now[r.id]) || '0.00' : 'Not set'], ['To Be', amount(w.amounts[r.id]) || '0.00']] }) })]),
         });
       }),
+      d.types.length && !d.waitingLimits.length && !d.types.some((t) => d.limits[t.id]) ? note('No amounts are in force yet. Press Change Loan Per Rank to enter them, or bring in those of the old books; a second person then approves them.') : null,
       card({
         title: 'The Most Each Rank May Borrow',
         body: lineTable({ columns: [{ label: 'Rank', render: (r) => r.name }, ...d.types.map((t) => ({ label: `${t.name} (₦)`, num: true, render: (r) => of(t, r) }))], rows: d.ranks, none: 'No ranks.', phone: (r) => ({ title: r.name, amounts: d.types.map((t) => [t.name, of(t, r)]) }) }),
       }),
       note('A rank with no limit set does not pass the test of an application.', 'quiet'),
-    ];
+    ].filter(Boolean);
   }
   function limitsForm() {
     const box = h('div', { className: 'grid grid-cols-3 gap-3 phone:grid-cols-2' });

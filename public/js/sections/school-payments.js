@@ -39,13 +39,9 @@ export async function mountPayments(outlet, { info, intent = null, query = {} })
   const body = h('div', { dataset: { paymentsTab: '' } });
   outlet.replaceChildren(pageHeader({ title: info.title, subtitle: 'The term’s charge: who is to pay, what was paid and who did not', actions: [actions] }), tabs.el, body);
   counts();
-  if (!options.terms.length) {
-    body.replaceChildren(card({ body: emptyState({ icon: 'calendar-check', title: 'No Term Yet', text: 'The first term is started under School Administration, Initiate Term. Its charge is then listed here.' }) }));
-    return;
-  }
   const DRAW = { schedule, uploads, differences, update, defaulters };
   await show();
-  if (intent && intent.open === 'upload' && mayAdd) upload();
+  if (intent && intent.open === 'upload' && mayAdd && options.terms.length) upload();
 
   function counts() { tabs.setCount('differences', options.unsettled); tabs.setCount('update', options.open); }
   async function refresh() { options = (await api.get(`${P}/options`)).data; counts(); await show(); }
@@ -54,6 +50,10 @@ export async function mountPayments(outlet, { info, intent = null, query = {} })
     const box = h('div');
     body.replaceChildren(box);
     actions.replaceChildren();
+    if (!options.terms.length) {
+      box.append(card({ body: emptyState({ icon: 'calendar-check', title: 'No Term Yet', text: 'The first term is started under School Administration, Initiate Term. Its charge, what the schools paid and who did not are then listed here.' }) }));
+      return;
+    }
     await DRAW[tab](box, (...nodes) => { if (box.isConnected) actions.replaceChildren(...nodes.filter(Boolean)); });
   }
   function termFilter() { return { name: 'term', label: 'Term', options: options.terms.map((t) => ({ value: String(t.id), label: t.label })), value: term, placeholder: 'Present Term', width: 'w-56' }; }

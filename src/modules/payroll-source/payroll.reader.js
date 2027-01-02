@@ -11,12 +11,14 @@
  *            A person's branch is the description of their unit, found by their location code
  *            titles    Map(rank code -> its description), for a rank the Rank table has by that name alone
  *            sent      { table: Set of our keys that were read }
+ *            leftOut   Set of the number keys of people in a class that is not for the ledger; they and their family are not in the lists
  *            missing   [{ key, table, keys, columns }]: our keys and the labels; keys empty when it is the whole table
  *
  * Throws PayrollFault, with words for the screen, when payroll cannot be reached, answers with nobody, or is applying
  * a package (asked before the reading and again after it).
  */
-const { TABLES } = require('./payroll.columns');
+const { TABLES, isLeftOut } = require('./payroll.columns');
+const { keyOf } = require('../../shared/service-number');
 const { withPayroll, isSetUp, PayrollFault } = require('./payroll.db');
 const { name, listOf, whatIsThere, noPackageNow } = require('./payroll.there');
 
@@ -67,6 +69,12 @@ async function read() {
     }
     return { result: out, runs: there.runs, last: before };
   });
+  const out = result.people.filter((p) => isLeftOut(p.classCode));
+  result.people = result.people.filter((p) => !isLeftOut(p.classCode));
+  const stays = new Set(result.people.map((p) => keyOf(p.number)));
+  result.leftOut = new Set(out.map((p) => keyOf(p.number)).filter((k) => k && !stays.has(k)));
+  for (const key of ['children', 'kin', 'spouses']) if (result[key]) result[key] = result[key].filter((r) => !result.leftOut.has(keyOf(r.number)));
+  if (result.classes) result.classes = result.classes.filter((c) => !isLeftOut(c.code));
   if (!result.people.length) throw new PayrollFault('Payroll answered with nobody in it.');
   // a new look, outside the moment that was read: a package that began meanwhile may have been half applied to it
   const after = await withPayroll((select) => noPackageNow(select, runs));

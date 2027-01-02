@@ -33,7 +33,7 @@ export const TABLES = [
  * screen ids are not names and do not move. A module not built yet stays out, and the comment where it goes
  * says what it will be, for the package that adds it.
  *
- *   module: { key, label, short (a phone's header and bottom bar), icon, href, tabs: [{ route, label, screen }] }
+ *   module: { needs: what the fund in view must have one of for the module to be in the menu (core/access.js), key, label, short (a phone's header and bottom bar), icon, href, tabs: [{ route, label, screen }] }
  */
 export const AREAS = [
   {
@@ -74,6 +74,7 @@ export const AREAS = [
       },
       {
         key: 'contributions',
+        needs: ['contributions'],
         label: 'Contribution',
         short: 'Contribution',
         icon: 'database',
@@ -86,6 +87,7 @@ export const AREAS = [
       },
       {
         key: 'payroll',
+        needs: ['contributions', 'loans'],
         label: 'Payroll',
         short: 'Payroll',
         icon: 'refresh-cw',
@@ -103,6 +105,7 @@ export const AREAS = [
     modules: [
       {
         key: 'loans',
+        needs: ['loans'],
         label: 'Loan Processing',
         short: 'Loans',
         icon: 'hand-coins',
@@ -118,6 +121,7 @@ export const AREAS = [
       },
       {
         key: 'claims',
+        needs: ['contributions', 'loans'],
         label: 'Claim Processing',
         short: 'Claims',
         icon: 'file-text',
@@ -131,6 +135,7 @@ export const AREAS = [
       },
       {
         key: 'navip',
+        needs: ['navip'],
         label: 'Navip',
         short: 'Navip',
         icon: 'shield-user',
@@ -159,12 +164,12 @@ export const AREAS = [
     label: 'School',
     modules: [
       // its pages are lines of the menu, and their records keep the line they were opened from
-      { key: 'school', label: 'Overview', short: 'School', icon: 'school', href: 'school', tabs: [] },
-      { key: 'school-students', label: 'Student Records', short: 'Students', icon: 'graduation-cap', href: 'school/students', tabs: [] },
-      { key: 'school-payments', label: 'Payment Processing', short: 'Payments', icon: 'banknote', href: 'school/payments', tabs: [] },
-      { key: 'school-claims', label: 'Student Claims', short: 'Claims', icon: 'file-text', href: 'school/claims', tabs: [] },
-      { key: 'school-admin', label: 'School Administration', short: 'School Admin', icon: 'sliders-horizontal', href: 'school/admin', tabs: [] },
-      { key: 'school-reports', label: 'School Reports', short: 'Reports', icon: 'chart-column', href: 'school/reports', tabs: [] },
+      { key: 'school', needs: ['school'], label: 'Overview', short: 'School', icon: 'school', href: 'school', tabs: [] },
+      { key: 'school-students', needs: ['school'], label: 'Student Records', short: 'Students', icon: 'graduation-cap', href: 'school/students', tabs: [] },
+      { key: 'school-payments', needs: ['school'], label: 'Payment Processing', short: 'Payments', icon: 'banknote', href: 'school/payments', tabs: [] },
+      { key: 'school-claims', needs: ['school'], label: 'Student Claims', short: 'Claims', icon: 'file-text', href: 'school/claims', tabs: [] },
+      { key: 'school-admin', needs: ['school'], label: 'School Administration', short: 'School Admin', icon: 'sliders-horizontal', href: 'school/admin', tabs: [] },
+      { key: 'school-reports', needs: ['school'], label: 'School Reports', short: 'Reports', icon: 'chart-column', href: 'school/reports', tabs: [] },
     ],
   },
   {

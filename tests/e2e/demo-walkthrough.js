@@ -162,13 +162,31 @@ async function palette(browser) {
     await box.fill(text);
     return box;
   };
-  const missing = [];
-  for (const item of labels) {
-    await optionsFor(page, item.label);
-    const found = await page.waitForFunction((label) => Array.from(document.querySelectorAll('#palette-results [role="option"] b')).some((b) => b.textContent === label), item.label, { timeout: 4000 }).then(() => true, () => false);
-    if (!found) missing.push(item.label);
-    await page.keyboard.press('Escape');
-  }
+  const notOffered = async (list) => {
+    const missing = [];
+    for (const item of list) {
+      await optionsFor(page, item.label);
+      const found = await page.waitForFunction((label) => Array.from(document.querySelectorAll('#palette-results [role="option"] b')).some((b) => b.textContent === label), item.label, { timeout: 1500 }).then(() => true, () => false);
+      if (!found) missing.push(item);
+      await page.keyboard.press('Escape');
+    }
+    return missing;
+  };
+  const inFund = async (name) => {
+    await page.evaluate(async (wanted) => {
+      const { api } = await import('/js/core/api.js');
+      const { data } = await api.get('/api/auth/funds');
+      await api.put('/api/auth/fund', { fundId: data.find((f) => f.name === wanted).id });
+    }, name);
+    await page.reload();
+    await page.waitForSelector('#app-main h1');
+  };
+  // the menu follows the fund in view: what a fund that lends does not have, a fund with contributions has
+  await inFund('Car Refurbishing Loan Fund');
+  const others = await notOffered(labels);
+  check(others.length > 0 && others.every((m) => /^(Contribution|Navip) · /.test(m.label)), 'Ctrl K, in a fund that lends: all but Contribution and Navip', others.map((m) => m.label).join(' | '));
+  await inFund('NAVIP');
+  const missing = (await notOffered(others)).map((m) => m.label);
   check(labels.length >= 10 && missing.length === 0, `Ctrl K reaches all ${labels.length} screens of every module`, missing.join(' | '));
 
   // a screen opens on Enter

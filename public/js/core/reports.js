@@ -5,10 +5,10 @@
  *   REPORTS          [{ title, reports: [{ name, what, route, intent }] }]
  *     route          the page it opens, one of nav.js's PAGES; its privilege decides who sees the line
  *     intent         the tab, dialog or indicator it opens on (core/router.js)
- *   openReports()    the same, with only what the person may open, and no empty group
+ *   openReports()    the same, with only what the person may open and the fund in view has, and no empty group
  */
 import { PAGES, TABLES, matchPattern } from './nav.js';
-import { pageAllowed } from './access.js';
+import { inFund, pageAllowed } from './access.js';
 
 const report = (name, what, route, intent = null) => ({ name, what, route, intent });
 
@@ -88,7 +88,10 @@ export const REPORTS = [
   },
 ];
 
-const allowed = (route) => pageAllowed(PAGES.find((p) => matchPattern(p.pattern, route)));
+const allowed = (route) => {
+  const page = PAGES.find((p) => matchPattern(p.pattern, route));
+  return pageAllowed(page) && inFund(page.module);
+};
 
 export const openReports = () => REPORTS.map(({ title, reports }) => ({
   title,

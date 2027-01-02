@@ -37,6 +37,7 @@ function jobs() {
   OLD_JOBS.forEach(([key, name, route, how]) => {
     if (!pageAllowed(PAGES.find((p) => matchPattern(p.pattern, route))) || (how.may && !can(...how.may))) return;
     const m = findModule(key);
+    if (!moduleVisible(m)) return;
     out.push({ label: `${m.label} · ${name}`, also: how.also, href: route, intent: how.intent, icon: m.icon });
   });
   return out;

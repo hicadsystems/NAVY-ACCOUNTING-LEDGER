@@ -7,7 +7,8 @@
  *
  * The banner ("A new version of NAVY ACCOUNTING LEDGER is ready." with Reload) never reloads by itself, so nobody loses what they are
  * typing: Reload activates the waiting worker, and the page reloads once it has taken over.
- * An offline banner ("You are offline. ...") shows while the browser is offline and goes when it is back online.
+ * The banner "The server cannot be reached. ..." shows only when the server itself does not answer, and goes when it does. The
+ * browser's word that it is offline only makes the page ask: on a machine with no internet the ledger may run on that machine.
  * Loaded by both pages (js/sections/app-shell.js and auth.js), as early as possible so the install offer is not missed.
  */
 import { h } from '../ui/html.js';
@@ -83,21 +84,47 @@ function showUpdateBanner(worker) {
   ]);
 }
 
+const ASK_AGAIN = 5000;
+const NO_ANSWER = 8000;
 let offlineBanner = null;
+let asking = false;
+let again = null;
 function showOffline() {
   if (offlineBanner || document.getElementById('offline-banner')) return;
   offlineBanner = bannerIn('offline-banner', [
     icon('wifi-off', 'icon flex-none text-warning'),
-    h('span', { className: 'min-w-0 flex-1 leading-relaxed', text: 'You are offline. NAVY ACCOUNTING LEDGER needs the server; your work is not saved until you are back online.' }),
+    h('span', { className: 'min-w-0 flex-1 leading-relaxed', text: 'The server cannot be reached. Your work is not saved until it answers again.' }),
   ]).wrap;
 }
 function hideOffline() {
   if (offlineBanner) offlineBanner.remove();
   offlineBanner = null;
 }
-window.addEventListener('offline', showOffline);
-window.addEventListener('online', hideOffline);
-if (navigator.onLine === false) window.addEventListener('DOMContentLoaded', showOffline);
+/** Any answer of the app's own (JSON) says it is up; a proxy's page in its place, or none, says it is not. */
+async function serverAnswers() {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), NO_ANSWER);
+  try {
+    const r = await fetch('/api/health', { cache: 'no-store', signal: stop.signal });
+    return (r.headers.get('content-type') || '').includes('application/json');
+  } catch (_) {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function askServer() {
+  if (asking) return;
+  asking = true;
+  clearTimeout(again);
+  const up = await serverAnswers();
+  asking = false;
+  if (up) { hideOffline(); return; }
+  showOffline();
+  again = setTimeout(askServer, ASK_AGAIN);
+}
+for (const event of ['offline', 'online', 'ledger:unreachable']) window.addEventListener(event, askServer);
+if (navigator.onLine === false) window.addEventListener('DOMContentLoaded', askServer);
 
 export function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) return;

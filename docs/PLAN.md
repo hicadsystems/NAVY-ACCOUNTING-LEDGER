@@ -302,3 +302,6 @@ The administrator checks each branch (`docs/ADMIN.md`) and merges it. **These wa
 | 01/01/2027 | The contributions of everybody are brought in, those who left included, and the accounts office marks who was paid already before anybody approves (`settled.xlsx`, `docs/runbooks/old-records.md` step E) | Owner |
 | 01/01/2027 | A loan whose deductions stopped before the end is still owed. The accounts office looks the list through, and marks what is owed no more in the same file | Owner |
 | 01/01/2027 | What IPPIS has counts for IPPIS’s codes; where it has nothing, what the Navy’s payroll worked out counts. A month neither has is not counted as deducted | Owner |
+| 02/01/2027 | People of payroll class Z are not for the ledger: they are not read from payroll, nor is a month of that class. Those already here are taken off at the next refresh; whoever has money or records here is kept as no longer in payroll | Owner |
+| 02/01/2027 | The menu follows the fund in view: a module the fund has no use for is not in it. Somebody whose work is the school alone always has the school's pages | Owner |
+| 02/01/2027 | The banner at the bottom shows only when the server itself does not answer, not when the computer has no internet | Owner |

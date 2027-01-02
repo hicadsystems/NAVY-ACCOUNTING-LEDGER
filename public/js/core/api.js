@@ -43,6 +43,7 @@ async function send(url, options) {
     return await fetch(url, options);
   } catch (err) {
     if (err && err.name === 'AbortError') throw err;
+    window.dispatchEvent(new Event('ledger:unreachable')); // core/pwa.js asks the server itself, and says so when it does not answer
     throw new ApiClientError(0, 'NETWORK', UNREACHABLE_MESSAGE);
   }
 }

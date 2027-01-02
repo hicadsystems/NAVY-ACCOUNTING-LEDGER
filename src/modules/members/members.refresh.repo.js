@@ -99,6 +99,30 @@ async function markGone(ids, today, conn) {
   for (const part of chunks(ids)) await db.query('UPDATE members SET in_payroll = 0, gone_on = ? WHERE id IN (?)', [today, part], conn);
 }
 
+// where a member can be named, beside what the refresh itself writes of them: [table, columns]
+const RECORDS = [
+  ['accounts', 'member_id'], ['users', 'member_id'], ['members', 'joined_into_id'], ['beneficiary_sets', 'member_id'], ['contribution_receipts', 'member_id'], ['payroll_lines', 'member_id'],
+  ['payroll_posted', 'member_id'], ['school_students', 'member_id'], ['loans', 'member_id'], ['loan_repayment_items', 'member_id'], ['loan_standings', 'member_id'], ['loan_receipts', 'member_id'],
+  ['loan_refunds', 'member_id'], ['opening_loans', 'member_id'], ['claims', 'member_id'], ['navip_records', 'member_id'],
+];
+/** Of these members, those something is recorded of: Set of ids. */
+async function withRecords(ids, conn) {
+  const out = new Set();
+  for (const part of chunks(ids)) {
+    for (const [table, column] of RECORDS) for (const r of await db.query(`SELECT DISTINCT ${column} AS id FROM ${table} WHERE ${column} IN (?)`, [part], conn)) out.add(r.id);
+    for (const r of await db.query("SELECT member_id, suggested_id, other_id FROM member_settlements WHERE status <> 'open' AND (member_id IN (?) OR suggested_id IN (?) OR other_id IN (?))", [part, part, part], conn)) [r.member_id, r.suggested_id, r.other_id].forEach((id) => out.add(id));
+  }
+  return out;
+}
+/** Takes members nothing is recorded of off the register, with what the refresh wrote of them. */
+async function takeOff(ids, conn) {
+  for (const part of chunks(ids)) {
+    await db.query('UPDATE member_settlements SET suggested_id = NULL WHERE suggested_id IN (?)', [part], conn);
+    for (const table of ['member_settlements', 'member_refresh_changes', 'member_family', 'member_ranks', 'member_numbers']) await db.query(`DELETE FROM ${table} WHERE member_id IN (?)`, [part], conn);
+    await db.query('DELETE FROM members WHERE id IN (?)', [part], conn);
+  }
+}
+
 /** rows: [[member id, number, key, until]] */
 async function addFormerNumbers(rows, conn) {
   for (const part of chunks(rows)) {
@@ -213,6 +237,6 @@ async function markLeft(id, conn) {
 }
 
 module.exports = {
-  COLUMNS, FAMILY_COLUMNS, alone, isBusy, closeDeadRuns, startRun, finishRun, register, ranks, familyRows, addMembers, updateMembers, markGone, addFormerNumbers,
+  COLUMNS, FAMILY_COLUMNS, alone, isBusy, closeDeadRuns, startRun, finishRun, register, ranks, familyRows, addMembers, updateMembers, markGone, withRecords, takeOff, addFormerNumbers,
   dropFormerNumbers, addRanks, matchOldRanks, writeFamily, writeClasses, writeChanges, ask, closeQuestions, usersToRename, renameUser, lockMembers, joinMembers, markLeft,
 };

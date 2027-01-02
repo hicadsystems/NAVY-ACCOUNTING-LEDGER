@@ -213,10 +213,15 @@ async function layout(browser, viewport, theme) {
   await page.waitForSelector('#app-main h1');
   await page.waitForFunction(() => !document.querySelector('#app-main')?.textContent.includes('Loading'), null, { timeout: 15000 });
   check(await page.locator('#offline-banner').count() === 0, `${label}: no offline banner while online`);
+  // a machine with no internet, the ledger running on it: the browser says it is offline and the server answers
+  await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+  await page.waitForResponse((r) => r.url().endsWith('/api/health'), { timeout: 5000 }).catch(() => null);
+  await page.waitForTimeout(500);
+  check(await page.locator('#offline-banner').count() === 0, `${label}: no offline banner while the server answers, whatever the browser says`);
   await context.setOffline(true);
   await page.locator('#offline-banner').waitFor({ timeout: 5000 });
   const ob = await page.locator('#offline-banner').textContent();
-  check(/You are offline\. NAVY ACCOUNTING LEDGER needs the server; your work is not saved until you are back online\./.test(ob), `${label}: going offline shows the offline banner`);
+  check(/The server cannot be reached\. Your work is not saved until it answers again\./.test(ob), `${label}: going offline shows the offline banner`);
   const pos = await page.evaluate(() => {
     const b = document.getElementById('offline-banner').getBoundingClientRect();
     const r = document.getElementById('rail');
